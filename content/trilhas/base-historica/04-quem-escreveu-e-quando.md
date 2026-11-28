@@ -20,7 +20,7 @@ grau_de_certeza:
 ## Os dados
 
 - Datação majoritária: :afirmacao[Marcos entre 65 e 75; Mateus e Lucas entre 80 e 90; João entre 90 e 100]{#bh04-a3}. Há estudiosos que defendem datas mais antigas.
-- :afirmacao[Os textos são formalmente anônimos]{#bh04-a4}. :afirmacao[Os títulos "segundo Mateus" e os demais aparecem nos manuscritos e em autores do século II, como Papias e Irineu]{#bh04-a5}.
+- :afirmacao[Os textos são formalmente anônimos]{#bh04-a4}. :afirmacao[Os títulos "segundo Mateus" e os demais aparecem nos manuscritos, e autores do século II, como Papias e Irineu, registram a quem os evangelhos são atribuídos]{#bh04-a5}.
 - :afirmacao[A tradição atribui Marcos a um intérprete de Pedro e Lucas a um companheiro de Paulo, o que tem boa aceitação]{#bh04-a6}. :afirmacao[A autoria direta dos apóstolos Mateus e João é mais contestada na academia]{#bh04-a7}.
 
 ## Para hoje

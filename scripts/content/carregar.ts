@@ -291,10 +291,14 @@ async function reconciliarAfirmacoes(
     } else if (atual.estudo_id !== estudoId) {
       throw new ErroCarga(`Afirmação ${a.id}: o id já pertence a outro Estudo`);
     } else if (atual.texto_hash !== hash) {
-      const pendentes = await pendencias(a.id);
-      if (pendentes.length > 0)
+      // Só a aprovação HUMANA do Grau barra a mudança de texto: ela é decisão de uma pessoa, amarrada ao hash do texto antigo.
+      // Citação e proposta de Grau sem aprovação (inclusive as publicadas como "revisadas por IA", 0037) acompanham o conteúdo
+      // versionado: a marca é amarrada ao hash do texto e deixa de valer sozinha, e o passo do Acervo do mesmo build recarrega
+      // a proposta e a marca para o texto novo. Sem isto, nenhuma correção de texto passaria pelo build depois da primeira carga.
+      const aprovacao = (await pendencias(a.id)).includes("aprovação de grau");
+      if (aprovacao)
         throw new ErroCarga(
-          `Afirmação ${a.id}: o texto mudou e ela já tem ${pendentes.join(" e ")}; revise a aprovação e a Citação antes de mudar o texto`,
+          `Afirmação ${a.id}: o texto mudou e ela já tem aprovação de grau; revise a aprovação antes de mudar o texto`,
         );
       await c.query("update acervo.afirmacao set texto = $2, texto_hash = $3, ordem = $4 where id = $1", [
         a.id,

@@ -19,8 +19,8 @@ grau_de_certeza:
 
 ## Os dados
 
-- :afirmacao[Há cerca de 5.800 manuscritos gregos do Novo Testamento]{#bh05-a2}, além de milhares em latim e outras línguas. Nenhuma outra obra antiga tem tanto material.
-- :afirmacao[O fragmento mais antigo conhecido, o papiro P52, traz um trecho de João 18 e é do século II]{#bh05-a3}. :afirmacao[Os códices completos mais antigos, Sinaítico e Vaticano, são do século IV]{#bh05-a4}.
+- :afirmacao[Há cerca de 5.700 manuscritos gregos do Novo Testamento]{#bh05-a2}, além de milhares em latim e outras línguas. Nenhuma outra obra antiga tem tanto material.
+- :afirmacao[O fragmento mais antigo conhecido, o papiro P52, traz um trecho de João 18 e é do século II]{#bh05-a3}. :afirmacao[O Sinaítico e o Vaticano, do século IV, estão entre os códices quase completos mais antigos]{#bh05-a4}.
 - :afirmacao[Há milhares de variantes, quase todas de grafia e ordem de palavras]{#bh05-a5}. :afirmacao[Duas passagens longas faltam nos manuscritos mais antigos: Mc 16:9-20 e Jo 7:53 a 8:11]{#bh05-a6}. As Bíblias modernas avisam isso em nota.
 
 ## Para hoje

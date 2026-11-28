@@ -19,7 +19,7 @@ grau_de_certeza:
 
 ## Os dados
 
-- :afirmacao[Pilatos governou a Judeia de 26 a 36 d.C.]{#bh07-a3} :afirmacao[Uma inscrição com o nome dele foi achada em Cesareia em 1961]{#bh07-a4}.
+- :afirmacao[Pilatos governou a Judeia de 26 a 36/37 d.C.]{#bh07-a3} :afirmacao[Uma inscrição com o nome dele foi achada em Cesareia em 1961]{#bh07-a4}.
 - :afirmacao[Jesus falava aramaico]{#bh07-a5}. Os evangelhos, escritos em grego comum, preservam vestígios: "Talita cumi", "Abá", "Eloí".
 - Achados arqueológicos: :afirmacao[um ossuário com o nome de Caifás (1990), o tanque de Siloé (2004), o tanque de Betesda e os restos de um homem crucificado em Jerusalém (1968)]{#bh07-a6}.
 - O cenário: domínio romano, fariseus, saduceus e essênios, expectativa de um Messias. :afirmacao[O templo foi destruído no ano 70]{#bh07-a7}.

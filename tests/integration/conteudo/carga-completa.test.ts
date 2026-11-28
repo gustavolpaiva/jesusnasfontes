@@ -242,19 +242,37 @@ describe.skipIf(emNeon())(
       await carregarConteudo(await lerPasta(dir));
       expect(await textoDoBanco()).toBe(antes);
 
-      // Com Citação, mudar o texto é recusado.
+      // Com Citação e proposta (sem aprovação humana), mudar o texto é aceito: a marca de IA e a proposta acompanham o conteúdo
+      // versionado e o passo do Acervo as recarrega (o hash do texto é do banco, então nada fica valendo sobre o texto velho).
       await criarCitacao();
+      const mudado = "Lucas abriu dizendo que investigou tudo desde o início";
       try {
-        writeFileSync(
-          arquivoDoEstudo(dir),
-          original.replace(FRASE, "Lucas abriu dizendo que investigou tudo desde o início"),
+        writeFileSync(arquivoDoEstudo(dir), original.replace(FRASE, mudado));
+        const aceitaComCitacao = await carregarConteudo(await lerPasta(dir));
+        expect(aceitaComCitacao.afirmacoes.atualizados).toBe(1);
+        expect(await textoDoBanco()).toContain("Lucas abriu dizendo");
+        writeFileSync(arquivoDoEstudo(dir), original);
+        await carregarConteudo(await lerPasta(dir));
+        expect(await textoDoBanco()).toBe(antes);
+
+        // Com aprovação humana do Grau, a carga recusa, nomeia o id e desfaz tudo (o controle negativo do instrumento).
+        await comoDono((c) =>
+          c.query(
+            `insert into acervo.aprovacao_afirmacao (afirmacao_id, texto_hash, grau, citacoes_hash)
+             select a.id, a.texto_hash, 'consenso', acervo.hash_citacoes(a.id) from acervo.afirmacao a where a.id = $1`,
+            [ID],
+          ),
         );
+        writeFileSync(arquivoDoEstudo(dir), original.replace(FRASE, mudado));
         const erro = await carregarConteudo(await lerPasta(dir)).catch((e: unknown) => e);
         expect(erro).toBeInstanceOf(ErroCarga);
         expect((erro as Error).message).toContain(ID);
-        expect((erro as Error).message).toContain("Citação");
+        expect((erro as Error).message).toContain("aprovação");
         expect(await textoDoBanco()).toBe(antes);
       } finally {
+        await comoDono((c) =>
+          c.query("delete from acervo.aprovacao_afirmacao where afirmacao_id = $1", [ID]),
+        );
         await apagarCitacao();
       }
     }, 120_000);
@@ -320,7 +338,7 @@ describe.skipIf(emNeon())(
     } as const;
 
     for (const tipo of ["aprovação de grau", "proposta de grau"] as const) {
-      it(`texto mudado ou id removido com ${tipo} (e sem Citação): a carga recusa, nomeia o id e não muda nada`, async () => {
+      it(`id removido com ${tipo} (e sem Citação) é sempre recusado; texto mudado só é recusado com aprovação de grau`, async () => {
         const dir = copiaDoConteudo();
         const original = readFileSync(arquivoDoEstudo(dir), "utf8");
         const antes = await textoDoBanco();
@@ -331,10 +349,19 @@ describe.skipIf(emNeon())(
             original.replace(FRASE, "Lucas abriu dizendo que investigou tudo desde o início"),
           );
           const erroTexto = await carregarConteudo(await lerPasta(dir)).catch((e: unknown) => e);
-          expect(erroTexto).toBeInstanceOf(ErroCarga);
-          expect((erroTexto as Error).message).toContain(ID);
-          expect((erroTexto as Error).message).toContain(tipo);
-          expect(await textoDoBanco()).toBe(antes);
+          if (tipo === "aprovação de grau") {
+            expect(erroTexto).toBeInstanceOf(ErroCarga);
+            expect((erroTexto as Error).message).toContain(ID);
+            expect((erroTexto as Error).message).toContain(tipo);
+            expect(await textoDoBanco()).toBe(antes);
+          } else {
+            // A proposta de Grau acompanha o conteúdo versionado (plano 02-28): mudar o texto é aceito; só a aprovação humana barra.
+            expect(erroTexto).not.toBeInstanceOf(Error);
+            expect(await textoDoBanco()).toContain("Lucas abriu dizendo");
+            writeFileSync(arquivoDoEstudo(dir), original);
+            await carregarConteudo(await lerPasta(dir));
+            expect(await textoDoBanco()).toBe(antes);
+          }
 
           const semMarca = original.replace(
             new RegExp(`:afirmacao\\[([^\\]]*)\\]\\{#${ID}\\}`),
