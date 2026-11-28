@@ -1,0 +1,60 @@
+slug: ehrman-did-jesus-exist
+titulo: "Did Jesus Exist?: The Historical Argument for Jesus of Nazareth"
+autor: Bart D. Ehrman
+ano: 2012
+editora: HarperOne
+edicao_consultada: "A confirmar: HarperOne, 2012"
+estado: rascunho
+origem_do_rascunho: memoria-do-modelo
+idioma_trechos: en
+tese_pt: "Resposta historiográfica à tese de que Jesus nunca existiu: examinando Paulo, as tradições
+  anteriores aos evangelhos, os próprios evangelhos e os testemunhos não cristãos, o autor sustenta que a
+  evidência pela existência de Jesus é forte e que os argumentos contrários, expostos e discutidos um a um,
+  não se sustentam."
+limites_pt: "É livro de debate: responde a uma tese minoritária e resume com finalidade argumentativa
+  evidências que outros livros do autor desenvolvem em detalhe; a avaliação de cada fonte reflete a posição
+  dele dentro da área. A ficha expõe a tese contrária com as próprias palavras dela antes da resposta, e as
+  páginas citadas valem só para a edição declarada acima."
+serve_a:
+  - bh01
+  - bh02
+  - bh08
+itens:
+  - tipo: argumento
+    texto_pt: "A tese da inexistência e a sua história: o livro narra a trajetória da proposta (do século XIX à
+      internet), expõe os seus principais argumentos na formulação dos próprios defensores e fixa o que
+      estaria em jogo para a história se ela fosse verdadeira — exposição descritiva, sem adesão."
+    pagina: 17-44
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "As fontes para o Jesus histórico: evangelhos canônicos e não canônicos, as fontes que ficam atrás
+      deles (Marcos, a fonte dos ditos, materiais próprios de Mateus e Lucas, João) e os critérios para
+      extrair tradição antiga mesmo de documentos posteriores — a base documental que o resto do livro usa."
+    pagina: 63-104
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Paulo como testemunha: o autor das cartas mais antigas conheceu pessoalmente Pedro e Tiago, que
+      chama irmão do Senhor (Gálatas 1-2), poucos anos depois dos fatos; nas cartas, Jesus é um humano
+      recente, da linhagem de Davi, nascido de mulher, crucificado — testemunho de quem conviveu com próximos
+      da família de Jesus."
+    pagina: 105-139
+    confianca: media
+  - tipo: argumento
+    texto_pt: "Tradições anteriores aos evangelhos: hinos e fórmulas incorporadas nas cartas (Filipenses 2, a ceia
+      em 1 Coríntios 11, a lista de aparições em 1 Coríntios 15) circularam antes de Paulo as escrever,
+      fixando morte e interpretação de Jesus a poucos anos dos eventos — camada mais antiga da evidência."
+    pagina: 140-159
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Testemunhos não cristãos: Tácito informa a execução de Cristo por Pôncio Pilatos no reinado de
+      Tibério; em Josefo, o Testimonium tem núcleo autêntico sob o acréscimo cristão e a menção a Tiago é
+      autêntica e independente — confirmações externas que, somadas, pesam contra a tese da inexistência."
+    pagina: 45-62
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Resposta ponto a ponto: os paralelos com divindades moribundas e ressurretas do mundo antigo
+      examinados e julgados não comparáveis ao caso de Jesus; as alegações de que os evangelhos são alegoria
+      celestial ou cópia de temas anteriores discutidas uma a uma; conclusão: Jesus existiu, pregador galileu
+      crucificado sob Pilatos."
+    pagina: 229-318
+    confianca: baixa

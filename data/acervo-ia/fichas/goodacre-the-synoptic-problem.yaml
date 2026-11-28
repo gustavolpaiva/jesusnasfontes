@@ -1,0 +1,48 @@
+slug: goodacre-the-synoptic-problem
+titulo: "The Synoptic Problem: A Way Through the Maze"
+autor: Mark Goodacre
+ano: 2001
+editora: Sheffield Academic Press
+edicao_consultada: "A confirmar: Sheffield Academic Press, 2001"
+estado: rascunho
+origem_do_rascunho: memoria-do-modelo
+idioma_trechos: en
+tese_pt: "Guia do problema sinóptico que expõe as hipóteses concorrentes e defende a solução de Farrer: Marcos
+  é o primeiro evangelho, Mateus usou Marcos e Lucas usou os dois — o que dispensa a fonte Q da hipótese das
+  duas fontes."
+limites_pt: A defesa da hipótese de Farrer é uma posição minoritária dentro do debate; o consenso corrente
+  continua a favorecer a hipótese das duas fontes com Q. O livro expõe o mapa inteiro antes de argumentar por
+  uma saída. As páginas citadas valem só para a edição declarada acima.
+serve_a:
+  - bh06
+itens:
+  - tipo: argumento
+    texto_pt: "O problema: os padrões de concordância e divergência entre Mateus, Marcos e Lucas — material dos
+      três, material comum a Mateus e Lucas, material próprio de cada um — pedem uma explicação literária; o
+      livro apresenta os dados e as ferramentas de análise (ordem relativa, redação, verbalidade)."
+    pagina: 15-42
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Alternativas clássicas: a hipótese agostiniana (prioridade de Mateus) e a de Griesbach (Mateus
+      primeiro, Lucas em segundo, Marcos compilando os dois); o livro explica as razões do declínio de ambas
+      na pesquisa moderna."
+    pagina: 42-53
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Hipótese das duas fontes (Marcos mais Q): exposição e razões do seu domínio; as dificuldades
+      apontadas incluem o caráter hipotético de Q e a falta de acordo de ordem entre Mateus e Lucas no
+      material duplo."
+    pagina: 54-89
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "A saída de Farrer: com Marcos primeiro e Lucas usando também Mateus, o material duplo deixa de
+      exigir uma fonte perdida; casos-teste (o Pai-nosso, as genealogias, os blocos de discursos) são relidos
+      como releitura lucana do texto de Mateus."
+    pagina: 116-154
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Avaliação metodológica: o autor argumenta que a economia de hipóteses e o poder explicativo
+      favorecem Farrer, e que Q sobrevive menos por evidência direta e mais por inércia da disciplina; ensina
+      o leitor a julgar os dados por conta própria antes de decidir."
+    pagina: 155-180
+    confianca: baixa

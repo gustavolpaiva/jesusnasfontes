@@ -1,0 +1,43 @@
+slug: crossan-historical-jesus
+titulo: "The Historical Jesus: The Life of a Mediterranean Jewish Peasant"
+autor: John Dominic Crossan
+ano: 1991
+editora: HarperSanFrancisco
+edicao_consultada: "A confirmar: HarperSanFrancisco, 1991"
+estado: rascunho
+origem_do_rascunho: memoria-do-modelo
+idioma_trechos: en
+tese_pt: "Reconstrução do Jesus histórico por estratificação rigorosa das fontes e antropologia cultural
+  mediterrânica: um camponês judeu itinerante, próximo do estilo dos cínicos camponeses, que pregou e praticou
+  um Reino já presente de igualdade religiosa e econômica — mesa aberta, cura, itinerância — em vez de um
+  Reino apocalíptico futuro."
+limites_pt: "É um dos retratos mais discutidos da área: a datação precoce do evangelho de Tomé e a leitura não
+  escatológica do Reino são contestadas por muitos especialistas, e o próprio autor reviu parte das posições
+  em obras posteriores. As páginas citadas valem só para a edição declarada acima."
+serve_a:
+  - bh08
+itens:
+  - tipo: argumento
+    texto_pt: "De João Batista ao Reino presente: Jesus parte do movimento apocalíptico de João Batista e o
+      supera, na leitura do autor, rumo a uma sabedoria do Reino já presente e disponível — a descontinuidade
+      entre o mestre batizador e o discípulo como chave do desenvolvimento."
+    pagina: 227-262
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Comensalidade aberta: comer com todos, sem as hierarquias de puro e impuro, patrão e cliente, como
+      realização do Reino igualitário; as parábolas do banquete e os relatos de mesa lidos como programa
+      social e religioso, não como ilustração piedosa."
+    pagina: 263-337
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Mestre de sabedoria e curandeiro: parábolas e aforismos como o material mais antigo e confiável; as
+      curas e exorcismos como prática do Reino — o carismático que devolve à comunidade os excluídos da doença
+      e da possessão."
+    pagina: 338-426
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Fim da carreira: o gesto contra o templo como ato profético-simbólico de destruição; as narrativas
+      da paixão lidas como profecia retrospectiva historicizada, e as tradições de sepultamento discutidas
+      criticamente — pontos do livro que geraram o debate mais aceso."
+    pagina: 354-391
+    confianca: baixa

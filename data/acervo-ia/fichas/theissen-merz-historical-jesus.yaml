@@ -1,0 +1,51 @@
+slug: theissen-merz-historical-jesus
+titulo: "The Historical Jesus: A Comprehensive Guide"
+autor: Gerd Theissen e Annette Merz
+ano: 1998
+editora: Fortress
+edicao_consultada: "A confirmar: Fortress, 1998"
+estado: rascunho
+origem_do_rascunho: memoria-do-modelo
+idioma_trechos: en
+tese_pt: "Manual de síntese da pesquisa sobre o Jesus histórico: percorre a história da disciplina, examina as
+  fontes e os critérios, situa Jesus no judaísmo do primeiro século e reconstrói a pregação, os milagres e o
+  caminho até a paixão. No retrato dos autores, Jesus é um professor judaico itinerante e carismático à frente
+  de um movimento de renovação de Israel."
+limites_pt: É manual que expõe o campo inteiro, e as posições de método e de reconstrução são dos autores, em
+  debate com outras correntes da área. A edição inglesa é tradução, com paginação própria. As páginas citadas
+  valem só para a edição declarada acima.
+serve_a:
+  - bh01
+  - bh04
+itens:
+  - tipo: argumento
+    texto_pt: "Guia da disciplina: panorama da pesquisa do Jesus histórico desde as vidas racionalistas do
+      Iluminismo até a chamada terceira onda, com a apresentação do ofício do historiador diante de fontes
+      confessionais — o que a história consegue e o que não consegue afirmar sobre uma figura religiosa."
+    pagina: 1-31
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Fontes e datas: inventário crítico das testemunhas — as cartas de Paulo nos anos 50 como o estrato
+      mais antigo, os evangelhos canônicos na última trintena do século I, fontes hipotéticas reconstruídas
+      (como a fonte de ditos Q) e o evangelho de Tomé —, com a datação que os autores propõem para cada uma e
+      o peso que suportam."
+    pagina: 17-105
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Critérios: exposição dos critérios clássicos de autenticidade (embaraço, descontinuidade,
+      coerência, testemunho múltiplo) e da crítica que sofreram; os autores propõem ponderá-los pela
+      plausibilidade histórica — o que encaixa no contexto judaico do século I e explica o surgimento do
+      movimento posterior."
+    pagina: 111-135
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Milagres: milagres e exorcismos examinados como fenômeno do judaísmo carismático (os piedosos
+      taumaturgos da época), sem que o método decida a causa dos eventos."
+    pagina: 286-347
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Paixão e Páscoa: a narrativa da paixão como tradição antiga e conectada; interrogatório, entrega às
+      autoridades romanas e execução na cruz como pontos firmes da reconstrução, e as experiências pascuais
+      dos discípulos como o dado que explica a continuidade do movimento."
+    pagina: 428-500
+    confianca: baixa

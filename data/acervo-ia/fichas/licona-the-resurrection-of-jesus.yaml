@@ -1,0 +1,50 @@
+slug: licona-the-resurrection-of-jesus
+titulo: "The Resurrection of Jesus: A New Historiographical Approach"
+autor: Michael R. Licona
+ano: 2010
+editora: IVP Academic
+edicao_consultada: "A confirmar: IVP Academic, 2010"
+estado: rascunho
+origem_do_rascunho: memoria-do-modelo
+idioma_trechos: en
+tese_pt: "Investigação da ressurreição de Jesus pela teoria da historiografia contemporânea, em vez de apenas
+  pelos critérios clássicos da pesquisa do Jesus histórico: examina horizontes do historiador, o debate sobre
+  milagres e o peso das fontes, fixa um lastro de fatos com aceitação ampla e compara hipóteses explicativas.
+  O autor conclui que a ressurreição é a explicação com maior alcance e poder explicativo para esse lastro."
+limites_pt: A conclusão é a tese do autor, em debate aberto com posições diferentes; o livro declara os
+  próprios pressupostos e o itinerário intelectual que o levou até eles, o que ajuda o leitor a separar método
+  e convicção. As páginas citadas valem só para a edição declarada acima.
+serve_a:
+  - bh08
+itens:
+  - tipo: argumento
+    texto_pt: "Teoria da historiografia: o historiador trabalha com horizontes, escolha de dados e pesos
+      relativos; o livro discute pós-modernidade, verdade objetiva e o que a disciplina pode afirmar —
+      incluindo se o historiador pode considerar um milagre, com crítica do argumento clássico de Hume contra
+      o testemunho de milagres."
+    pagina: 35-121
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Fontes: inventário do que serve à pergunta — cartas de Paulo, evangelhos canônicos, apócrifos como
+      o evangelho de Pedro e autores não cristãos —, com o peso de cada fonte avaliado e a independência dos
+      apócrifos contestada."
+    pagina: 201-279
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Lastro histórico: os fatos com aceitação ampla nas várias correntes da área — execução por
+      crucificação sob Pilatos; experiências que os discípulos interpretaram como aparições do Jesus
+      ressuscitado; a experiência semelhante de Paulo, antes contrário ao movimento."
+    pagina: 279-364
+    confianca: media
+  - tipo: argumento
+    texto_pt: "Comparação de hipóteses: a ressurreição confrontada com fraude, alucinações, dissonância cognitiva
+      e derivas de mitos de mistério; critérios de melhor explicação (alcance, poder, plausibilidade, baixa ad
+      hocidade) aplicados uma a uma."
+    pagina: 385-536
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Posição declarada: a conclusão de que a ressurreição é a melhor explicação do lastro de fatos, com
+      o autor narrando como a investigação mudou as próprias convicções — separando o que a história sustenta
+      do que permanece decisão pessoal."
+    pagina: 610-626
+    confianca: baixa

@@ -1,0 +1,55 @@
+slug: wright-resurrection-of-the-son-of-god
+titulo: The Resurrection of the Son of God
+autor: N. T. Wright
+ano: 2003
+editora: SPCK/Fortress
+edicao_consultada: "A confirmar: SPCK/Fortress, 2003"
+estado: rascunho
+origem_do_rascunho: memoria-do-modelo
+idioma_trechos: en
+tese_pt: Exame histórico da crença na ressurreição, de Homero e do paganismo grego ao judaísmo do Segundo
+  Templo, a Paulo e os evangelhos. O autor conclui que o túmulo vazio e os encontros com o Jesus ressuscitado
+  são os dois dados que, juntos, melhor explicam o nascimento da crença cristã primitiva na ressurreição
+  corporal, e que essa hipótese suporta melhor o escrutínio histórico do que as alternativas.
+limites_pt: A conclusão é a tese do autor, debatida na área; o passo do dado histórico para a causa (Deus ter
+  ressuscitado Jesus) transita da história para a convicção, separação que o próprio autor declara. As páginas
+  citadas valem só para a edição declarada acima.
+serve_a:
+  - bh08
+  - pc30
+itens:
+  - tipo: argumento
+    texto_pt: "Panorama antigo: na cultura grega e romana preferia-se a imortalidade da alma à ressurreição
+      corporal; o contraste mede a singularidade da linguagem da primitiva fé cristã."
+    pagina: 32-83
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Judaísmo do Segundo Templo: as posições de fariseus e saduceus, os textos de Qumran e a variedade
+      de esperanças de além-túmulo; a ressurreição como reivindicação do Deus justo de Israel, com o martírio
+      e a perseguição no pano de fundo."
+    pagina: 129-206
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Paulo: em 1 Coríntios 15 e nas demais cartas, a ressurreição é corporal e inaugurada em Jesus como
+      primícias da nova criação; a invocação aramaica maranatha e o culto dirigido ao Senhor ressuscitado como
+      dados de um monoteísmo judaico refeito."
+    pagina: 241-316
+    confianca: media
+  - tipo: argumento
+    texto_pt: "Túmulo e aparições nos evangelhos: as mulheres como primeiras testemunhas do túmulo vazio e as
+      tradições de encontros com o ressuscitado têm dupla atestação; o autor argumenta contra as leituras das
+      aparições como visões subjetivas ou como lenda tardia."
+    pagina: 617-678
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Hipóteses concorrentes: fraude, engano sobre o túmulo, alucinações, dissonância cognitiva e derivas
+      de mitos de deuses que morrem — cada uma pesada pelos critérios de explicação histórica e rejeitada por
+      não dar conta do conjunto: túmulo, encontros e transformação dos discípulos."
+    pagina: 684-716
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Conclusão do historiador: a ressurreição como a melhor explicação dos dados dentro dos padrões do
+      ofício, com o autor declarando que o passo final — identificar a causa como ato de Deus — é convicção
+      racionalmente justificada, e não resultado que a história imponha."
+    pagina: 717-737
+    confianca: baixa

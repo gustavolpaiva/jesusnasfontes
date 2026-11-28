@@ -1,0 +1,37 @@
+slug: levine-the-misunderstood-jew
+titulo: "The Misunderstood Jew: The Church and the Scandal of the Jewish Jesus"
+autor: Amy-Jill Levine
+ano: 2006
+editora: HarperSanFrancisco
+edicao_consultada: "A confirmar: HarperSanFrancisco, 2006"
+estado: rascunho
+origem_do_rascunho: memoria-do-modelo
+idioma_trechos: en
+tese_pt: Jesus foi e permaneceu um judeu do seu tempo; o mal-entendido secular entre a igreja e a sinagoga
+  nasceu de leituras que opõem Jesus ao judaísmo — fariseus hipócritas, lei contra graça, velho contra novo —;
+  o livro corrige essas imagens com o contexto judaico do século I e propõe que cristãos e judeus leiam juntos
+  as tradições que partilham.
+limites_pt: "Obra de divulgação escrita para público amplo, sobretudo o das igrejas: mistura síntese acadêmica
+  com apelo ao diálogo entre as tradições; a correção de cada clichê remete a debates técnicos que o livro
+  simplifica de propósito. As páginas citadas valem só para a edição declarada acima."
+serve_a:
+  - bh07
+itens:
+  - tipo: argumento
+    texto_pt: "O Jesus no seu mundo: família, aldeia, sinagoga, festa e peregrinação — a vida cotidiana da
+      Galileia e da Judeia do século I como o chão necessário para ler os evangelhos sem retirar Jesus do
+      judaísmo que o formou."
+    pagina: 25-70
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Contra as caricaturas: os fariseus não eram hipócritas obcecados por regras; lei e graça não se
+      opõem no judaísmo do tempo; o livro percorre os clichês que os sermões repetem (do fariseu legalista ao
+      Deus irado do Antigo Testamento) e mostra o que as fontes judaicas efetivamente dizem."
+    pagina: 99-136
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Sábado, pureza, templo e lei: o que essas práticas significavam no judaísmo do Segundo Templo e
+      como os debates de Jesus com outros judeus — inclusive sobre a observância do sábado e a mesa com
+      pecadores — são disputas internas entre interpretações, não um ataque ao judaísmo."
+    pagina: 137-180
+    confianca: baixa

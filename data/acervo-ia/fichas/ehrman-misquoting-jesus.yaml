@@ -1,0 +1,50 @@
+slug: ehrman-misquoting-jesus
+titulo: "Misquoting Jesus: The Story Behind Who Changed the Bible and Why"
+autor: Bart D. Ehrman
+ano: 2005
+editora: HarperSanFrancisco
+edicao_consultada: "A confirmar: HarperSanFrancisco, 2005"
+estado: rascunho
+origem_do_rascunho: memoria-do-modelo
+idioma_trechos: en
+tese_pt: "Introdução à crítica textual do Novo Testamento para o leitor geral: os autógrafos não existem, as
+  cópias manuscritas divergem em milhares de pontos, por erro e por mudança intencional, e o trabalho do
+  crítico é avaliar as variantes para estimar o texto mais antigo; em alguns pontos, argumenta o autor, a
+  escolha da variante muda o sentido do texto."
+limites_pt: A obra apresenta a transmissão do texto como o autor a entende, incluindo suas conclusões sobre o
+  que já não é possível recuperar com certeza; é um livro de divulgação, não uma edição crítica. As páginas
+  citadas valem só para a edição declarada acima.
+serve_a:
+  - bh05
+itens:
+  - tipo: argumento
+    texto_pt: "Não existem os originais: os autógrafos se perderam e as cópias remanescentes foram feitas à mão,
+      por séculos, por copistas que introduziram mudanças acidentais (letras trocadas, palavras puladas) e, em
+      alguns casos, mudanças deliberadas para esclarecer ou harmonizar o texto."
+    pagina: 5-10
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: O autor estima em torno de 5.700 os manuscritos gregos do Novo Testamento conhecidos, além das
+      versões antigas e das citações patrísticas, e informa que a comparação entre eles revela mais variantes
+      do que palavras tem o próprio Novo Testamento — estimativa corrente que o livro repassa ao leitor geral.
+    pagina: 88-92
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: O livro narra a descoberta do Codex Sinaiticus por Tischendorf no mosteiro de Santa Catarina e
+      apresenta o Sinaítico e o Vaticano como os dois manuscritos mais antigos de que Westcott e Hort
+      dispunham.
+    pagina: 117-124
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: O final longo de Marcos (16:9-20) e a perícope da mulher adúltera (João 7:53–8:11) não aparecem nos
+      manuscritos mais antigos e mais confiáveis; o autor trata as duas passagens como acréscimos posteriores
+      feitos por copistas.
+    pagina: 63-68
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Exemplos de mudanças com efeito teológico examinadas pelo autor: a variante comovido ou irado em
+      Marcos 1:41 e a oração e o suor de sangue em Lucas 22:43-44; a conclusão do autor é que cada variante
+      precisa ser avaliada caso a caso, sem pressupor que a tradição manuscrita preservou cada palavra
+      original."
+    pagina: 129-162
+    confianca: baixa

@@ -1,0 +1,41 @@
+slug: metzger-ehrman-text-of-the-nt
+titulo: "The Text of the New Testament: Its Transmission, Corruption, and Restoration"
+autor: Bruce M. Metzger e Bart D. Ehrman
+ano: 2005
+editora: Oxford University Press
+edicao_consultada: "A confirmar: Oxford University Press, 2005"
+estado: rascunho
+origem_do_rascunho: memoria-do-modelo
+idioma_trechos: en
+tese_pt: "Manual de referência sobre a transmissão do texto do Novo Testamento: os materiais e as famílias de
+  manuscritos gregos, as versões antigas e as citações patrísticas, a história das edições impressas e o
+  método da crítica textual para avaliar variantes e estimar o texto inicial."
+limites_pt: É um manual técnico do estado da disciplina, com a quarta edição atualizada por Ehrman sobre a
+  base de Metzger; contagens de manuscritos mudam com o tempo e valem como aproximadas para a data da edição.
+  As páginas citadas valem só para a edição declarada acima.
+serve_a:
+  - bh05
+itens:
+  - tipo: argumento
+    texto_pt: "Materiais e formas: papiro e pergaminho, rolo e códice; o uso cristão precoce do códice; a escrita
+      contínua, sem espaços e sem acentuação, que favorece variações de leitura entre copistas."
+    pagina: 12-36
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Manuscritos gregos: inventário por categoria (papiros, unciais, minúsculos, lecionários) somando
+      perto de 5.700 exemplares conhecidos na data da edição; o papiro P52, fragmento do evangelho de João, é
+      o mais antigo testemunho, da primeira metade do século II."
+    pagina: 50-68
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Unciais do século IV: o Sinaítico e o Vaticano estão entre os códices quase completos mais antigos
+      e pesam de forma decisiva na reconstrução do texto mais antigo; o manual conta a história da descoberta
+      do Sinaítico no século XIX."
+    pagina: 68-77
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Edições impressas: do Textus Receptus de Erasmo (1516) às edições críticas modernas (Westcott e
+      Hort, Nestle-Aland e outras), com o princípio de que decisão de variante não se toma pela simples
+      contagem de manuscritos."
+    pagina: 139-197
+    confianca: baixa

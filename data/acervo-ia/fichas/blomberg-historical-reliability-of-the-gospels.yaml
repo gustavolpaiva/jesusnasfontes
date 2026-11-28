@@ -1,0 +1,56 @@
+slug: blomberg-historical-reliability-of-the-gospels
+titulo: The Historical Reliability of the Gospels
+autor: Craig L. Blomberg
+ano: 1987
+editora: IVP
+edicao_consultada: "A confirmar: IVP, 1987"
+estado: rascunho
+origem_do_rascunho: memoria-do-modelo
+idioma_trechos: en
+tese_pt: "Defesa acadêmica da confiabilidade histórica essencial dos quatro evangelhos: o gênero biográfico e
+  as condições de transmissão oral no mundo judaico favorecem a preservação fiel da substância da tradição, as
+  atribuições tradicionais de autoria são defensáveis, e as dificuldades entre relatos paralelos admitem
+  soluções plausíveis sem abandonar o método histórico."
+limites_pt: A obra argumenta uma posição num debate que comporta leituras mais restritivas da mesma evidência;
+  as harmonizações propostas são do autor, não consenso. A paginação muda entre a primeira edição e a segunda,
+  revista. As páginas citadas valem só para a edição declarada acima.
+serve_a:
+  - bh04
+  - bh06
+itens:
+  - tipo: argumento
+    texto_pt: "Gênero e oralidade: os evangelhos como biografias antigas com pretensão informativa, compostos num
+      mundo de memória treinada em que a tradição oral preserva a substância com variação de forma — a base do
+      argumento pela confiabilidade essencial."
+    pagina: 27-54
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Crítica das formas: exame da escola que fragmentou a tradição em períodos e leis de transmissão
+      comunitária, e argumento de que os seus pressupostos foram superados pela pesquisa posterior sobre
+      oralidade, memória e testemunhas nos evangelhos."
+    pagina: 55-86
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Autoria e datação: as atribuições tradicionais examinadas com o testemunho do século II (Papias e
+      os títulos nos manuscritos); o autor as considera defensáveis para os dois primeiros evangelhos e para o
+      terceiro, com datas de composição dentro das faixas discutidas na área."
+    pagina: 87-113
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Diferenças sinópticas: as genealogias da infância, a ordem da purificação do templo e a cronologia
+      do dia da crucificação — o autor propõe harmonizações pelos dispositivos composicionais da antiga
+      biografia (seleção, compressão, rearranjo), em vez de exigir contradição."
+    pagina: 114-152
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "O quarto evangelho e os sinópticos: a independência relativa de João, as suas intenções próprias e
+      a defesa de que a cronologia joanina da vida de Jesus é compatível com a sinóptica quando ambas são
+      lidas com as convenções do gênero."
+    pagina: 153-186
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Milagres e o seminário do Jesus: o historiador pode admitir relatos de milagres quando as fontes os
+      atestam de forma múltipla; crítica do método de votação por cores do Jesus Seminar e das posições que
+      descartam os milagres por definição prévia."
+    pagina: 215-246
+    confianca: baixa

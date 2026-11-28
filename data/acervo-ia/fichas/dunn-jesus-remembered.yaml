@@ -1,0 +1,46 @@
+slug: dunn-jesus-remembered
+titulo: "Jesus Remembered: Christianity in the Making, Volume 1"
+autor: James D. G. Dunn
+ano: 2003
+editora: Eerdmans
+edicao_consultada: "A confirmar: Eerdmans, 2003"
+estado: rascunho
+origem_do_rascunho: memoria-do-modelo
+idioma_trechos: en
+tese_pt: "Primeiro volume de uma história do cristianismo primitivo centrada na transmissão oral: a memória de
+  Jesus foi guardada e reencenada oralmente pelas primeiras comunidades, com padrão essencial estável e
+  flexibilidade de performance, e os evangelhos são o registro literário dessa tradição viva — o Jesus
+  lembrado."
+limites_pt: A tese da confiabilidade essencial da tradição oral é uma posição no debate historiográfico,
+  defendida com argumentos próprios; o livro não afirma inerrância textual nem encerra o debate sinóptico. As
+  páginas citadas valem só para a edição declarada acima.
+serve_a:
+  - bh03
+  - bh04
+itens:
+  - tipo: argumento
+    texto_pt: "Contra o modelo de circulação apenas literária: o autor questiona ler Mateus e Lucas só como
+      editores de documentos, e argumenta que parte da semelhança e da diferença entre os sinópticos se
+      explica melhor pela tradição oral partilhada e reperformada; daí o ceticismo dele em relação às
+      reconstruções detalhadas da fonte Q e das comunidades anônimas da história das formas."
+    pagina: 173-254
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Paulo como testemunho mais antigo: cartas escritas entre os anos 40 e 60; Paulo conheceu
+      pessoalmente Pedro e Tiago, irmão de Jesus (Gálatas 1-2); as tradições que diz ter recebido (1 Coríntios
+      11:23-26 e 15:3-8) remontam, no juízo do autor, aos primeiros anos da comunidade de Jerusalém."
+    pagina: 141-165
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Datação e ligação dos evangelhos: o autor situa Marcos próximo da destruição do templo (ano 70) e
+      Mateus e Lucas nas décadas seguintes; os títulos antigos e o testemunho de Papias e de Ireneu são
+      discutidos como evidência da ligação dos evangelhos com os apóstolos e seus intérpretes, sem fechar a
+      questão da autoria direta."
+    pagina: 124-172
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Memória coletiva como critério: o autor propõe julgar a tradição pela continuidade entre o Jesus da
+      memória das primeiras comunidades e o Jesus dos evangelhos; a variação entre os sinópticos indica, nessa
+      leitura, flexibilidade da performance oral, não invenção livre."
+    pagina: 209-254
+    confianca: baixa

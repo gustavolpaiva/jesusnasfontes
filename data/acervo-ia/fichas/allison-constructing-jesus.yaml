@@ -1,0 +1,39 @@
+slug: allison-constructing-jesus
+titulo: "Constructing Jesus: Memory, Imagination, and History"
+autor: Dale C. Allison Jr.
+ano: 2010
+editora: Baker Academic
+edicao_consultada: "A confirmar: Baker Academic, 2010"
+estado: rascunho
+origem_do_rascunho: memoria-do-modelo
+idioma_trechos: en
+tese_pt: "Os evangelhos são produtos da memória coletiva, e a memória não conserva os pormenores, mas mantém
+  as linhas gerais: o Jesus das fontes — pregador escatológico do Reino, taumaturgo, profeta — é, nas suas
+  feições largas, o Jesus lembrado; os critérios de autenticidade, sobretudo a dissimilaridade, não sustentam
+  reconstruções finas, e muito do material atribuído a Jesus vem da necessidade das comunidades — mas o
+  desenho geral resiste."
+limites_pt: "Posição central num debate vivo (memória contra critérios): o próprio autor delimita o que julga
+  recuperável e o que não; a obra é extensa e técnica, com conclusões que outros especialistas recebem de
+  formas diferentes. As páginas citadas valem só para a edição declarada acima."
+serve_a:
+  - bh08
+itens:
+  - tipo: argumento
+    texto_pt: "Crítica dos critérios: a dissimilaridade e os critérios irmãos não podem recuperar o particular —
+      um Jesus que nada deve ao judaísmo nem à igreja primitiva é uma impossibilidade construída; o livro
+      propõe em vez disso o quadro da memória: como a memória individua e coletiva retém o geral, generaliza e
+      esquece o particular seletivamente."
+    pagina: 1-45
+    confianca: media
+  - tipo: argumento
+    texto_pt: "O retrato carismático: curas e exorcismos como parte estável da carreira lembrada; o tipo do
+      taumaturgo apocalíptico persiste nas fontes porque a memória conserva a forma geral — o Jesus milagreiro
+      não é, na tese do livro, invenção posterior das comunidades."
+    pagina: 97-188
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Iteração das formas: a repetição dos mesmos tipos de dito e cena ao longo das fontes como indício
+      de tradição antiga e estável — a recorrência formal pesa mais, no método do livro, do que o veredicto
+      pontual de autenticidade sobre esta ou aquela frase isolada."
+    pagina: 261-345
+    confianca: baixa

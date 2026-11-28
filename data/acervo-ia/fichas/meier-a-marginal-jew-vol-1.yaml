@@ -1,0 +1,52 @@
+slug: meier-a-marginal-jew-vol-1
+titulo: "A Marginal Jew: Rethinking the Historical Jesus, Volume One — The Roots of the Problem and the Person"
+autor: John P. Meier
+ano: 1991
+editora: Doubleday
+edicao_consultada: "A confirmar: Doubleday, 1991"
+estado: rascunho
+origem_do_rascunho: memoria-do-modelo
+idioma_trechos: en
+tese_pt: "Primeiro volume de uma pesquisa extensa sobre o Jesus histórico conduzida com os critérios da
+  historiografia: examina as fontes (evangelhos, Paulo, Josefo), fixa a cronologia da vida e traça as origens
+  e a formação de Jesus, apresentado como um judeu à margem das estruturas religiosas e sociais do seu tempo."
+limites_pt: Obra de método histórico aplicado com padrões de prova declarados; as conclusões são do autor (por
+  exemplo, a reconstrução mínima do Testimonium de Josefo) e convivem com posições diferentes na área. Este
+  volume cobre só as raízes do problema e a pessoa até o batismo; a vida pública vem nos volumes seguintes. As
+  páginas citadas valem só para a edição declarada acima.
+serve_a:
+  - bh02
+  - bh08
+itens:
+  - tipo: argumento
+    texto_pt: "Josefo, Antiguidades 18.63-64 (Testimonium Flavianum): o autor reconstrói um texto menor autêntico
+      sem as frases de feição cristã (as que o chamam de mais que homem e relatam a aparição no terceiro dia),
+      mantendo o núcleo: Jesus sávio, autor de obras surpreendentes, condenado por Pilatos na denúncia das
+      autoridades locais, com seguidores que permaneceram."
+    pagina: 56-88
+    confianca: media
+  - tipo: argumento
+    texto_pt: "Demais fontes não cristãs: a menção a Tiago, irmão de Jesus chamado o Cristo (Antiguidades 20.200),
+      é autêntica e independente; Tácito confirma a execução por Pilatos; Plínio, Suetônio e a literatura
+      rabínica tardia adicionam pouco — nenhuma dessas fontes, conclui o autor, fornece biografia utilizável
+      de Jesus."
+    pagina: 56-100
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Cronologia: nascimento em ou pouco antes de 4 a.C. (morte de Herodes); ministério iniciado com o
+      batismo por João; crucificação numa sexta-feira de Páscoa, com 30 d.C. como a data que o autor prefere e
+      33 d.C. como alternativa possível."
+    pagina: 372-433
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Judeu marginal: o título designa Jesus como judeu que não se encaixava nas categorias sociais e
+      religiosas estabelecidas do seu tempo (o sacerdócio do templo, os mestres da Lei, os movimentos
+      ascéticos), à margem do seu mundo — não como estranho ao judaísmo."
+    pagina: 3-9
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Origens e formação: Nazaré, aldeia pequena da Galileia; família de artesãos; formação no judaísmo
+      galileu da época; o batismo por João Batista como ponto de partida histórico verificável do ministério
+      público."
+    pagina: 204-276
+    confianca: baixa

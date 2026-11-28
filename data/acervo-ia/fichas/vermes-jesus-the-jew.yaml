@@ -1,0 +1,41 @@
+slug: vermes-jesus-the-jew
+titulo: "Jesus the Jew: A Historian's Reading of the Gospels"
+autor: Géza Vermes
+ano: 1973
+editora: Collins
+edicao_consultada: "A confirmar: Collins, 1973"
+estado: rascunho
+origem_do_rascunho: memoria-do-modelo
+idioma_trechos: en
+tese_pt: "Leitura dos evangelhos por um estudioso do judaísmo antigo: Jesus foi um judeu galileu carismático
+  do tipo dos hasidim — curadores e taumaturgos piedosos como Honi, o traçador de círculos, e Hanina ben Dosa
+  —, professor e profeta dentro do judaísmo do seu tempo, e os títulos com que a tradição depois o designou só
+  se entendem nesse chão judaico, em especial pela língua aramaica."
+limites_pt: É a primeira obra de uma série que o próprio autor continuou em livros posteriores; as conclusões
+  (o paralelo com os hasidim, a leitura aramaica dos títulos) são posições dele dentro do debate, com
+  literatura rabínica de datação tardia como parte da base — ponto discutido na área. As páginas citadas valem
+  só para a edição declarada acima.
+serve_a:
+  - bh07
+  - bh08
+itens:
+  - tipo: argumento
+    texto_pt: "Judaísmo carismático: o livro descreve os hasidim da tradição galileia — Honi, que traçava um
+      círculo e nele insistia com Deus em oração, e Hanina ben Dosa, curador cuja fama dependia da piedade —
+      como o tipo religioso a que Jesus pertenceu: a relação íntima com Deus como pai (abbá) e o poder de
+      curar como seus traços."
+    pagina: 58-82
+    confianca: media
+  - tipo: argumento
+    texto_pt: "Curandeiro e exorcista: a fama de taumaturgo é, no quadro do livro, um dos dados mais firmes da
+      carreira de Jesus, atestada em camadas diversas das fontes; os milagres são lidos no contexto das
+      práticas de cura do judaísmo e do mundo antigo, não como categoria à parte."
+    pagina: 16-57
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Títulos, processo e morte: messias e filho de Deus examinados no vocabulário judaico do tempo; o
+      desfecho lido como combinação da acusação messiânica com a política romana de Pôncio Pilatos — a
+      crucificação como suplício romano para um pretenso rei —, e o epílogo aponta o desencontro posterior
+      entre o movimento de Jesus e o judaísmo como mal-entendido histórico."
+    pagina: 167-223
+    confianca: baixa

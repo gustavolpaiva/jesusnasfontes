@@ -1,0 +1,42 @@
+slug: burridge-what-are-the-gospels
+titulo: What Are the Gospels? A Comparison with Graeco-Roman Biography
+autor: Richard A. Burridge
+ano: 2004
+editora: Eerdmans
+edicao_consultada: "A confirmar: Eerdmans, 2004"
+estado: rascunho
+origem_do_rascunho: memoria-do-modelo
+idioma_trechos: en
+tese_pt: Estudo de gênero literário que compara os evangelhos com as biografias greco-romanas (bioi) por
+  critérios formais e conclui que Marcos, Mateus, Lucas e João pertencem ao gênero biografia antiga —
+  conclusão que a segunda edição registra como majoritária na área.
+limites_pt: Classificar os evangelhos como biografias antigas descreve o gênero e as suas convenções (seleção,
+  arranjo, foco na morte), não afirma a exatidão de cada episódio. As páginas citadas valem só para a edição
+  declarada acima e a paginação muda entre a primeira e a segunda edição.
+serve_a:
+  - bh01
+itens:
+  - tipo: argumento
+    texto_pt: "História do problema: do fim do século XIX à segunda metade do século XX, a pesquisa predominante
+      negou que os evangelhos fossem biografias e os leu como um gênero próprio de proclamação; o livro mapeia
+      esse debate e os seus pressupostos antes de testar a hipótese do gênero biográfico."
+    pagina: 1-37
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Método: definir o gênero bios por amostra de biografias gregas e latinas (de Isócrates e Nepote a
+      Suetônio e Plutarco), com critérios mensuráveis — modo de abertura, proporção do texto, estrutura, foco
+      temático, unidades narrativas e modo de conclusão — aplicáveis depois aos evangelhos."
+    pagina: 105-135
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Análise dos evangelhos pelos mesmos critérios: os quatro enquadram-se no perfil do bios — um
+      protagonista único, proporção do texto dedicada a palavras e atos, clímax na morte; a ausência de relato
+      de nascimento e infância em Marcos não exclui o gênero, porque as biografias antigas variam de escopo."
+    pagina: 137-246
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Conclusão de gênero: os evangelhos são bioi, biografias antigas, e devem ser lidos com as
+      convenções do gênero — leitura que desarma tanto a expectativa de crônica moderna quanto a classificação
+      como lenda sem referência histórica."
+    pagina: 247-265
+    confianca: baixa

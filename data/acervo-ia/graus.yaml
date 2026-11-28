@@ -1,0 +1,1211 @@
+- afirmacao: bh01-a1
+  texto: Lucas abre dizendo que investigou tudo desde o início, com base em testemunhas oculares
+  grau_proposto: consenso
+  justificativa: "A Passagem mostra o próprio prólogo de Lucas declarando a investigação e as testemunhas
+    oculares. O Grau repousa na Passagem: o que o texto diz é dado de leitura direta."
+  citacoes:
+    - alvo: passagem
+      referencia: Lc 1:1-4
+- afirmacao: bh01-a2
+  texto: a maior parte dos estudiosos hoje os classifica como biografias antigas
+  grau_proposto: disputada
+  justificativa: "A ficha de Burridge conclui que os evangelhos são bioi (biografias antigas), e a de Keener usa
+    o mesmo gênero como base da pergunta histórica: o conteúdo da conclusão tem registro. O que a frase
+    afirma, porém, é a aceitação da tese pela maior parte dos estudiosos, e nenhum item do Acervo a registra:
+    o item da ficha de Burridge sobre a recepção da tese foi retirado porque a página citada não pôde ser
+    confirmada. O Acervo não registra o estado do debate sobre a classificação dos evangelhos como biografias
+    antigas. Grau do elemento mais fraco: disputada."
+  citacoes:
+    - alvo: ficha
+      ficha: burridge-what-are-the-gospels
+      item: argumento-4
+      pagina: 247-265
+    - alvo: ficha
+      ficha: keener-historical-jesus-of-the-gospels
+      item: argumento-1
+      pagina: 39-86
+- afirmacao: bh01-a3
+  texto: a história pode dizer que Jesus existiu e foi crucificado
+  grau_proposto: posicao-majoritaria
+  justificativa: "A ficha de Licona inclui a execução por crucificação sob Pilatos entre os fatos com aceitação
+    ampla nas várias correntes da área, e a de Ehrman acrescenta os testemunhos não cristãos da execução, que
+    os parágrafos citados de Tácito e Josefo trazem. O registro de que a existência histórica de Jesus é
+    aceita de forma esmagadora pelas várias correntes estava na ficha de Keener, cujo item foi retirado porque
+    a página citada não pôde ser confirmada; sem ele, o Acervo registra a aceitação ampla da execução, não da
+    existência em si. Grau do elemento mais fraco: posição majoritária."
+  citacoes:
+    - alvo: ficha
+      ficha: licona-the-resurrection-of-jesus
+      item: argumento-3
+      pagina: 279-364
+    - alvo: ficha
+      ficha: ehrman-did-jesus-exist
+      item: argumento-5
+      pagina: 45-62
+    - alvo: paragrafo
+      fonte: tacito-anais
+      ref: "15.44"
+      trecho: Christus, from whom the name had its origin, suffered the extreme penalty during the reign of Tiberius
+        at the hands of one of our procurators, Pontius Pilatus
+    - alvo: paragrafo
+      fonte: josefo-antiguidades
+      ref: "18.63"
+      trecho: And when Pilate, at the suggestion of the principal men amongst us, had condemned him to the cross
+- afirmacao: bh02-a1
+  texto: Três autores não cristãos, escrevendo entre 60 e 85 anos depois da crucificação, mencionam Jesus ou
+    seus seguidores
+  grau_proposto: disputada
+  justificativa: "Os três parágrafos citados são as menções: Tácito sobre Cristo, Josefo sobre Jesus e Plínio
+    sobre os cristãos da Bitínia — esse é o dado que as Fontes próprias afirmam. As datas de composição só
+    estão em parte no Acervo: a ficha de Van Voorst registra cerca de 116 d.C. para Tácito e 111-113 d.C. para
+    Plínio, e a de Mason só diz que o livro traz as datas aproximadas de publicação das obras de Josefo, sem
+    afirmar o ano das Antiguidades. O Acervo não registra a data que situa o texto de Josefo dentro do
+    intervalo da frase. Grau do elemento mais fraco: disputada."
+  citacoes:
+    - alvo: paragrafo
+      fonte: tacito-anais
+      ref: "15.44"
+      trecho: Christus, from whom the name had its origin, suffered the extreme penalty during the reign of Tiberius
+        at the hands of one of our procurators, Pontius Pilatus
+    - alvo: paragrafo
+      fonte: josefo-antiguidades
+      ref: "18.63"
+      trecho: Now there was about this time Jesus, a wise man
+    - alvo: paragrafo
+      fonte: plinio-cartas
+      ref: "10.96"
+      trecho: they met on a stated day before it was light, and addressed a form of prayer to Christ, as to a
+        divinity
+    - alvo: ficha
+      ficha: van-voorst-jesus-outside-the-nt
+      item: argumento-2
+      pagina: 39-53
+    - alvo: ficha
+      ficha: van-voorst-jesus-outside-the-nt
+      item: argumento-1
+      pagina: 23-29
+    - alvo: ficha
+      ficha: mason-josephus-and-the-nt
+      item: argumento-1
+      pagina: 57-96
+- afirmacao: bh02-a2
+  texto: '"Cristo" foi executado por Pôncio Pilatos no reinado de Tibério'
+  grau_proposto: consenso
+  justificativa: O parágrafo de Tácito registra a execução de Cristo por Pôncio Pilatos no reinado de Tibério, e
+    o de Josefo a condenação à cruz; a ficha de Licona inclui a execução por crucificação sob Pilatos entre os
+    fatos com aceitação ampla nas várias correntes da área — é o que sustenta o Grau. A de Van Voorst registra
+    que o autor considera o relato de Tácito autêntico e de origem romana, não cristã, e a de Meier que Tácito
+    confirma a execução por Pilatos.
+  citacoes:
+    - alvo: paragrafo
+      fonte: tacito-anais
+      ref: "15.44"
+      trecho: Christus, from whom the name had its origin, suffered the extreme penalty during the reign of Tiberius
+        at the hands of one of our procurators, Pontius Pilatus
+    - alvo: paragrafo
+      fonte: josefo-antiguidades
+      ref: "18.63"
+      trecho: And when Pilate, at the suggestion of the principal men amongst us, had condemned him to the cross
+    - alvo: ficha
+      ficha: licona-the-resurrection-of-jesus
+      item: argumento-3
+      pagina: 279-364
+    - alvo: ficha
+      ficha: van-voorst-jesus-outside-the-nt
+      item: argumento-2
+      pagina: 39-53
+    - alvo: ficha
+      ficha: meier-a-marginal-jew-vol-1
+      item: argumento-2
+      pagina: 56-100
+- afirmacao: bh02-a3
+  texto: em 20.200 cita Tiago, "irmão de Jesus chamado Cristo", passagem amplamente aceita como autêntica
+  grau_proposto: posicao-majoritaria
+  justificativa: "O parágrafo citado traz a menção a Tiago, irmão de Jesus chamado Cristo, no relato do
+    julgamento de Anano; a ficha de Van Voorst conclui que a menção é autêntica em essência e independente da
+    tradição cristã e declara, nos seus limites, que as conclusões sobre cada passagem representam posições
+    majoritárias no debate acadêmico, não consenso unânime. A ficha de Meier chega ao mesmo juízo pela via
+    própria: a tem por autêntica e independente. O Grau segue o que a ficha de Van Voorst declara sobre o
+    estado do debate: posição majoritária."
+  citacoes:
+    - alvo: paragrafo
+      fonte: josefo-antiguidades
+      ref: "20.197"
+      trecho: the brother of Jesus, who was called Christ, whose name was James
+    - alvo: ficha
+      ficha: van-voorst-jesus-outside-the-nt
+      item: argumento-5
+      pagina: 83-84
+    - alvo: ficha
+      ficha: meier-a-marginal-jew-vol-1
+      item: argumento-2
+      pagina: 56-100
+- afirmacao: bh02-a4
+  texto: O trecho de 18.63-64 tem, para a maioria dos estudiosos, um núcleo autêntico com acréscimos cristãos
+    posteriores
+  grau_proposto: posicao-majoritaria
+  justificativa: "O parágrafo citado mostra o texto atual do Testimonium, com frases de feição cristã. O
+    registro do estado do debate vem da ficha de Van Voorst: o autor conclui, com a maioria, que existe um
+    núcleo autêntico de Josefo ao qual um copista cristão acrescentou frases posteriores. As fichas de Meier e
+    Mason chegam à mesma solução pela reconstrução e pela discussão próprias de cada autor, sem registrar como
+    a área se divide. O Grau segue o que a ficha de Van Voorst registra: posição majoritária."
+  citacoes:
+    - alvo: paragrafo
+      fonte: josefo-antiguidades
+      ref: "18.63"
+      trecho: Now there was about this time Jesus, a wise man, if it be lawful to call him a man; for he was a doer
+        of wonderful works, a teacher of such men as receive the truth with pleasure
+    - alvo: ficha
+      ficha: van-voorst-jesus-outside-the-nt
+      item: argumento-4
+      pagina: 87-103
+    - alvo: ficha
+      ficha: meier-a-marginal-jew-vol-1
+      item: argumento-1
+      pagina: 56-88
+    - alvo: ficha
+      ficha: mason-josephus-and-the-nt
+      item: argumento-3
+      pagina: 163-184
+- afirmacao: bh02-a5
+  texto: os cristãos da Bitínia se reuniam e cantavam hinos a Cristo como a um deus
+  grau_proposto: consenso
+  justificativa: O parágrafo de Plínio registra que os cristãos se reuniam antes do amanhecer e dirigiam prece a
+    Cristo como a uma divindade, e a ficha de Van Voorst repassa o mesmo relato — reunir-se antes do amanhecer
+    e cantar um hino a Cristo como a um deus —, registrando que o autor considera o texto autêntico e a
+    descrição romana mais antiga do culto cristão. O Grau repousa no parágrafo e nesse relato, que são eles
+    mesmos o dado.
+  citacoes:
+    - alvo: paragrafo
+      fonte: plinio-cartas
+      ref: "10.96"
+      trecho: they met on a stated day before it was light, and addressed a form of prayer to Christ, as to a
+        divinity
+    - alvo: ficha
+      ficha: van-voorst-jesus-outside-the-nt
+      item: argumento-1
+      pagina: 23-29
+- afirmacao: bh03-a1
+  texto: As cartas de Paulo são anteriores aos evangelhos
+  grau_proposto: consenso
+  justificativa: "A ficha de Dunn data as cartas de Paulo entre os anos 40 e 60, e a de Theissen-Merz as coloca
+    nos anos 50 como o estrato mais antigo, antes dos evangelhos da última trintena do século I. As duas
+    fichas, cada uma com as suas datas, dão a mesma ordem: cartas primeiro, evangelhos depois."
+  citacoes:
+    - alvo: ficha
+      ficha: dunn-jesus-remembered
+      item: argumento-2
+      pagina: 141-165
+    - alvo: ficha
+      ficha: theissen-merz-historical-jesus
+      item: argumento-2
+      pagina: 17-105
+- afirmacao: bh03-a2
+  texto: As cartas autênticas de Paulo datam de cerca de 50 a 60 d.C., vinte a trinta anos depois da crucificação
+  grau_proposto: consenso
+  justificativa: A ficha de Theissen-Merz coloca as cartas de Paulo nos anos 50 como o estrato mais antigo, e a
+    de Dunn as escreve entre os anos 40 e 60; a de Meier prefere 30 d.C. para a crucificação, com 33 d.C. como
+    alternativa. Daí os cerca de vinte a trinta anos da frase, contados a partir de 30.
+  citacoes:
+    - alvo: ficha
+      ficha: dunn-jesus-remembered
+      item: argumento-2
+      pagina: 141-165
+    - alvo: ficha
+      ficha: theissen-merz-historical-jesus
+      item: argumento-2
+      pagina: 17-105
+    - alvo: ficha
+      ficha: meier-a-marginal-jew-vol-1
+      item: argumento-3
+      pagina: 372-433
+- afirmacao: bh03-a3
+  texto: Estudiosos de linhas diferentes datam essa tradição dos primeiros anos do movimento
+  grau_proposto: consenso
+  justificativa: A Passagem mostra a fórmula que Paulo diz ter recebido de outros; as fichas de Dunn, Ehrman e
+    Lüdemann registram que as tradições de 1 Coríntios 15 circularam antes das cartas e são datadas dos
+    primeiros anos do movimento. O acordo atravessa reconstruções opostas sobre o que teria acontecido.
+  citacoes:
+    - alvo: passagem
+      referencia: 1Co 15:3-7
+    - alvo: ficha
+      ficha: dunn-jesus-remembered
+      item: argumento-2
+      pagina: 141-165
+    - alvo: ficha
+      ficha: ehrman-did-jesus-exist
+      item: argumento-4
+      pagina: 140-159
+    - alvo: ficha
+      ficha: luedemann-the-resurrection-of-jesus
+      item: argumento-1
+      pagina: 27-82
+- afirmacao: bh03-a4
+  texto: Paulo conheceu pessoalmente Pedro e Tiago, irmão de Jesus
+  grau_proposto: consenso
+  justificativa: A Passagem de Gálatas registra as visitas de Paulo a Pedro e a Tiago, irmão do Senhor; as
+    fichas de Dunn e Ehrman leem o relato como biográfico, e o parágrafo de Josefo menciona o mesmo Tiago como
+    irmão de Jesus chamado Cristo. O Grau repousa na Passagem, que é ela mesma o dado dos encontros.
+  citacoes:
+    - alvo: passagem
+      referencia: Gl 1:18-19
+    - alvo: ficha
+      ficha: dunn-jesus-remembered
+      item: argumento-2
+      pagina: 141-165
+    - alvo: ficha
+      ficha: ehrman-did-jesus-exist
+      item: argumento-3
+      pagina: 105-139
+    - alvo: paragrafo
+      fonte: josefo-antiguidades
+      ref: "20.197"
+      trecho: the brother of Jesus, who was called Christ, whose name was James
+- afirmacao: bh04-a1
+  texto: Jesus morreu por volta do ano 30 ou 33
+  grau_proposto: consenso
+  justificativa: A ficha de Meier registra a crucificação numa sexta-feira de Páscoa, com 30 d.C. como a data
+    que o autor prefere e 33 d.C. como alternativa possível; a de Sanders a situa por volta de 30 d.C., na
+    datação que o autor prefere. O intervalo da frase é o que as duas fichas datam.
+  citacoes:
+    - alvo: ficha
+      ficha: meier-a-marginal-jew-vol-1
+      item: argumento-3
+      pagina: 372-433
+    - alvo: ficha
+      ficha: sanders-historical-figure-of-jesus
+      item: argumento-3
+      pagina: 75-90
+- afirmacao: bh04-a2
+  texto: Os quatro evangelhos foram escritos nas décadas seguintes, em grego
+  grau_proposto: disputada
+  justificativa: "As fichas de Brown e Theissen-Merz situam os quatro evangelhos na última trintena do século I:
+    a datação tem registro. A língua não tem: nenhuma ficha do Acervo trata da língua em que os evangelhos
+    foram escritos — a de Metzger-Ehrman, cuja Citação foi retirada, inventaria os manuscritos gregos
+    remanescentes, o que não diz da língua de composição. O Acervo não registra o estado do debate sobre a
+    composição em grego. Grau do elemento mais fraco: disputada."
+  citacoes:
+    - alvo: ficha
+      ficha: brown-introduction-to-the-nt
+      item: argumento-1
+      pagina: 117-137
+    - alvo: ficha
+      ficha: theissen-merz-historical-jesus
+      item: argumento-2
+      pagina: 17-105
+- afirmacao: bh04-a3
+  texto: Marcos entre 65 e 75; Mateus e Lucas entre 80 e 90; João entre 90 e 100
+  grau_proposto: disputada
+  justificativa: "Grau do elemento mais fraco: nenhuma ficha do Acervo registra os limites exatos da frase
+    (65–75, 80–90, 90–100) nem o estado do debate sobre eles. A ficha de Brown propõe uma datação aproximada
+    de cada evangelho, a de Dunn situa Marcos próximo do ano 70 e Mateus e Lucas nas décadas seguintes, e a de
+    Keener registra datações dentro das faixas usuais. Sem item que registre o estado do debate sobre essas
+    faixas, a opção mais cautelosa é disputada."
+  citacoes:
+    - alvo: ficha
+      ficha: brown-introduction-to-the-nt
+      item: argumento-1
+      pagina: 117-137
+    - alvo: ficha
+      ficha: dunn-jesus-remembered
+      item: argumento-3
+      pagina: 124-172
+    - alvo: ficha
+      ficha: keener-historical-jesus-of-the-gospels
+      item: argumento-2
+      pagina: 139-178
+- afirmacao: bh04-a4
+  texto: Os textos são formalmente anônimos
+  grau_proposto: disputada
+  justificativa: "A ficha de Blomberg defende as atribuições tradicionais a partir do testemunho do século II e
+    dos títulos nos manuscritos: discute a autoria, não a assinatura do texto. O registro de que os textos são
+    formalmente anônimos e de que as atribuições dependem da tradição do século II estava na ficha de Brown,
+    cujo item foi retirado porque a página citada não pôde ser confirmada; sem ele, nenhum item do Acervo
+    registra o anonimato formal nem o estado do debate. Grau do elemento mais fraco: disputada."
+  citacoes:
+    - alvo: ficha
+      ficha: blomberg-historical-reliability-of-the-gospels
+      item: argumento-3
+      pagina: 87-113
+- afirmacao: bh04-a5
+  texto: Os títulos "segundo Mateus" e os demais aparecem nos manuscritos, e autores do século II, como Papias e
+    Irineu, registram a quem os evangelhos são atribuídos
+  grau_proposto: consenso
+  justificativa: "A frase separa dois dados. O primeiro, que os títulos aparecem nos manuscritos, é o que a
+    ficha de Blomberg registra ao examinar as atribuições tradicionais com o testemunho do século II (Papias e
+    os títulos nos manuscritos). O segundo, que autores do século II registram a quem os evangelhos são
+    atribuídos, está nos parágrafos citados: Ireneu liga Marcos a Pedro e Lucas a Paulo, e o Papias citado por
+    Eusébio refere Marcos como intérprete de Pedro. O Grau repousa nos parágrafos e no item, que afirmam esses
+    dados. A frase não diz quem escreveu cada evangelho, e sim que os títulos e as atribuições existem:
+    consenso."
+  citacoes:
+    - alvo: paragrafo
+      fonte: ireneu-contra-heresias
+      ref: ix.iv.ii-p1
+      trecho: Mark, the disciple and interpreter of Peter, did also hand down to us in writing what had been
+        preached by Peter. Luke also, the companion of Paul, recorded in a book the Gospel preached by him
+    - alvo: paragrafo
+      fonte: eusebio-historia-eclesiastica
+      ref: iii.viii.xxxix-p37
+      trecho: Mark, having become the interpreter of Peter, wrote down accurately, though not in order, whatsoever
+        he remembered of the things said or done by Christ
+    - alvo: ficha
+      ficha: blomberg-historical-reliability-of-the-gospels
+      item: argumento-3
+      pagina: 87-113
+- afirmacao: bh04-a6
+  texto: A tradição atribui Marcos a um intérprete de Pedro e Lucas a um companheiro de Paulo, o que tem boa
+    aceitação
+  grau_proposto: disputada
+  justificativa: 'Os parágrafos citados são o dado: o Papias citado por Eusébio descreve Marcos como intérprete
+    de Pedro, e Ireneu liga Lucas a Paulo — a tradição do século II faz essas ligações. A "boa aceitação"
+    delas, porém, não tem registro no Acervo: a ficha de Bauckham defende ler Papias como informação séria
+    sobre a origem dos evangelhos, e a de Dunn discute os títulos antigos e esses testemunhos sem fechar a
+    questão da autoria direta — defesa e avaliação de cada autor, não medida de aceitação. O Acervo não
+    registra o estado do debate sobre essas ligações. Grau do elemento mais fraco: disputada.'
+  citacoes:
+    - alvo: paragrafo
+      fonte: eusebio-historia-eclesiastica
+      ref: iii.viii.xxxix-p37
+      trecho: Mark, having become the interpreter of Peter, wrote down accurately, though not in order, whatsoever
+        he remembered of the things said or done by Christ
+    - alvo: paragrafo
+      fonte: ireneu-contra-heresias
+      ref: ix.iv.ii-p1
+      trecho: Mark, the disciple and interpreter of Peter, did also hand down to us in writing what had been
+        preached by Peter. Luke also, the companion of Paul, recorded in a book the Gospel preached by him
+    - alvo: ficha
+      ficha: bauckham-jesus-and-the-eyewitnesses
+      item: argumento-1
+      pagina: 12-38
+    - alvo: ficha
+      ficha: dunn-jesus-remembered
+      item: argumento-3
+      pagina: 124-172
+- afirmacao: bh04-a7
+  texto: A autoria direta dos apóstolos Mateus e João é mais contestada na academia
+  grau_proposto: disputada
+  justificativa: "A ficha de Blomberg defende as atribuições tradicionais, que considera defensáveis inclusive
+    para o primeiro evangelho; nenhum item do Acervo registra como a área se divide nem qual das atribuições é
+    mais contestada (o item da ficha de Brown sobre a dificuldade de sustentar a autoria direta dos apóstolos
+    foi retirado porque a página citada não pôde ser confirmada). O Acervo não registra o estado do debate
+    sobre a autoria de Mateus e de João. Sem item que registre aceitação, a opção mais cautelosa: disputada."
+  citacoes:
+    - alvo: ficha
+      ficha: blomberg-historical-reliability-of-the-gospels
+      item: argumento-3
+      pagina: 87-113
+- afirmacao: bh05-a1
+  texto: Não existem os originais
+  grau_proposto: consenso
+  justificativa: A ficha de Ehrman abre declarando que os autógrafos se perderam e que o que existe são cópias
+    manuscritas comparadas entre si, ponto de partida da disciplina — dado que a ficha afirma.
+  citacoes:
+    - alvo: ficha
+      ficha: ehrman-misquoting-jesus
+      item: argumento-1
+      pagina: 5-10
+- afirmacao: bh05-a2
+  texto: Há cerca de 5.700 manuscritos gregos do Novo Testamento
+  grau_proposto: consenso
+  justificativa: 'As fichas de Ehrman e de Metzger-Ehrman registram cerca de 5.700 manuscritos gregos conhecidos
+    (a de Metzger-Ehrman, na data da edição de 2005). A frase diz "cerca de 5.700", que é o número que os dois
+    itens afirmam, e a aproximação está na própria frase. O Grau repousa nos itens, que afirmam o dado
+    (contagem): consenso.'
+  citacoes:
+    - alvo: ficha
+      ficha: ehrman-misquoting-jesus
+      item: argumento-2
+      pagina: 88-92
+    - alvo: ficha
+      ficha: metzger-ehrman-text-of-the-nt
+      item: argumento-2
+      pagina: 50-68
+- afirmacao: bh05-a3
+  texto: O fragmento mais antigo conhecido, o papiro P52, traz um trecho de João 18 e é do século II
+  grau_proposto: disputada
+  justificativa: "Grau do elemento mais fraco: o item citado identifica o evangelho de João, mas não o capítulo
+    18; o Acervo não registra esse detalhe. Com item que registre o capítulo, o Grau proposto seria posição
+    majoritária (a datação exata de papiros pequenos segue incerta). A ficha de Metzger-Ehrman registra o P52,
+    fragmento do evangelho de João, como o mais antigo testemunho, da primeira metade do século II, na data da
+    edição (2005). A datação exata de papiros pequenos é reconhecidamente incerta e o Acervo não traz ficha
+    dedicada à discussão; por isso não proponho consenso."
+  citacoes:
+    - alvo: ficha
+      ficha: metzger-ehrman-text-of-the-nt
+      item: argumento-2
+      pagina: 50-68
+- afirmacao: bh05-a4
+  texto: O Sinaítico e o Vaticano, do século IV, estão entre os códices quase completos mais antigos
+  grau_proposto: consenso
+  justificativa: "A ficha de Metzger-Ehrman registra que o Sinaítico e o Vaticano estão entre os códices quase
+    completos mais antigos, do século IV, e que pesam de forma decisiva na reconstrução do texto mais antigo:
+    data e descrição que a própria ficha afirma, e que a frase repete. A ficha de Ehrman narra a descoberta do
+    Sinaítico por Tischendorf e apresenta o Sinaítico e o Vaticano como os dois manuscritos mais antigos de
+    que Westcott e Hort dispunham. O Grau repousa no item de Metzger-Ehrman, que afirma o dado: consenso."
+  citacoes:
+    - alvo: ficha
+      ficha: metzger-ehrman-text-of-the-nt
+      item: argumento-3
+      pagina: 68-77
+    - alvo: ficha
+      ficha: ehrman-misquoting-jesus
+      item: argumento-3
+      pagina: 117-124
+- afirmacao: bh05-a5
+  texto: Há milhares de variantes, quase todas de grafia e ordem de palavras
+  grau_proposto: disputada
+  justificativa: 'A ficha de Ehrman estima mais variantes entre as cópias do que palavras tem o próprio Novo
+    Testamento — o que sustenta os "milhares" — e registra copistas que introduzem mudanças acidentais, com
+    mudanças deliberadas só em alguns casos; a de Metzger-Ehrman explica a escrita contínua, sem espaços e sem
+    acentuação, que favorece variações de leitura acidentais. Nenhum item do Acervo documenta a distribuição
+    por tipo: as fichas descrevem tipos de mudança e condições de cópia, não a proporção de variantes de
+    grafia e ordem de palavras nem a aceitação dessa proporção. O Acervo não registra o estado do debate sobre
+    a distribuição das variantes. Grau do elemento mais fraco, o "quase todas": disputada.'
+  citacoes:
+    - alvo: ficha
+      ficha: ehrman-misquoting-jesus
+      item: argumento-2
+      pagina: 88-92
+    - alvo: ficha
+      ficha: ehrman-misquoting-jesus
+      item: argumento-1
+      pagina: 5-10
+    - alvo: ficha
+      ficha: metzger-ehrman-text-of-the-nt
+      item: argumento-1
+      pagina: 12-36
+- afirmacao: bh05-a6
+  texto: "Duas passagens longas faltam nos manuscritos mais antigos: Mc 16:9-20 e Jo 7:53 a 8:11"
+  grau_proposto: consenso
+  justificativa: A ficha de Ehrman registra que o final longo de Marcos (16:9-20) e a perícope da mulher
+    adúltera (João 7:53-8:11) não aparecem nos manuscritos mais antigos e mais confiáveis, e que o autor trata
+    as duas passagens como acréscimos posteriores de copistas. O Grau repousa no primeiro dado, que a ficha
+    afirma; a leitura de acréscimo é a do autor.
+  citacoes:
+    - alvo: ficha
+      ficha: ehrman-misquoting-jesus
+      item: argumento-4
+      pagina: 63-68
+- afirmacao: bh06-a1
+  texto: Mateus, Marcos e Lucas (os sinóticos) compartilham episódios e muitas vezes as mesmas palavras
+  grau_proposto: consenso
+  justificativa: "As duas Passagens mostram a mesma cena em Marcos e Mateus, com episódios e palavras
+    compartilhadas; a ficha de Goodacre descreve os padrões de concordância e divergência que pedem explicação
+    literária. O Grau repousa nas Passagens: o fenômeno sinótico é fato dos textos."
+  citacoes:
+    - alvo: passagem
+      referencia: Mc 2:1-12
+    - alvo: passagem
+      referencia: Mt 9:1-8
+    - alvo: ficha
+      ficha: goodacre-the-synoptic-problem
+      item: argumento-1
+      pagina: 15-42
+- afirmacao: bh06-a2
+  texto: Marcos veio primeiro; Mateus e Lucas o usaram, somando uma fonte de ditos (a hipótese "Q", nunca
+    encontrada) e material próprio
+  grau_proposto: posicao-majoritaria
+  justificativa: "A ficha de Brown registra a adesão do autor à hipótese das duas fontes (Marcos mais uma fonte
+    de ditos), e a de Goodacre expõe as razões do domínio dessa hipótese, registrando o caráter hipotético de
+    Q e a saída de Farrer, que dispensa a fonte perdida — posição que a própria ficha declara minoritária. A
+    de Goodacre registra também o material próprio de cada evangelho. O Grau segue o domínio que ela registra:
+    posição majoritária."
+  citacoes:
+    - alvo: ficha
+      ficha: brown-introduction-to-the-nt
+      item: argumento-1
+      pagina: 117-137
+    - alvo: ficha
+      ficha: goodacre-the-synoptic-problem
+      item: argumento-3
+      pagina: 54-89
+    - alvo: ficha
+      ficha: goodacre-the-synoptic-problem
+      item: argumento-5
+      pagina: 155-180
+    - alvo: ficha
+      ficha: goodacre-the-synoptic-problem
+      item: argumento-1
+      pagina: 15-42
+    - alvo: ficha
+      ficha: goodacre-the-synoptic-problem
+      item: argumento-4
+      pagina: 116-154
+- afirmacao: bh06-a3
+  texto: "João é independente: discursos longos, poucos milagres, outra seleção de episódios"
+  grau_proposto: disputada
+  justificativa: "A ficha de Blomberg defende a independência relativa de João em relação aos sinóticos, com
+    intenções e cronologia próprias — é a posição do autor, não um registro de como a área se divide. O Acervo
+    não registra o estado do debate sobre a independência de João dos sinópticos: não há ficha das propostas
+    de dependência literária nem item que diga quanto essa leitura é aceita. Sem item que registre aceitação,
+    a opção mais cautelosa: disputada."
+  citacoes:
+    - alvo: ficha
+      ficha: blomberg-historical-reliability-of-the-gospels
+      item: argumento-5
+      pagina: 153-186
+- afirmacao: bh06-a4
+  texto: "Há diferenças reais: as genealogias de Mt 1 e Lc 3, detalhes da manhã da ressurreição, a ordem de
+    alguns episódios e o dia da crucificação em relação à Páscoa"
+  grau_proposto: consenso
+  justificativa: "As Passagens citadas mostram as diferenças entre os textos: as genealogias de Mateus e Lucas,
+    os relatos da manhã da ressurreição em Mateus e Marcos e o dia da crucificação em relação à Páscoa em
+    Marcos e João. A ficha de Blomberg registra as genealogias, a ordem da purificação do templo e a
+    cronologia do dia da crucificação, com as harmonizações que propõe, e a de Goodacre relê as genealogias no
+    quadro da sua hipótese. O Grau repousa nas Passagens: as diferenças são fato dos textos."
+  citacoes:
+    - alvo: passagem
+      referencia: Mt 1:1-17
+    - alvo: passagem
+      referencia: Lc 3:23-38
+    - alvo: passagem
+      referencia: Mt 28:1-8
+    - alvo: passagem
+      referencia: Mc 16:1-8
+    - alvo: passagem
+      referencia: Mc 14:12
+    - alvo: passagem
+      referencia: Jo 19:14
+    - alvo: ficha
+      ficha: blomberg-historical-reliability-of-the-gospels
+      item: argumento-4
+      pagina: 114-152
+    - alvo: ficha
+      ficha: goodacre-the-synoptic-problem
+      item: argumento-4
+      pagina: 116-154
+- afirmacao: bh07-a1
+  texto: Lucas data o início da história pelos governantes da época
+  grau_proposto: consenso
+  justificativa: "A Passagem mostra Lucas abrindo o ministério de João e de Jesus com a lista de governantes da
+    época: imperador, tetrarcas e sumos sacerdotes. É o que o texto diz, leitura direta e sem disputa."
+  citacoes:
+    - alvo: passagem
+      referencia: Lc 3:1-2
+- afirmacao: bh07-a2
+  texto: Vários desses nomes e lugares têm confirmação fora da Bíblia
+  grau_proposto: consenso
+  justificativa: Os parágrafos de Josefo citados nomeiam Pilatos e Caifás fora da Bíblia; a ficha de Bond
+    acrescenta a inscrição que confirma o nome e o título de Pilatos, e a de Mason registra o quadro dos sumos
+    sacerdotes, com Anano e Caifás, e as notícias de Pilatos. O Grau repousa nos parágrafos, que são eles
+    mesmos a confirmação externa.
+  citacoes:
+    - alvo: paragrafo
+      fonte: josefo-guerra-judaica
+      ref: "2.169"
+      trecho: Now Pilate, who was sent as procurator into Judea by Tiberius
+    - alvo: paragrafo
+      fonte: josefo-antiguidades
+      ref: "18.29"
+      trecho: Joseph Caiaphas was made his successor. When Gratus had done those things, he went back to Rome, after
+        he had tarried in Judea eleven years, when Pontius Pilate came as his successor
+    - alvo: ficha
+      ficha: bond-pontius-pilate
+      item: argumento-1
+      pagina: 1-20
+    - alvo: ficha
+      ficha: mason-josephus-and-the-nt
+      item: argumento-4
+      pagina: 97-131
+- afirmacao: bh07-a3
+  texto: Pilatos governou a Judeia de 26 a 36/37 d.C.
+  grau_proposto: consenso
+  justificativa: 'A ficha de Bond data o mandato de Pilatos de 26 a 36-37, com o afastamento por Vitélio depois
+    da repressão aos samaritanos do monte Gerizim; o parágrafo das Antiguidades registra que Pilato governou a
+    Judeia dez anos até ir a Roma, e o da Guerra dos Judeus registra que ele foi enviado à Judeia por Tibério.
+    A frase diz "de 26 a 36/37", que é o intervalo que o item de Bond afirma e que os parágrafos não
+    contradizem. O Grau repousa no item e nos parágrafos, que são eles mesmos o dado (data): consenso.'
+  citacoes:
+    - alvo: paragrafo
+      fonte: josefo-antiguidades
+      ref: "18.88"
+      trecho: So Pilate, when he had tarried ten years in Judea, made haste to Rome
+    - alvo: paragrafo
+      fonte: josefo-guerra-judaica
+      ref: "2.169"
+      trecho: Now Pilate, who was sent as procurator into Judea by Tiberius
+    - alvo: ficha
+      ficha: bond-pontius-pilate
+      item: argumento-2
+      pagina: 21-35
+- afirmacao: bh07-a4
+  texto: Uma inscrição com o nome dele foi achada em Cesareia em 1961
+  grau_proposto: consenso
+  justificativa: A ficha de Bond registra a inscrição encontrada em Cesareia em 1961, a pedra de Pilatos, que
+    confirma nome e título de prefeito da Judeia. O Grau repousa nesse registro, que é o dado da frase.
+  citacoes:
+    - alvo: ficha
+      ficha: bond-pontius-pilate
+      item: argumento-1
+      pagina: 1-20
+- afirmacao: bh07-a5
+  texto: Jesus falava aramaico
+  grau_proposto: disputada
+  justificativa: "As Passagens preservam palavras aramaicas atribuídas a Jesus, Talita cumi e Eloí — é o que o
+    texto diz. O Acervo não registra o estado do debate sobre a língua que Jesus falava: nenhuma ficha diz que
+    esse uso é aceito (os itens das fichas de Vermes e de Casey sobre o aramaico foram retirados porque a
+    página citada não pôde ser confirmada), e as Passagens mostram o que o texto diz, não provam o fato. Sem
+    item que registre aceitação, a opção mais cautelosa: disputada."
+  citacoes:
+    - alvo: passagem
+      referencia: Mc 5:41
+    - alvo: passagem
+      referencia: Mc 15:34
+- afirmacao: bh07-a6
+  texto: um ossuário com o nome de Caifás (1990), o tanque de Siloé (2004), o tanque de Betesda e os restos de
+    um homem crucificado em Jerusalém (1968)
+  grau_proposto: disputada
+  justificativa: "Os quatro achados citados são apresentados como descobertas arqueológicas publicadas, mas
+    nenhuma Fonte ou ficha do Acervo os cobre: o Acervo não registra o estado do debate sobre eles. Sem
+    sustentação citável, a opção mais cautelosa é disputada; o Grau pode ser revisto quando entrar Fonte ou
+    ficha que os relate."
+  sem_citacao: true
+  motivo: Nenhuma Fonte publicada nem item de ficha do Acervo relata esses achados arqueológicos (ossuário de
+    Caifás, tanques de Siloé e Betesda, restos do crucificado); as Passagens Jo 5:2 e Jo 9:7 mostram os
+    tanques no texto, mas não as descobertas, e não vale forçar Citação fraca.
+- afirmacao: bh07-a7
+  texto: O templo foi destruído no ano 70
+  grau_proposto: consenso
+  justificativa: O parágrafo de Josefo data a destruição do templo para o segundo ano do reinado de Vespasiano,
+    e a ficha de Dunn registra essa destruição no ano 70, tomada como âncora para situar Marcos. O Grau
+    repousa no parágrafo e nessa data, que a ficha afirma.
+  citacoes:
+    - alvo: paragrafo
+      fonte: josefo-guerra-judaica
+      ref: "6.267"
+      trecho: its destruction, which happened in the second year of the reign of Vespasian
+    - alvo: ficha
+      ficha: dunn-jesus-remembered
+      item: argumento-3
+      pagina: 124-172
+- afirmacao: bh08-a1
+  texto: "Quase consenso: foi batizado por João, pregou o Reino na Galileia, reuniu discípulos, teve fama de
+    curador, causou um incidente no templo e foi crucificado por ordem de Pilatos"
+  grau_proposto: consenso
+  justificativa: As fichas de Sanders registram a lista de fatos quase indubitáveis da carreira, exatamente os
+    itens da frase, e a de Keener o núcleo de atividade aceito pelas várias correntes; o parágrafo de Josefo
+    corrobora fora do Novo Testamento o mestre de obras notáveis condenado por Pilatos à cruz.
+  citacoes:
+    - alvo: ficha
+      ficha: sanders-jesus-and-judaism
+      item: argumento-1
+      pagina: 11-18
+    - alvo: ficha
+      ficha: sanders-historical-figure-of-jesus
+      item: argumento-1
+      pagina: 2-13
+    - alvo: ficha
+      ficha: keener-historical-jesus-of-the-gospels
+      item: argumento-3
+      pagina: 195-251
+    - alvo: paragrafo
+      fonte: josefo-antiguidades
+      ref: "18.63"
+      trecho: there was about this time Jesus, a wise man, if it be lawful to call him a man; for he was a doer of
+        wonderful works, a teacher of such men as receive the truth with pleasure. He drew over to him both
+        many of the Jews and many of the Gentiles. He was [the] Christ. And when Pilate, at the suggestion of
+        the principal men amongst us, had condemned him to the cross
+- afirmacao: bh08-a2
+  texto: "Disputado: os relatos da infância, quanto dos discursos de João é literal e o que Jesus pensava sobre
+    a própria identidade"
+  grau_proposto: disputada
+  justificativa: "A ficha de Wright reconstitui pretensões de identidade no centro da prática de Jesus, e a
+    frase dá a identidade de Jesus como matéria disputada. As posições divergentes sobre os longos discursos
+    de João (Jesus Seminar) e sobre o que Jesus pensava de si (Ehrman) estavam em itens que foram retirados
+    porque a página citada não pôde ser confirmada. Sobre os relatos da infância o Acervo ainda não tem ficha
+    específica; a disputa é a matéria da própria frase. Opção mais cautelosa: disputada."
+  citacoes:
+    - alvo: ficha
+      ficha: wright-jesus-and-the-victory-of-god
+      item: argumento-5
+      pagina: 554-590
+- afirmacao: bh08-a3
+  texto: é amplamente aceito que os discípulos, pouco depois, estavam convictos de tê-lo visto vivo, e que isso
+    fundou o movimento
+  grau_proposto: disputada
+  justificativa: 'Grau do elemento mais fraco: os itens citados registram as experiências, a continuidade do
+    movimento e a origem da fé na ressurreição, mas não o intervalo ("pouco depois") nem que isso "fundou o
+    movimento"; o Acervo não registra esses dois elementos. Com item que os registre (ou um ajuste do texto da
+    frase), o Grau proposto seria consenso. A Passagem traz a lista das aparições que Paulo diz ter recebido.
+    A ficha de Licona inclui as experiências que os discípulos interpretaram como aparições do Jesus
+    ressuscitado entre os fatos com aceitação ampla nas várias correntes da área, e a de Fredriksen registra
+    que essas experiências explicam a continuidade do movimento e deram origem à fé.'
+  citacoes:
+    - alvo: passagem
+      referencia: 1Co 15:5-8
+    - alvo: ficha
+      ficha: fredriksen-jesus-of-nazareth-king-of-the-jews
+      item: argumento-5
+      pagina: 236-266
+    - alvo: ficha
+      ficha: licona-the-resurrection-of-jesus
+      item: argumento-3
+      pagina: 279-364
+- afirmacao: bh08-a4
+  texto: O túmulo vazio é defendido por muitos e contestado por outros
+  grau_proposto: disputada
+  justificativa: "A ficha de Wright defende que o túmulo vazio e os encontros têm dupla atestação e sustentam
+    melhor o conjunto dos dados. A posição contrária, que julga as tradições do túmulo vazio secundárias em
+    relação às aparições, estava na ficha de Lüdemann, cujo item foi retirado porque a página citada não pôde
+    ser confirmada. Defendido por muitos e contestado por outros: a frase descreve o próprio estado da
+    questão, e a opção mais cautelosa é disputada."
+  citacoes:
+    - alvo: passagem
+      referencia: Mc 16:1-8
+    - alvo: ficha
+      ficha: wright-resurrection-of-the-son-of-god
+      item: argumento-4
+      pagina: 617-678
+- afirmacao: pc02-a1
+  texto: Um recenseamento leva José e Maria a Belém
+  grau_proposto: disputada
+  justificativa: A Passagem mostra o relato de Lucas do recenseamento que leva José a Belém; nenhuma ficha do
+    Acervo cobre o recenseamento. Conciliar a data do censo com a cronologia do nascimento em Mateus é
+    dificuldade clássica da área; sem sustentação no Acervo, proponho a opção mais cautelosa.
+  citacoes:
+    - alvo: passagem
+      referencia: Lc 2:1-7
+- afirmacao: pc02-a2
+  texto: O menino nasce e é posto numa manjedoura
+  grau_proposto: disputada
+  justificativa: A Passagem mostra o nascimento e a manjedoura no texto de Lucas. O nascimento de Jesus é parte
+    do núcleo aceito, mas os detalhes dos relatos da infância têm historicidade disputada, como registra o
+    Estudo de fechamento da Base histórica; sem ficha específica no Acervo, proponho a opção mais cautelosa
+    para o conjunto.
+  citacoes:
+    - alvo: passagem
+      referencia: Lc 2:6-7
+- afirmacao: pc03-a1
+  texto: Jesus é batizado por João no Jordão
+  grau_proposto: disputada
+  justificativa: 'Grau do elemento mais fraco: o Acervo não registra o estado do debate sobre o lugar ("no
+    Jordão"); as fichas sustentam o núcleo (o batismo por João), não o detalhe geográfico. Com item que
+    registre a aceitação do lugar, o Grau proposto seria consenso. A Passagem mostra o batismo por João no
+    Jordão; a ficha de Sanders inclui o batismo por João Batista no conjunto de fatos que o autor julga
+    amplamente aceito — é o que sustenta o Grau —, e a de Meier o toma como ponto de partida verificável do
+    ministério.'
+  citacoes:
+    - alvo: passagem
+      referencia: Mt 3:13-17
+    - alvo: ficha
+      ficha: sanders-historical-figure-of-jesus
+      item: argumento-1
+      pagina: 2-13
+    - alvo: ficha
+      ficha: meier-a-marginal-jew-vol-1
+      item: argumento-5
+      pagina: 204-276
+- afirmacao: pc03-a2
+  texto: passa quarenta dias no deserto
+  grau_proposto: disputada
+  justificativa: A Passagem mostra os quarenta dias no deserto e as três tentações; nenhuma ficha do Acervo
+    cobre a cena. Trata-se de experiência privada, fora do alcance do método histórico, com moldura narrativa
+    geralmente lida como teológica; sem sustentação no Acervo, a opção mais cautelosa.
+  citacoes:
+    - alvo: passagem
+      referencia: Mt 4:1-11
+- afirmacao: pc04-a1
+  texto: Jesus começa a pregar na Galileia, chama os primeiros discípulos, ensina e cura em Cafarnaum
+  grau_proposto: disputada
+  justificativa: 'Grau do elemento mais fraco: o Acervo não registra o estado do debate sobre o lugar ("em
+    Cafarnaum"); as fichas sustentam o núcleo (pregação na Galileia, discípulos, fama de curador), não o
+    detalhe geográfico. Com item que registre a aceitação do lugar, o Grau proposto seria consenso. A Passagem
+    mostra a pregação na Galileia, o chamado dos primeiros discípulos e o ensino e as curas em Cafarnaum; as
+    fichas de Sanders e Keener registram esse núcleo como base firme da reconstrução, e a de Vermes a fama de
+    curador como dado firme. '
+  citacoes:
+    - alvo: passagem
+      referencia: Mc 1:14-39
+    - alvo: ficha
+      ficha: sanders-historical-figure-of-jesus
+      item: argumento-1
+      pagina: 2-13
+    - alvo: ficha
+      ficha: keener-historical-jesus-of-the-gospels
+      item: argumento-3
+      pagina: 195-251
+    - alvo: ficha
+      ficha: vermes-jesus-the-jew
+      item: argumento-2
+      pagina: 16-57
+- afirmacao: pc04-a2
+  texto: Em Nazaré, lê Isaías e diz que a profecia se cumpre nele
+  grau_proposto: disputada
+  justificativa: A Passagem mostra a cena de Nazaré, com a leitura de Isaías e o cumprimento anunciado; nenhuma
+    ficha do Acervo a cobre. A cena é amplamente lida como composição programática de Lucas, e sua
+    historicidade em detalhe é debatida; sem sustentação no Acervo, proponho a opção mais cautelosa.
+  citacoes:
+    - alvo: passagem
+      referencia: Lc 4:16-21
+- afirmacao: pc05-a1
+  texto: chama Levi, um cobrador de impostos, e janta com gente malvista
+  grau_proposto: disputada
+  justificativa: "A Afirmação soma dois elementos com sustentação diferente, e o Grau segue o mais fraco. A mesa
+    com pecadores é o dado firme: as fichas de Sanders (gesto escatológico da misericórdia final), Wright
+    (mesa partilhada no programa do Reino), Crossan (comensalidade aberta) e Levine (disputas internas do
+    judaísmo em torno dessa mesa) a registram como central nas várias reconstruções. O chamado específico de
+    Levi é o elemento fraco: nenhuma ficha do Acervo avalia a cena em si, e o nome do cobrador varia entre os
+    evangelhos — Marcos e Lucas o chamam Levi, Mateus o chama Mateus, e escolher a Passagem de Lucas resolve a
+    narrativa deste Estudo, não a divergência histórica. Por isso disputada."
+  citacoes:
+    - alvo: passagem
+      referencia: Lc 5:27-32
+    - alvo: ficha
+      ficha: sanders-jesus-and-judaism
+      item: argumento-3
+      pagina: 174-211
+    - alvo: ficha
+      ficha: wright-jesus-and-the-victory-of-god
+      item: argumento-3
+      pagina: 275-338
+    - alvo: ficha
+      ficha: crossan-historical-jesus
+      item: argumento-2
+      pagina: 263-337
+    - alvo: ficha
+      ficha: levine-the-misunderstood-jew
+      item: argumento-3
+      pagina: 137-180
+- afirmacao: pc14-a1
+  texto: Criticado por comer com pecadores
+  grau_proposto: disputada
+  justificativa: "A Passagem registra a crítica dos fariseus e dos mestres da Lei por comer com pecadores, que
+    abre as três parábolas do capítulo 15; a ficha de Sanders lê a mesa com pecadores como gesto escatológico
+    central da atividade de Jesus, e a de Levine situa essa mesa entre as disputas internas do judaísmo —
+    leituras que tomam a prática como dado dos relatos, sem avaliar a historicidade da cena nem da crítica. O
+    Acervo não registra o estado do debate sobre a historicidade de comer com pecadores e da crítica que Jesus
+    sofreu por isso. Sem item que registre aceitação, a opção mais cautelosa: disputada."
+  citacoes:
+    - alvo: passagem
+      referencia: Lc 15:1-2
+    - alvo: ficha
+      ficha: sanders-jesus-and-judaism
+      item: argumento-3
+      pagina: 174-211
+    - alvo: ficha
+      ficha: levine-the-misunderstood-jew
+      item: argumento-3
+      pagina: 137-180
+- afirmacao: pc16-a1
+  texto: Jesus perdoa os pecados de um paralítico antes de curá-lo
+  grau_proposto: disputada
+  justificativa: "A Passagem mostra a cena do paralítico em Marcos. O núcleo tem apoio: a ficha de Sanders
+    registra o perdão oferecido a pecadores como antecipação da restauração, e a de Allison as curas como
+    parte estável da carreira lembrada. Mas nenhum item do Acervo examina a historicidade dessa cena em
+    específico — a referência anterior a Wright/argumento-2 foi retirada porque o item trata do Reino, do fim
+    do exílio e da soberania divina, não do perdão do paralítico — e o milagre que fecha a cena é matéria
+    disputada: a ficha de Theissen-Merz registra que o método examina os milagres sem decidir a causa dos
+    eventos, e a de Blomberg defende a admissibilidade histórica dos relatos. Sem ficha para a cena, o Grau do
+    elemento mais fraco: disputada."
+  citacoes:
+    - alvo: passagem
+      referencia: Mc 2:1-12
+    - alvo: ficha
+      ficha: sanders-jesus-and-judaism
+      item: argumento-3
+      pagina: 174-211
+    - alvo: ficha
+      ficha: allison-constructing-jesus
+      item: argumento-2
+      pagina: 97-188
+    - alvo: ficha
+      ficha: theissen-merz-historical-jesus
+      item: argumento-4
+      pagina: 286-347
+    - alvo: ficha
+      ficha: blomberg-historical-reliability-of-the-gospels
+      item: argumento-6
+      pagina: 215-246
+- afirmacao: pc16-a2
+  texto: depois acalma uma tempestade com uma ordem
+  grau_proposto: disputada
+  justificativa: "A Passagem mostra a tempestade acalmada por uma ordem em Marcos; nenhuma ficha do Acervo cobre
+    a cena específica. A ficha de Theissen-Merz registra que o método examina milagres como fenômeno do
+    judaísmo carismático sem decidir a causa dos eventos, e a de Blomberg defende a admissibilidade histórica
+    dos relatos: a historicidade do milagre é matéria disputada."
+  citacoes:
+    - alvo: passagem
+      referencia: Mc 4:35-41
+    - alvo: ficha
+      ficha: theissen-merz-historical-jesus
+      item: argumento-4
+      pagina: 286-347
+    - alvo: ficha
+      ficha: blomberg-historical-reliability-of-the-gospels
+      item: argumento-6
+      pagina: 215-246
+- afirmacao: pc17-a1
+  texto: Um líder religioso procura Jesus de noite
+  grau_proposto: disputada
+  justificativa: "A Passagem mostra Nicodemos procurando Jesus de noite; nenhuma ficha do Acervo cobre a cena.
+    Sem item que registre aceitação para uma cena exclusiva do quarto evangelho (o item do Jesus Seminar sobre
+    os discursos joaninos foi retirado porque a página citada não pôde ser confirmada), a opção mais
+    cautelosa: disputada."
+  citacoes:
+    - alvo: passagem
+      referencia: Jo 3:1-2
+- afirmacao: pc18-a1
+  texto: Ao meio-dia, junto a um poço, Jesus conversa com uma mulher samaritana de vida complicada
+  grau_proposto: disputada
+  justificativa: "A Passagem mostra o encontro ao meio-dia junto ao poço, com a vida da mulher exposta; nenhuma
+    ficha do Acervo cobre a cena. Sem item que registre aceitação para uma cena exclusiva do quarto evangelho
+    (o item do Jesus Seminar sobre os discursos joaninos foi retirado porque a página citada não pôde ser
+    confirmada), a opção mais cautelosa: disputada."
+  citacoes:
+    - alvo: passagem
+      referencia: Jo 4:5-30
+- afirmacao: pc19-a1
+  texto: Jesus alimenta uma multidão com cinco pães e dois peixes
+  grau_proposto: disputada
+  justificativa: "A Passagem mostra a multiplicação dos cinco pães e dois peixes em João, único milagre narrado
+    nos quatro evangelhos; nenhuma ficha do Acervo cobre a cena específica. A ficha de Theissen-Merz registra
+    que o método examina milagres sem decidir sua causa, e a de Blomberg defende a admissibilidade histórica
+    dos relatos: a historicidade do evento é disputada."
+  citacoes:
+    - alvo: passagem
+      referencia: Jo 6:1-15
+    - alvo: ficha
+      ficha: theissen-merz-historical-jesus
+      item: argumento-4
+      pagina: 286-347
+    - alvo: ficha
+      ficha: blomberg-historical-reliability-of-the-gospels
+      item: argumento-6
+      pagina: 215-246
+- afirmacao: pc20-a1
+  texto: Jesus chega quatro dias depois da morte do amigo, chora diante do túmulo e o chama para fora
+  grau_proposto: disputada
+  justificativa: "A Passagem mostra a chegada quatro dias depois, o choro diante do túmulo e o chamado a Lázaro;
+    o relato é exclusivo de João e nenhuma ficha do Acervo o cobre (o item do Jesus Seminar sobre os discursos
+    joaninos foi retirado porque a página citada não pôde ser confirmada). Sem item que registre aceitação,
+    proponho a opção mais cautelosa: disputada."
+  citacoes:
+    - alvo: passagem
+      referencia: Jo 11:17-44
+- afirmacao: pc21-a1
+  texto: Pedro confessa que Jesus é o Cristo, Jesus anuncia a própria morte, e três discípulos o veem
+    transfigurado no monte
+  grau_proposto: disputada
+  justificativa: A Passagem mostra a confissão de Pedro, o primeiro anúncio da morte e a transfiguração em
+    Marcos. A confissão e o anúncio têm ampla aceitação, mas a transfiguração é geralmente lida como
+    composição teológica; sem ficha do Acervo que cubra o conjunto, proponho a opção mais cautelosa.
+  citacoes:
+    - alvo: passagem
+      referencia: Mc 8:27-9:8
+- afirmacao: pc22-a1
+  texto: Um homem correto e rico pergunta como herdar a vida eterna
+  grau_proposto: disputada
+  justificativa: A Passagem mostra o homem rico perguntando pela vida eterna; nenhuma ficha do Acervo cobre a
+    cena. O dito sobre a dificuldade do rico entrar no Reino tem forte atestação, mas a moldura narrativa e os
+    detalhes variam entre os evangelhos; sem sustentação no Acervo, a opção mais cautelosa.
+  citacoes:
+    - alvo: passagem
+      referencia: Mc 10:17-31
+- afirmacao: pc23-a1
+  texto: Tiago e João pedem os melhores lugares
+  grau_proposto: disputada
+  justificativa: A Passagem mostra o pedido de Tiago e João; nenhuma ficha do Acervo cobre a cena. O caráter
+    constrangedor do episódio fala a favor da autenticidade, mas parte da área o lê como reflexo de
+    rivalidades posteriores das comunidades; sem sustentação no Acervo, a opção mais cautelosa.
+  citacoes:
+    - alvo: passagem
+      referencia: Mc 10:35-45
+- afirmacao: pc25-a1
+  texto: Jesus entra na cidade montado num jumento, aclamado pela multidão
+  grau_proposto: disputada
+  justificativa: A Passagem mostra a entrada montado num jumento com a aclamação da multidão; a ficha de Sanders
+    registra a peregrinação a Jerusalém como fato da base, mas nenhuma ficha do Acervo cobre a cena da entrada
+    em si, o animal e os gritos da multidão. Sem sustentação para mais, a opção mais cautelosa.
+  citacoes:
+    - alvo: passagem
+      referencia: Mc 11:1-11
+    - alvo: ficha
+      ficha: sanders-historical-figure-of-jesus
+      item: argumento-1
+      pagina: 2-13
+- afirmacao: pc25-a2
+  texto: No dia seguinte expulsa os comerciantes do templo
+  grau_proposto: disputada
+  justificativa: "A Passagem mostra a expulsão dos comerciantes no dia seguinte à entrada, na sequência de
+    Marcos. O gesto no templo consta, na ficha de Sanders, do conjunto de fatos que o autor julga amplamente
+    aceito; as de Sanders, Wright e Ehrman registram cada uma a sua leitura do gesto, e as duas primeiras o
+    ligam à prisão e à execução. Mas a expulsão dos comerciantes no dia seguinte à entrada não tem ficha que a
+    avalie, e a de Blomberg registra a ordem da purificação do templo entre as diferenças entre os evangelhos.
+    O Acervo não registra o estado do debate sobre a data e os detalhes do gesto. Grau do elemento mais fraco:
+    disputada."
+  citacoes:
+    - alvo: passagem
+      referencia: Mc 11:15-19
+    - alvo: ficha
+      ficha: sanders-historical-figure-of-jesus
+      item: argumento-4
+      pagina: 250-265
+    - alvo: ficha
+      ficha: sanders-historical-figure-of-jesus
+      item: argumento-1
+      pagina: 2-13
+    - alvo: ficha
+      ficha: wright-jesus-and-the-victory-of-god
+      item: argumento-4
+      pagina: 413-442
+    - alvo: ficha
+      ficha: ehrman-jesus-apocalyptic-prophet
+      item: argumento-4
+      pagina: 196-217
+    - alvo: ficha
+      ficha: blomberg-historical-reliability-of-the-gospels
+      item: argumento-4
+      pagina: 114-152
+- afirmacao: pc26-a1
+  texto: Na última refeição, Jesus lava os pés dos discípulos, parte o pão, passa o cálice e dá um mandamento novo
+  grau_proposto: disputada
+  justificativa: "A Afirmação soma elementos com sustentação diferente, e o Grau segue o mais fraco. O pão e o
+    cálice são a parte firme: a Passagem de Lucas mostra a ceia, e a fórmula de 1 Coríntios 11:23-26 lida pela
+    ficha de Dunn remonta, no juízo dela, aos primeiros anos da comunidade; a de Wright lê a ceia como novo
+    êxodo. O lava-pés e o mandamento novo, porém, são narrativa e discurso próprios de João, sem item do
+    Acervo que registre aceitação para eles (os itens do Jesus Seminar sobre o quarto evangelho foram
+    retirados porque a página citada não pôde ser confirmada). Elemento mais fraco: os elementos joaninos —
+    disputada."
+  citacoes:
+    - alvo: passagem
+      referencia: Lc 22:14-20
+    - alvo: passagem
+      referencia: Jo 13:1-17
+    - alvo: passagem
+      referencia: Jo 13:34-35
+    - alvo: ficha
+      ficha: dunn-jesus-remembered
+      item: argumento-2
+      pagina: 141-165
+    - alvo: ficha
+      ficha: wright-jesus-and-the-victory-of-god
+      item: argumento-5
+      pagina: 554-590
+- afirmacao: pc28-a1
+  texto: Jesus ora em angústia no jardim, é traído por Judas, abandonado pelos discípulos e condenado pelo conselho
+  grau_proposto: disputada
+  justificativa: "A Passagem mostra a oração em angústia, a traição, o abandono e a condenação pelo conselho. O
+    que o Acervo tem é a avaliação de cada autor: a ficha de Brown considera de forte historicidade as cenas
+    do Getsêmani — a oração, a traição e a fuga — e conclui que houve um interrogatório histórico mais simples
+    que o processo narrado, com dificuldades históricas no julgamento pelo sinédrio; a de Theissen-Merz inclui
+    o interrogatório, a entrega às autoridades romanas e a execução entre os pontos firmes da reconstrução.
+    Isso sustenta o núcleo da paixão, não cada cena da frase. O Acervo não registra o estado do debate sobre a
+    oração em angústia, a traição por Judas e o abandono dos discípulos. Grau do elemento mais fraco:
+    disputada."
+  citacoes:
+    - alvo: passagem
+      referencia: Mc 14:32-65
+    - alvo: ficha
+      ficha: brown-death-of-the-messiah
+      item: argumento-2
+      pagina: 207-287
+    - alvo: ficha
+      ficha: brown-death-of-the-messiah
+      item: argumento-3
+      pagina: 360-440
+    - alvo: ficha
+      ficha: theissen-merz-historical-jesus
+      item: argumento-5
+      pagina: 428-500
+- afirmacao: pc29-a1
+  texto: Jesus é crucificado entre dois criminosos
+  grau_proposto: disputada
+  justificativa: "As Passagens mostram a crucificação entre dois criminosos em Marcos e Lucas, e entre dois
+    outros, um de cada lado, em João. A crucificação em si é o dado mais firme: a ficha de Licona registra a
+    execução por crucificação sob Pilatos entre os fatos com aceitação ampla nas várias correntes da área, e a
+    de Brown trata o processo romano distinguindo tradição e releitura de cada evangelista e defende que a
+    paixão circulou cedo como narrativa conectada. Mas o detalhe dos dois criminosos não tem ficha própria:
+    nenhuma registra a sua aceitação. O argumento de atestação a favor do detalhe não é medida de maioria: o
+    segundo testemunho seria João, cuja independência dos sinópticos a ficha de Blomberg defende — defesa do
+    autor. O Acervo não registra o estado do debate sobre a crucificação entre dois criminosos. Grau do
+    elemento mais fraco: disputada."
+  citacoes:
+    - alvo: passagem
+      referencia: Mc 15:27
+    - alvo: passagem
+      referencia: Lc 23:33
+    - alvo: passagem
+      referencia: Jo 19:18
+    - alvo: ficha
+      ficha: brown-death-of-the-messiah
+      item: argumento-5
+      pagina: 795-871
+    - alvo: ficha
+      ficha: brown-death-of-the-messiah
+      item: argumento-1
+      pagina: 13-44
+    - alvo: ficha
+      ficha: licona-the-resurrection-of-jesus
+      item: argumento-3
+      pagina: 279-364
+    - alvo: ficha
+      ficha: blomberg-historical-reliability-of-the-gospels
+      item: argumento-5
+      pagina: 153-186
+- afirmacao: pc29-a2
+  texto: O véu do templo se rasga e um centurião o reconhece
+  grau_proposto: disputada
+  justificativa: As Passagens mostram o véu rasgado e o centurião, com palavras diferentes do centurião em
+    Marcos (filho de Deus) e em Lucas (justo); nenhuma ficha do Acervo cobre especificamente a cena. Cada
+    evangelho desenha o momento da morte com a sua teologia; sem sustentação para mais, a opção mais
+    cautelosa.
+  citacoes:
+    - alvo: passagem
+      referencia: Mc 15:38-39
+    - alvo: passagem
+      referencia: Lc 23:45-47
+- afirmacao: pc30-a1
+  texto: O túmulo está vazio
+  grau_proposto: disputada
+  justificativa: "A Passagem mostra o túmulo vazio em João; a ficha de Wright defende que as mulheres como
+    testemunhas do túmulo vazio têm dupla atestação e sustentam melhor o conjunto. A leitura contrária, que
+    julga as tradições do túmulo vazio secundárias em relação às aparições, estava na ficha de Lüdemann, cujo
+    item foi retirado porque a página citada não pôde ser confirmada. Defendido por muitos e contestado por
+    outros, como a própria frase diz: disputada."
+  citacoes:
+    - alvo: passagem
+      referencia: Jo 20:1-10
+    - alvo: ficha
+      ficha: wright-resurrection-of-the-son-of-god
+      item: argumento-4
+      pagina: 617-678
+- afirmacao: pc30-a2
+  texto: Jesus aparece a Maria Madalena, aos discípulos e a Tomé
+  grau_proposto: disputada
+  justificativa: As Passagens mostram as aparições a Maria Madalena, aos discípulos e a Tomé em João e a lista
+    paulina das aparições; a ficha de Fredriksen registra as experiências como fato histórico que explica o
+    movimento, e a de Wright defende os encontros como reais. A leitura das experiências como visões estava na
+    ficha de Lüdemann, cujo item foi retirado porque a página citada não pôde ser confirmada. Que houve
+    experiências é amplo acordo; o que elas foram é disputado.
+  citacoes:
+    - alvo: passagem
+      referencia: Jo 20:11-29
+    - alvo: passagem
+      referencia: 1Co 15:5-8
+    - alvo: ficha
+      ficha: fredriksen-jesus-of-nazareth-king-of-the-jews
+      item: argumento-5
+      pagina: 236-266
+    - alvo: ficha
+      ficha: wright-resurrection-of-the-son-of-god
+      item: argumento-4
+      pagina: 617-678
+- afirmacao: pc30-a3
+  texto: A primeira testemunha é uma mulher, algo que ninguém inventaria na época
+  grau_proposto: disputada
+  justificativa: 'As Passagens mostram Maria Madalena como primeira testemunha do túmulo e da aparição; a ficha
+    de Wright registra as mulheres como primeiras testemunhas com dupla atestação e argumenta contra as
+    leituras como lenda tardia — a defesa. O que não se sustenta é o absoluto: nenhum item do Acervo contém o
+    argumento de que "ninguém inventaria" esse detalhe, e a revisão apontou contestação expressa dele na área
+    (Ehrman, fora do Acervo). Elemento mais fraco: o argumento do "não seria inventado", disputado — por isso
+    disputada, e não posição majoritária.'
+  citacoes:
+    - alvo: passagem
+      referencia: Jo 20:11-18
+    - alvo: passagem
+      referencia: Mc 16:1-8
+    - alvo: ficha
+      ficha: wright-resurrection-of-the-son-of-god
+      item: argumento-4
+      pagina: 617-678

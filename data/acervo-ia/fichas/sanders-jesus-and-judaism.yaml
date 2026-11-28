@@ -1,0 +1,40 @@
+slug: sanders-jesus-and-judaism
+titulo: Jesus and Judaism
+autor: E. P. Sanders
+ano: 1985
+editora: SCM Press / Fortress Press
+edicao_consultada: "A confirmar: SCM Press / Fortress Press, 1985"
+estado: rascunho
+origem_do_rascunho: memoria-do-modelo
+idioma_trechos: en
+tese_pt: "A atividade e o ensino de Jesus se entendem no quadro da escatologia da restauração de Israel: Deus
+  ia intervir para restaurar o povo, e Jesus agiu para preparar essa restauração — os doze como sinal das
+  tribos, a chamada de pecadores como misericórdia final, o gesto contra o templo como anúncio do templo da
+  era vindoura."
+limites_pt: "Obra técnica que mudou o debate e continua discutida: a lista inicial de fatos quase indubitáveis
+  e a leitura do gesto no templo são propostas do autor, com reconstruções alternativas publicadas por outros;
+  é o livro de 1985, anterior ao retrato de divulgação de 1993 (que já tem ficha própria). As páginas citadas
+  valem só para a edição declarada acima."
+serve_a:
+  - bh08
+  - bh07
+itens:
+  - tipo: argumento
+    texto_pt: "Ponto de partida: uma lista de fatos quase indubitáveis sobre a carreira de Jesus — batismo por
+      João, pregação na Galileia sobre o Reino, chamada de doze discípulos, gesto no templo, crucificação sob
+      Pôncio Pilatos e continuação do movimento com a crença na ressurreição — como a base sobre a qual
+      qualquer reconstrução deve assentar."
+    pagina: 11-18
+    confianca: media
+  - tipo: argumento
+    texto_pt: "Escatologia da restauração: o Reino como restauração das doze tribos de Israel; os doze discípulos
+      como sinal dessa promessa; os ditos de reversão (os últimos serão primeiros) e a promessa aos pobres
+      lidos dentro dessa expectativa, não como programa de reforma social contínua."
+    pagina: 117-147
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Pecadores e perdão: comer com publicanos e pecadores como gesto escatológico — a misericórdia final
+      de Deus oferecida a todos antes da chegada do Reino —, e não uma campanha de inclusão social de longo
+      prazo; o perdão como antecipação da restauração."
+    pagina: 174-211
+    confianca: baixa

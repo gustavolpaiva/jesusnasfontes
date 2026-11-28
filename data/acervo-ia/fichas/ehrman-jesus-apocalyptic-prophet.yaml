@@ -1,0 +1,42 @@
+slug: ehrman-jesus-apocalyptic-prophet
+titulo: "Jesus: Apocalyptic Prophet of the New Millennium"
+autor: Bart D. Ehrman
+ano: 1999
+editora: Oxford University Press
+edicao_consultada: "A confirmar: Oxford University Press, 1999"
+estado: rascunho
+origem_do_rascunho: memoria-do-modelo
+idioma_trechos: en
+tese_pt: "Retrato do Jesus histórico para o leitor geral, construído com os critérios da historiografia: Jesus
+  foi um profeta apocalíptico judeu que anunciou a intervenção iminente de Deus — o Reino — e o juízo que a
+  acompanharia, pregando o arrependimento antes do fim que chegaria ainda em vida da sua geração."
+limites_pt: É obra de divulgação que expõe a posição do autor; retratos concorrentes (Jesus como sábio cínico,
+  como mestre de sabedoria sem escatologia) têm defensores na área e são discutidos no próprio livro. As
+  páginas citadas valem só para a edição declarada acima.
+serve_a:
+  - bh08
+itens:
+  - tipo: argumento
+    texto_pt: "O apocalipticismo judaico: dualismo entre a era presente, dominada pelo mal, e a era vindoura de
+      Deus; juízo, ressurreição e recompensa — o quadro mental em que, no argumento do livro, a pregação de
+      Jesus faz sentido e sem o qual ela se torna ininteligível."
+    pagina: 17-36
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "O Reino de Deus iminente como centro da mensagem: Deus ia intervir em breve para destruir as forças
+      do mal e instaurar o seu Reino; os ditos sobre o filho do homem vindouro, a reversão da ordem (os
+      últimos serão primeiros) e o chamado ao arrependimento lidos como partes desse anúncio."
+    pagina: 115-147
+    confianca: media
+  - tipo: argumento
+    texto_pt: "Ética do intervalo: os ensinamentos morais (amar os inimigos, oferecer a outra face, confiar na
+      provisão do Pai) entendidos como o comportamento exigido dos filhos do Reino diante da chegada iminente
+      do fim — não como programa de reforma social de longo prazo."
+    pagina: 148-170
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "A semana final: o gesto profético no templo, a última ceia lida como banquete escatológico à espera
+      do Reino, a prisão e o processo romano; a crucificação como execução de um pretenso rei dos judeus —
+      desfecho coerente, para o autor, com o pregador apocalíptico reconstruído antes."
+    pagina: 196-217
+    confianca: baixa

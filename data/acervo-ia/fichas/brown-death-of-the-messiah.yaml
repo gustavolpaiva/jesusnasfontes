@@ -1,0 +1,59 @@
+slug: brown-death-of-the-messiah
+titulo: "The Death of the Messiah: From Gethsemane to the Grave — A Commentary on the Passion Narratives in
+  the Four Gospels"
+autor: Raymond E. Brown
+ano: 1994
+editora: Doubleday
+edicao_consultada: "A confirmar: Doubleday, 1994"
+estado: rascunho
+origem_do_rascunho: memoria-do-modelo
+idioma_trechos: en
+tese_pt: Comentário histórico-crítico das narrativas da paixão nos quatro evangelhos, da oração no Getsêmani
+  ao sepultamento. Em cada cena o autor separa o que vem da tradição antiga do que é releitura própria de cada
+  evangelista, e conclui que um núcleo sequencial dos últimos dias de Jesus tem base histórica firme, enquanto
+  as diferenças de detalhe refletem a teologia de cada evangelho.
+limites_pt: A obra comenta os textos com método histórico, sem decidir as questões de fé que os relatos tocam;
+  as avaliações de cada cena (em especial do processo judaico) são posições argumentadas, não consenso
+  unânime. A edição em dois volumes tem paginação contínua própria. As páginas citadas valem só para a edição
+  declarada acima.
+serve_a:
+  - pc28
+  - pc29
+itens:
+  - tipo: argumento
+    texto_pt: "Escopo e método: comentário cena a cena nas quatro versões (oração, prisão, processos judaico e
+      romano, caminho da cruz, crucificação, morte e sepultamento), distinguindo tradição e redação; o autor
+      defende que a paixão circulou cedo como narrativa conectada — parte antiga da tradição evangélica em
+      formação."
+    pagina: 13-44
+    confianca: media
+  - tipo: argumento
+    texto_pt: "Getsêmani: a angústia da oração, o sono dos discípulos, a traição com beijo e a fuga de todos —
+      cenas que o autor considera de forte historicidade (o retrato humilhante dos que fugiriam não interessa
+      como invenção), com as variações entre evangelistas lidas como releitura teológica."
+    pagina: 207-287
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Processo judaico: exame das dificuldades históricas do julgamento pelo sinédrio — sessão noturna,
+      acusação de blasfêmia, formalidades — com a conclusão de que houve um interrogatório histórico mais
+      simples do que o processo descrito, conduzido pelas autoridades locais que entregaram Jesus a Roma."
+    pagina: 360-440
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Responsabilidade pela morte: análise célebre das narrativas da paixão e do anti-judaísmo cristão
+      posterior; o autor separa o que os textos afirmam dos usos que deles se fizeram, argumenta que a culpa
+      coletiva é leitura indevida e examina o papel histórico de Pilatos como a autoridade que decidiu a
+      execução."
+    pagina: 383-407
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Processo romano: o retrato de Pilatos e a cena de Barrabás lidos como tradição trabalhada pela
+      teologia de cada evangelista (a lavagem de mãos como releitura)."
+    pagina: 795-871
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Sepultamento: a sepultura por José de Arimateia, membro do conselho, é considerada essencialmente
+      histórica — detalhe constrangedor e improvável como invenção —, com o modo de sepultar e a guarda do
+      túmulo examinados tradição por tradição."
+    pagina: 1215-1280
+    confianca: baixa

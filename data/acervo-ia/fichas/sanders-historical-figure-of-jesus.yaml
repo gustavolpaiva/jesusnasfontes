@@ -1,0 +1,50 @@
+slug: sanders-historical-figure-of-jesus
+titulo: The Historical Figure of Jesus
+autor: E. P. Sanders
+ano: 1993
+editora: Allen Lane
+edicao_consultada: "A confirmar: Allen Lane, 1993"
+estado: rascunho
+origem_do_rascunho: memoria-do-modelo
+idioma_trechos: en
+tese_pt: "Retrato do Jesus histórico construído a partir de um núcleo de fatos bem atestados e do contexto da
+  Palestina do século I: um galileu que anunciou o Reino de Deus vindouro, reuniu seguidores, causou um
+  incidente no templo e foi crucificado por ordem de Pôncio Pilatos."
+limites_pt: O livro prioriza o que o autor julga solidamente conhecido e declara incertezas ao longo do
+  caminho; datas e interpretações específicas (como o sentido do gesto no templo) são posições do autor dentro
+  do debate. Não trata das questões de fé. As páginas citadas valem só para a edição declarada acima.
+serve_a:
+  - bh08
+  - bh04
+  - bh07
+itens:
+  - tipo: argumento
+    texto_pt: "Base de fatos: batismo por João Batista, pregação na Galileia sobre o Reino de Deus, chamada de
+      discípulos, fama de curador e exorcista, peregrinação a Jerusalém, gesto no templo e crucificação
+      ordenada por Pilatos — o conjunto que o autor julga amplamente aceito e sobre o qual monta o retrato."
+    pagina: 2-13
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Fontes e datação: o autor trabalha sobretudo com Marcos como evangelho mais antigo (próximo do ano
+      70) e com material comum a Mateus e Lucas, tratando o evangelho de João com mais reserva para os
+      detalhes históricos."
+    pagina: 63-77
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Cronologia da vida: nascimento poucos anos antes da morte de Herodes (4 a.C.), ministério público
+      de um a três anos começando após o batismo, crucificação em Jerusalém por volta de 30 d.C., na datação
+      que o autor prefere."
+    pagina: 75-90
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "O gesto no templo: ato simbólico contra o templo que pressagiava a sua destruição e reconstrução no
+      quadro da ação vindoura de Deus; na leitura do autor, foi esse ato, mais que os ensinamentos, que levou
+      à prisão e à execução."
+    pagina: 250-265
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Ressurreição: a história pode estabelecer que os discípulos tiveram experiências que interpretaram
+      como aparições de Jesus ressurreto e que a crença na ressurreição moveu o movimento primitivo; verificar
+      ou refutar a ressurreição em si, conclui o autor, está fora do alcance do método histórico."
+    pagina: 276-286
+    confianca: baixa

@@ -1,0 +1,26 @@
+slug: casey-jesus-of-nazareth
+titulo: "Jesus of Nazareth: An Independent Historian's Account of His Life and Teaching"
+autor: Maurice Casey
+ano: 2010
+editora: T&T Clark
+edicao_consultada: "A confirmar: T&T Clark, 2010"
+estado: rascunho
+origem_do_rascunho: memoria-do-modelo
+idioma_trechos: en
+tese_pt: "Vida e ensino de Jesus reconstituídos por um historiador que declara independência tanto das
+  confissões religiosas quanto do ceticismo do Jesus Seminar, trabalhando sobretudo com o substrato aramaico
+  dos evangelhos: Jesus como profeta escatológico judeu do Reino de Deus, curandeiro e exorcista, em disputa
+  com outros mestres do seu povo, executado sob Pôncio Pilatos."
+limites_pt: "O método é a marca própria do livro: a reconstrução do aramaico por trás de Marcos e de partes de
+  Q serve, segundo o autor, para datar tradições — premissa técnica discutida na área e que sustenta
+  conclusões próprias. As páginas citadas valem só para a edição declarada acima."
+serve_a:
+  - bh07
+itens:
+  - tipo: argumento
+    texto_pt: "Método e independência: o título declara o programa — uma conta de historiador sem compromisso com
+      credo nem com a moda cética; uso da língua aramaica, da história social da Galileia e da crítica das
+      fontes para datar camadas da tradição, com atenção especial aos indícios de tradução do aramaico em
+      Marcos."
+    pagina: 1-27
+    confianca: baixa

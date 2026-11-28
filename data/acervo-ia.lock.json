@@ -1,0 +1,199 @@
+{
+  "orcamento_arquivo_bytes": 262144,
+  "orcamento_total_bytes": 524288,
+  "teto_fichas": 50,
+  "teto_graus": 80,
+  "retiradas": [],
+  "arquivos": {
+    "fichas/allison-constructing-jesus.yaml": {
+      "sha256": "1f9b245e9999c529f30faa9fa0eed1402bb735f5d39a6be4071b32fa7be36f42",
+      "bytes": 2263,
+      "revisao": 1
+    },
+    "fichas/bauckham-jesus-and-the-eyewitnesses.yaml": {
+      "sha256": "07e4b7ee32857390d79e61249204e7383cd1e2ff035e085b9d0b049feff439f5",
+      "bytes": 2918,
+      "revisao": 1
+    },
+    "fichas/bird-the-gospel-of-the-lord.yaml": {
+      "sha256": "8e0d7df08c3447b70e6492c6d713fd3be6138385297ab7d11fd2158ee72e0579",
+      "bytes": 2390,
+      "revisao": 1
+    },
+    "fichas/blomberg-historical-reliability-of-the-gospels.yaml": {
+      "sha256": "833acbe367a5e5369498d12854a30c284c3a2c30c37e9b205c5922250f217b82",
+      "bytes": 3126,
+      "revisao": 1
+    },
+    "fichas/bond-pontius-pilate.yaml": {
+      "sha256": "1c20f113672ca45a9fab3287cbd552fcb2d04b666b6d714b19898eac4d5ed5f0",
+      "bytes": 2169,
+      "revisao": 1
+    },
+    "fichas/borg-jesus-a-new-vision.yaml": {
+      "sha256": "78cb8c71b2927327bad68d44d8c3ccac3e6ffd786fa07a9f7141335de969526a",
+      "bytes": 2264,
+      "revisao": 1
+    },
+    "fichas/brown-death-of-the-messiah.yaml": {
+      "sha256": "1d56d70b4b15d398279415892d33801f6e56c8a73d4e6ccea84c4b0c0ea0dadb",
+      "bytes": 3367,
+      "revisao": 1
+    },
+    "fichas/brown-introduction-to-the-nt.yaml": {
+      "sha256": "01895f486985eb947d24e284fc79320f79b72cd0b5c315214bab65f340756c99",
+      "bytes": 1112,
+      "revisao": 1
+    },
+    "fichas/burridge-what-are-the-gospels.yaml": {
+      "sha256": "f65e2b4165c32d3eb78118e1340ff239ac76a9b5cca97e67fe6ee0b91df0466b",
+      "bytes": 2419,
+      "revisao": 1
+    },
+    "fichas/carrier-on-the-historicity-of-jesus.yaml": {
+      "sha256": "e6baabfd9973a236e03e31443dbd92712304ef3bc52109187ddeb66dd4b5826b",
+      "bytes": 3474,
+      "revisao": 1
+    },
+    "fichas/casey-jesus-of-nazareth.yaml": {
+      "sha256": "a645fdd1fe6fbce3a5bc7ebe765733c2d35cd51fbe0fbbdd8dd3960ccac69c2d",
+      "bytes": 1438,
+      "revisao": 1
+    },
+    "fichas/crossan-historical-jesus.yaml": {
+      "sha256": "cc8b003f476840628a4eefd831e22804cd056e4e187a7ea9e5dffd318bfe9ac6",
+      "bytes": 2408,
+      "revisao": 1
+    },
+    "fichas/dunn-jesus-remembered.yaml": {
+      "sha256": "c22f563c2d7b24e91cb34b4fc65a71a92c675c34b8e376fc91083b08cd4c13eb",
+      "bytes": 2608,
+      "revisao": 1
+    },
+    "fichas/ehrman-did-jesus-exist.yaml": {
+      "sha256": "e3b30426ae191cd975e908f6de8293490ba78cffaf547c591974943051d95259",
+      "bytes": 3496,
+      "revisao": 1
+    },
+    "fichas/ehrman-how-jesus-became-god.yaml": {
+      "sha256": "95d9d96f27a5bda32db74f63f6d7851df7c93fd2369c6392a3ba009d1e69d279",
+      "bytes": 2612,
+      "revisao": 1
+    },
+    "fichas/ehrman-jesus-apocalyptic-prophet.yaml": {
+      "sha256": "5a0b3a41b263e9e25c5b0c701186d1383f7eec8ee5c9314d25d7ac79e9ad1eda",
+      "bytes": 2419,
+      "revisao": 1
+    },
+    "fichas/ehrman-misquoting-jesus.yaml": {
+      "sha256": "f1ce23a2f35c9a52e1275f4b96eeecc9e67ceebb6afce192ed28a09644abc150",
+      "bytes": 2773,
+      "revisao": 1
+    },
+    "fichas/evans-fabricating-jesus.yaml": {
+      "sha256": "37613eabaee2d7f0b1470a7a96e1b00d9545aaaf60c1bac3b7e2e0b358e79ad4",
+      "bytes": 2714,
+      "revisao": 1
+    },
+    "fichas/fredriksen-jesus-of-nazareth-king-of-the-jews.yaml": {
+      "sha256": "fb156e5d9482a8c30930c72a5a8acada96301ecc9b12ddc9500a95e9d58a2636",
+      "bytes": 2958,
+      "revisao": 1
+    },
+    "fichas/funk-the-five-gospels.yaml": {
+      "sha256": "65a659c15fed4ada3d0209c17e8383a5c1c5900374feebbb332df2f30ada7afb",
+      "bytes": 2227,
+      "revisao": 1
+    },
+    "fichas/goodacre-the-synoptic-problem.yaml": {
+      "sha256": "207c6c166bc272b8ce9a56ba25f7c50503fe936ec4ba118a8f6a955c1bbd245f",
+      "bytes": 2559,
+      "revisao": 1
+    },
+    "fichas/hurtado-lord-jesus-christ.yaml": {
+      "sha256": "a5dc6c9c018057df9483665fa5d42396153fa439796776df9d9dd1dcc9bbe995",
+      "bytes": 2723,
+      "revisao": 1
+    },
+    "fichas/keener-historical-jesus-of-the-gospels.yaml": {
+      "sha256": "0a098ee733be115ede9f8c402d121dc97e871ee5337e5449955909e2f52a3f91",
+      "bytes": 2316,
+      "revisao": 1
+    },
+    "fichas/levine-the-misunderstood-jew.yaml": {
+      "sha256": "f143c6771fc2e3b8c9a08d59aed1cb093f69d6dab1f28569ef12816435f9ca0c",
+      "bytes": 2102,
+      "revisao": 1
+    },
+    "fichas/licona-the-resurrection-of-jesus.yaml": {
+      "sha256": "48b17d10e6462e195119f7080c0f2b5b2354ecbd947f5b574e20d62619173374",
+      "bytes": 2867,
+      "revisao": 1
+    },
+    "fichas/luedemann-the-resurrection-of-jesus.yaml": {
+      "sha256": "2a6734dcef4a082f859f4b4b359123950b2489579973919e125bb4120dd60b2d",
+      "bytes": 2132,
+      "revisao": 1
+    },
+    "fichas/mason-josephus-and-the-nt.yaml": {
+      "sha256": "213d716115e2d44be96500c77539f41a3fa18112cff543325766ae3274d9aeaf",
+      "bytes": 2590,
+      "revisao": 1
+    },
+    "fichas/meier-a-marginal-jew-vol-1.yaml": {
+      "sha256": "260f11c0c08c70fca48e8a03debac3118e0fe90c53f69e727b90fc7465fbb0ce",
+      "bytes": 2975,
+      "revisao": 1
+    },
+    "fichas/metzger-ehrman-text-of-the-nt.yaml": {
+      "sha256": "983d1bf153098fefb00473b2736d0bcdfcc1f8bb0832e0a2b1ab1ec777351186",
+      "bytes": 2242,
+      "revisao": 1
+    },
+    "fichas/sanders-historical-figure-of-jesus.yaml": {
+      "sha256": "e87aa5cd99cad754ba12b62e2db39907b09d6f6e054bb835ce099e32949ffef5",
+      "bytes": 2667,
+      "revisao": 1
+    },
+    "fichas/sanders-jesus-and-judaism.yaml": {
+      "sha256": "42da840e5a40f786398c9607c43eb913cb11e8f486fba961f4715be2b2bde990",
+      "bytes": 2216,
+      "revisao": 1
+    },
+    "fichas/schafer-jesus-in-the-talmud.yaml": {
+      "sha256": "c2c9901cbaeb75dad3e492d7fc10ec4c90da2b84d2b3250d0ccc60f420ee0e15",
+      "bytes": 2761,
+      "revisao": 1
+    },
+    "fichas/theissen-merz-historical-jesus.yaml": {
+      "sha256": "023c82154686fb989de241a7d9a13fdfc2a1d17f414a07b6a4832406c7f66116",
+      "bytes": 2844,
+      "revisao": 1
+    },
+    "fichas/van-voorst-jesus-outside-the-nt.yaml": {
+      "sha256": "8200442583e72d36a55e9fd2855a0b55cebd425264dff0a465df4015392dfa4f",
+      "bytes": 3195,
+      "revisao": 1
+    },
+    "fichas/vermes-jesus-the-jew.yaml": {
+      "sha256": "d8a39e1d58bef92f03adca3695c70046ad78a1296e355c583d393cd594c1d468",
+      "bytes": 2356,
+      "revisao": 1
+    },
+    "fichas/wright-jesus-and-the-victory-of-god.yaml": {
+      "sha256": "48923f2d63159b7aa9c51958fd0e6812d3cd7c8bab9d512c1e94f0f835265080",
+      "bytes": 2625,
+      "revisao": 1
+    },
+    "fichas/wright-resurrection-of-the-son-of-god.yaml": {
+      "sha256": "13d001f67d61a7e826932f56423ffa16a79a56385f7904b459c7ca35ebc75ef7",
+      "bytes": 3069,
+      "revisao": 1
+    },
+    "graus.yaml": {
+      "sha256": "bec6f284a18973f914bb86ba48dde1040318cc1dc0bcf5c7289a361f304f25d2",
+      "bytes": 60341,
+      "revisao": 1
+    }
+  }
+}

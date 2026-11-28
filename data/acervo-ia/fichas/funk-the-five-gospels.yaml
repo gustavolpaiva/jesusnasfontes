@@ -1,0 +1,38 @@
+slug: funk-the-five-gospels
+titulo: "The Five Gospels: The Search for the Authentic Words of Jesus"
+autor: Robert W. Funk, Roy W. Hoover e o Jesus Seminar
+ano: 1993
+editora: Macmillan (com Polebridge Press)
+edicao_consultada: "A confirmar: Macmillan (com Polebridge Press), 1993"
+estado: rascunho
+origem_do_rascunho: memoria-do-modelo
+idioma_trechos: en
+tese_pt: "Relatório do Jesus Seminar: uma nova tradução dos quatro evangelhos canônicos e do evangelho de
+  Tomé, com veredicto colorido frase a frase sobre a autenticidade das palavras atribuídas a Jesus; a minoria
+  dos ditos foi julgada autêntica, concentrada em parábolas e aforismos, e o retrato resultante é o de um
+  mestre de sabedoria, não o de um profeta apocalíptico."
+limites_pt: "A ficha descreve o método de votação do seminário e os seus resultados sem avaliá-los (carta de
+  neutralidade): o método e as conclusões foram amplamente debatidos dentro da própria área, com respostas
+  publicadas nos dois sentidos. As páginas citadas valem só para a edição declarada acima."
+serve_a:
+  - bh06
+itens:
+  - tipo: argumento
+    texto_pt: "O método do seminário: um grupo de estudiosos reunidos ao longo de anos para julgar cada dito
+      atribuído a Jesus, votando com fichas coloridas — vermelho (Jesus disse assim), rosa (mais ou menos
+      isto), cinza (a ideia, não as palavras) e preto (não disse) — a partir de critérios declarados:
+      descontinuidade, testemunho múltiplo independente, forma e coerção da linguagem."
+    pagina: 1-34
+    confianca: media
+  - tipo: argumento
+    texto_pt: "O livro como objeto: a tradução nova (a Scholars Version) dos quatro evangelhos canônicos mais o
+      evangelho de Tomé, impressos em ordem com o veredicto de cores junto a cada dito e notas que expõem o
+      raciocínio do seminário caso a caso."
+    pagina: 35-49
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: O evangelho de Tomé como fonte independente dos ditos, posto em pé de igualdade com as fontes dos
+      evangelhos canônicos — decisão metodológica que amplia a base de atestação múltipla e mudou o campo do
+      debate sobre os ditos de Jesus.
+    pagina: 471-505
+    confianca: baixa

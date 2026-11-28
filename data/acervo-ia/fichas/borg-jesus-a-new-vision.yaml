@@ -1,0 +1,42 @@
+slug: borg-jesus-a-new-vision
+titulo: "Jesus: A New Vision — Spirit, Culture, and the Life of Discipleship"
+autor: Marcus J. Borg
+ano: 1987
+editora: HarperSanFrancisco
+edicao_consultada: "A confirmar: HarperSanFrancisco, 1987"
+estado: rascunho
+origem_do_rascunho: memoria-do-modelo
+idioma_trechos: en
+tese_pt: "Retrato do Jesus anterior à Páscoa como pessoa do Espírito: místico judeu, curandeiro carismático,
+  mestre de sabedoria alternativa e profeta social do Reino como presença — quadro que prescinde de um Jesus
+  exclusivamente apocalíptico."
+limites_pt: O livro combina pesquisa histórica com reflexão dirigida a leitores religiosos — o próprio
+  subtítulo o declara — e o retrato espiritualizado de Jesus é discutido dentro da área, que em boa parte
+  mantém o centro apocalíptico. As páginas citadas valem só para a edição declarada acima.
+serve_a:
+  - bh08
+itens:
+  - tipo: argumento
+    texto_pt: "Ponto de partida: as imagens de Jesus na história (reformador, professor, libertador) e a proposta
+      de uma nova visão nascida da pesquisa histórica e da sociologia da religião — o quadro do método que o
+      livro anuncia antes de aplicar."
+    pagina: 1-32
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Pessoa do Espírito: Jesus como místico judeu — alguém de experiências vivas de Deus na oração e no
+      jejum; o Espírito como categoria central do retrato, que explica a autoridade com que ensinou e agiu sem
+      depender de títulos posteriores."
+    pagina: 33-70
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Mestre de sabedoria: parábolas e aforismos como sabedoria que subverte a convencional — o Reino de
+      Deus como presença e caminho já disponível, e não só como futuro apocalíptico; a leitura converge com a
+      corrente não escatológica e contra isso se posiciona boa parte da área."
+    pagina: 103-152
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Profeta social: crítica do sistema de pureza e das estruturas de elite do templo; a mesa aberta com
+      impuros, pecadores e mulheres como subversão das fronteiras sociais do honroso — dimensão política do
+      Reino na leitura do livro."
+    pagina: 153-190
+    confianca: baixa

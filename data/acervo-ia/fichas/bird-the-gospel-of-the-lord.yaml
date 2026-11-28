@@ -1,0 +1,45 @@
+slug: bird-the-gospel-of-the-lord
+titulo: "The Gospel of the Lord: How the Early Church Wrote the Story of Jesus"
+autor: Michael F. Bird
+ano: 2014
+editora: Eerdmans
+edicao_consultada: "A confirmar: Eerdmans, 2014"
+estado: rascunho
+origem_do_rascunho: memoria-do-modelo
+idioma_trechos: en
+tese_pt: "Estudo da passagem da tradição oral de Jesus para os evangelhos escritos: como a memória e a
+  transmissão comunitária funcionaram, por que a igreja primitiva decidiu escrever evangelhos, o que o segundo
+  evangelho criou ao inaugurar o gênero e como quatro narrativas diferentes se tornaram o padrão aceito no
+  segundo século. A formação dos evangelhos é lida como processo histórico e literário das primeiras gerações
+  cristãs."
+limites_pt: As teses sobre oralidade, datas e intenções dos evangelistas são posições do autor em debates
+  abertos — em especial a datação alta de Lucas-Atos, que defende com argumento próprio. As páginas citadas
+  valem só para a edição declarada acima.
+serve_a:
+  - bh04
+  - bh06
+itens:
+  - tipo: argumento
+    texto_pt: "Tradição oral: modelos de transmissão (do controle formal dos mestres à transmissão informal
+      controlada das comunidades) e o papel da memória treinada do mundo judaico e greco-romano; estabilidade
+      de substância com flexibilidade de formulação."
+    pagina: 15-72
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Memória apostólica: a transmissão ligada a nomes apostólicos e a preferência declarada pela voz
+      viva das testemunhas (Papias, lido com cuidado); os memoires dos apóstolos de Justino como indício do
+      uso eclesial dos evangelhos no culto."
+    pagina: 73-120
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Por que escrever: as razões propostas para a escrita dos evangelhos — preservação diante da morte
+      das testemunhas, catequese, liturgia, polêmica e continuidade da história de Israel —, com a escrita não
+      encerrando a tradição oral que lhe corre paralela."
+    pagina: 223-259
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "O gênero do evangelho: o segundo evangelho como criador do gênero — biografia judaico-helenística
+      moldada pela proclamação da morte e ressurreição —, e os demais como releituras eclesiais desse formato
+      inaugural."
+    pagina: 260-310
+    confianca: baixa

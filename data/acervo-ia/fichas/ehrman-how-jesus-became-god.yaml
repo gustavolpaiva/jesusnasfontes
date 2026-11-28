@@ -1,0 +1,45 @@
+slug: ehrman-how-jesus-became-god
+titulo: "How Jesus Became God: The Exaltation of a Jewish Preacher from Galilee"
+autor: Bart D. Ehrman
+ano: 2014
+editora: HarperOne
+edicao_consultada: "A confirmar: HarperOne, 2014"
+estado: rascunho
+origem_do_rascunho: memoria-do-modelo
+idioma_trechos: en
+tese_pt: "A divinização de Jesus foi um processo histórico com começo discernível: da crença das primeiras
+  comunidades de que Deus ressuscitou e exaltou o crucificado, passando pelas cristologias de exaltação e
+  depois de encarnação, até as fórmulas dos concílios — o historiador descreve o processo e declara que julgar
+  a verdade das crenças fica fora do seu método."
+limites_pt: O livro trata de como a crença na divindade de Jesus se formou, não do seu valor teológico; as
+  reconstruções internas (como o próprio Jesus se entendia, como surgiram as experiências da Páscoa) são
+  posições do autor no debate corrente. As páginas citadas valem só para a edição declarada acima.
+serve_a:
+  - bh08
+itens:
+  - tipo: argumento
+    texto_pt: "O quadro antigo: no mundo greco-romano, humanos divinizados, semideuses e imperadores deificados
+      eram conceitos correntes; no judaísmo do Segundo Templo, figuras divinas e angélicas mediadoras (como o
+      filho do homem de Daniel e 1 Enoque) povoavam o imaginário — o terreno mental em que a divinização de um
+      humano era pensável."
+    pagina: 9-62
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "A virada da Páscoa: discípulos tiveram experiências que interpretaram como ver Jesus ressurreto;
+      delas nasce a primeira cristologia, de exaltação — Deus tomou o crucificado e o fez Senhor e Filho (o
+      esquema que o autor lê em passagens como Romanos 1:3-4 e Atos 2:36) — antes de qualquer doutrina de
+      encarnação."
+    pagina: 121-155
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Cristologias em ascensão: Jesus passa a ser preexistente e encarnado (o caminho que leva de
+      passagens como Filipenses 2 ao prólogo de João); modelos diferentes conviveram nas comunidades antes que
+      um se tornasse padrão — desenvolvimento, na tese do livro, não queda."
+    pagina: 215-264
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Do debate à fórmula: as disputas dos séculos II a IV sobre o estatuto de Jesus, o papel dos
+      imperadores e dos concílios, e o desfecho em Niceia e na doutrina da Trindade como resultado histórico
+      do processo — não como ponto de partida, como se lera na narrativa retrógrada."
+    pagina: 279-354
+    confianca: baixa

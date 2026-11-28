@@ -1,0 +1,24 @@
+slug: brown-introduction-to-the-nt
+titulo: An Introduction to the New Testament
+autor: Raymond E. Brown
+ano: 1997
+editora: Doubleday
+edicao_consultada: "A confirmar: Doubleday, 1997"
+estado: rascunho
+origem_do_rascunho: memoria-do-modelo
+idioma_trechos: en
+tese_pt: "Introdução crítica ao Novo Testamento livro por livro: autoria, data, gênero, destinatários e
+  teologia de cada escrito, com as hipóteses concorrentes expostas e avaliadas. O autor distingue o que é
+  consenso majoritário na área do que segue em discussão, e escreve ao mesmo tempo para estudantes e para
+  pregadores."
+limites_pt: "É obra de síntese: as datas e atribuições defendidas são posições majoritárias ou plausíveis, não
+  certezas, e convivem com propostas diferentes na área. As páginas citadas valem só para a edição declarada
+  acima."
+serve_a:
+  - bh04
+itens:
+  - tipo: argumento
+    texto_pt: "Problema sinóptico e datas: o autor adere à hipótese das duas fontes (Marcos mais uma fonte de
+      ditos) e propõe uma datação aproximada para cada evangelho."
+    pagina: 117-137
+    confianca: media

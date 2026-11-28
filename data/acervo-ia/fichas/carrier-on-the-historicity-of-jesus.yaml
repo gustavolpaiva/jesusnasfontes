@@ -1,0 +1,55 @@
+slug: carrier-on-the-historicity-of-jesus
+titulo: "On the Historicity of Jesus: Why We Might Have Reason for Doubt"
+autor: Richard Carrier
+ano: 2014
+editora: Sheffield Phoenix Press
+edicao_consultada: "A confirmar: Sheffield Phoenix Press, 2014"
+estado: rascunho
+origem_do_rascunho: memoria-do-modelo
+idioma_trechos: en
+tese_pt: 'Tese minoritária: o Jesus das primeiras comunidades foi inicialmente um ser celestial — um arcanjo
+  conhecido "segundo as escrituras" e por revelação —, e o Jesus terreno dos evangelhos é historização
+  posterior construída por leitura midráxica das escrituras judaicas; o autor argumenta, por análise
+  probabilística bayesiana, que essa hipótese explica melhor as fontes do que a existência de um pregador
+  galileu.'
+limites_pt: "A tese é minoritária entre os especialistas: a esmagadora maioria dos pesquisadores do Jesus
+  histórico, das várias correntes, sustenta a existência de Jesus como figura histórica, e há respostas
+  publicadas a este livro; a posição majoritária está representada no Acervo em outras fichas (por exemplo, a
+  de Did Jesus Exist?, de 2012, que examina a pergunta diretamente). Esta ficha expõe a tese e o método para o
+  Estudante conhecê-los, sem adesão nem refutação (carta de neutralidade); é obra de consulta e não serve de
+  base para Afirmação. As páginas citadas valem só para a edição declarada acima."
+serve_a: []
+itens:
+  - tipo: argumento
+    texto_pt: "O método: aplicação declarada do teorema de Bayes à inferência histórica — probabilidade prévia da
+      hipótese mais verossimilhança das evidências —, com as regras de cálculo expostas no livro anterior do
+      autor e recapituladas aqui antes de o caso ser montado."
+    pagina: 11-58
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "A hipótese e a prévia: Jesus como ser celestial do tipo dos anjos mediadores do judaísmo do Segundo
+      Templo, revelado por visões e escrituras; a probabilidade prévia de historicidade fixada, no cálculo do
+      autor, pela pertença da figura a uma classe de heróis míticos (o tipo Rank-Raglan) — passo do argumento
+      que os críticos discutem com mais força."
+    pagina: 219-272
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Fontes fora da Bíblia: o Testimonium de Josefo e os demais testemunhos clássicos avaliados como
+      tardios, dependentes de cristãos ou interpolados — nenhum deles, no argumento do autor, confirma de
+      forma independente um Jesus terreno."
+    pagina: 321-402
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Os evangelhos como midraxe: a narrativa da vida, morte e ressurreição construída a partir de
+      leitura das escrituras (tipologia de Moisés e dos profetas, Salmos, Jonas) e das expectativas
+      messiânicas — alegoria historicizada, não memória de um homem; incluindo a proposta de que a própria
+      crucificação teria sido, no primeiro momento, um acontecimento celestial."
+    pagina: 403-512
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "As cartas de Paulo como evidência central: o silêncio sobre biografia e ensinamentos terrenos; a
+      designação de Tiago como irmão do Senhor lida como título comunitário, não parentesco; as aparições de 1
+      Coríntios 15 lidas como revelações celestiais do mesmo tipo da experiência do próprio Paulo no caminho
+      de Damasco."
+    pagina: 513-590
+    confianca: baixa

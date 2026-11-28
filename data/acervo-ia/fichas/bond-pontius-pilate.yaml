@@ -1,0 +1,38 @@
+slug: bond-pontius-pilate
+titulo: Pontius Pilate in History and Interpretation
+autor: Helen K. Bond
+ano: 1998
+editora: Cambridge University Press
+edicao_consultada: "A confirmar: Cambridge University Press, 1998"
+estado: rascunho
+origem_do_rascunho: memoria-do-modelo
+idioma_trechos: en
+tese_pt: "Estudo do prefeito da Judeia Pôncio Pilatos nas fontes da época (Josefo, Fílon, Tácito, o Novo
+  Testamento) e na recepção posterior: um administrador romano de carreira equestre guiado pela pragmática
+  provincial, cujo retrato em cada evangelho é lido como construção teológica do próprio evangelista."
+limites_pt: O livro reconstitui a carreira e as representações de Pilatos; não julga o processo de Jesus por
+  categorias de direito moderno e as leituras dos retratos evangélicos são posições da autora no debate. As
+  páginas citadas valem só para a edição declarada acima.
+serve_a:
+  - bh07
+itens:
+  - tipo: argumento
+    texto_pt: "Fontes e confirmação epigráfica: Josefo, Fílon, Tácito e os evangelhos; a inscrição encontrada em
+      Cesareia em 1961 (a pedra de Pilatos) confirma o nome e o título de prefeito da Judeia — achado que
+      ancora a existência e a função do governador fora da literatura."
+    pagina: 1-20
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Carreira: Judeia anexada como província em 6 d.C., governada por prefeitos equestres subordinados
+      ao legado da Síria; Pilatos no cargo de 26 a 36-37, afastado por Vitélio depois de reprimir a agitação
+      dos samaritanos no monte Gerizim — mandato que atravessa todo o período do ministério de Jesus e a data
+      usual da crucificação."
+    pagina: 21-35
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Os episódios relatados por Josefo e Fílon (os estandartes com imagens em Jerusalém, o aqueduto, os
+      escudos dourados dedicados ao imperador): a tradição judaica os lê como provas de crueldade e
+      provocação; a autora os relê dentro do padrão comum de governo romano em províncias de segunda
+      categoria, sem o tom de exceção que a fonte hostil dá."
+    pagina: 36-60
+    confianca: baixa

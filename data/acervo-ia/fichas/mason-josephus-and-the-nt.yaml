@@ -1,0 +1,48 @@
+slug: mason-josephus-and-the-nt
+titulo: Josephus and the New Testament
+autor: Steve Mason
+ano: 1992
+editora: Hendrickson
+edicao_consultada: "A confirmar: Hendrickson, 1992"
+estado: rascunho
+origem_do_rascunho: memoria-do-modelo
+idioma_trechos: en
+tese_pt: "Guia de leitura de Flávio Josefo para o estudo do Novo Testamento: apresenta o autor, as obras e a
+  Judeia do primeiro século, e ensina a usar o material josefino com método. O exame das passagens sobre João
+  Batista, Tiago e o Testimonium Flavianum mostra o que cada uma permite concluir — e o que não permite."
+limites_pt: O foco é Josefo como fonte histórica para o período, e o autor alerta contra o uso harmonizador
+  das passagens; as posições sobre o Testimonium são a sua leitura argumentada, não consenso. As páginas
+  citadas valem só para a edição declarada acima.
+serve_a:
+  - bh02
+  - bh07
+itens:
+  - tipo: argumento
+    texto_pt: "Josefo, vida e obras: sacerdote aristocrata da Judeia, comandante na guerra de 66-70 e depois
+      historiador sob patrocínio flaviano; as quatro obras (Guerra, Antiguidades, Vida e Contra Ápion) com as
+      datas aproximadas de publicação e os propósitos apologéticos de cada uma."
+    pagina: 57-96
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Uso e abuso de Josefo: advertências metodológicas contra ler o historiador à luz do Novo Testamento
+      (ou o inverso) sem crítica — cada obra tem retórica, público e propósito próprios, e a harmonização
+      ingênua fabrica falsas confirmações."
+    pagina: 25-56
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Testimonium Flavianum (Antiguidades 18.63-64): o texto atual, com frases de feição cristã, não pode
+      ser de Josefo por inteiro; o autor discute a interpolação parcial sobre um núcleo autêntico, a ausência
+      de citações antigas em Orígenes e a versão árabe de Agápio como testemunhas de um texto menor."
+    pagina: 163-184
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "A Judeia do século I: fariseus, saduceus, essênios e a quarta filosofia; os sumos sacerdotes Anano
+      e Caifás; Pilatos nas notícias dos estandartes e do aqueduto — o quadro institucional que ilumina as
+      narrativas do Novo Testamento."
+    pagina: 97-131
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Josefo e Lucas-Atos: o debate sobre se Lucas conheceu as obras de Josefo (os episódios de Teudas e
+      do profeta egípcio, as listas de governantes); o autor examina os paralelos propostos."
+    pagina: 209-243
+    confianca: baixa

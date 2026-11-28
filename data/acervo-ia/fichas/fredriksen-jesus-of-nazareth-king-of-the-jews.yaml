@@ -1,0 +1,50 @@
+slug: fredriksen-jesus-of-nazareth-king-of-the-jews
+titulo: "Jesus of Nazareth, King of the Jews: A Jewish Life and the Emergence of Christianity"
+autor: Paula Fredriksen
+ano: 1999
+editora: Knopf
+edicao_consultada: "A confirmar: Knopf, 1999"
+estado: rascunho
+origem_do_rascunho: memoria-do-modelo
+idioma_trechos: en
+tese_pt: Jesus foi um pregador apocalíptico galileu na linha de João Batista; a sua morte não decorreu de um
+  processo judaico formal, mas da decisão de Pôncio Pilatos no contexto superlotado da Páscoa — a fama de rei
+  dos judeus tornou-o, aos olhos do prefeito romano, um risco de distúrbio. O fio condutor do livro é a tensão
+  entre a acolhida popular a Jesus e a hostilidade das narrativas dos evangelhos.
+limites_pt: "Reconstrução metodologicamente marcante: o livro recupera o evangelho de João como fonte
+  histórica (cronologia de várias páscoas em Jerusalém), decisão própria e discutida; as leituras do gesto no
+  templo e do papel de Pilatos são posições da autora no debate. As páginas citadas valem só para a edição
+  declarada acima."
+serve_a:
+  - bh08
+itens:
+  - tipo: argumento
+    texto_pt: "Fontes e método: os evangelhos como testemunhos da fé das comunidades que os produziram, dos quais
+      o historiador extrai o que consegue; o evangelho de João reabilitado como testemunho histórico da
+      cronologia (ministério de vários anos, várias subidas a Jerusalém), ao lado dos sinóticos."
+    pagina: 3-52
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "João Batista e a mensagem apocalíptica: Jesus formado no círculo do batista, pregando o Deus que ia
+      intervir em breve; a Galileia e o judaísmo do Segundo Templo como o mundo dessa pregação, com as
+      expectativas de redenção de Israel."
+    pagina: 83-127
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "O problema da popularidade: as multidões acorriam a Jesus pelas curas e pela pregação — o que
+      contrasta com a hostilidade crescente que os evangelhos pintam; o livro toma essa descontinuidade como o
+      problema histórico central a explicar, em vez de presumir a rejeição."
+    pagina: 128-180
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: 'Páscoa em Jerusalém: a cidade multiplicada por peregrinos no festival mais tenso do ano, sob
+      vigilância romana reforçada; a prisão rápida e discreta e a execução somente dele — Pilatos agindo por
+      prevenção de tumulto, e o letreiro "rei dos judeus" como a acusação que a cruz materializa.'
+    pagina: 181-235
+    confianca: media
+  - tipo: argumento
+    texto_pt: "Depois da cruz: as experiências que os discípulos interpretaram como aparições do ressurreto, fato
+      histórico que explica a continuidade do movimento e a volta à pregação do Reino — o historiador descreve
+      as experiências e o seu efeito, não o seu conteúdo além delas."
+    pagina: 236-266
+    confianca: baixa

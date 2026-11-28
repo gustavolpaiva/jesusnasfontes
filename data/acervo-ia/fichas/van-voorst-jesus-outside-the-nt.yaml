@@ -1,0 +1,55 @@
+slug: van-voorst-jesus-outside-the-nt
+titulo: "Jesus Outside the New Testament: An Introduction to the Ancient Evidence"
+autor: Robert E. Van Voorst
+ano: 2000
+editora: Eerdmans
+edicao_consultada: "A confirmar: Eerdmans, 2000"
+estado: rascunho
+origem_do_rascunho: memoria-do-modelo
+idioma_trechos: en
+tese_pt: Levantamento e exame sistemático das menções a Jesus fora do Novo Testamento (autores clássicos,
+  fontes judaicas e evangelhos não canônicos), concluindo que esses testemunhos iluminam pouco a vida de
+  Jesus, mas corroboram de forma independente a sua existência e a execução sob Pôncio Pilatos.
+limites_pt: É um estudo de fontes, não uma biografia de Jesus. As conclusões sobre cada passagem (em especial
+  o Testimonium de Josefo) representam posições majoritárias no debate acadêmico, não consenso unânime. As
+  páginas citadas valem só para a edição declarada acima.
+serve_a:
+  - bh02
+itens:
+  - tipo: argumento
+    texto_pt: "Plínio, o Jovem (Cartas 10.96-97, cerca de 111-113 d.C.): o governador da Bitínia relata a Trajano
+      que os cristãos se reúnem antes do amanhecer e cantam um hino a Cristo como a um deus; o autor considera
+      o texto autêntico e a descrição romana mais antiga do culto cristão."
+    pagina: 23-29
+    confianca: media
+  - tipo: argumento
+    texto_pt: "Tácito (Anais 15.44, escrito cerca de 116 d.C.): informa que Cristo, executado por Pôncio Pilatos
+      durante o reinado de Tibério, deu origem ao nome dos cristãos perseguidos por Nero após o incêndio de
+      Roma (64 d.C.); o autor considera o relato autêntico e derivado de informação romana, não cristã."
+    pagina: 39-53
+    confianca: media
+  - tipo: argumento
+    texto_pt: "Suetônio: a menção a Chrestus em Vida de Cláudio 25.4 reflete, na leitura do autor, as disputas na
+      comunidade judaica de Roma por volta de 49 d.C. provocadas pela pregação sobre Cristo; Nero 16.2
+      confirma a perseguição aos cristãos."
+    pagina: 29-39
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Josefo, Antiguidades 18.63-64 (Testimonium Flavianum): o autor conclui, com a maioria, que existe
+      um núcleo autêntico escrito por Josefo — Jesus sábio e professor, crucificado por Pilatos sob Tibério,
+      com seguidores que permaneceram — ao qual um copista cristão acrescentou frases posteriores; examina as
+      versões árabe e siríaca como testemunhas de um texto menor."
+    pagina: 87-103
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Josefo, Antiguidades 20.200: a menção a Tiago, irmão de Jesus chamado o Cristo, no relato do
+      julgamento conduzido pelo sumo sacerdote Anano (62 d.C.), é considerada autêntica em essência e
+      independente da tradição cristã."
+    pagina: 83-84
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Luciano (A morte de Peregrino) e Mara bar Serapião: testemunhos posteriores que confirmam a
+      existência de Jesus, a crucificação e a devoção dos seguidores, mas de valor limitado para a
+      reconstrução da vida; o exame de Mara bar Serapião discute a data da carta e o rei sábio dos judeus."
+    pagina: 53-68
+    confianca: baixa

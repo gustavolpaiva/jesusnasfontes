@@ -1,0 +1,48 @@
+slug: schafer-jesus-in-the-talmud
+titulo: Jesus in the Talmud
+autor: Peter Schäfer
+ano: 2007
+editora: Princeton University Press
+edicao_consultada: "A confirmar: Princeton University Press, 2007"
+estado: rascunho
+origem_do_rascunho: memoria-do-modelo
+idioma_trechos: en
+tese_pt: "As menções dispersas a Jesus na literatura rabínica — sobretudo no Talmude babilônico — não são
+  relatos históricos sobre ele, e sim contranarrativas deliberadas: paródias eruditas da história de Jesus que
+  os rabinos conheceram pela tradição cristã e inverteram, como polêmica contra o cristianismo do seu tempo."
+limites_pt: "O Talmude entra no Acervo somente por esta ficha; o texto talmúdico não é Fonte do Acervo. As
+  passagens examinadas são tardias e polêmicas: não servem de evidência independente sobre o Jesus histórico,
+  e o seu valor está na história das relações entre judaísmo e cristianismo. As páginas citadas valem só para
+  a edição declarada acima."
+serve_a: []
+itens:
+  - tipo: argumento
+    texto_pt: "Corpus e método: as menções a Jesus foram expurgadas das edições impressas pela censura cristã; o
+      livro trabalha com os manuscritos não censurados (de Munique e do Vaticano, entre outros) e confronta as
+      testemunhas passagem por passagem antes de interpretar qualquer texto."
+    pagina: 5-17
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Nascimento: a tradição do filho de Pandera (Ben Stada), gerado por um soldado de uma mulher casada,
+      lida como paródia da concepção virginal — contranarrativa nascida do confronto com a versão cristã, e
+      não relato independente sobre a família de Jesus."
+    pagina: 18-40
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Discípulos: a lista dos cinco discípulos (Mattai, Nakai, Netzer, Buni e Todah) no tratado de
+      Sanhedrin, cada um refutado por um versículo bíblico escolhido por jogo de palavras com o próprio nome —
+      paródia erudita da arte cristã de provar por escrito."
+    pagina: 75-81
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Execução: Jesus condenado e pendurado na véspera da Páscoa, depois de um arauto pregar por quarenta
+      dias à procura de quem o defendesse — inversão satírica dos relatos da paixão, que rejeita a versão
+      cristã do julgamento e da culpa."
+    pagina: 62-90
+    confianca: baixa
+  - tipo: argumento
+    texto_pt: "Punição no além: a cena de Jesus a ferver em excrementos, ao lado de hereges e idólatras, no
+      tratado de Gittin — lida no contexto babilônico, como resposta rabínica ao culto cristão que o império
+      promovia; a tradução e o alvo exato da cena são discutidos."
+    pagina: 91-113
+    confianca: baixa
