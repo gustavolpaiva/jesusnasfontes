@@ -1,12 +1,23 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
+import { verificarPublicacaoIa } from "../../../scripts/acervo/publicacao-ia";
 
-// D-17: rascunho de ficha nunca viaja no repositório público do produto. Aqui o que se prova: não existe a pasta de
-// fichas em `content/acervo/` e nenhum YAML sob `content/acervo/` traz a chave de estado de ficha. Quem carrega
-// rascunho aponta uma pasta de FORA (`--fichas`), que o carregador exige.
+// D-17 (emendado por D-25 e D-26, plano 02-28): o rascunho de ficha de trabalho nunca viaja no produto. Aqui o que se prova:
+// não existe a pasta de fichas em `content/acervo/`; nenhum YAML sob `content/acervo/` traz a chave de estado de ficha; as chaves
+// de estado e de origem de ficha só aparecem sob `data/acervo-ia/fichas` (os arquivos versionados que o build carrega); todo arquivo
+// de `data/acervo-ia` está no lock; e a carta de neutralidade continua não publicada. Quem carrega rascunho de trabalho aponta uma
+// pasta de FORA (`--fichas`), que o carregador exige. O gabarito nunca entra no produto (D-21).
 
 const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const CONTEUDO_ACERVO = path.join(RAIZ, "content", "acervo");
@@ -39,7 +50,7 @@ function comChaveDeFicha(pasta: string): string[] {
   );
 }
 
-describe("nenhum rascunho de ficha no repositório do produto", () => {
+describe("nenhum rascunho de ficha no repositório do produto, fora dos arquivos versionados e travados", () => {
   it("não existe content/acervo/fichas", () => {
     let existe = true;
     try {
@@ -63,5 +74,31 @@ describe("nenhum rascunho de ficha no repositório do produto", () => {
     writeFileSync(path.join(pasta, "fonte.yaml"), "slug: y\ntipo_texto: integral\n");
     expect(comChaveDeFicha(pasta).map((a) => path.basename(a))).toEqual(["x.yaml"]);
     expect(yamlsDe(pasta)).toHaveLength(2);
+  });
+
+  it("as chaves de estado e de origem de ficha só aparecem sob data/acervo-ia/fichas, e todo arquivo de data/acervo-ia está no lock", () => {
+    const dados = path.join(RAIZ, "data");
+    const comChave = comChaveDeFicha(dados).map((a) => path.relative(dados, a));
+    expect(comChave.length).toBeGreaterThan(0);
+    expect(comChave.every((a) => a.startsWith(path.join("acervo-ia", "fichas") + path.sep))).toBe(
+      true,
+    );
+    // Todo arquivo de data/acervo-ia está no lock (o lock confere sha256, bytes e orçamento).
+    expect(() => verificarPublicacaoIa()).not.toThrow();
+    expect(comChaveDeFicha(path.join(RAIZ, "src"))).toEqual([]);
+    expect(comChaveDeFicha(path.join(RAIZ, "content"))).toEqual([]);
+  });
+
+  it("a carta de neutralidade continua não publicada, e o gabarito nunca entra no produto", () => {
+    expect(existsSync(path.join(CONTEUDO_ACERVO, "carta-de-neutralidade.md"))).toBe(false);
+    // O gabarito (o texto reservado de avaliação) nunca entra em data/, src/ nem content/; as fixtures de teste do validador
+    // (nomes já cobertos pelo teste de caminhos de `validar-gabarito.test.ts`) são outra coisa.
+    for (const pasta of ["data", "src", "content"])
+      expect(
+        yamlsDe(path.join(RAIZ, pasta)).filter((a) =>
+          /gabarito|rascunho-fase2/i.test(path.basename(a)),
+        ),
+        pasta,
+      ).toEqual([]);
   });
 });

@@ -18,6 +18,12 @@ import {
   PASTA_DERIVADOS,
   verificarDerivados,
 } from "../acervo/derivados";
+import {
+  CAMINHO_LOCK_IA,
+  lerLockIa,
+  PASTA_IA,
+  verificarPublicacaoIa,
+} from "../acervo/publicacao-ia";
 import { conferirBruto, derivar, serializar } from "./acervo-derivar";
 import { conferirEvidenciaNoBruto } from "./acervo-evidencia";
 import { ErroLicenca } from "./acervo-licenca";
@@ -47,6 +53,9 @@ export type OpcoesVerificar = {
   bruto?: string;
   derivados?: string;
   lockDerivados?: string;
+  /** Pasta e lock das fichas e dos Graus publicados como "revisados por IA" (plano 02-28). */
+  publicacaoIa?: string;
+  lockPublicacaoIa?: string;
 };
 
 export type ResultadoVerificar = { linhas: string[]; reprovados: number; codigo: 0 | 1 };
@@ -96,6 +105,17 @@ export function verificarAcervo(opcoes: OpcoesVerificar = {}): ResultadoVerifica
     if (conferidos.length === 0) linhas.push("OK derivados (nenhum derivado no lock)");
   } catch (erro) {
     reprovar("derivados", (erro as Error).message);
+  }
+
+  // Parte 1b: as fichas e os Graus versionados (revisados por IA) contra o lock deles: sha256, bytes, orçamento e tetos. Sem rede.
+  try {
+    const lockIa = lerLockIa(opcoes.lockPublicacaoIa ?? CAMINHO_LOCK_IA);
+    const r = verificarPublicacaoIa(opcoes.publicacaoIa ?? PASTA_IA, lockIa);
+    linhas.push(
+      `OK publicação por IA (${r.fichas} fichas, ${r.graus} Graus, ${r.somaBytes} de ${lockIa.orcamento_total_bytes} bytes de orçamento)`,
+    );
+  } catch (erro) {
+    reprovar("publicação por IA", (erro as Error).message);
   }
 
   // Parte 2: bruto em cache (só quando existe).

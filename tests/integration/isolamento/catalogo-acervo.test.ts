@@ -52,6 +52,8 @@ const FUNCOES_DA_MARCA_DE_IA = [
   "acervo.publicar_ficha_revisada_por_ia(uuid, text, integer)",
   "acervo.publicar_grau_revisado_por_ia(text, text, text, text, integer)",
   "acervo.retirar_publicacao_ia_ficha(text)",
+  // 0038: só diz sim ou não (a carga não lê a evidência); mesma regra de execução.
+  "acervo.ficha_verificada_por_humano(text)",
 ] as const;
 
 // Evidência: ninguém da aplicação escreve; só as funções do banco (plano 05; a aprovação do Grau, plano 19).

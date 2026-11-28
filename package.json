@@ -80,6 +80,8 @@
     "acervo:count": "tsx scripts/acervo/contar.ts",
     "acervo:rascunhos": "tsx scripts/acervo/carregar-rascunhos.ts",
     "acervo:validar-propostas": "tsx scripts/acervo/validar-propostas.ts",
+    "acervo:ia:preparar": "tsx scripts/acervo/preparar-publicacao-ia.ts",
+    "acervo:ia:load": "tsx scripts/acervo/carregar-revisadas-ia.ts",
     "convidar": "tsx scripts/admin/convidar.ts",
     "admin:semear": "tsx scripts/admin/semear-admin.ts",
     "tipografia:gerar": "bash scripts/tipografia/gerar.sh",

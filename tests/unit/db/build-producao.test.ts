@@ -6,6 +6,7 @@ import {
   decidirPasso,
   decidirSobreOCodigo,
   linhasDeConflito,
+  PASSO_DA_PUBLICACAO_IA,
   PASSO_DO_ACERVO,
   PASSOS,
 } from "../../../scripts/db/build-producao";
@@ -47,9 +48,14 @@ describe("passo de build de produção", () => {
       "Bíblia",
       "conteúdo",
       "Acervo",
+      "Fichas e Graus revisados por IA",
       "Admin inicial",
     ]);
     expect(PASSOS[3]).toBe(PASSO_DO_ACERVO);
+    // As fichas e os Graus revisados por IA vêm logo depois do Acervo (as Fontes que as Citações apontam já estão no banco).
+    expect(PASSOS[4]).toBe(PASSO_DA_PUBLICACAO_IA);
+    expect(PASSO_DA_PUBLICACAO_IA.script).toBe("scripts/acervo/carregar-revisadas-ia.ts");
+    expect(PASSO_DA_PUBLICACAO_IA.argumentos).toEqual([]);
     expect(PASSO_DO_ACERVO.script).toBe("scripts/acervo/carregar.ts");
     expect(PASSO_DO_ACERVO.argumentos).toEqual([]);
   });
@@ -68,19 +74,22 @@ describe("passo de build de produção", () => {
     }
   });
 
-  it("o código 3 é tolerado SÓ no passo do Acervo; qualquer outro código, em qualquer passo, para o build", () => {
+  it("o código 3 é tolerado SÓ nos passos do Acervo e das fichas e Graus por IA; qualquer outro código, em qualquer passo, para o build", () => {
+    const quemTolera = ["Acervo", "Fichas e Graus revisados por IA"];
     for (const codigo of [0, 1, 2, 3, 4, -1, null]) {
       for (const passo of PASSOS) {
         const d = decidirSobreOCodigo(passo, codigo, CONFLITO);
-        const tolerado = codigo === CODIGO_DE_CONFLITO_COM_O_PAINEL && passo.nome === "Acervo";
+        const tolerado =
+          codigo === CODIGO_DE_CONFLITO_COM_O_PAINEL && quemTolera.includes(passo.nome);
         expect(d.seguir, `${passo.nome} com código ${codigo}`).toBe(codigo === 0 || tolerado);
         expect(d.avisos.length > 0, `${passo.nome} com código ${codigo}`).toBe(tolerado);
       }
     }
-    // Só o passo do Acervo declara código tolerado.
-    expect(PASSOS.filter((p) => (p.codigosTolerados?.length ?? 0) > 0).map((p) => p.nome)).toEqual([
-      "Acervo",
-    ]);
+    // Só estes dois passos declaram código tolerado, e só o 3.
+    expect(PASSOS.filter((p) => (p.codigosTolerados?.length ?? 0) > 0).map((p) => p.nome)).toEqual(
+      quemTolera,
+    );
+    expect(PASSO_DA_PUBLICACAO_IA.codigosTolerados).toEqual([CODIGO_DE_CONFLITO_COM_O_PAINEL]);
     expect(PASSO_DO_ACERVO.codigosTolerados).toEqual([CODIGO_DE_CONFLITO_COM_O_PAINEL]);
   });
 
@@ -131,11 +140,11 @@ describe("ensaio em Preview", () => {
     }
   });
 
-  it("com JNF_ENSAIO_ACERVO exatamente 1 roda SÓ o passo do Acervo e anuncia o ensaio", () => {
+  it("com JNF_ENSAIO_ACERVO exatamente 1 roda SÓ o passo do Acervo e o das fichas e Graus por IA, nessa ordem, e anuncia o ensaio", () => {
     const d = decidirPasso("preview", "1");
     expect(d.rodar).toBe(true);
     expect(d.ensaio).toBe(true);
-    expect(d.passos).toEqual([PASSO_DO_ACERVO]);
+    expect(d.passos).toEqual([PASSO_DO_ACERVO, PASSO_DA_PUBLICACAO_IA]);
     expect(d.mensagem).toBe("passo de ensaio do Acervo: rodando");
   });
 

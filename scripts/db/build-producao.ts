@@ -20,7 +20,12 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 //      uma Fonte para trás (o banco guarda a revisão do derivado de que a Fonte veio, e um build de uma versão anterior
 //      pula a Fonte com aviso, saída 0) e recusa, sem escrever, a Fonte que escreveria mais que o teto de unidades
 //      (recusada, saída 3, tolerada como aviso);
-//   5. Admin inicial (ADMIN_EMAIL_INICIAL), sem enviar e-mail.
+//   5. Fichas e Graus revisados por IA: carrega as fichas e as propostas de Grau e de Citação SÓ dos arquivos versionados
+//      (`data/acervo-ia`), com o mesmo desenho do passo do Acervo (lock conferido antes da conexão, idempotente, sem rede, nunca
+//      apaga, nunca leva o conteúdo para trás, recusa com o código 3 a ficha que um Admin verificou ou o que passaria do teto)
+//      e as publica como "revisadas por IA", pelas funções do banco que só o papel de carga executa. Nunca marca nada como
+//      verificado nem aprovado;
+//   6. Admin inicial (ADMIN_EMAIL_INICIAL), sem enviar e-mail.
 // Qualquer falha sai diferente de 0 e o build para: a produção segue na versão anterior. A única
 // exceção é o código 3 do passo do Acervo (Fonte recusada porque foi editada no painel, ou porque passaria do teto
 // de unidades, e nada foi sobrescrito): vira AVISO impresso, uma linha por Fonte, e o build segue. Conflito com a edição do
@@ -28,7 +33,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 // A tolerância não vale para nenhum outro código e para nenhum outro passo.
 //
 // Ensaio em Preview (plano 02-22): com VERCEL_ENV=preview e `JNF_ENSAIO_ACERVO` exatamente "1" (passado por
-// `--build-env`), roda SÓ o passo do Acervo, contra o banco de desenvolvimento, a partir dos mesmos
+// `--build-env`), roda SÓ o passo do Acervo e o das fichas e Graus revisados por IA (plano 02-28), contra o banco de desenvolvimento, a partir dos mesmos
 // derivados versionados. Serve para ensaiar a publicação antes do primeiro build de produção; sem a
 // variável a Preview continua pulando, e em qualquer outro ambiente o ensaio nunca roda.
 //
@@ -55,11 +60,19 @@ export const PASSO_DO_ACERVO: Passo = {
   codigosTolerados: [CODIGO_DE_CONFLITO_COM_O_PAINEL],
 };
 
+export const PASSO_DA_PUBLICACAO_IA: Passo = {
+  nome: "Fichas e Graus revisados por IA",
+  script: "scripts/acervo/carregar-revisadas-ia.ts",
+  argumentos: [],
+  codigosTolerados: [CODIGO_DE_CONFLITO_COM_O_PAINEL],
+};
+
 export const PASSOS: readonly Passo[] = [
   { nome: "migrações", script: "scripts/db/migrar.ts", argumentos: ["--ambiente", "producao"] },
   { nome: "Bíblia", script: "scripts/ingest/biblia-livre.ts", argumentos: [] },
   { nome: "conteúdo", script: "scripts/content/carregar.ts", argumentos: [] },
   PASSO_DO_ACERVO,
+  PASSO_DA_PUBLICACAO_IA,
   { nome: "Admin inicial", script: "scripts/admin/semear-admin.ts", argumentos: [] },
 ];
 
@@ -90,7 +103,7 @@ export function decidirPasso(
   if (vercelEnv === "preview" && ensaioAcervo === "1")
     return {
       rodar: true,
-      passos: [PASSO_DO_ACERVO],
+      passos: [PASSO_DO_ACERVO, PASSO_DA_PUBLICACAO_IA],
       mensagem: "passo de ensaio do Acervo: rodando",
       ensaio: true,
     };

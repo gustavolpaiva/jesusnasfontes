@@ -8,6 +8,7 @@
       "!**/playwright-report",
       "!**/coverage",
       "!**/data/raw",
+      "!**/data/acervo-ia",
       "!**/.review",
       "!**/.cursor",
       "!**/.gsd",

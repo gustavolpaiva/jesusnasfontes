@@ -39,6 +39,8 @@ export type ResultadoRascunhos = {
   atualizadas: number;
   inalteradas: number;
   removidas: number;
+  /** Citações que apontavam para um item que saiu e foram soltas (a proposta as grava de novo no mesmo passo). */
+  citacoesSoltas: number;
 };
 
 type LinhaFonte = {
@@ -75,7 +77,13 @@ type LinhaItem = {
   conteudo_hash: string;
 };
 
-type Contagem = { inseridas: number; atualizadas: number; inalteradas: number; removidas: number };
+type Contagem = {
+  inseridas: number;
+  atualizadas: number;
+  inalteradas: number;
+  removidas: number;
+  citacoesSoltas: number;
+};
 
 const n = <T>(v: T | null | undefined): T | null => v ?? null;
 const iguais = (a: readonly unknown[], b: readonly unknown[]) => a.every((v, i) => v === b[i]);
@@ -85,7 +93,13 @@ export async function carregarRascunhos(
   opcoes: { cliente: pg.Client },
 ): Promise<ResultadoRascunhos> {
   const c = opcoes.cliente;
-  const total: Contagem = { inseridas: 0, atualizadas: 0, inalteradas: 0, removidas: 0 };
+  const total: Contagem = {
+    inseridas: 0,
+    atualizadas: 0,
+    inalteradas: 0,
+    removidas: 0,
+    citacoesSoltas: 0,
+  };
   await c.query("begin");
   try {
     // A espera pela trava tem prazo: outra carga presa vira erro em 2 minutos, não espera sem fim.
@@ -213,6 +227,25 @@ async function carregarUma(c: pg.Client, ficha: FichaYaml, total: Contagem): Pro
   const queFicam = new Set(itens.map((i) => i.id));
   const saem = [...atuais.keys()].filter((id) => !queFicam.has(id));
   if (saem.length > 0) {
+    // Item que sai não pode ficar apontado por Citação (chave estrangeira). A Citação de Afirmação SEM aprovação humana é solta aqui e
+    // a proposta, carregada em seguida, grava o conjunto novo (o hash das Citações muda, e qualquer marca de IA deixa de valer
+    // sozinha). A de Afirmação COM aprovação humana nunca é solta: a carga recusa, nomeia só os ids e não muda nada.
+    const aprovadas = await c.query<{ afirmacao_id: string }>(
+      `select distinct ci.afirmacao_id
+         from acervo.citacao ci
+         join acervo.aprovacao_afirmacao a on a.afirmacao_id = ci.afirmacao_id
+        where ci.ficha_item_id = any($1::text[]) order by 1`,
+      [saem],
+    );
+    if (aprovadas.rows.length > 0)
+      throw new ErroCarga(
+        `ficha ${ficha.slug}: o item que sai tem Citação de Afirmação com aprovação de grau (${aprovadas.rows.map((l) => l.afirmacao_id).join(", ")}); revise a aprovação antes`,
+      );
+    const soltas = await c.query(
+      "delete from acervo.citacao where ficha_item_id = any($1::text[])",
+      [saem],
+    );
+    total.citacoesSoltas += soltas.rowCount ?? 0;
     await c.query("delete from acervo.ficha_item where id = any($1::text[])", [saem]);
     total.removidas += saem.length;
   }
@@ -792,7 +825,7 @@ export async function executarRascunhos(
         try {
           const r = await carregarRascunhos(fichas, { cliente });
           escrever(
-            `inseridas=${r.inseridas} atualizadas=${r.atualizadas} inalteradas=${r.inalteradas} removidas=${r.removidas}`,
+            `inseridas=${r.inseridas} atualizadas=${r.atualizadas} inalteradas=${r.inalteradas} removidas=${r.removidas} citacoes_soltas=${r.citacoesSoltas}`,
           );
           escrever(
             `fichas=${r.fichas} (todas como rascunho: nenhuma é verificada por este comando)`,

@@ -23,6 +23,7 @@ import {
   removerBancoDeExecucao,
 } from "../../support/banco-local";
 import { yamlSha256DoArquivo } from "../../support/entrada";
+import { semearConteudo, semearTexto } from "../../support/preparar-banco";
 
 // O passo do Acervo do build de produção (plano 02-22), provado de ponta a ponta em PROCESSO NOVO, com a rede
 // bloqueada por um módulo carregado antes (tests/support/bloquear-rede.ts). Dois níveis:
@@ -352,6 +353,9 @@ describe.skipIf(emNeon())("o passo do Acervo do build sem rede", () => {
     await dono.query("delete from acervo.fonte_paragrafo");
     await dono.query("delete from acervo.fonte_secao");
     await dono.query("delete from acervo.fonte");
+    // O passo das fichas e Graus por IA cita Afirmações dos Estudos: o conteúdo real entra no banco antes (como o passo `conteúdo` do build).
+    await semearTexto({ livros: [40, 41, 42, 43, 46, 48] }, env);
+    await semearConteudo(path.resolve("content"), env);
     const r = rodar(BUILD, { ambiente: { ...ENSAIO } });
     expect(r.codigo, `${r.stdout}\n${r.stderr}`).toBe(0);
     // Anuncia o ensaio, não os passos da produção, e conclui.
@@ -359,13 +363,29 @@ describe.skipIf(emNeon())("o passo do Acervo do build sem rede", () => {
     expect(r.stdout).not.toMatch(/passo de produção: (migrações|Bíblia|conteúdo|Admin inicial)/);
     expect(r.stdout).toContain("passo de ensaio do Acervo: concluído");
     expect(r.stdout).toContain(`fontes=${slugs.length} `);
-    // Dois processos (o build e o carregador que ele abriu), nenhum deles com tentativa de rede.
-    const relatorios = semTentativa(r, 2);
-    expect(relatorios.map((x) => x.programa).sort()).toEqual(["build-producao.ts", "carregar.ts"]);
+    // O passo das fichas e Graus por IA roda junto, só dos arquivos versionados, e diz que não marca nada como verificado.
+    expect(r.stdout).toContain("nenhuma ficha é marcada como verificada por este passo");
+    expect(r.stdout).toMatch(/marcas de ficha: marcadas=37 /);
+    expect(r.stdout).not.toContain("conflito: ficha");
+    // Três processos (o build e os dois carregadores que ele abriu), nenhum deles com tentativa de rede nem download.
+    const relatorios = semTentativa(r, 3);
+    expect(relatorios.map((x) => x.programa).sort()).toEqual([
+      "build-producao.ts",
+      "carregar-revisadas-ia.ts",
+      "carregar.ts",
+    ]);
+    expect(
+      relatorios.find((x) => x.programa === "carregar-revisadas-ia.ts")?.permitidas,
+    ).toBeGreaterThanOrEqual(1);
+    // Nenhuma verificação nem aprovação nasceu; as fichas e os Graus ficaram marcados como revisados por IA.
+    expect(await contar("select count(*)::int as n from acervo.verificacao_ficha")).toBe(0);
+    expect(await contar("select count(*)::int as n from acervo.aprovacao_afirmacao")).toBe(0);
+    expect(await contar("select count(*)::int as n from acervo.publicacao_ia_ficha")).toBe(37);
     expect(relatorios.find((x) => x.programa === "carregar.ts")?.permitidas).toBeGreaterThanOrEqual(
       1,
     );
-    expect(await fontesNoBanco()).toBe(slugs.length);
+    // As Fontes de texto integral dos derivados, mais as 37 fichas (Fonte de ficha, nunca publicada: a marca de IA é outra coisa).
+    expect(await fontesNoBanco()).toBe(slugs.length + 37);
     const publicadas = await dono.query<{ slug: string }>(
       "select slug from acervo.fonte where publicada order by slug",
     );
@@ -393,7 +413,7 @@ describe.skipIf(emNeon())("o passo do Acervo do build sem rede", () => {
     // O build seguiu: as outras Fontes ficaram como estavam e nada foi sobrescrito.
     expect(r.stdout).toContain("inseridos=0 atualizados=0");
     expect(linhas.at(-1)).toBe("passo de ensaio do Acervo: concluído");
-    semTentativa(r, 2);
+    semTentativa(r, 3);
     const conflitos = await dono.query<{
       slug: string;
       conflito_carga: string[];
