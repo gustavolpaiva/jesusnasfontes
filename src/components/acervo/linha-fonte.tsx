@@ -8,10 +8,13 @@ import type { LinhaDaLista } from "@/modules/acervo/consultas-lista";
 const IDIOMA: Record<LinhaDaLista["idioma"], string> = { pt: "português", en: "inglês" };
 
 /** "{autor} · {época} · texto em {idioma}" ou, para ficha, "{autor}, {ano} · ficha". */
-export function metaDaLinha(l: LinhaDaLista): string {
+export function metaDaLinha(l: LinhaDaLista, marcarIa = false): string {
   if (l.tipo === "ficha") {
     const autor = [l.autor, l.ano === null ? null : String(l.ano)].filter(Boolean).join(", ");
-    return [autor, "ficha"].filter(Boolean).join(" · ");
+    // Só num grupo misto (D-25): a linha de IA diz, em poucas palavras, que o rótulo do grupo é o dela.
+    return [autor, "ficha", marcarIa && l.revisadaPorIa ? "revisada por IA" : null]
+      .filter(Boolean)
+      .join(" · ");
   }
   return [l.autor, l.epoca, `texto em ${IDIOMA[l.idioma]}`].filter(Boolean).join(" · ");
 }
@@ -44,13 +47,20 @@ function LinhaDeLista({
   );
 }
 
-export function LinhaFonte({ fonte }: { fonte: LinhaDaLista }) {
+export function LinhaFonte({
+  fonte,
+  marcarIa = false,
+}: {
+  fonte: LinhaDaLista;
+  /** O grupo mistura ficha de IA com o resto: a linha de IA se marca. */
+  marcarIa?: boolean;
+}) {
   return (
     <LinhaDeLista
       slot="linha-fonte"
       href={`/acervo/${fonte.slug}`}
       titulo={fonte.titulo}
-      meta={metaDaLinha(fonte)}
+      meta={metaDaLinha(fonte, marcarIa)}
     />
   );
 }

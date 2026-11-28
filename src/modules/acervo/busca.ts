@@ -13,6 +13,8 @@ import { type Idioma, NIVEIS, type Nivel } from "./schemas";
 // O termo e tudo o mais vão ao banco POR PARÂMETRO; nada é concatenado em texto de SQL. O termo é privado (o que
 // alguém procura sobre a fé pode revelar crença): este módulo não o põe em log, em erro nem em URL.
 //
+// D-25: a ficha achada só pela marca de "revisada por IA" volta com `revisadaPorIa`, e a tela mostra o rótulo exato.
+//
 // `ts_headline` é caro: roda só sobre as linhas da página final, depois do `limit`. O destaque sai por marcas
 // SENTINELA (as do Caderno), retiradas do texto de origem antes; o componente divide o trecho nelas e põe
 // `<mark>` só em pedaços de texto. Texto da Fonte nunca vira HTML.
@@ -38,6 +40,8 @@ export type ResultadoDeBusca = {
   trecho: string;
   /** Idioma do trecho: o resumo e a ficha são em português, o texto da Fonte é o do parágrafo. */
   idioma: Idioma;
+  /** Ficha achada só pela marca de "revisada por IA" (sem verificação humana válida): o resultado leva o rótulo (D-25). */
+  revisadaPorIa: boolean;
 };
 
 export type PaginaDeBusca = {
@@ -75,6 +79,7 @@ type Linha = {
   ref: string | null;
   idioma: string | null;
   trecho: string | null;
+  revisada_ia: boolean | null;
 };
 
 /**
@@ -118,13 +123,16 @@ export function consultaDaBusca({
              when 'texto-en' then ts_headline('english', translate(par.texto, ${MARCAS}, ''), q.en, ${OPCOES_DO_TRECHO})
              else ts_headline('public.pt_unaccent',
                translate(coalesce(it.texto_pt, fch.tese_pt, ''), ${MARCAS}, ''), q.pt, ${OPCOES_DO_TRECHO})
-           end as trecho
+           end as trecho,
+           (c.tipo = 'ficha' and vf.ficha_id is null) as revisada_ia
       from pagina c
       join acervo.fonte f on f.id = c.fonte_id
       left join acervo.fonte_secao s on s.id = c.secao_id
       left join acervo.fonte_paragrafo par on par.id = c.par_id
       left join acervo.ficha_item it on it.id = c.item_id
       left join acervo.ficha fch on fch.fonte_id = c.fonte_id and c.tipo = 'ficha'
+      -- Verificação humana do hash ATUAL; sem ela, a ficha achada é a revisada por IA (a porta de busca já filtrou a visibilidade).
+      left join acervo.verificacao_ficha vf on vf.ficha_id = fch.fonte_id and vf.ficha_hash = fch.conteudo_hash
       cross join q
       -- O campo que casou: resumo, depois palavras-chave, depois título; se a consulta só casa com os campos juntos
       -- (uma palavra em cada), os três juntos.
@@ -188,6 +196,7 @@ export async function buscarNoAcervo({
       trecho: l.trecho ?? "",
       // Só o texto da Fonte traz o idioma do parágrafo; o resumo auxiliar e a ficha são em português.
       idioma: l.modo === "texto-en" ? ((l.idioma ?? "en") as Idioma) : "pt",
+      revisadaPorIa: l.tipo === "ficha" && l.revisada_ia === true,
     });
   }
   const depois = desloc + resultados.length;

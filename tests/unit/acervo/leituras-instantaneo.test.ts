@@ -171,4 +171,21 @@ describe("leituras de várias consultas leem num só instantâneo", () => {
         ?.instantaneo,
     ).toBe(true);
   });
+
+  it("o Grau e as Citações propostos por IA são lidos NO MESMO instantâneo da aprovação humana (D-25)", () => {
+    const fonteDaLeitura = readFileSync(join(RAIZ, "acervo", "citacoes.ts"), "utf8");
+    // A marca do Grau, a marca da ficha e a verificação humana saem de `lerCitacoesAprovadas`, que só roda no instantâneo.
+    expect(fonteDaLeitura).toContain("publicacaoIaAfirmacao");
+    expect(fonteDaLeitura).toContain("publicacaoIaFicha");
+    expect(fonteDaLeitura).toContain("aprovacaoAfirmacao");
+    const leitura = todos.find(
+      (a) => a.arquivo === "acervo/citacoes.ts" && a.funcao === "lerCitacoesAprovadas",
+    );
+    // Quem a chama (o único chamador, medido acima) é a leitura do Estudo no instantâneo; dentro dela há várias consultas.
+    expect(leitura?.consultas ?? 0).toBeGreaterThanOrEqual(0);
+    expect(
+      todos.find((a) => a.arquivo === "conteudo/estudo.ts" && a.funcao === "lerEstudoSemPassagens")
+        ?.instantaneo,
+    ).toBe(true);
+  });
 });

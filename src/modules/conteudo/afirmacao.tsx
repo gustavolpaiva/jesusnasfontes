@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Algarismos } from "@/components/ui/algarismos";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { FRASE_DO_RESUMO_DE_IA } from "@/modules/acervo/rotulo-revisada-por-ia";
 
 // Afirmação (TRIL-07, D-07): a frase que declara um fato histórico, marcada no conteúdo com um id
 // estável, e o aviso que ela leva até receber a Citação (Fase 2).
@@ -69,7 +70,7 @@ export function ResumoFonteEmPreparacao() {
 }
 
 /** O resumo recolhido que vem antes da primeira seção com Citação aprovada, uma vez por Estudo (UI-SPEC tela 8). */
-export function ResumoCitacao() {
+export function ResumoCitacao({ comIa = false }: { comIa?: boolean }) {
   return (
     <Collapsible className="flex flex-col gap-1" data-slot="resumo-citacao">
       <CollapsibleTrigger asChild>
@@ -89,6 +90,11 @@ export function ResumoCitacao() {
           confessional (uma tradição cristã, sempre nomeada). O segundo diz o Grau de certeza:
           quanto os pesquisadores aceitam o fato. Toque nos selos para ler o trecho.
         </p>
+        {comIa ? (
+          <p data-slot="resumo-citacao-ia" className="text-leitura">
+            {FRASE_DO_RESUMO_DE_IA}
+          </p>
+        ) : null}
       </CollapsibleContent>
     </Collapsible>
   );

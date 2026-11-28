@@ -1,13 +1,13 @@
-import { eq, or } from "drizzle-orm";
+import { and, eq, or } from "drizzle-orm";
 import { comAcervo } from "@/db/com-acervo";
-import { ficha } from "@/db/schema/acervo-ficha";
+import { ficha, verificacaoFicha } from "@/db/schema/acervo-ficha";
 import { fonte } from "@/db/schema/texto";
 import { NIVEIS_NA_ORDEM } from "./niveis";
 import type { Idioma, Nivel } from "./schemas";
 
-// Lista do Acervo (ACER-01, D-13). Quem decide o que o Estudante enxerga é a política de linha do banco
-// (Fonte de texto integral só publicada; Fonte de ficha só com verificação do conteúdo atual); a condição
-// da consulta repete a regra de propósito. O Nível pedido NÃO entra na consulta: a consulta devolve tudo o
+// Lista do Acervo (ACER-01, D-13, D-25). Quem decide o que o Estudante enxerga é a política de linha do banco
+// (Fonte de texto integral só publicada; Fonte de ficha só com verificação do conteúdo atual OU marca de "revisada por
+// IA" do conteúdo atual); a condição da consulta repete a regra de propósito. O Nível pedido NÃO entra na consulta: a consulta devolve tudo o
 // que é visível e a seleção por Nível é feita aqui, em memória, sobre a lista fechada.
 
 export type LinhaDaLista = {
@@ -20,9 +20,18 @@ export type LinhaDaLista = {
   /** Ano da obra, só para ficha. */
   ano: number | null;
   nivel: Nivel;
+  /** Ficha visível só pela marca de "revisada por IA" (sem verificação humana válida). Sempre falso para texto integral. */
+  revisadaPorIa: boolean;
 };
 
-export type GrupoDaLista = { nivel: Nivel; fontes: LinhaDaLista[] };
+export type GrupoDaLista = {
+  nivel: Nivel;
+  fontes: LinhaDaLista[];
+  /** Há ficha só revisada por IA no grupo: o cabeçalho do grupo leva o rótulo (D-25). */
+  comFichaDeIa: boolean;
+  /** Há, no mesmo grupo, ficha verificada por humano ou texto integral: as linhas de IA se marcam uma a uma. */
+  misto: boolean;
+};
 
 export type ListaDoAcervo = {
   /** Grupos na ordem fixa dos Níveis, só os que têm Fonte; com filtro aplicado, só o escolhido. */
@@ -56,7 +65,16 @@ export function organizarLista(
   }
   const todos: GrupoDaLista[] = NIVEIS_NA_ORDEM.flatMap((nivel) => {
     const fontes = porNivel.get(nivel);
-    return fontes && fontes.length > 0 ? [{ nivel, fontes: [...fontes].sort(porTitulo) }] : [];
+    if (!fontes || fontes.length === 0) return [];
+    const comFichaDeIa = fontes.some((f) => f.revisadaPorIa);
+    return [
+      {
+        nivel,
+        fontes: [...fontes].sort(porTitulo),
+        comFichaDeIa,
+        misto: comFichaDeIa && fontes.some((f) => !f.revisadaPorIa),
+      },
+    ];
   });
   const oferecidos = todos.map((g) => ({ nivel: g.nivel, total: g.fontes.length }));
   const total = linhas.length;
@@ -85,9 +103,18 @@ export async function listarFontesPorNivel(nivel: Nivel | null): Promise<ListaDo
         tipo: fonte.tipoTexto,
         ano: ficha.ano,
         nivel: fonte.nivel,
+        verificadaId: verificacaoFicha.fichaId,
       })
       .from(fonte)
       .leftJoin(ficha, eq(ficha.fonteId, fonte.id))
+      // Verificação humana do hash ATUAL (a mesma regra da política): sem ela, a ficha visível é a revisada por IA.
+      .leftJoin(
+        verificacaoFicha,
+        and(
+          eq(verificacaoFicha.fichaId, ficha.fonteId),
+          eq(verificacaoFicha.fichaHash, ficha.conteudoHash),
+        ),
+      )
       // Texto integral só publicado; ficha só quando a política de linha a deixa ver (verificada).
       .where(or(eq(fonte.tipoTexto, "ficha"), eq(fonte.publicada, true))),
   );
@@ -101,6 +128,7 @@ export async function listarFontesPorNivel(nivel: Nivel | null): Promise<ListaDo
       tipo: l.tipo === "ficha" ? "ficha" : "integral",
       ano: l.ano,
       nivel: l.nivel as Nivel,
+      revisadaPorIa: l.tipo === "ficha" && l.verificadaId === null,
     })),
     nivel,
   );

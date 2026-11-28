@@ -859,7 +859,16 @@ describe.skipIf(emNeon())("a verificação cai sozinha quando o conteúdo muda (
         where p.pronamespace = 'acervo'::regnamespace
           and p.proname ~* '(desfaz|retir|revog|apag|remov|cancel)'`,
     );
-    expect(r.rows).toEqual([]);
+    // A única exceção declarada (0037, D-25): tira a MARCA de "revisada por IA" da ficha, nunca conferência nem verificação.
+    expect(r.rows.map((l) => l.nome)).toEqual(["retirar_publicacao_ia_ficha"]);
+    const corpo = await superusuario.query<{ src: string }>(
+      "select pg_get_functiondef('acervo.retirar_publicacao_ia_ficha(text)'::regprocedure) as src",
+    );
+    const fonte = String(corpo.rows[0]?.src);
+    expect(fonte).toContain("publicacao_ia_ficha");
+    expect(fonte).not.toMatch(
+      /verificacao_ficha|conferencia_item|registro_verificacao|aprovacao_afirmacao/,
+    );
     // Controle: a consulta enxerga as funções que existem.
     const existem = await superusuario.query(
       "select count(*)::int as n from pg_proc where pronamespace = 'acervo'::regnamespace and proname in ('conferir_item', 'verificar_ficha')",

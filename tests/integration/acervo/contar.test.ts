@@ -201,10 +201,12 @@ const GRAMATICA = [
   /^FONTES_PUBLICADAS primaria=\d+ academica=\d+ confessional=\d+$/,
   /^FONTES_NAO_PUBLICADAS \d+$/,
   /^FICHAS_VERIFICADAS \d+$/,
+  /^FICHAS_REVISADAS_IA \d+$/,
   /^FICHAS_RASCUNHO \d+$/,
   /^AFIRMACOES_COM_CITACAO_APROVADA \d+ DE \d+$/,
+  /^GRAUS_REVISADOS_IA \d+$/,
   /^PROPOSTAS_PENDENTES \d+$/,
-  /^DECLARADO fontes_primarias_publicadas=\d+ fichas_verificadas=\d+ — meta: cerca de 40 Fontes primárias e cerca de 25 fichas verificadas$/,
+  /^DECLARADO fontes_primarias_publicadas=\d+ fichas_verificadas=\d+ fichas_revisadas_ia=\d+ — meta: cerca de 40 Fontes primárias e cerca de 25 fichas verificadas$/,
   /^TABELA [a-z_]+ bytes=\d+$/,
   /^TABELAS_TOTAL bytes=\d+$/,
   /^DERIVADOS_VERSIONADOS arquivos=\d+ soma_bytes=\d+ orcamento_total_bytes=\d+ razao=\d+\.\d{4}$/,
@@ -224,6 +226,10 @@ const LINGUAGEM_FIXA = [
   "NAO",
   "FICHAS",
   "VERIFICADAS",
+  "REVISADAS",
+  "IA",
+  "GRAUS",
+  "REVISADOS",
   "RASCUNHO",
   "AFIRMACOES",
   "COM",
@@ -238,6 +244,8 @@ const LINGUAGEM_FIXA = [
   "publicadas",
   "fichas",
   "verificadas",
+  "revisadas",
+  "ia",
   "meta",
   "cerca",
   "de",
@@ -293,10 +301,12 @@ describe.skipIf(emNeon())("acervo:count traz as contagens medidas do banco", () 
       "FONTES_PUBLICADAS primaria=1 academica=1 confessional=0",
       "FONTES_NAO_PUBLICADAS 1",
       "FICHAS_VERIFICADAS 1",
+      "FICHAS_REVISADAS_IA 0",
       "FICHAS_RASCUNHO 1",
       "AFIRMACOES_COM_CITACAO_APROVADA 1 DE 3",
+      "GRAUS_REVISADOS_IA 0",
       "PROPOSTAS_PENDENTES 1",
-      "DECLARADO fontes_primarias_publicadas=1 fichas_verificadas=1 — meta: cerca de 40 Fontes primárias e cerca de 25 fichas verificadas",
+      "DECLARADO fontes_primarias_publicadas=1 fichas_verificadas=1 fichas_revisadas_ia=0 — meta: cerca de 40 Fontes primárias e cerca de 25 fichas verificadas",
     ]);
   });
 
@@ -518,5 +528,50 @@ describe.skipIf(emNeon())("acervo:count --tamanho", () => {
     // Sem --tamanho nenhuma linha de tamanho sai.
     const sem = linhasDe(await medir(false));
     expect(sem.filter((l) => /^(TABELA|DERIVADOS)/.test(l))).toEqual([]);
+  });
+});
+
+describe.skipIf(emNeon())("a ficha e o Grau revisados por IA são contados à parte (D-25)", () => {
+  it("revisadas por IA entram em linhas próprias e nunca somam às verificadas nem às aprovadas por humano", async () => {
+    const antes = await medir();
+    expect(antes.fichasRevisadasIa).toBe(0);
+    expect(antes.grausRevisadosIa).toBe(0);
+
+    // A ficha em rascunho é marcada pela função do banco (papel de carga) e a Afirmação sem aprovação ganha a marca de Grau.
+    const f = await dono.query<{ id: string; item: string; hash: string }>(
+      `select o.id, fi.conteudo_hash as hash,
+              (select i.id from acervo.ficha_item i where i.ficha_id = o.id order by i.tipo, i.ordem limit 1) as item
+         from acervo.fonte o join acervo.ficha fi on fi.fonte_id = o.id where o.slug = $1`,
+      [ids.fichaRascunho],
+    );
+    const ficha = f.rows[0] as { id: string; item: string; hash: string };
+    await carga.query("select acervo.publicar_ficha_revisada_por_ia($1::uuid, $2, 1)", [
+      ficha.id,
+      ficha.hash,
+    ]);
+    await carga.query(
+      "insert into acervo.citacao (afirmacao_id, ficha_item_id, trecho, idioma, ordem) values ($1, $2, null, 'pt', 1)",
+      [ids.a3, ficha.item],
+    );
+    await carga.query("select acervo.publicar_grau_revisado_por_ia($1, $2, 'consenso', $3, 1)", [
+      ids.a3,
+      await hashDoTexto(ids.a3),
+      await hashDasCitacoes(ids.a3),
+    ]);
+
+    const depois = await medir();
+    expect(depois.fichasRevisadasIa).toBe(1);
+    expect(depois.fichasRascunho).toBe(0);
+    expect(depois.grausRevisadosIa).toBe(1);
+    // Controle: o que é humano não se moveu.
+    expect(depois.fichasVerificadas).toBe(antes.fichasVerificadas);
+    expect(depois.afirmacoesAprovadas).toBe(antes.afirmacoesAprovadas);
+    const linhas = renderizarContagem(depois);
+    expect(linhas).toContain("FICHAS_REVISADAS_IA 1");
+    expect(linhas).toContain("GRAUS_REVISADOS_IA 1");
+    expect(linhas).toContain(`FICHAS_VERIFICADAS ${antes.fichasVerificadas}`);
+    expect(linhas.find((l) => l.startsWith("DECLARADO"))).toContain(
+      `fichas_verificadas=${antes.fichasVerificadas} fichas_revisadas_ia=1`,
+    );
   });
 });

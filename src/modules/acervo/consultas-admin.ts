@@ -1,7 +1,13 @@
 import "server-only";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { comAdmin } from "@/db/com-admin";
-import { conferenciaItem, ficha, fichaItem, verificacaoFicha } from "@/db/schema/acervo-ficha";
+import {
+  conferenciaItem,
+  ficha,
+  fichaItem,
+  publicacaoIaFicha,
+  verificacaoFicha,
+} from "@/db/schema/acervo-ficha";
 import { fonte, fonteParagrafo, fonteSecao } from "@/db/schema/texto";
 import { exigirAdmin } from "@/modules/identidade/sessao";
 import { type EstadoDaFicha, estadoDaFicha, posicaoNaFila } from "./estado-da-ficha";
@@ -201,6 +207,8 @@ export type FichaParaAdmin = {
   hash: string;
   /** Quando foi verificada, SE a verificação é do hash atual. */
   verificadaEm: Date | null;
+  /** A ficha está publicada ao Estudante como "revisada por IA" para o hash atual (D-25). Não muda o estado de sempre. */
+  publicadaIa: boolean;
   estado: EstadoDaFicha;
   conferidos: number;
   total: number;
@@ -231,6 +239,7 @@ export async function lerFichaParaAdmin(
         hash: ficha.conteudoHash,
         verificacaoHash: verificacaoFicha.fichaHash,
         verificadaEm: verificacaoFicha.verificadaEm,
+        marcaIaHash: publicacaoIaFicha.fichaHash,
         itemId: fichaItem.id,
         itemTipo: fichaItem.tipo,
         itemOrdem: fichaItem.ordem,
@@ -247,6 +256,7 @@ export async function lerFichaParaAdmin(
       .from(fonte)
       .innerJoin(ficha, eq(ficha.fonteId, fonte.id))
       .leftJoin(verificacaoFicha, eq(verificacaoFicha.fichaId, ficha.fonteId))
+      .leftJoin(publicacaoIaFicha, eq(publicacaoIaFicha.fichaId, ficha.fonteId))
       .leftJoin(fichaItem, eq(fichaItem.fichaId, ficha.fonteId))
       .leftJoin(conferenciaItem, eq(conferenciaItem.itemId, fichaItem.id))
       .where(and(eq(fonte.slug, slug), eq(fonte.tipoTexto, "ficha")))
@@ -289,6 +299,7 @@ export async function lerFichaParaAdmin(
     idiomaTrechos: topo.idiomaTrechos as Idioma,
     hash: topo.hash,
     verificadaEm: estado === "verificada" ? topo.verificadaEm : null,
+    publicadaIa: topo.marcaIaHash !== null && topo.marcaIaHash === topo.hash,
     estado,
     conferidos,
     total: itens.length,
@@ -306,6 +317,8 @@ export type FichaNaFila = {
   conferidos: number;
   total: number;
   verificadaEm: Date | null;
+  /** Publicada ao Estudante como "revisada por IA" para o hash atual (D-25); o estado de sempre não muda. */
+  publicadaIa: boolean;
 };
 
 /** Todas as fichas (rascunho incluído) na ordem do contrato: prontas, em conferência, rascunhos, alteradas, verificadas. */
@@ -320,12 +333,14 @@ export async function filaDeFichas(sessaoId: string): Promise<FichaNaFila[]> {
         hash: ficha.conteudoHash,
         verificacaoHash: verificacaoFicha.fichaHash,
         verificadaEm: verificacaoFicha.verificadaEm,
+        marcaIaHash: publicacaoIaFicha.fichaHash,
         total: sql<number>`count(${fichaItem.id}) filter (where ${fichaItem.paginaInicio} is not null or coalesce(${fichaItem.paginaTexto}, '') <> '')::int`,
         conferidos: sql<number>`count(${conferenciaItem.itemId}) filter (where ${conferenciaItem.itemHash} = ${fichaItem.conteudoHash} and (${fichaItem.paginaInicio} is not null or coalesce(${fichaItem.paginaTexto}, '') <> ''))::int`,
       })
       .from(fonte)
       .innerJoin(ficha, eq(ficha.fonteId, fonte.id))
       .leftJoin(verificacaoFicha, eq(verificacaoFicha.fichaId, ficha.fonteId))
+      .leftJoin(publicacaoIaFicha, eq(publicacaoIaFicha.fichaId, ficha.fonteId))
       .leftJoin(fichaItem, eq(fichaItem.fichaId, ficha.fonteId))
       .leftJoin(conferenciaItem, eq(conferenciaItem.itemId, fichaItem.id))
       .where(eq(fonte.tipoTexto, "ficha"))
@@ -337,6 +352,7 @@ export async function filaDeFichas(sessaoId: string): Promise<FichaNaFila[]> {
         ficha.conteudoHash,
         verificacaoFicha.fichaHash,
         verificacaoFicha.verificadaEm,
+        publicacaoIaFicha.fichaHash,
       ),
   );
   return linhas
@@ -356,6 +372,7 @@ export async function filaDeFichas(sessaoId: string): Promise<FichaNaFila[]> {
         conferidos: l.conferidos,
         total: l.total,
         verificadaEm: estado === "verificada" ? l.verificadaEm : null,
+        publicadaIa: l.marcaIaHash !== null && l.marcaIaHash === l.hash,
       } satisfies FichaNaFila;
     })
     .sort(

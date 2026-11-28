@@ -68,3 +68,26 @@ export const registroVerificacao = administracao.table("registro_verificacao", {
   por: uuid("por").references(() => usuario.id, { onDelete: "set null" }),
   em: timestamp("em", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * A marca "publicada como revisada por IA" da ficha (migração 0037): vale só para o hash do conteúdo atual. Ninguém da
+ * aplicação escreve: só a função do banco chamada pelo papel de carga. NÃO é evidência de verificação humana.
+ */
+export const publicacaoIaFicha = acervo.table("publicacao_ia_ficha", {
+  fichaId: uuid("ficha_id")
+    .primaryKey()
+    .references(() => ficha.fonteId, { onDelete: "cascade" }),
+  fichaHash: text("ficha_hash").notNull(),
+  revisao: integer("revisao").notNull(),
+  publicadaEm: timestamp("publicada_em", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** A marca do Grau de certeza e das Citações propostos por IA (migração 0037): vale só enquanto os hashes e os alvos valem. */
+export const publicacaoIaAfirmacao = acervo.table("publicacao_ia_afirmacao", {
+  afirmacaoId: text("afirmacao_id").primaryKey(),
+  textoHash: text("texto_hash").notNull(),
+  grau: text("grau").notNull(),
+  citacoesHash: text("citacoes_hash").notNull(),
+  revisao: integer("revisao").notNull(),
+  publicadaEm: timestamp("publicada_em", { withTimezone: true }).notNull().defaultNow(),
+});

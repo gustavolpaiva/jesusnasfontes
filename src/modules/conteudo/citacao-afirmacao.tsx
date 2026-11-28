@@ -4,6 +4,7 @@ import { ArrowRight, ChevronDown, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useId, useState } from "react";
 import { paginaVisivel } from "@/components/acervo/item-de-ficha";
+import { RotuloRevisadaPorIa } from "@/components/acervo/rotulo-revisada-por-ia";
 import { FRASE_DO_GRAU, ROTULO_DO_GRAU, SeloGrau } from "@/components/acervo/selo-grau";
 import { SeloNivel } from "@/components/acervo/selo-nivel";
 import { Algarismos } from "@/components/ui/algarismos";
@@ -13,6 +14,7 @@ import {
   type ItemDeCitacao,
   nivelMaisDireto,
 } from "@/modules/acervo/citacoes-tipos";
+import { SUFIXO_DO_BOTAO_DE_IA } from "@/modules/acervo/rotulo-revisada-por-ia";
 
 // A Citação no Estudo (ACER-06, ACER-10, D-10, D-11, D-12, D-16; UI-SPEC tela 8): o botão do par de selos que abre o
 // trecho no próprio parágrafo. Substitui o chip "Fonte em preparação" SÓ nas Afirmações com Citação aprovada.
@@ -54,11 +56,23 @@ function AvisoDoTrecho() {
 const CLASSE_DO_LINK =
   "text-ui inline-flex min-h-11 items-center gap-2 underline underline-offset-[3px] [overflow-wrap:anywhere]";
 
-function LinhaDoGrau({ grau }: { grau: CitacaoDaAfirmacao["grau"] }) {
+function LinhaDoGrau({
+  grau,
+  origem,
+  rotuloJaMostrado,
+}: {
+  grau: CitacaoDaAfirmacao["grau"];
+  origem: CitacaoDaAfirmacao["origem"];
+  rotuloJaMostrado: boolean;
+}) {
   return (
-    <span data-slot="linha-do-grau" className="text-ui block">
-      Grau de certeza: {ROTULO_DO_GRAU[grau]}. {FRASE_DO_GRAU[grau]}
-    </span>
+    <>
+      <span data-slot="linha-do-grau" className="text-ui block">
+        Grau de certeza: {ROTULO_DO_GRAU[grau]}. {FRASE_DO_GRAU[grau]}
+      </span>
+      {/* D-25: o Grau proposto por IA e nunca aprovado por um Admin leva o rótulo exato, sempre sob a linha do Grau. */}
+      {origem === "ia" && !rotuloJaMostrado ? <RotuloRevisadaPorIa /> : null}
+    </>
   );
 }
 
@@ -85,14 +99,18 @@ function Meta({ children }: { children: ReactNode }) {
 function ItemDaCitacao({
   item,
   grau,
+  origem,
   rotulo,
   mostrarNivel,
 }: {
   item: ItemDeCitacao;
   grau: CitacaoDaAfirmacao["grau"];
+  origem: CitacaoDaAfirmacao["origem"];
   rotulo: string;
   mostrarNivel: boolean;
 }) {
+  // Na ficha só revisada por IA, o rótulo e o aviso de edição e páginas ocupam o lugar de "Verificada em"; o rótulo não repete.
+  const fichaDeIa = item.tipo === "ficha" && item.situacao.tipo === "revisada-ia";
   return (
     <span data-slot="citacao-item" data-alvo={item.tipo} className="flex flex-col gap-2">
       <span className="text-label block text-ink-muted">
@@ -133,13 +151,17 @@ function ItemDaCitacao({
             Trecho da ficha, {paginaVisivel(item.pagina) ?? "p. ?"} de <em>{item.obra}</em>
           </span>
           {item.trecho ? <Trecho texto={item.trecho} idioma={item.idioma} /> : <AvisoDoTrecho />}
-          <Meta>
-            Verificada em{" "}
-            <time dateTime={item.verificadaEm}>
-              {DATA_POR_EXTENSO.format(new Date(item.verificadaEm))}
-            </time>
-            .
-          </Meta>
+          {item.situacao.tipo === "verificada" ? (
+            <Meta>
+              Verificada em{" "}
+              <time dateTime={item.situacao.verificadaEm}>
+                {DATA_POR_EXTENSO.format(new Date(item.situacao.verificadaEm))}
+              </time>
+              .
+            </Meta>
+          ) : (
+            <RotuloRevisadaPorIa aviso />
+          )}
         </>
       ) : null}
 
@@ -175,7 +197,7 @@ function ItemDaCitacao({
         </>
       ) : null}
 
-      <LinhaDoGrau grau={grau} />
+      <LinhaDoGrau grau={grau} origem={origem} rotuloJaMostrado={fichaDeIa} />
 
       {item.tipo === "paragrafo" ? (
         <Link href={item.href} className={CLASSE_DO_LINK} data-slot="citacao-link">
@@ -233,7 +255,10 @@ export function CitacaoAfirmacao({
           >
             <SeloNivel nivel={nivel} />
             <span className="sr-only">, Grau de certeza: </span>
-            <SeloGrau grau={citacao.grau} />
+            <SeloGrau grau={citacao.grau} ia={citacao.origem === "ia"} />
+            {citacao.origem === "ia" ? (
+              <span className="sr-only">. {SUFIXO_DO_BOTAO_DE_IA}</span>
+            ) : null}
             <ChevronDown
               aria-hidden="true"
               strokeWidth={1.5}
@@ -275,6 +300,7 @@ export function CitacaoAfirmacao({
                       <ItemDaCitacao
                         item={item}
                         grau={citacao.grau}
+                        origem={citacao.origem}
                         rotulo={`Citação ${i + 1} de ${itens.length}`}
                         mostrarNivel
                       />
@@ -286,6 +312,7 @@ export function CitacaoAfirmacao({
               <ItemDaCitacao
                 item={itens[0]}
                 grau={citacao.grau}
+                origem={citacao.origem}
                 rotulo="Citação"
                 mostrarNivel={false}
               />

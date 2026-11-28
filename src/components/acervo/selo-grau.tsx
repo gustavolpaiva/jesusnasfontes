@@ -47,14 +47,20 @@ export function PontosDoGrau({ grau }: { grau: GrauDoSelo }) {
   );
 }
 
-export function SeloGrau({ grau }: { grau: GrauDoSelo }) {
+// `ia`: o Grau foi proposto por IA e ninguém o aprovou (D-25). A gramática de "ainda não confirmado" do UI-SPEC (contorno
+// tracejado, a mesma do chip "Fonte em preparação") deixa o botão fechado distinguível do Grau aprovado, também em
+// escala de cinza, sem depender de cor; o Grau aprovado continua sem contorno.
+export function SeloGrau({ grau, ia = false }: { grau: GrauDoSelo; ia?: boolean }) {
   return (
     // Sem `cn` nem `Badge`: o tailwind-merge toma `text-label` (tamanho) e `text-ink` (cor) por duas cores. O alto
     // contraste forçado (forced-colors) troca o preenchimento por CanvasText: cheio e vazado continuam distintos.
     <span
       data-slot="selo-grau"
       data-grau={grau}
-      className="text-label inline-flex w-fit shrink-0 items-center gap-2 rounded-sm bg-paper-soft px-2 py-1 whitespace-nowrap text-ink"
+      data-origem={ia ? "ia" : "humano"}
+      className={`text-label box-border inline-flex w-fit shrink-0 items-center gap-2 rounded-sm bg-paper-soft px-2 py-1 whitespace-nowrap text-ink ${
+        ia ? "border border-dashed border-ink-muted" : ""
+      }`}
     >
       <PontosDoGrau grau={grau} />
       <Algarismos>{ROTULO_DO_GRAU[grau]}</Algarismos>

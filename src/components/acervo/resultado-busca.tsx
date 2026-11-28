@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { RotuloRevisadaPorIa } from "@/components/acervo/rotulo-revisada-por-ia";
 import { SeloNivel } from "@/components/acervo/selo-nivel";
 import type { ModoDoAcerto, ResultadoDeBusca } from "@/modules/acervo/busca";
 import { dividirTrecho } from "@/modules/caderno/trecho";
@@ -50,6 +51,11 @@ export function ResultadoBusca({ resultado: r }: { resultado: ResultadoDeBusca }
       ) : null}
       {r.modo === "resumo-pt" ? (
         <p className="text-meta text-ink-muted">Resumo auxiliar, escrito por IA</p>
+      ) : null}
+      {r.tipo === "ficha" && r.revisadaPorIa ? (
+        <p data-slot="meta-revisada-por-ia">
+          <RotuloRevisadaPorIa />
+        </p>
       ) : null}
       <p
         lang={r.idioma === "en" ? "en" : "pt-BR"}

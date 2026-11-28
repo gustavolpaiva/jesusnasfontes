@@ -168,6 +168,8 @@ export function CorpoEstudo({ estudo, volta = 1 }: { estudo: EstudoCompleto; vol
     estudo.afirmacoes.flatMap((a) => (a.citacao ? [[a.id, a.citacao] as const] : [])),
   );
   const componentesDoEstudo = componentes(citacoes);
+  // D-25: alguma Citação do Estudo é só proposta por IA, e o resumo recolhido diz isso com o rótulo exato.
+  const citacoesDeIa = [...citacoes.values()].some((c) => c.origem === "ia");
   // Os resumos recolhidos vêm antes da primeira seção que tem o que explicar, uma vez por Estudo cada um: o de "Fonte
   // em preparação" antes da primeira seção com Afirmação SEM Citação aprovada; o dos dois selos antes da primeira com
   // Citação. Os dois podem aparecer, um depois do outro.
@@ -199,7 +201,7 @@ export function CorpoEstudo({ estudo, volta = 1 }: { estudo: EstudoCompleto; vol
     >
       {secoes.map((secao, indice) => (
         <div key={secao.titulo ?? "abertura"} className="flex flex-col gap-4" data-secao>
-          {indice === primeiraComCitacao ? <ResumoCitacao /> : null}
+          {indice === primeiraComCitacao ? <ResumoCitacao comIa={citacoesDeIa} /> : null}
           {indice === primeiraComAfirmacao ? <ResumoFonteEmPreparacao /> : null}
           {indice === antesDeParaHoje ? blocoDoGrau : null}
           <Markdown

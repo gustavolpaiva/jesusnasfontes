@@ -153,7 +153,11 @@ export function ListaGraus({ propostas, filtro }: Props) {
                       <Algarismos>{`${p.estudoTitulo} · ${p.afirmacaoId}`}</Algarismos>
                     </span>
                     <span className="flex flex-wrap items-center gap-2">
-                      <ChipDaProposta estado={p.estado} grauAprovado={p.grauAprovado} />
+                      <ChipDaProposta
+                        estado={p.estado}
+                        grauAprovado={p.grauAprovado}
+                        publicadaIa={p.publicadaIa}
+                      />
                       <SeloGrau grau={p.grauProposto} />
                     </span>
                   </span>

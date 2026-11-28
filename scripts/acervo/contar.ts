@@ -35,12 +35,17 @@ export type ContagemDoAcervo = {
   fontesPublicadas: Record<Nivel, number>;
   /** Texto integral que existe e não está publicado. */
   fontesNaoPublicadas: number;
+  /** Ficha VERIFICADA por um Admin humano para o hash atual. Nunca inclui a revisada por IA (D-25). */
   fichasVerificadas: number;
-  /** Ficha que existe e o Estudante ainda não vê: rascunho, em conferência, pronta ou alterada depois de verificada. */
+  /** Ficha que o Estudante vê só pela marca de "revisada por IA" (sem verificação humana válida). Número separado, nunca somado. */
+  fichasRevisadasIa: number;
+  /** Ficha que existe e o Estudante ainda não vê: rascunho, em conferência, pronta ou alterada depois de verificada ou marcada. */
   fichasRascunho: number;
   afirmacoesTotal: number;
   /** Afirmações com Citação aprovada que VALE hoje (texto, conjunto de Citações e alvos). */
   afirmacoesAprovadas: number;
+  /** Afirmações com Grau e Citações propostos por IA que VALEM hoje e não têm aprovação humana valendo. Separado, nunca somado. */
+  grausRevisadosIa: number;
   /** Propostas com Citação cuja Afirmação não tem aprovação valendo: ainda esperam o dono (a mesma conta do painel). */
   propostasPendentes: number;
 };
@@ -129,6 +134,19 @@ export async function lerContagem(app: pg.Client, carga: pg.Client): Promise<Con
   const fichasQueOEstudanteVe = await app.query<{ n: number }>(
     "select count(*)::int as n from acervo.fonte where tipo_texto = 'ficha'",
   );
+  // VERIFICADA é só a que tem verificação humana para o hash ATUAL (a mesma regra da política); a revisada por IA é o resto
+  // do que o Estudante vê (D-25). A leitura da evidência é do aplicativo (`using (true)`: só id, hash e data).
+  const fichasVerificadasPeloAdmin = await app.query<{ n: number }>(
+    `select count(*)::int as n
+       from acervo.ficha f
+       join acervo.verificacao_ficha v on v.ficha_id = f.fonte_id and v.ficha_hash = f.conteudo_hash`,
+  );
+  // O Grau proposto por IA que vale (a política só devolve a marca válida) e que a aprovação humana não cobre.
+  const grausDeIa = await app.query<{ n: number }>(
+    `select count(*)::int as n
+       from acervo.publicacao_ia_afirmacao p
+      where not acervo.aprovacao_vale(p.afirmacao_id)`,
+  );
   // A mesma consulta do painel de graus propostos: o total é o de Afirmações do banco, nunca um número escrito no código.
   const meta = await app.query<{ total: number; aprovadas: number }>(
     `select count(*)::int as total,
@@ -155,9 +173,14 @@ export async function lerContagem(app: pg.Client, carga: pg.Client): Promise<Con
   );
 
   // O Estudante não pode ver ficha que não existe: se vê mais do que a carga sabe que há, os papéis estão trocados.
-  const verificadas = numero(fichasQueOEstudanteVe.rows[0]?.n);
+  const visiveis = numero(fichasQueOEstudanteVe.rows[0]?.n);
+  const verificadas = numero(fichasVerificadasPeloAdmin.rows[0]?.n);
   const totalDeFichas = numero(fichasQueExistem.rows[0]?.n);
-  if (verificadas > totalDeFichas)
+  if (verificadas > visiveis)
+    throw new ErroDeContagem(
+      "as contagens discordam: há mais ficha verificada do que ficha visível ao aplicativo",
+    );
+  if (visiveis > totalDeFichas)
     throw new ErroDeContagem(
       "as duas leituras discordam: o aplicativo vê mais ficha do que a carga sabe que existe (os papéis estão trocados?)",
     );
@@ -167,9 +190,11 @@ export async function lerContagem(app: pg.Client, carga: pg.Client): Promise<Con
     fontesPublicadas,
     fontesNaoPublicadas: numero(naoPublicadas.rows[0]?.n),
     fichasVerificadas: verificadas,
-    fichasRascunho: totalDeFichas - verificadas,
+    fichasRevisadasIa: visiveis - verificadas,
+    fichasRascunho: totalDeFichas - visiveis,
     afirmacoesTotal: numero(meta.rows[0]?.total),
     afirmacoesAprovadas: numero(meta.rows[0]?.aprovadas),
+    grausRevisadosIa: numero(grausDeIa.rows[0]?.n),
     propostasPendentes: numero(pendentes.rows[0]?.n),
   };
 }
@@ -226,11 +251,13 @@ export function renderizarContagem(m: Medicao): string[] {
     `FONTES_PUBLICADAS ${NIVEIS.map((n) => `${n}=${m.fontesPublicadas[n]}`).join(" ")}`,
     `FONTES_NAO_PUBLICADAS ${m.fontesNaoPublicadas}`,
     `FICHAS_VERIFICADAS ${m.fichasVerificadas}`,
+    `FICHAS_REVISADAS_IA ${m.fichasRevisadasIa}`,
     `FICHAS_RASCUNHO ${m.fichasRascunho}`,
     `AFIRMACOES_COM_CITACAO_APROVADA ${m.afirmacoesAprovadas} DE ${m.afirmacoesTotal}`,
+    `GRAUS_REVISADOS_IA ${m.grausRevisadosIa}`,
     `PROPOSTAS_PENDENTES ${m.propostasPendentes}`,
     // A meta de ACER-11 como texto de referência, ao lado do medido: o comando não compara nem aprova.
-    `DECLARADO fontes_primarias_publicadas=${m.fontesPublicadas.primaria} fichas_verificadas=${m.fichasVerificadas} — meta: cerca de 40 Fontes primárias e cerca de 25 fichas verificadas`,
+    `DECLARADO fontes_primarias_publicadas=${m.fontesPublicadas.primaria} fichas_verificadas=${m.fichasVerificadas} fichas_revisadas_ia=${m.fichasRevisadasIa} — meta: cerca de 40 Fontes primárias e cerca de 25 fichas verificadas`,
   ];
   if (m.tamanho) {
     for (const t of m.tamanho.tabelas) linhas.push(`TABELA ${t.nome} bytes=${t.bytes}`);

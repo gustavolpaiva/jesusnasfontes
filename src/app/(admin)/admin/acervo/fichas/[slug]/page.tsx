@@ -120,7 +120,11 @@ export default async function PaginaDaFichaDoAdmin({
           ) : null}
           <SeloNivel nivel="academica" />
           <div className="flex w-full flex-col gap-2">
-            <ChipDaFicha estado={f.estado} verificadaEm={f.verificadaEm} />
+            <ChipDaFicha
+              estado={f.estado}
+              verificadaEm={f.verificadaEm}
+              publicadaIa={f.publicadaIa}
+            />
             <ProgressoDaFicha conferidos={f.conferidos} total={f.total} titulo={f.titulo} />
           </div>
         </header>

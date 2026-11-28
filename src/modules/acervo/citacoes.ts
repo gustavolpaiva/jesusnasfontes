@@ -1,6 +1,12 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, or } from "drizzle-orm";
 import type { Tx } from "@/db/com-estudante";
-import { fichaItem, verificacaoFicha } from "@/db/schema/acervo-ficha";
+import {
+  ficha,
+  fichaItem,
+  publicacaoIaAfirmacao,
+  publicacaoIaFicha,
+  verificacaoFicha,
+} from "@/db/schema/acervo-ficha";
 import { aprovacaoAfirmacao, citacao, fonte, fonteParagrafo, fonteSecao } from "@/db/schema/texto";
 import { registrarErro } from "@/lib/registro";
 import { decompor, formatarReferencia, LIVROS } from "@/modules/referencias";
@@ -10,12 +16,14 @@ import type {
   CitacoesPorAfirmacao,
   Grau,
   ItemDeCitacao,
+  OrigemDaCitacao,
 } from "./citacoes-tipos";
 import type { Idioma, Nivel } from "./schemas";
 
-// As Citações aprovadas de um Estudo (ACER-06, ACER-10, D-10, D-11, D-12, D-16). Quem decide o que o Estudante vê é a
-// POLÍTICA DE LINHA do banco (migração 0028): o papel do aplicativo só lê a aprovação e as Citações de uma Afirmação
-// quando o hash do texto e o do conjunto de Citações são os da aprovação e os alvos ainda sustentam a Citação. Aqui não
+// As Citações aprovadas de um Estudo (ACER-06, ACER-10, D-10, D-11, D-12, D-16, D-25). Quem decide o que o Estudante vê é
+// a POLÍTICA DE LINHA do banco (migrações 0028 e 0037): o papel do aplicativo só lê a aprovação humana (ou, na falta
+// dela, a marca de "proposto por IA") e as Citações de uma Afirmação quando o hash do texto e o do conjunto de Citações
+// são os da aprovação ou da marca e os alvos ainda sustentam a Citação. A aprovação humana válida VENCE. Aqui não
 // há decisão de visibilidade, só leitura e montagem para a tela: uma consulta por tabela para o Estudo inteiro, nunca
 // uma por Afirmação (sem N+1).
 //
@@ -26,6 +34,7 @@ export type {
   CitacoesPorAfirmacao,
   Grau,
   ItemDeCitacao,
+  OrigemDaCitacao,
   PaginaDeCitacao,
 } from "./citacoes-tipos";
 export { nivelMaisDireto } from "./citacoes-tipos";
@@ -83,8 +92,19 @@ export async function lerCitacoesAprovadas(
     .select({ id: aprovacaoAfirmacao.afirmacaoId, grau: aprovacaoAfirmacao.grau })
     .from(aprovacaoAfirmacao)
     .where(inArray(aprovacaoAfirmacao.afirmacaoId, lista));
-  if (graus.length === 0) return resultado;
-  const grauDe = new Map(graus.map((g) => [g.id, g.grau as Grau]));
+  const grauDe = new Map<string, { grau: Grau; origem: OrigemDaCitacao }>(
+    graus.map((g) => [g.id, { grau: g.grau as Grau, origem: "humano" }]),
+  );
+  // Sem aprovação humana válida, a marca de "proposto por IA" (a política só a devolve enquanto vale).
+  const semAprovacao = lista.filter((id) => !grauDe.has(id));
+  if (semAprovacao.length > 0) {
+    const marcas = await tx
+      .select({ id: publicacaoIaAfirmacao.afirmacaoId, grau: publicacaoIaAfirmacao.grau })
+      .from(publicacaoIaAfirmacao)
+      .where(inArray(publicacaoIaAfirmacao.afirmacaoId, semAprovacao));
+    for (const m of marcas) grauDe.set(m.id, { grau: m.grau as Grau, origem: "ia" });
+  }
+  if (grauDe.size === 0) return resultado;
   await teste.entreLeituras?.();
 
   const citacoes = await tx
@@ -145,11 +165,32 @@ export async function lerCitacoesAprovadas(
             obra: fonte.titulo,
             nivel: fonte.nivel,
             verificadaEm: verificacaoFicha.verificadaEm,
+            marcadaPorIa: publicacaoIaFicha.fichaId,
           })
           .from(fichaItem)
           .innerJoin(fonte, eq(fonte.id, fichaItem.fichaId))
-          .innerJoin(verificacaoFicha, eq(verificacaoFicha.fichaId, fichaItem.fichaId))
-          .where(and(inArray(fichaItem.id, idsDeItem)));
+          .innerJoin(ficha, eq(ficha.fonteId, fichaItem.fichaId))
+          // Só vale a verificação (ou a marca) do hash ATUAL da ficha; a verificação humana vence a marca.
+          .leftJoin(
+            verificacaoFicha,
+            and(
+              eq(verificacaoFicha.fichaId, fichaItem.fichaId),
+              eq(verificacaoFicha.fichaHash, ficha.conteudoHash),
+            ),
+          )
+          .leftJoin(
+            publicacaoIaFicha,
+            and(
+              eq(publicacaoIaFicha.fichaId, fichaItem.fichaId),
+              eq(publicacaoIaFicha.fichaHash, ficha.conteudoHash),
+            ),
+          )
+          .where(
+            and(
+              inArray(fichaItem.id, idsDeItem),
+              or(isNotNull(verificacaoFicha.fichaId), isNotNull(publicacaoIaFicha.fichaId)),
+            ),
+          );
   const itemPorId = new Map(itens.map((i) => [i.id, i]));
 
   const porAfirmacao = new Map<string, ItemBruto[]>();
@@ -191,7 +232,9 @@ export async function lerCitacoesAprovadas(
           idioma: original
             ? (idiomaValido(c.idioma) ?? idiomaValido(i.idiomaTrecho) ?? "pt")
             : "pt",
-          verificadaEm: i.verificadaEm.toISOString(),
+          situacao: i.verificadaEm
+            ? { tipo: "verificada", verificadaEm: i.verificadaEm.toISOString() }
+            : { tipo: "revisada-ia" },
           href: `/acervo/${i.obraSlug}`,
         };
       }
@@ -213,9 +256,9 @@ export async function lerCitacoesAprovadas(
     porAfirmacao.set(c.afirmacaoId, lista);
   }
 
-  for (const [id, grau] of grauDe) {
+  for (const [id, { grau, origem }] of grauDe) {
     const feitos = porAfirmacao.get(id);
-    if (feitos && feitos.length > 0) resultado.set(id, { grau, itens: feitos });
+    if (feitos && feitos.length > 0) resultado.set(id, { grau, origem, itens: feitos });
   }
   return resultado;
 }

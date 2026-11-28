@@ -30,8 +30,11 @@ export type ItemDeCitacao =
       pagina: PaginaDeCitacao;
       trecho: string | null;
       idioma: Idioma;
-      /** Quando a ficha foi verificada (ISO). Nunca por quem (D-05). */
-      verificadaEm: string;
+      /**
+       * `verificada`: um Admin conferiu a ficha (data em ISO, nunca por quem, D-05). `revisada-ia`: a ficha foi proposta
+       * e revisada por IA e ninguém a conferiu no livro (D-25): sem data e sem a palavra "verificada".
+       */
+      situacao: { tipo: "verificada"; verificadaEm: string } | { tipo: "revisada-ia" };
       href: string;
     }
   | {
@@ -47,7 +50,13 @@ export type ItemDeCitacao =
       fim: number;
     };
 
-export type CitacaoDaAfirmacao = { grau: Grau; itens: ItemDeCitacao[] };
+/**
+ * De onde vem o Grau e o conjunto de Citações: aprovado por um Admin humano, ou proposto por IA e publicado sem
+ * conferência (D-25). A aprovação humana válida VENCE a proposta de IA.
+ */
+export type OrigemDaCitacao = "humano" | "ia";
+
+export type CitacaoDaAfirmacao = { grau: Grau; origem: OrigemDaCitacao; itens: ItemDeCitacao[] };
 
 /** O que o Estudo guarda por Afirmação: `null` = continua "Fonte em preparação" (D-12). */
 export type CitacoesPorAfirmacao = Map<string, CitacaoDaAfirmacao>;

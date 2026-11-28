@@ -1,14 +1,16 @@
 import { ArrowLeft, Check } from "lucide-react";
 import Link from "next/link";
 import { ItemDeFicha } from "@/components/acervo/item-de-ficha";
+import { RotuloRevisadaPorIa } from "@/components/acervo/rotulo-revisada-por-ia";
 import { SeloNivel } from "@/components/acervo/selo-nivel";
 import { Algarismos } from "@/components/ui/algarismos";
 import { Button } from "@/components/ui/button";
 import type { FichaLida } from "@/modules/acervo/consultas-ficha";
 
-// Tela da ficha de uma obra da Pesquisa acadêmica (UI-SPEC tela 6; ACER-03, ACER-07, D-05, D-11). Só chega aqui ficha
-// verificada: rascunho e ficha alterada depois de verificada dão "Página não encontrada" antes deste componente.
-// "Verificada em {data}" nunca traz o nome de quem verificou; a edição consultada aparece sempre, porque a página só
+// Tela da ficha de uma obra da Pesquisa acadêmica (UI-SPEC tela 6; ACER-03, ACER-07, D-05, D-11, D-25). Só chega aqui
+// ficha verificada OU publicada como revisada por IA: rascunho e ficha alterada depois de verificada ou marcada dão
+// "Página não encontrada" antes deste componente. A verificada mostra "Verificada em {data}" (nunca o nome de quem
+// verificou); a revisada por IA mostra o rótulo exato e o aviso de edição e páginas, e NUNCA "Verificada em"; a edição consultada aparece sempre, porque a página só
 // vale para essa edição. Seção sem conteúdo não é renderizada e não deixa título solto. A ficha não tem capitular.
 
 const FUSO = "America/Sao_Paulo";
@@ -61,20 +63,26 @@ export function PaginaDaFicha({
         <SeloNivel nivel="academica" />
       </header>
 
-      <div data-slot="verificacao" className="flex flex-col gap-1">
-        <p className="text-label flex items-center gap-2">
-          <Check aria-hidden="true" strokeWidth={1.5} className="size-4 shrink-0" />
-          <span>
-            Verificada em{" "}
-            <time dateTime={ficha.verificadaEm.toISOString()}>
-              <Algarismos>{DATA_POR_EXTENSO.format(ficha.verificadaEm)}</Algarismos>
-            </time>
-          </span>
-        </p>
-        <p className="text-meta text-ink-muted">
-          Cada página citada foi conferida no livro por um Admin.
-        </p>
-      </div>
+      {ficha.situacao.tipo === "verificada" ? (
+        <div data-slot="verificacao" className="flex flex-col gap-1">
+          <p className="text-label flex items-center gap-2">
+            <Check aria-hidden="true" strokeWidth={1.5} className="size-4 shrink-0" />
+            <span>
+              Verificada em{" "}
+              <time dateTime={ficha.situacao.verificadaEm.toISOString()}>
+                <Algarismos>{DATA_POR_EXTENSO.format(ficha.situacao.verificadaEm)}</Algarismos>
+              </time>
+            </span>
+          </p>
+          <p className="text-meta text-ink-muted">
+            Cada página citada foi conferida no livro por um Admin.
+          </p>
+        </div>
+      ) : (
+        <div data-slot="situacao-da-ficha" data-situacao="revisada-ia">
+          <RotuloRevisadaPorIa aviso />
+        </div>
+      )}
 
       <dl data-slot="edicao-consultada" className="flex flex-col gap-1 border-y border-rule py-3">
         <dt className="text-label text-ink-muted">Edição consultada</dt>

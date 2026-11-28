@@ -65,6 +65,8 @@ export type PropostaDoPainel = {
   estado: EstadoDaProposta;
   /** O Grau da aprovação que vale hoje (só quando o estado é "aprovada"). */
   grauAprovado: GrauDeCerteza | null;
+  /** O Grau e as Citações propostos já estão publicados ao Estudante como "revisados por IA" (D-25), e nenhum Admin os aprovou. */
+  publicadaIa: boolean;
   /** Os dois hashes que o navegador devolve ao aprovar: os que ESTA leitura viu. */
   textoHash: string;
   citacoesHash: string;
@@ -94,6 +96,7 @@ type LinhaDaProposta = {
   afirmacao_texto_hash: string;
   citacoes_hash: string;
   alvos_sustentam: boolean;
+  publicada_ia: boolean;
   aprovacao_grau: string | null;
   aprovacao_texto_hash: string | null;
   aprovacao_citacoes_hash: string | null;
@@ -164,6 +167,7 @@ export async function lerPainelDeGraus(
           a.texto_hash as afirmacao_texto_hash,
           acervo.hash_citacoes(a.id) as citacoes_hash,
           acervo.citacoes_sustentadas(a.id) as alvos_sustentam,
+          acervo.publicacao_ia_vale(a.id) as publicada_ia,
           ap.grau as aprovacao_grau,
           ap.texto_hash as aprovacao_texto_hash,
           ap.citacoes_hash as aprovacao_citacoes_hash,
@@ -279,6 +283,7 @@ export async function lerPainelDeGraus(
       justificativa: l.justificativa,
       estado,
       grauAprovado: estado === "aprovada" ? (l.aprovacao_grau as GrauDeCerteza) : null,
+      publicadaIa: estado !== "aprovada" && l.publicada_ia === true,
       textoHash: l.afirmacao_texto_hash,
       citacoesHash: l.citacoes_hash,
       fichasFaltando: l.fichas_faltando,

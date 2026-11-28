@@ -39,6 +39,19 @@ const PROTEGIDAS = [
   "citacao",
   "aprovacao_afirmacao",
   "proposta_grau",
+  // Plano 02-28 (migração 0037): a marca "publicada como revisada por IA" da ficha e do Grau; política só do aplicativo.
+  "publicacao_ia_ficha",
+  "publicacao_ia_afirmacao",
+] as const;
+
+// As marcas de IA NÃO são evidência de verificação humana, mas têm a mesma regra de escrita: ninguém da aplicação escreve.
+const MARCAS_DE_IA = ["publicacao_ia_ficha", "publicacao_ia_afirmacao"] as const;
+
+// As únicas funções que gravam a marca de IA (migração 0037): só o papel de carga executa, nunca o aplicativo nem o Assistente.
+const FUNCOES_DA_MARCA_DE_IA = [
+  "acervo.publicar_ficha_revisada_por_ia(uuid, text, integer)",
+  "acervo.publicar_grau_revisado_por_ia(text, text, text, text, integer)",
+  "acervo.retirar_publicacao_ia_ficha(text)",
 ] as const;
 
 // Evidência: ninguém da aplicação escreve; só as funções do banco (plano 05; a aprovação do Grau, plano 19).
@@ -149,6 +162,9 @@ describe("catálogo: toda tabela do Acervo está classificada", () => {
         "proposta_grau",
         // Só LEITURA (0029): a carga precisa ver a aprovação para recusar texto e id de Afirmação aprovada.
         "aprovacao_afirmacao",
+        // Só LEITURA (0037): a carga lê a marca para não levar o conteúdo para trás; escreve só pela função.
+        "publicacao_ia_ficha",
+        "publicacao_ia_afirmacao",
       ].sort(),
     );
   });
@@ -229,6 +245,58 @@ describe("catálogo: toda tabela do Acervo está classificada", () => {
          from pg_class c where c.oid = 'admin.registro_verificacao'::regclass`,
     );
     expect(registro.rows[0]).toEqual({ ativa: true, politica: true });
+  });
+
+  it("as marcas de IA não têm insert, update, delete nem truncate para papel algum da aplicação; só o papel de carga executa as funções que as gravam", async () => {
+    const privilegios = await consultarNoPool(
+      `select t.nome as tabela, p.papel,
+              has_table_privilege(p.papel, 'acervo.' || t.nome, 'insert') as i,
+              has_table_privilege(p.papel, 'acervo.' || t.nome, 'update') as u,
+              has_table_privilege(p.papel, 'acervo.' || t.nome, 'delete') as d,
+              has_table_privilege(p.papel, 'acervo.' || t.nome, 'truncate') as t
+         from unnest($1::text[]) as t(nome), unnest($2::text[]) as p(papel)`,
+      [[...MARCAS_DE_IA], [...PAPEIS]],
+    );
+    expect(privilegios.rows).toHaveLength(MARCAS_DE_IA.length * PAPEIS.length);
+    for (const l of privilegios.rows)
+      expect([l.i, l.u, l.d, l.t], `${l.papel} em ${l.tabela}`).toEqual([
+        false,
+        false,
+        false,
+        false,
+      ]);
+    for (const assinatura of FUNCOES_DA_MARCA_DE_IA) {
+      const r = await consultarNoPool(
+        `select p as papel, has_function_privilege(p, $1::regprocedure, 'execute') as pode
+           from unnest($2::text[]) as p`,
+        [assinatura, [...PAPEIS]],
+      );
+      expect(Object.fromEntries(r.rows.map((l) => [String(l.papel), l.pode])), assinatura).toEqual({
+        jnf_carga: true,
+        jnf_app: false,
+        jnf_assistente: false,
+      });
+      const publico = await consultarNoPool(
+        `select exists (
+           select 1 from pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+            where p.oid = $1::regprocedure and a.grantee = 0 and a.privilege_type = 'EXECUTE') as pode`,
+        [assinatura],
+      );
+      expect(publico.rows[0]?.pode, `${assinatura}: público`).toBe(false);
+      const definidora = await consultarNoPool(
+        `select prosecdef as definidora, pg_get_userbyid(proowner) as dono
+           from pg_proc where oid = $1::regprocedure`,
+        [assinatura],
+      );
+      expect(definidora.rows[0], assinatura).toEqual({ definidora: true, dono: "jnf_migra" });
+    }
+    // As políticas novas são só do aplicativo: nenhuma cita o Assistente.
+    const doAssistente = await consultarNoPool(
+      `select c.relname as tabela from pg_policy p join pg_class c on c.oid = p.polrelid
+        where c.relname = any($1::text[]) and p.polroles && array['jnf_assistente'::regrole::oid]`,
+      [[...MARCAS_DE_IA]],
+    );
+    expect(doAssistente.rows).toEqual([]);
   });
 
   it("as funções de escrita do painel existem com execute só para jnf_app (nunca carga, assistente nem o público)", async () => {

@@ -3,6 +3,7 @@ import { CampoBuscaAcervo } from "@/components/acervo/campo-busca-acervo";
 import { ErroDoAcervo } from "@/components/acervo/erro-do-acervo";
 import { FiltroNivel } from "@/components/acervo/filtro-nivel";
 import { LinhaFonte } from "@/components/acervo/linha-fonte";
+import { RotuloRevisadaPorIa } from "@/components/acervo/rotulo-revisada-por-ia";
 import { EmptyState } from "@/components/estado/empty-state";
 import { StatusMessage } from "@/components/estado/status-message";
 import { Algarismos } from "@/components/ui/algarismos";
@@ -104,9 +105,19 @@ export default async function PaginaDoAcervo({
                 </span>
               </h2>
               <p className="text-meta mb-2 text-ink-muted">{FRASE_DO_NIVEL[g.nivel]}</p>
+              {g.comFichaDeIa ? (
+                <div data-slot="aviso-ia-do-grupo" className="mb-2 flex flex-col gap-1">
+                  {g.misto ? (
+                    <p className="text-meta text-ink-muted">
+                      As fichas marcadas “revisada por IA” levam este rótulo:
+                    </p>
+                  ) : null}
+                  <RotuloRevisadaPorIa aviso />
+                </div>
+              ) : null}
               <ul>
                 {g.fontes.map((f) => (
-                  <LinhaFonte key={f.slug} fonte={f} />
+                  <LinhaFonte key={f.slug} fonte={f} marcarIa={g.misto} />
                 ))}
               </ul>
             </section>

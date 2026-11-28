@@ -148,6 +148,7 @@ describe("CorpoEstudo: Citação aprovada (ACER-06, ACER-10, D-10, D-12)", () =>
   ].join("\n");
   const citacao = {
     grau: "posicao-majoritaria" as const,
+    origem: "humano" as const,
     itens: [
       {
         tipo: "paragrafo" as const,

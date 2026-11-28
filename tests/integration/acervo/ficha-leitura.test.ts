@@ -93,8 +93,10 @@ describe.skipIf(emNeon())("leitura da ficha pelo Estudante", () => {
     });
     expect(f?.tesePt).toContain("carregador de rascunhos");
     expect(f?.limitesPt).toBe("Obra inventada; nada nela é fato histórico.");
-    expect(f?.verificadaEm).toBeInstanceOf(Date);
-    expect(Math.abs((f?.verificadaEm.getTime() ?? 0) - Date.now())).toBeLessThan(5 * 60_000);
+    expect(f?.situacao.tipo).toBe("verificada");
+    const verificadaEm = f?.situacao.tipo === "verificada" ? f.situacao.verificadaEm : null;
+    expect(verificadaEm).toBeInstanceOf(Date);
+    expect(Math.abs((verificadaEm?.getTime() ?? 0) - Date.now())).toBeLessThan(5 * 60_000);
     expect(f?.argumentos.map((i) => i.pagina)).toEqual([
       { inicio: 10, fim: 10, texto: null },
       { inicio: 12, fim: 14, texto: null },

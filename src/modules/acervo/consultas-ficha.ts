@@ -1,14 +1,15 @@
 import { and, asc, eq } from "drizzle-orm";
 import { comAcervo } from "@/db/com-acervo";
-import { ficha, fichaItem, verificacaoFicha } from "@/db/schema/acervo-ficha";
+import { ficha, fichaItem, publicacaoIaFicha, verificacaoFicha } from "@/db/schema/acervo-ficha";
 import { fonte } from "@/db/schema/texto";
 import type { Idioma } from "./schemas";
 
-// Leitura da ficha de uma obra da Pesquisa acadêmica pelo Estudante (ACER-03, ACER-07, D-02, D-05). Quem decide a
+// Leitura da ficha de uma obra da Pesquisa acadêmica pelo Estudante (ACER-03, ACER-07, D-02, D-05, D-25). Quem decide a
 // visibilidade é a POLÍTICA DE LINHA do banco: o papel do aplicativo só vê a ficha cuja verificação tem o hash do
-// conteúdo atual. Rascunho, ficha inexistente e ficha alterada depois de verificada dão o mesmo `null` (a tela
-// mostra "Página não encontrada", sem revelar que um rascunho existe). A consulta não tem coluna de pessoa: o nome
-// de quem verificou mora só em `admin.registro_verificacao`, que o Estudante nunca lê (D-05).
+// conteúdo atual OU cuja marca de "revisada por IA" tem o hash do conteúdo atual. A verificação humana VENCE: com as duas,
+// a situação é "verificada". Rascunho, ficha inexistente e ficha alterada depois de verificada ou marcada dão o mesmo
+// `null` (a tela mostra "Página não encontrada", sem revelar que um rascunho existe). A consulta não tem coluna de
+// pessoa: o nome de quem verificou mora só em `admin.registro_verificacao`, que o Estudante nunca lê (D-05).
 
 export type PaginaDoItem = { inicio: number | null; fim: number | null; texto: string | null };
 
@@ -20,6 +21,9 @@ export type ItemLido = {
   idiomaTrecho: Idioma | null;
 };
 
+/** Verificada por um Admin humano (com data), ou só revisada por IA (sem data, sem a palavra "verificada"). */
+export type SituacaoDaFicha = { tipo: "verificada"; verificadaEm: Date } | { tipo: "revisada-ia" };
+
 export type FichaLida = {
   slug: string;
   titulo: string;
@@ -30,8 +34,8 @@ export type FichaLida = {
   tesePt: string;
   limitesPt: string | null;
   idiomaTrechos: Idioma;
-  /** Quando a ficha foi verificada. Nunca por quem (D-05). */
-  verificadaEm: Date;
+  /** Nunca por quem (D-05). */
+  situacao: SituacaoDaFicha;
   argumentos: ItemLido[];
   trechos: ItemLido[];
 };
@@ -71,7 +75,8 @@ export async function lerFicha(
       )[0];
       if (!achada) return null;
 
-      // A política já exigiu a verificação do hash atual; conferir de novo aqui é a segunda trava, e dá a data.
+      // A política já exigiu a verificação (ou a marca de IA) do hash atual; conferir de novo aqui é a segunda trava, e dá
+      // a data. A verificação humana vence a marca de IA.
       const verificacao = (
         await tx
           .select({
@@ -81,7 +86,20 @@ export async function lerFicha(
           .from(verificacaoFicha)
           .where(eq(verificacaoFicha.fichaId, achada.fonteId))
       )[0];
-      if (!verificacao || verificacao.fichaHash !== achada.conteudoHash) return null;
+      const verificada = verificacao !== undefined && verificacao.fichaHash === achada.conteudoHash;
+      let situacao: SituacaoDaFicha;
+      if (verificada) {
+        situacao = { tipo: "verificada", verificadaEm: verificacao.verificadaEm };
+      } else {
+        const marca = (
+          await tx
+            .select({ fichaHash: publicacaoIaFicha.fichaHash })
+            .from(publicacaoIaFicha)
+            .where(eq(publicacaoIaFicha.fichaId, achada.fonteId))
+        )[0];
+        if (!marca || marca.fichaHash !== achada.conteudoHash) return null;
+        situacao = { tipo: "revisada-ia" };
+      }
       await teste.entreLeituras?.();
 
       const itens = await tx
@@ -123,7 +141,7 @@ export async function lerFicha(
         tesePt: achada.tesePt,
         limitesPt: achada.limitesPt,
         idiomaTrechos: achada.idiomaTrechos as Idioma,
-        verificadaEm: verificacao.verificadaEm,
+        situacao,
         argumentos: lidos.filter((l) => l.tipo === "argumento").map((l) => l.item),
         trechos: lidos.filter((l) => l.tipo === "trecho").map((l) => l.item),
       };

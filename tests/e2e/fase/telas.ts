@@ -22,6 +22,7 @@ import {
   lerTexto,
   semearAdminParaTeste,
 } from "../../support/login-e2e";
+import { semearRevisadaIaDaVarredura } from "../../support/revisada-ia-e2e";
 import { conferirParaTeste } from "../../support/verificar-ficha-teste";
 
 // Lista única das telas e estados da fase (plano 01-19, Tarefa 2), usada pelos quatro testes de
@@ -559,6 +560,66 @@ export const TELAS: Tela[] = [
       await h1(page, "Obra de Teste Completa");
       await expect(page.locator('[data-slot="verificacao"]')).toBeVisible();
       await expect(page.locator('[data-slot="item-de-ficha"]').first()).toBeVisible();
+    },
+  },
+  // Acervo: o estado "publicada como revisada por IA" (plano 02-28, D-25): a ficha, a lista com o aviso do grupo, a busca com o
+  // rótulo no resultado e o Estudo com a Citação de IA (fechada e aberta). A semeadura é UMA por banco (trava entre processos).
+  {
+    id: "acervo-ficha-revisada-por-ia",
+    quem: "estudante",
+    cinza: true,
+    abrir: async (page) => {
+      const { ficha } = await semearRevisadaIaDaVarredura();
+      await page.goto(`/acervo/${ficha}`);
+      await h1(page, "Obra de Teste Revisada por IA Varredura");
+      await expect(page.locator('[data-slot="rotulo-revisada-por-ia"]')).toBeVisible();
+      await expect(page.locator('[data-slot="verificacao"]')).toHaveCount(0);
+    },
+  },
+  {
+    id: "acervo-lista-com-ficha-revisada-por-ia",
+    quem: "estudante",
+    cinza: true,
+    abrir: async (page) => {
+      await semearRevisadaIaDaVarredura();
+      await page.goto("/acervo");
+      await h1(page, "Acervo");
+      await expect(page.locator('[data-slot="aviso-ia-do-grupo"]')).toBeVisible();
+    },
+  },
+  {
+    id: "acervo-busca-ficha-revisada-por-ia",
+    quem: "estudante",
+    cinza: true,
+    abrir: async (page) => {
+      await semearRevisadaIaDaVarredura();
+      await page.goto("/acervo/busca");
+      await h1(page, "Buscar no Acervo");
+      const buscar = page.getByRole("button", { name: "Buscar", exact: true });
+      await esperarHidratado(buscar);
+      await page.getByRole("searchbox", { name: "Buscar no Acervo" }).fill("inventário");
+      await buscar.click();
+      await expect(page.locator('[data-slot="meta-revisada-por-ia"]').first()).toBeVisible();
+    },
+  },
+  {
+    id: "estudo-com-citacao-revisada-por-ia",
+    quem: "estudante",
+    abrir: async (page) => {
+      const { estudo } = await semearRevisadaIaDaVarredura();
+      await irParaEstudo(page, estudo);
+      await expect(page.locator('[data-slot="citacao-botao"]').first()).toBeVisible();
+    },
+  },
+  {
+    id: "estudo-com-citacao-revisada-por-ia-aberta",
+    quem: "estudante",
+    cinza: true,
+    abrir: async (page) => {
+      const { estudo } = await semearRevisadaIaDaVarredura();
+      await irParaEstudo(page, estudo);
+      expect(await abrirPaineisDeCitacao(page)).toBeGreaterThanOrEqual(1);
+      await expect(page.locator('[data-slot="rotulo-revisada-por-ia"]').first()).toBeVisible();
     },
   },
   // Acervo: carta de neutralidade (plano 02-16), só quando publicada

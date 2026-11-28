@@ -35,7 +35,7 @@ function Linha({ f }: { f: FichaNaFila }) {
       {meta ? (
         <p className="text-meta -mt-1 text-ink-muted [overflow-wrap:anywhere]">{meta}</p>
       ) : null}
-      <ChipDaFicha estado={f.estado} verificadaEm={f.verificadaEm} />
+      <ChipDaFicha estado={f.estado} verificadaEm={f.verificadaEm} publicadaIa={f.publicadaIa} />
       <ProgressoDaFicha conferidos={f.conferidos} total={f.total} titulo={f.titulo} />
     </li>
   );
