@@ -108,6 +108,14 @@ async function compararEntrada(consultar: Consulta, e: EntradaDaMatriz): Promise
       }
     }
     // Nenhum papel escreve em coluna solta nem guarda `references` em coluna: o nível não prevê.
+    // REFERENCES por coluna nunca vale, nem para a carga com DML (o `any` combinado abaixo o esconderia atrás do insert/update).
+    const referencia = await consultar(
+      "select has_any_column_privilege($1, $2, 'references') as tem",
+      [papel, nome],
+    );
+    if (referencia.rows[0]?.tem !== false) {
+      diffs.push(`${papel} em ${nome}: references em coluna deveria ser false`);
+    }
     const extra = await consultar(
       "select has_any_column_privilege($1, $2, 'insert,update,references') as tem",
       [papel, nome],
@@ -382,6 +390,18 @@ describe.skipIf(emNeon())("migração 0039: idempotência e autoverificação", 
       cita: /jnf_assistente.*jnf_carga/,
     },
     {
+      nome: "o aplicativo assume um papel predefinido que lê todos os dados (pg_read_all_data)",
+      conceder: "grant pg_read_all_data to jnf_app with inherit false, set true",
+      desfazer: "revoke pg_read_all_data from jnf_app",
+      cita: /jnf_app.*pg_read_all_data/,
+    },
+    {
+      nome: "a carga recebe REFERENCES numa coluna só",
+      conceder: "grant references (id) on acervo.mapa_pessoa to jnf_carga",
+      desfazer: "revoke references (id) on acervo.mapa_pessoa from jnf_carga",
+      cita: /mapa_pessoa.*jnf_carga|jnf_carga.*mapa_pessoa/,
+    },
+    {
       nome: "o aplicativo é membro do papel de migração",
       conceder: "grant jnf_migra to jnf_app with inherit false, set false",
       desfazer: "revoke jnf_migra from jnf_app",
@@ -407,6 +427,22 @@ describe.skipIf(emNeon())("migração 0039: idempotência e autoverificação", 
     }
     // E depois de desfeito o bloco volta a passar (a falha era mesmo do grant).
     await expect(aplicar(blocoDeAutoverificacao(texto))).resolves.toBeUndefined();
+  });
+
+  it("o harness também pega REFERENCES por coluna da carga (que o insert/update escondia)", async () => {
+    const consultar: Consulta = (sql, params) => dono.query(sql, params);
+    const pessoa = entradasDaMatriz.find(([t]) => t === "mapa_pessoa")?.[1];
+    expect(pessoa).toBeDefined();
+    if (!pessoa) return;
+    expect(await compararEntrada(consultar, pessoa)).toEqual([]);
+    await administrador("grant references (id) on acervo.mapa_pessoa to jnf_carga");
+    try {
+      const diffs = await compararEntrada(consultar, pessoa);
+      expect(diffs.join("\n")).toMatch(/jnf_carga em acervo\.mapa_pessoa: references em coluna/);
+    } finally {
+      await administrador("revoke references (id) on acervo.mapa_pessoa from jnf_carga");
+    }
+    expect(await compararEntrada(consultar, pessoa)).toEqual([]);
   });
 
   it("uma tabela mapa_* nova sem revoke (esquecida por um plano futuro) reprova a migração inteira", async () => {

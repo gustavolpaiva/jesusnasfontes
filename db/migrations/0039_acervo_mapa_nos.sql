@@ -109,7 +109,8 @@ grant select (id, nome_en, nome_pt, tem_forma_consagrada) on acervo.mapa_lugar t
 --   - o Assistente não tem NENHUM privilégio em tabela do Mapa, nem em coluna; o aplicativo só lê e nunca lê coordenada;
 --   - o registro de carga não é legível pelo aplicativo; a carga tem DML e nunca TRUNCATE, REFERENCES, TRIGGER nem MAINTAIN;
 --   - o privilégio MAINTAIN (LOCK TABLE, VACUUM, ANALYZE, REINDEX) só existe do PostgreSQL 17 em diante;
---   - nenhum papel do Mapa assume outro de mais poder (`SET ROLE`) nem herda dele: o que o Assistente não lê, ele não alcança por papel.
+--   - nenhum dos três papéis da aplicação é membro de papel algum (`SET ROLE` ou herança, inclusive pg_read_all_data): o que o Assistente
+--     não lê, ele não alcança por papel.
 do $$
 declare
   t record;
@@ -117,18 +118,16 @@ declare
   r record;
   manutencao text := case when current_setting('server_version_num')::integer >= 170000 then ',maintain' else '' end;
 begin
-  -- Papéis alcançáveis: quem assume ou herda outro papel ganha, na prática, os privilégios dele.
+  -- Papéis alcançáveis: quem é membro de outro papel (mesmo sem herdar, basta `SET ROLE`) ganha os privilégios dele, inclusive os dos
+  -- papéis predefinidos (pg_read_all_data, pg_write_all_data). Os três papéis da aplicação não são membros de papel nenhum.
   for r in
-    select de, para
-      from (values
-        ('jnf_assistente', 'jnf_app'), ('jnf_assistente', 'jnf_carga'), ('jnf_assistente', 'jnf_migra'),
-        ('jnf_app', 'jnf_carga'), ('jnf_app', 'jnf_migra')
-      ) as v (de, para)
+    select m.member::regrole::text as de, m.roleid::regrole::text as para
+      from pg_auth_members m
+     where m.member in ('jnf_app'::regrole, 'jnf_carga'::regrole, 'jnf_assistente'::regrole)
+     order by 1, 2
   loop
-    if pg_has_role(r.de, r.para, 'MEMBER') then
-      raise exception using errcode = '42501',
-        message = format('privilegio fora da matriz: papel %s alcanca o papel %s', r.de, r.para);
-    end if;
+    raise exception using errcode = '42501',
+      message = format('privilegio fora da matriz: papel %s e membro do papel %s', r.de, r.para);
   end loop;
 
   for t in
@@ -179,7 +178,8 @@ begin
        or not has_table_privilege('jnf_carga', t.oid, 'insert')
        or not has_table_privilege('jnf_carga', t.oid, 'update')
        or not has_table_privilege('jnf_carga', t.oid, 'delete')
-       or has_table_privilege('jnf_carga', t.oid, 'truncate,references,trigger' || manutencao) then
+       or has_table_privilege('jnf_carga', t.oid, 'truncate,references,trigger' || manutencao)
+       or has_any_column_privilege('jnf_carga', t.oid, 'references') then
       raise exception using errcode = '42501',
         message = format('privilegio fora da matriz: tabela %s, papel %s', t.relname, 'jnf_carga');
     end if;
