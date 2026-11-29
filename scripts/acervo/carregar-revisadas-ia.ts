@@ -22,6 +22,7 @@ import {
   ErroContrato,
   type FichaYaml,
   interpretarFichaYaml,
+  type PropostaYaml,
 } from "../../src/modules/acervo/schemas";
 import { abrirCarga, ErroCarga } from "../ingest/carregar-biblia";
 import {
@@ -198,11 +199,24 @@ export async function carregarRevisadasIa(
       comRevisaoDeArquivo.set(ficha.slug, revisao);
     }
 
-    // ───── conteúdo das fichas (uma transação, trava consultiva da carga do Acervo)
-    // A decisão de escrever ou não a ficha é tomada AQUI DENTRO, depois de travar a linha da ficha: o que se leu antes da transação
-    // (acima) pode ter mudado (um Admin verificou a ficha, ou outro build, de revisão maior, chegou no meio). `verificar_ficha` trava a
-    // mesma linha, então uma verificação em curso termina antes desta guarda ler, e uma que chegar depois confere o hash NOVO e falha.
+    // ───── conteúdo das fichas E a marca de cada uma: UMA transação, com a trava consultiva da carga do Acervo.
+    // A decisão de escrever ou não a ficha é tomada AQUI DENTRO, depois de travar o que a escrita trava, e a marca é gravada na mesma
+    // transação que o conteúdo: o que se leu antes dela (acima) pode ter mudado (um Admin verificou a ficha, ou outro build, de revisão
+    // maior, chegou no meio), e uma marca gravada depois do commit poderia coexistir com o conteúdo de outro build.
     const guarda: GuardaDeFicha = async (c, ficha) => {
+      // Ordem de trava do banco: a Fonte e, só depois, a ficha (a carga atualiza a Fonte e o gatilho dela atualiza a ficha;
+      // `aprovar_afirmacao` e a marca de Grau seguram a Fonte antes da ficha). `verificar_ficha` trava só a ficha.
+      await c.query(
+        "select 1 from acervo.fonte o where o.tipo_texto = 'ficha' and o.slug = $1 for update",
+        [ficha.slug],
+      );
+      await c.query(
+        `select 1 from acervo.ficha f join acervo.fonte o on o.id = f.fonte_id
+          where o.tipo_texto = 'ficha' and o.slug = $1 for update of f`,
+        [ficha.slug],
+      );
+      // O estado é lido em OUTRA consulta, depois da trava: uma função `stable` usa o retrato da consulta em que está, e na mesma
+      // consulta da trava ele seria anterior a uma verificação que acabou de ser confirmada enquanto esta transação esperava.
       const l = (
         await c.query<LinhaDoBanco>(
           `select o.slug, f.conteudo_hash, p.revisao as revisao_marca,
@@ -210,8 +224,7 @@ export async function carregarRevisadasIa(
              from acervo.fonte o
              join acervo.ficha f on f.fonte_id = o.id
              left join acervo.publicacao_ia_ficha p on p.ficha_id = f.fonte_id
-            where o.tipo_texto = 'ficha' and o.slug = $1
-              for update of f`,
+            where o.tipo_texto = 'ficha' and o.slug = $1`,
           [ficha.slug],
         )
       ).rows[0];
@@ -222,8 +235,29 @@ export async function carregarRevisadasIa(
         return "conflito";
       return "seguir";
     };
+    // A marca de cada ficha escrita, pela função do banco, na mesma transação. O hash enviado é o do ARQUIVO (o que o lock conferiu),
+    // nunca o lido do banco: se o conteúdo gravado não for o do arquivo, o banco, que lê o hash na linha travada, recusa (40001) e a
+    // transação inteira desfaz, em voz alta.
+    const marcar = async (c: pg.Client, ficha: FichaYaml) => {
+      const id = (
+        await c.query<{ id: string }>(
+          "select o.id from acervo.fonte o where o.tipo_texto = 'ficha' and o.slug = $1",
+          [ficha.slug],
+        )
+      ).rows[0]?.id;
+      if (!id) throw new ErroCarga(`ficha ${ficha.slug}: não está no banco depois da carga`);
+      const r = await c.query<{ r: string }>(
+        "select acervo.publicar_ficha_revisada_por_ia($1::uuid, $2, $3) as r",
+        [id, hashDaFicha(ficha, itensDaFicha(ficha)), comRevisaoDeArquivo.get(ficha.slug) ?? 0],
+      );
+      const estado = r.rows[0]?.r;
+      if (estado === "marcada") resultado.marcasDeFicha.marcadas++;
+      else if (estado === "inalterada") resultado.marcasDeFicha.inalteradas++;
+      else if (estado === "pulada") resultado.marcasDeFicha.puladasPorRevisao++;
+      else throw new ErroCarga(`ficha ${ficha.slug}: resposta inesperada da função de marca`);
+    };
     if (acervoPorCarregar.length > 0) {
-      const r = await carregarRascunhos(acervoPorCarregar, { cliente, guarda });
+      const r = await carregarRascunhos(acervoPorCarregar, { cliente, guarda, depois: marcar });
       resultado.fichas = {
         inseridas: r.inseridas,
         atualizadas: r.atualizadas,
@@ -246,75 +280,46 @@ export async function carregarRevisadasIa(
       }
     }
 
-    // ───── a marca de cada ficha carregada, pela função do banco. O hash enviado é o do ARQUIVO (o que o lock conferiu), nunca o lido
-    // do banco depois da carga: se outra carga mexeu na ficha no intervalo, o banco, que lê o hash na linha travada, recusa (40001) e
-    // este build não publica conteúdo que o seu lock não conferiu.
-    const idsDasFichas = new Map(
-      (
-        await cliente.query<{ slug: string; id: string }>(
-          `select o.slug, o.id from acervo.fonte o where o.tipo_texto = 'ficha' and o.slug = any($1::text[])`,
-          [[...comRevisaoDeArquivo.keys()]],
-        )
-      ).rows.map((l) => [l.slug, l.id]),
-    );
-    const fichaPorSlug = new Map(fichas.map((f) => [f.ficha.slug, f.ficha]));
-    for (const [slug, revisao] of comRevisaoDeArquivo) {
-      const id = idsDasFichas.get(slug);
-      const ficha = fichaPorSlug.get(slug);
-      if (!id || !ficha) throw new ErroCarga(`ficha ${slug}: não está no banco depois da carga`);
-      let estado: string | undefined;
-      try {
-        const r = await cliente.query<{ r: string }>(
-          "select acervo.publicar_ficha_revisada_por_ia($1::uuid, $2, $3) as r",
-          [id, hashDaFicha(ficha, itensDaFicha(ficha)), revisao],
-        );
-        estado = r.rows[0]?.r;
-      } catch (erro) {
-        if ((erro as { code?: string }).code !== "40001") throw erro;
-        // O conteúdo da ficha mudou depois da carga deste build (outro build ou outra escrita): quem o mudou a marca.
-        puladas.add(slug);
-        resultado.marcasDeFicha.puladasPorRevisao++;
-        escrever(
-          `aviso: ficha ${slug}: o conteúdo mudou durante a carga; este build não a marcou.`,
-        );
-        continue;
-      }
-      if (estado === "marcada") resultado.marcasDeFicha.marcadas++;
-      else if (estado === "inalterada") resultado.marcasDeFicha.inalteradas++;
-      else if (estado === "pulada") resultado.marcasDeFicha.puladasPorRevisao++;
-      else throw new ErroCarga(`ficha ${slug}: resposta inesperada da função de marca`);
-    }
-
     // ───── as retiradas: só a MARCA sai, nunca a ficha. Um build MAIS ANTIGO que o banco não retira nada: ele poderia apagar a marca
-    // de uma ficha que uma versão mais nova republicou. A idade é a maior `revisao` do lock contra a maior já gravada em qualquer marca
-    // (o preparador dá a uma ficha que volta ao conjunto a revisão MAIOR que todas, então a republicação sempre passa o build antigo).
+    // de uma ficha que uma versão mais nova republicou. A idade é a `geracao` do lock (a maior revisão já atribuída, que não desce
+    // quando um arquivo sai) contra a maior revisão já gravada em qualquer marca. A conferência e a retirada são UMA transação, sob
+    // a mesma trava das cargas: uma republicação em curso termina antes, e uma que chegar depois espera.
     if (lock.retiradas.length > 0) {
-      const maiorNoBanco = Number(
-        (
-          await cliente.query(
-            `select greatest(
-                (select coalesce(max(revisao), 0) from acervo.publicacao_ia_ficha),
-                (select coalesce(max(revisao), 0) from acervo.publicacao_ia_afirmacao))::int as n`,
-          )
-        ).rows[0].n,
-      );
-      const maiorDoLock = Math.max(0, ...Object.values(lock.arquivos).map((a) => a.revisao));
-      if (maiorNoBanco > maiorDoLock) {
-        escrever(
-          `aviso: retiradas: o banco já tem a revisão ${maiorNoBanco} e este build traz até a ${maiorDoLock}; a carga não retirou nada.`,
+      await cliente.query("begin");
+      try {
+        await cliente.query("set local lock_timeout = '120s'");
+        await cliente.query("select pg_advisory_xact_lock(hashtext('jnf-carga-acervo'))");
+        await cliente.query("set local lock_timeout = 0");
+        const maiorNoBanco = Number(
+          (
+            await cliente.query(
+              `select greatest(
+                  (select coalesce(max(revisao), 0) from acervo.publicacao_ia_ficha),
+                  (select coalesce(max(revisao), 0) from acervo.publicacao_ia_afirmacao))::int as n`,
+            )
+          ).rows[0].n,
         );
-      } else {
-        for (const slug of lock.retiradas) {
-          const r = await cliente.query<{ n: number }>(
-            "select acervo.retirar_publicacao_ia_ficha($1) as n",
-            [slug],
+        if (maiorNoBanco > lock.geracao) {
+          escrever(
+            `aviso: retiradas: o banco já tem a revisão ${maiorNoBanco} e este build traz até a ${lock.geracao}; a carga não retirou nada.`,
           );
-          resultado.marcasDeFicha.retiradas += Number(r.rows[0]?.n ?? 0);
+        } else {
+          for (const slug of lock.retiradas) {
+            const r = await cliente.query<{ n: number }>(
+              "select acervo.retirar_publicacao_ia_ficha($1) as n",
+              [slug],
+            );
+            resultado.marcasDeFicha.retiradas += Number(r.rows[0]?.n ?? 0);
+          }
         }
+        await cliente.query("commit");
+      } catch (erro) {
+        await cliente.query("rollback").catch(() => {});
+        throw erro;
       }
     }
 
-    // ───── as propostas e os Graus
+    // ───── as propostas e os Graus: a checagem de revisão, as Citações e a marca de cada Grau numa transação só
     const fichasForaDoJogo = new Set([
       ...puladas,
       ...resultado.conflitos,
@@ -323,74 +328,91 @@ export async function carregarRevisadasIa(
     ]);
     const aCarregar = propostas.filter((p) => !citaFicha(p, fichasForaDoJogo));
     resultado.propostas.puladasPorFicha = propostas.length - aCarregar.length;
-    const maiorRevisaoDeGrau = Number(
-      (
-        await cliente.query(
-          "select coalesce(max(revisao), 0)::int as n from acervo.publicacao_ia_afirmacao",
-        )
-      ).rows[0].n,
-    );
-    if (aCarregar.length > 0 && maiorRevisaoDeGrau > revisaoDosGraus) {
-      resultado.graus.puladosPorRevisao = true;
-      escrever(
-        `aviso: graus: o banco já tem a revisão ${maiorRevisaoDeGrau} e este build traz a ${revisaoDosGraus}; a carga não os tocou.`,
+    let jaMarcados = 0;
+    let novos = 0;
+    const falhas: string[] = [];
+    const pularGraus = async (c: pg.Client): Promise<boolean> => {
+      const maior = Number(
+        (
+          await c.query(
+            "select coalesce(max(revisao), 0)::int as n from acervo.publicacao_ia_afirmacao",
+          )
+        ).rows[0].n,
       );
-    } else if (aCarregar.length > 0) {
-      const p = await carregarPropostas(aCarregar, { cliente });
-      resultado.propostas = {
-        inseridas: p.inseridas,
-        atualizadas: p.atualizadas,
-        inalteradas: p.inalteradas,
-        removidas: p.removidas,
-        puladasPorFicha: resultado.propostas.puladasPorFicha,
-        jaAprovadas: p.jaAprovadas.length,
-      };
-      const aprovadas = new Set(p.jaAprovadas);
-      const jaMarcados = Number(
-        (await cliente.query("select count(*)::int as n from acervo.publicacao_ia_afirmacao"))
-          .rows[0].n,
+      if (maior > revisaoDosGraus) {
+        resultado.graus.puladosPorRevisao = true;
+        escrever(
+          `aviso: graus: o banco já tem a revisão ${maior} e este build traz a ${revisaoDosGraus}; a carga não os tocou.`,
+        );
+        return true;
+      }
+      jaMarcados = Number(
+        (await c.query("select count(*)::int as n from acervo.publicacao_ia_afirmacao")).rows[0].n,
       );
-      let novos = 0;
-      const falhas: string[] = [];
-      for (const pr of aCarregar) {
-        if (aprovadas.has(pr.afirmacao) || (pr.citacoes ?? []).length === 0) {
-          resultado.graus.pulados++;
-          continue;
+      return false;
+    };
+    const marcarGrau = async (c: pg.Client, pr: PropostaYaml) => {
+      if ((pr.citacoes ?? []).length === 0) {
+        resultado.graus.pulados++;
+        return;
+      }
+      const existe = await c.query(
+        "select 1 from acervo.publicacao_ia_afirmacao where afirmacao_id = $1",
+        [pr.afirmacao],
+      );
+      if ((existe.rowCount ?? 0) === 0) {
+        if (jaMarcados + novos >= lock.teto_graus) {
+          resultado.recusadas.push(`grau ${pr.afirmacao}`);
+          escrever(`recusada: grau ${pr.afirmacao} (acima de teto_graus ${lock.teto_graus})`);
+          return;
         }
-        const existe = await cliente.query(
-          "select 1 from acervo.publicacao_ia_afirmacao where afirmacao_id = $1",
-          [pr.afirmacao],
+        novos++;
+      }
+      // Os hashes são lidos NA MESMA transação que escreveu o texto e as Citações desta proposta (a Afirmação está travada): são os
+      // do que este build gravou ou do que já era igual ao arquivo, nunca os de outro build.
+      const h = await c.query<{ t: string; c: string }>(
+        "select a.texto_hash as t, acervo.hash_citacoes(a.id) as c from acervo.afirmacao a where a.id = $1",
+        [pr.afirmacao],
+      );
+      const l = h.rows[0];
+      if (!l) {
+        falhas.push(`${pr.afirmacao} (sem Afirmação)`);
+        return;
+      }
+      // Um ponto de salvamento por Grau: o erro de um não desfaz as propostas nem as marcas dos outros (a falha é dita no fim).
+      await c.query("savepoint grau");
+      try {
+        const r = await c.query<{ r: string }>(
+          "select acervo.publicar_grau_revisado_por_ia($1, $2, $3, $4, $5) as r",
+          [pr.afirmacao, l.t, pr.grau_proposto, l.c, revisaoDosGraus],
         );
-        if ((existe.rowCount ?? 0) === 0) {
-          if (jaMarcados + novos >= lock.teto_graus) {
-            resultado.recusadas.push(`grau ${pr.afirmacao}`);
-            escrever(`recusada: grau ${pr.afirmacao} (acima de teto_graus ${lock.teto_graus})`);
-            continue;
-          }
-          novos++;
-        }
-        const h = await cliente.query<{ t: string; c: string }>(
-          "select a.texto_hash as t, acervo.hash_citacoes(a.id) as c from acervo.afirmacao a where a.id = $1",
-          [pr.afirmacao],
-        );
-        const l = h.rows[0];
-        if (!l) {
-          falhas.push(`${pr.afirmacao} (sem Afirmação)`);
-          continue;
-        }
-        try {
-          const r = await cliente.query<{ r: string }>(
-            "select acervo.publicar_grau_revisado_por_ia($1, $2, $3, $4, $5) as r",
-            [pr.afirmacao, l.t, pr.grau_proposto, l.c, revisaoDosGraus],
-          );
-          const estado = r.rows[0]?.r;
-          if (estado === "marcada") resultado.graus.marcados++;
-          else if (estado === "inalterada") resultado.graus.inalterados++;
-          else resultado.graus.pulados++;
-        } catch (erro) {
-          // Só o código do banco e o id: nunca a mensagem nem o texto.
-          falhas.push(`${pr.afirmacao} (${(erro as { code?: string }).code ?? "erro"})`);
-        }
+        await c.query("release savepoint grau");
+        const estado = r.rows[0]?.r;
+        if (estado === "marcada") resultado.graus.marcados++;
+        else if (estado === "inalterada") resultado.graus.inalterados++;
+        else resultado.graus.pulados++;
+      } catch (erro) {
+        await c.query("rollback to savepoint grau");
+        // Só o código do banco e o id: nunca a mensagem nem o texto.
+        falhas.push(`${pr.afirmacao} (${(erro as { code?: string }).code ?? "erro"})`);
+      }
+    };
+    if (aCarregar.length > 0) {
+      const p = await carregarPropostas(aCarregar, {
+        cliente,
+        pular: pularGraus,
+        depois: marcarGrau,
+      });
+      if (!p.puladas) {
+        resultado.propostas = {
+          inseridas: p.inseridas,
+          atualizadas: p.atualizadas,
+          inalteradas: p.inalteradas,
+          removidas: p.removidas,
+          puladasPorFicha: resultado.propostas.puladasPorFicha,
+          jaAprovadas: p.jaAprovadas.length,
+        };
+        resultado.graus.pulados += p.jaAprovadas.length;
       }
       if (falhas.length > 0)
         throw new ErroCarga(

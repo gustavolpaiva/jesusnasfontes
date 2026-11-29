@@ -396,23 +396,140 @@ describe.skipIf(emNeon())(
       expect(saida).toContain("passou a ter uma revisão maior durante a carga");
     }, 120_000);
 
-    it("outra escrita muda a ficha entre o commit da carga e a marca: o passo envia o hash do ARQUIVO, o banco recusa (40001) e nada alheio é publicado", async () => {
+    it("a marca da ficha é gravada NA MESMA transação que o conteúdo (nunca depois do commit), com o hash do arquivo", async () => {
       await limpar();
       const v1 = pacote({ graus: null });
-      let mexeu = false;
-      const { saida } = await rodarComGancho(v1, async (sql) => {
-        // A consulta que vem logo depois do commit da carga e antes de a marca ser pedida.
-        if (!mexeu && sql.includes("select o.slug, o.id")) {
-          mexeu = true;
-          await dono.query(
-            "update acervo.ficha set tese_pt = tese_pt || ' (mexida por outra carga)'",
-          );
-        }
+      const vistas: string[] = [];
+      let aberta = false;
+      let marcouDentro: boolean | null = null;
+      await rodarComGancho(v1, async (sql) => {
+        const t = sql.trim().toLowerCase();
+        if (t === "begin") aberta = true;
+        if (t === "commit" || t === "rollback") aberta = false;
+        if (sql.includes("publicar_ficha_revisada_por_ia")) marcouDentro = aberta;
+        vistas.push(t.slice(0, 40));
       });
-      expect(mexeu).toBe(true);
-      expect(await contar("select count(*)::int as n from acervo.publicacao_ia_ficha")).toBe(0);
-      expect(saida).toContain("o conteúdo mudou durante a carga");
-      expect(saida).not.toContain("mexida por outra carga");
+      expect(marcouDentro).toBe(true);
+      expect(await contar("select count(*)::int as n from acervo.publicacao_ia_ficha")).toBe(1);
+    }, 120_000);
+
+    it("o Admin verifica a ficha enquanto a guarda ESPERA a trava da linha: o estado é lido DEPOIS da trava, em outro retrato, e a carga recusa", async () => {
+      await limpar();
+      const v1 = pacote({ graus: null });
+      await rodar(v1);
+      const mudada = mudar(
+        FICHA,
+        "A obra de teste afirma",
+        "A obra de teste, mudada esperando a trava, afirma",
+      );
+      const v2 = pacote({ fichas: { "obra-de-teste": mudada }, graus: null, anterior: v1.lock });
+      const teseAntes = (await dono.query("select tese_pt from acervo.ficha")).rows[0]
+        .tese_pt as string;
+      // Quem "verifica" segura a linha da ficha e, ainda com ela travada, grava a verificação do hash vigente (a evidência é inserida
+      // direto, como dono, só aqui: o que importa é que ela se torne visível DEPOIS de a guarda ter começado a esperar).
+      const verificador = new pg.Client({ connectionString: banco?.url });
+      await verificador.connect();
+      try {
+        await verificador.query("begin");
+        const f = (
+          await verificador.query<{ fonte_id: string; conteudo_hash: string }>(
+            `select f.fonte_id, f.conteudo_hash from acervo.ficha f join acervo.fonte o on o.id = f.fonte_id
+              where o.slug = 'obra-de-teste' for update of f`,
+          )
+        ).rows[0] as { fonte_id: string; conteudo_hash: string };
+        const rodando = rodar(v2);
+        // Prova de que a guarda está de fato ESPERANDO por trava de linha antes de a verificação existir.
+        let esperando = 0;
+        for (let i = 0; i < 100 && esperando === 0; i++) {
+          esperando = await contar(
+            "select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock' and pid <> pg_backend_pid()",
+          );
+          if (esperando === 0) await new Promise((r) => setTimeout(r, 100));
+        }
+        expect(esperando).toBeGreaterThan(0);
+        await verificador.query(
+          "insert into acervo.verificacao_ficha (ficha_id, ficha_hash) values ($1, $2)",
+          [f.fonte_id, f.conteudo_hash],
+        );
+        await verificador.query("commit");
+        const { r, saida } = await rodando;
+        expect(r.conflitos).toEqual(["obra-de-teste"]);
+        expect(saida).toContain("conflito: ficha obra-de-teste");
+        expect((await dono.query("select tese_pt from acervo.ficha")).rows[0].tese_pt).toBe(
+          teseAntes,
+        );
+        expect(saida).not.toContain("esperando a trava");
+      } finally {
+        await verificador.query("rollback").catch(() => {});
+        await verificador.end().catch(() => {});
+      }
+    }, 120_000);
+
+    it("dois builds de revisões diferentes ao mesmo tempo (fichas e Graus): quem chegar primeiro, o banco termina com a revisão MAIOR e o conteúdo dela", async () => {
+      await limpar();
+      const v1 = pacote();
+      const fichaNova = mudar(
+        FICHA,
+        "A obra de teste afirma",
+        "A obra de teste, na revisão maior, afirma",
+      );
+      const grausNovos = mudar(GRAUS, "justificativa: >-", "justificativa: >-\n    Revisão maior.");
+      const v2 = pacote({
+        fichas: { "obra-de-teste": fichaNova },
+        graus: grausNovos,
+        anterior: v1.lock,
+      });
+      // Os dois esperam na mesma trava consultiva das cargas; ao soltar, um entra primeiro e o outro depois (a ordem não é controlada).
+      const trava = new pg.Client({ connectionString: banco?.url });
+      await trava.connect();
+      try {
+        await trava.query("select pg_advisory_lock(hashtext('jnf-carga-acervo'))");
+        const a = rodar(v1);
+        const b = rodar(v2);
+        await new Promise((r) => setTimeout(r, 1500));
+        await trava.query("select pg_advisory_unlock(hashtext('jnf-carga-acervo'))");
+        await Promise.all([a, b]);
+      } finally {
+        await trava.end().catch(() => {});
+      }
+      expect((await dono.query("select tese_pt from acervo.ficha")).rows[0].tese_pt).toContain(
+        "na revisão maior",
+      );
+      expect(await contar("select revisao::int as n from acervo.publicacao_ia_ficha")).toBe(2);
+      expect(
+        await contar(
+          "select count(*)::int as n from acervo.proposta_grau where justificativa like '%Revisão maior.%'",
+        ),
+      ).toBeGreaterThan(0);
+      expect(
+        await contar("select max(revisao)::int as n from acervo.publicacao_ia_afirmacao"),
+      ).toBe(2);
+    }, 120_000);
+
+    it("retiradas: o build legítimo retira mesmo quando o arquivo de MAIOR revisão é justamente o que sai (a geração do lock não desce)", async () => {
+      await limpar();
+      const v1 = pacote({ graus: null });
+      const outra = FICHA.replace("obra-de-teste", "outra-obra");
+      const v2 = pacote({
+        fichas: { "obra-de-teste": FICHA, "outra-obra": outra },
+        graus: null,
+        anterior: v1.lock,
+      });
+      await rodar(v2);
+      expect(await contar("select max(revisao)::int as n from acervo.publicacao_ia_ficha")).toBe(2);
+      // A versão 3 tira a ficha de MAIOR revisão e fica só com a de revisão menor: o maior número do lock cai, a geração não.
+      const v3 = pacote({
+        fichas: { "obra-de-teste": FICHA },
+        graus: null,
+        anterior: v2.lock,
+        ajustes: { retiradas: ["outra-obra"] },
+      });
+      const lock3 = lerIa(v3);
+      expect(Math.max(...Object.values(lock3.arquivos).map((a) => a.revisao))).toBeLessThan(
+        lock3.geracao,
+      );
+      const { r } = await rodar(v3);
+      expect(r.marcasDeFicha.retiradas).toBe(1);
     }, 120_000);
 
     it("retiradas: um build MAIS ANTIGO que o banco não retira nada (a ficha republicada por uma versão nova não perde a marca)", async () => {

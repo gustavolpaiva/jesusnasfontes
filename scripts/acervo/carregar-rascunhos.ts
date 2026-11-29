@@ -102,7 +102,12 @@ const iguais = (a: readonly unknown[], b: readonly unknown[]) => a.every((v, i) 
 
 export async function carregarRascunhos(
   fichas: readonly FichaYaml[],
-  opcoes: { cliente: pg.Client; guarda?: GuardaDeFicha },
+  opcoes: {
+    cliente: pg.Client;
+    guarda?: GuardaDeFicha;
+    /** Roda DENTRO da mesma transação, logo depois de a ficha ser escrita (a marca de publicação entra aqui, atômica com o conteúdo). */
+    depois?: (c: pg.Client, ficha: FichaYaml) => Promise<void>;
+  },
 ): Promise<ResultadoRascunhos> {
   const c = opcoes.cliente;
   const total: Contagem = {
@@ -131,6 +136,7 @@ export async function carregarRascunhos(
         continue;
       }
       await carregarUma(c, ficha, total);
+      await opcoes.depois?.(c, ficha);
     }
     await c.query("commit");
     return { fichas: fichas.length, ...total, guardadas };
@@ -349,6 +355,8 @@ export type ResultadoPropostas = {
   /** Afirmações com aprovação gravada: a carga NÃO as toca (T-02-56). */
   jaAprovadas: string[];
   semCitacao: number;
+  /** A guarda `pular` do chamador mandou não tocar em nenhuma proposta. */
+  puladas?: boolean;
 };
 
 type AlvoDeCitacao = {
@@ -478,7 +486,13 @@ async function resolverCitacoes(c: pg.Client, p: PropostaYaml): Promise<AlvoDeCi
  */
 export async function carregarPropostas(
   propostas: readonly PropostaYaml[],
-  opcoes: { cliente: pg.Client },
+  opcoes: {
+    cliente: pg.Client;
+    /** Roda DENTRO da transação, depois da trava da carga: `true` = não tocar em nenhuma proposta (nada é escrito). */
+    pular?: (c: pg.Client) => Promise<boolean>;
+    /** Roda DENTRO da transação, logo depois de cada proposta ser escrita (a marca do Grau entra aqui, atômica com as Citações). */
+    depois?: (c: pg.Client, proposta: PropostaYaml) => Promise<void>;
+  },
 ): Promise<ResultadoPropostas> {
   const c = opcoes.cliente;
   const vistos = new Set<string>();
@@ -506,6 +520,10 @@ export async function carregarPropostas(
     if (amb.rows.length !== 1 || !amb.rows[0])
       throw new ErroCarga("marcador de ambiente ausente no banco: rode as migrações");
     decidirAmbiente(amb.rows[0].nome, process.env.VERCEL_ENV);
+    if (opcoes.pular && (await opcoes.pular(c))) {
+      await c.query("commit");
+      return { ...r, puladas: true };
+    }
 
     for (const p of ordenadas) {
       // A mesma trava de `aprovar_afirmacao`: aprovação e carga da mesma Afirmação se serializam.
@@ -581,6 +599,7 @@ export async function carregarPropostas(
         });
       if (igual) {
         r.inalteradas += alvos.length;
+        await opcoes.depois?.(c, p);
         continue;
       }
       if (existentes.length > 0) {
@@ -596,6 +615,7 @@ export async function carregarPropostas(
         );
         r.inseridas++;
       }
+      await opcoes.depois?.(c, p);
     }
     await c.query("commit");
   } catch (erro) {

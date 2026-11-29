@@ -227,38 +227,39 @@ export function gerarSaidas(privadas: { fichas: string; propostas: string }): Ma
   return saidas;
 }
 
-/** O lock que as saídas pedem, subindo a `revisao` só do arquivo cujo conteúdo mudou (e nunca descendo). */
+/**
+ * O lock que as saídas pedem, subindo a `revisao` só do arquivo cujo conteúdo mudou (e nunca descendo). Um arquivo que ENTRA num lock
+ * que já existia (ficha nova, ou ficha que volta de `retiradas`) nasce com a revisão MAIOR que a `geracao` anterior, e a `geracao`
+ * (a maior revisão já atribuída, que não desce nem quando o arquivo de maior revisão sai) sobe junto: é isso que permite ao
+ * carregador reconhecer, só pelo lock, que um build antigo é mais antigo que o banco.
+ */
 export function montarLock(saidas: Map<string, string>, anterior: LockIa | null): LockIa {
   const arquivos: LockIa["arquivos"] = {};
-  // Arquivo que ENTRA num lock que já existia (ficha nova, ou ficha que volta de `retiradas`) nasce com a revisão MAIOR que todas as do
-  // lock anterior: é isso que permite ao carregador reconhecer, só pelas revisões, que um build antigo é mais antigo que o banco.
-  const maiorAnterior = Math.max(
-    0,
-    ...Object.values(anterior?.arquivos ?? {}).map((a) => a.revisao),
-  );
+  const novos: string[] = [];
+  let maior = anterior?.geracao ?? 0;
   for (const nome of [...saidas.keys()].sort()) {
     const texto = saidas.get(nome) as string;
     const bytes = Buffer.byteLength(texto, "utf8");
     const hash = sha256(texto);
     const antes = anterior?.arquivos[nome];
-    arquivos[nome] = {
-      sha256: hash,
-      bytes,
-      revisao: antes
-        ? antes.sha256 === hash
-          ? antes.revisao
-          : antes.revisao + 1
-        : anterior
-          ? maiorAnterior + 1
-          : 1,
-    };
+    if (!antes) {
+      novos.push(nome);
+      arquivos[nome] = { sha256: hash, bytes, revisao: 0 };
+      continue;
+    }
+    const revisao = antes.sha256 === hash ? antes.revisao : antes.revisao + 1;
+    maior = Math.max(maior, revisao);
+    arquivos[nome] = { sha256: hash, bytes, revisao };
   }
+  const revisaoDosNovos = anterior ? maior + 1 : 1;
+  for (const nome of novos) (arquivos[nome] as { revisao: number }).revisao = revisaoDosNovos;
   return {
     orcamento_arquivo_bytes: anterior?.orcamento_arquivo_bytes ?? 262_144,
     orcamento_total_bytes: anterior?.orcamento_total_bytes ?? 524_288,
     teto_fichas: anterior?.teto_fichas ?? 50,
     teto_graus: anterior?.teto_graus ?? 80,
     retiradas: anterior?.retiradas ?? [],
+    geracao: novos.length > 0 ? revisaoDosNovos : Math.max(maior, 1),
     arquivos,
   };
 }

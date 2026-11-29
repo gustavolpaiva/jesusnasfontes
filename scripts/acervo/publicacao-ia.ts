@@ -34,6 +34,13 @@ const esquemaLock = z
     teto_graus: z.number().int().min(1),
     /** Slugs de ficha cuja MARCA o passo tira (a ficha fica no banco). */
     retiradas: z.array(z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/)),
+    /**
+     * Relógio monótono do conjunto: a maior `revisao` já atribuída a qualquer arquivo deste lock ou dos anteriores, mesmo a de um
+     * arquivo que depois saiu. Nunca desce (o preparador a carrega de um lock para o outro). É com ele que o passo reconhece que um
+     * build é MAIS ANTIGO que o banco (redeploy de um commit antigo) e então não retira nenhuma marca. Ausente num lock antigo = a
+     * maior `revisao` dos arquivos.
+     */
+    geracao: z.number().int().min(1).optional(),
     /** Caminho relativo a `data/acervo-ia` (`fichas/<slug>.yaml` ou `graus.yaml`) -> o que o arquivo é. */
     arquivos: z.record(
       z.string().regex(/^(fichas\/[a-z0-9]+(-[a-z0-9]+)*\.yaml|graus\.yaml)$/),
@@ -49,7 +56,7 @@ const esquemaLock = z
     ),
   })
   .strict();
-export type LockIa = z.infer<typeof esquemaLock>;
+export type LockIa = Omit<z.infer<typeof esquemaLock>, "geracao"> & { geracao: number };
 
 export type ArquivoConferido = {
   nome: string;
@@ -84,7 +91,13 @@ export function lerLockIa(caminho: string = CAMINHO_LOCK_IA): LockIa {
     ];
     throw new ErroPublicacaoIa(`lock das fichas e dos Graus fora do formato: ${campos.join(", ")}`);
   }
-  return r.data;
+  const maiorRevisao = Math.max(0, ...Object.values(r.data.arquivos).map((a) => a.revisao));
+  const geracao = r.data.geracao ?? maiorRevisao;
+  if (geracao < maiorRevisao)
+    throw new ErroPublicacaoIa(
+      "lock das fichas e dos Graus fora do formato: geracao menor que a maior revisao",
+    );
+  return { ...r.data, geracao };
 }
 
 function listar(pasta: string, sufixo: string): string[] {

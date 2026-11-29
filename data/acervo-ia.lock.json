@@ -4,6 +4,7 @@
   "teto_fichas": 50,
   "teto_graus": 80,
   "retiradas": [],
+  "geracao": 1,
   "arquivos": {
     "fichas/allison-constructing-jesus.yaml": {
       "sha256": "1f9b245e9999c529f30faa9fa0eed1402bb735f5d39a6be4071b32fa7be36f42",

@@ -124,6 +124,51 @@ describe("o lock das fichas e dos Graus", () => {
     expect(tres.arquivos["fichas/a.yaml"]?.revisao).toBe(3);
   });
 
+  it("a geração é o relógio do conjunto: arquivo novo num lock existente nasce com a revisão MAIOR que ela, e ela não desce quando o de maior revisão sai", () => {
+    const um = base();
+    expect(um.lock.geracao).toBe(1);
+    expect(Object.values(um.lock.arquivos).every((a) => a.revisao === 1)).toBe(true);
+    // Muda a ficha a (revisão 2) e acrescenta uma ficha nova: a nova nasce com 3, maior que todas, e a geração vai a 3.
+    const mapa = new Map(um.mapa);
+    mapa.set("fichas/a.yaml", `${FICHA}tese: nova\n`);
+    mapa.set("fichas/c.yaml", FICHA);
+    const dois = montarLock(mapa, um.lock);
+    expect(dois.arquivos["fichas/a.yaml"]?.revisao).toBe(2);
+    expect(dois.arquivos["fichas/c.yaml"]?.revisao).toBe(3);
+    expect(dois.geracao).toBe(3);
+    // A ficha de maior revisão SAI do conjunto: o maior número do lock cai para 2, a geração fica em 3.
+    mapa.delete("fichas/c.yaml");
+    const tres = montarLock(mapa, dois);
+    expect(Math.max(...Object.values(tres.arquivos).map((a) => a.revisao))).toBe(2);
+    expect(tres.geracao).toBe(3);
+    // Sem nenhuma mudança a geração é a mesma (idempotente).
+    expect(montarLock(mapa, tres)).toEqual(tres);
+    // A ficha que VOLTA depois de ter saído nasce com a revisão maior que a geração.
+    mapa.set("fichas/c.yaml", FICHA);
+    expect(montarLock(mapa, tres).arquivos["fichas/c.yaml"]?.revisao).toBe(4);
+  });
+
+  it("um lock antigo, sem geração, vale como a maior revisão dos arquivos; geração menor que ela reprova", () => {
+    const { pasta, lock } = base();
+    const caminho = path.join(pasta, "..", `${path.basename(pasta)}.lock-antigo.json`);
+    const { geracao: _fora, ...antigo } = lock;
+    writeFileSync(caminho, JSON.stringify(antigo));
+    expect(lerLockIa(caminho).geracao).toBe(1);
+    writeFileSync(
+      caminho,
+      JSON.stringify({
+        ...lock,
+        geracao: 1,
+        arquivos: {
+          ...lock.arquivos,
+          "graus.yaml": { ...lock.arquivos["graus.yaml"], revisao: 5 },
+        },
+      }),
+    );
+    expect(() => lerLockIa(caminho)).toThrow(/geracao menor que a maior revisao/);
+    rmSync(caminho, { force: true });
+  });
+
   it("lock ausente ou fora do formato reprova com texto fixo", () => {
     expect(() => lerLockIa("/caminho/que/nao/existe.json")).toThrow(/ausente ou ilegível/);
   });
