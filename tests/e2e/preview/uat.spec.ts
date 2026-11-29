@@ -90,7 +90,11 @@ test("Estudante canário: aviso, Trilhas 8/30/89, Estudo com Afirmação e Diver
         .first()
         .click();
       await expect(page).toHaveURL(/\/estudos\//, { timeout: 30_000 });
-      await expect(page.getByText("Fonte em preparação").first()).toBeVisible({ timeout: 30_000 });
+      // Uma frase mostra "Fonte em preparação" (sem Citação) ou o botão da Citação com o par de selos (com Grau e Citação propostos por IA
+      // e publicados, ou aprovados por um Admin): o que depende do banco do ambiente, não do que este teste prova.
+      await expect(
+        page.locator('[data-slot="chip-fonte"], [data-slot="citacao-botao"]').first(),
+      ).toBeVisible({ timeout: 30_000 });
     });
 
     await test.step("Estudo com Afirmação e Divergência entre tradições", async () => {
@@ -99,9 +103,13 @@ test("Estudante canário: aviso, Trilhas 8/30/89, Estudo com Afirmação e Diver
         timeout: 30_000,
       });
       await expect(page.locator('[data-afirmacao-id="pc17-a1"]')).toBeVisible();
-      await expect(page.locator('[data-slot="chip-fonte"]').first()).toHaveText(
-        "Fonte em preparação",
-      );
+      // "Fonte em preparação" (sem Citação) ou o botão da Citação (Grau e Citação propostos por IA e publicados, ou aprovados por um Admin).
+      const estadoDaFonte = page
+        .locator('[data-slot="chip-fonte"], [data-slot="citacao-botao"]')
+        .first();
+      await expect(estadoDaFonte).toBeVisible();
+      if ((await estadoDaFonte.getAttribute("data-slot")) === "chip-fonte")
+        await expect(estadoDaFonte).toHaveText("Fonte em preparação");
       const divergencia = page.getByRole("region", { name: "Divergência entre tradições" });
       await expect(divergencia).toBeVisible();
       await page.screenshot({ path: `${CAPTURAS}/02-estudo-390.png`, fullPage: true });
