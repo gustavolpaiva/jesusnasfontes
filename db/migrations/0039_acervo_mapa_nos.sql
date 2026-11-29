@@ -103,14 +103,34 @@ grant select (id, nome_en, nome_pt, tem_forma_consagrada) on acervo.mapa_lugar t
 
 -- ───────────────────────── autoverificação ─────────────────────────
 
--- Percorre TODA tabela `acervo.mapa_*` (inclusive as de planos futuros: tabela nova sem revoke reprova aqui) e falha alto, com a
--- tabela e o papel na mensagem e nunca valor nenhum, se algum privilégio ficou fora da matriz. Os testes de privilégio contam também
--- o que veio do papel PUBLIC.
+-- Percorre TODA tabela `acervo.mapa_*` que existe quando a migração roda (inclusive as de planos futuros que a reapliquem: tabela nova
+-- sem revoke reprova aqui) e falha alto, com tabela e papel na mensagem e nunca valor nenhum, se algum privilégio ficou fora da matriz.
+-- Os privilégios contam também o que veio do papel PUBLIC. A guarda permanente é a matriz testada (tests/support/matriz-privilegios).
+--   - o Assistente não tem NENHUM privilégio em tabela do Mapa, nem em coluna; o aplicativo só lê e nunca lê coordenada;
+--   - o registro de carga não é legível pelo aplicativo; a carga tem DML e nunca TRUNCATE, REFERENCES, TRIGGER nem MAINTAIN;
+--   - o privilégio MAINTAIN (LOCK TABLE, VACUUM, ANALYZE, REINDEX) só existe do PostgreSQL 17 em diante;
+--   - nenhum papel do Mapa assume outro de mais poder (`SET ROLE`) nem herda dele: o que o Assistente não lê, ele não alcança por papel.
 do $$
 declare
   t record;
   c record;
+  r record;
+  manutencao text := case when current_setting('server_version_num')::integer >= 170000 then ',maintain' else '' end;
 begin
+  -- Papéis alcançáveis: quem assume ou herda outro papel ganha, na prática, os privilégios dele.
+  for r in
+    select de, para
+      from (values
+        ('jnf_assistente', 'jnf_app'), ('jnf_assistente', 'jnf_carga'), ('jnf_assistente', 'jnf_migra'),
+        ('jnf_app', 'jnf_carga'), ('jnf_app', 'jnf_migra')
+      ) as v (de, para)
+  loop
+    if pg_has_role(r.de, r.para, 'MEMBER') then
+      raise exception using errcode = '42501',
+        message = format('privilegio fora da matriz: papel %s alcanca o papel %s', r.de, r.para);
+    end if;
+  end loop;
+
   for t in
     select cl.oid, cl.relname
       from pg_class cl
@@ -120,14 +140,14 @@ begin
      order by cl.relname
   loop
     -- O Assistente: nenhum privilégio, nem em coluna.
-    if has_table_privilege('jnf_assistente', t.oid, 'select,insert,update,delete,truncate,references,trigger')
+    if has_table_privilege('jnf_assistente', t.oid, 'select,insert,update,delete,truncate,references,trigger' || manutencao)
        or has_any_column_privilege('jnf_assistente', t.oid, 'select,insert,update,references') then
       raise exception using errcode = '42501',
         message = format('privilegio fora da matriz: tabela %s, papel %s', t.relname, 'jnf_assistente');
     end if;
 
     -- O aplicativo só lê: nenhuma escrita em nenhuma tabela do Mapa.
-    if has_table_privilege('jnf_app', t.oid, 'insert,update,delete,truncate,references,trigger')
+    if has_table_privilege('jnf_app', t.oid, 'insert,update,delete,truncate,references,trigger' || manutencao)
        or has_any_column_privilege('jnf_app', t.oid, 'insert,update,references') then
       raise exception using errcode = '42501',
         message = format('privilegio fora da matriz: tabela %s, papel %s', t.relname, 'jnf_app');
@@ -152,6 +172,16 @@ begin
             or has_any_column_privilege('jnf_app', t.oid, 'select')) then
       raise exception using errcode = '42501',
         message = format('privilegio fora da matriz: tabela %s, papel %s', t.relname, 'jnf_app');
+    end if;
+
+    -- A carga tem DML completo e nada além (nunca apaga a tabela inteira nem cria gatilho).
+    if not has_table_privilege('jnf_carga', t.oid, 'select')
+       or not has_table_privilege('jnf_carga', t.oid, 'insert')
+       or not has_table_privilege('jnf_carga', t.oid, 'update')
+       or not has_table_privilege('jnf_carga', t.oid, 'delete')
+       or has_table_privilege('jnf_carga', t.oid, 'truncate,references,trigger' || manutencao) then
+      raise exception using errcode = '42501',
+        message = format('privilegio fora da matriz: tabela %s, papel %s', t.relname, 'jnf_carga');
     end if;
   end loop;
 end

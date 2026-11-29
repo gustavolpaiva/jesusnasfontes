@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { obterPool } from "@/db/cliente";
 import { urlDoPapel } from "../../../src/db/url";
 import {
   type BancoDeExecucao,
@@ -10,6 +11,7 @@ import {
   removerBancoDeExecucao,
 } from "../../support/banco-local";
 import type { EntradaDaMatriz, Nivel } from "../../support/matriz-privilegios/tipos";
+import { aplicarEnvDeTeste } from "../../support/preparar-banco";
 
 // Fase 03 (D-33, D-35): matriz de privilégios das tabelas `acervo.mapa_*`, papel por papel. O harness lê TODO arquivo
 // `tests/support/matriz-privilegios/*.ts` (cada plano de migração acrescenta o seu, sem editar o dos outros) e compara
@@ -55,15 +57,24 @@ async function lerMatriz(): Promise<{ arquivo: string; entradas: EntradaDaMatriz
   return lidos;
 }
 
-const PRIVILEGIOS_DA_TABELA = ["select", "insert", "update", "delete", "truncate"] as const;
+const PRIVILEGIOS_DA_TABELA = [
+  "select",
+  "insert",
+  "update",
+  "delete",
+  "truncate",
+  "references",
+  "trigger",
+  // Só existe do PostgreSQL 17 em diante (LOCK TABLE, VACUUM, ANALYZE, REINDEX): entra na comparação quando o servidor o conhece.
+  "maintain",
+] as const;
+type PrivilegioDaTabela = (typeof PRIVILEGIOS_DA_TABELA)[number];
 
-const ESPERADO: Record<
-  Exclude<Nivel, "colunas">,
-  Record<(typeof PRIVILEGIOS_DA_TABELA)[number], boolean>
-> = {
-  nenhum: { select: false, insert: false, update: false, delete: false, truncate: false },
-  leitura: { select: true, insert: false, update: false, delete: false, truncate: false },
-  dml: { select: true, insert: true, update: true, delete: true, truncate: false },
+const SEM_OUTROS = { truncate: false, references: false, trigger: false, maintain: false } as const;
+const ESPERADO: Record<Exclude<Nivel, "colunas">, Record<PrivilegioDaTabela, boolean>> = {
+  nenhum: { select: false, insert: false, update: false, delete: false, ...SEM_OUTROS },
+  leitura: { select: true, insert: false, update: false, delete: false, ...SEM_OUTROS },
+  dml: { select: true, insert: true, update: true, delete: true, ...SEM_OUTROS },
 };
 
 /** Compara o catálogo com a entrada da matriz. Devolve uma frase por divergência (lista vazia = confere). */
@@ -78,11 +89,15 @@ async function compararEntrada(consultar: Consulta, e: EntradaDaMatriz): Promise
       [nome],
     )
   ).rows.map((l) => String(l.nome));
+  const versao = Number(
+    (await consultar("select current_setting('server_version_num') as v")).rows[0]?.v,
+  );
+  const privilegios = PRIVILEGIOS_DA_TABELA.filter((p) => p !== "maintain" || versao >= 170000);
   const diffs: string[] = [];
   for (const [chave, papel] of PAPEIS) {
     const nivel = e[chave];
     const tabela = nivel === "colunas" ? ESPERADO.nenhum : ESPERADO[nivel];
-    for (const priv of PRIVILEGIOS_DA_TABELA) {
+    for (const priv of privilegios) {
       const r = await consultar("select has_table_privilege($1, $2, $3) as tem", [
         papel,
         nome,
@@ -140,19 +155,27 @@ async function compararEntrada(consultar: Consulta, e: EntradaDaMatriz): Promise
 
 let banco: BancoDeExecucao | undefined;
 let admin: pg.Client;
-const consultarNoAdmin: Consulta = (sql, params) => admin.query(sql, params);
+// A comparação com o catálogo só lê: local, pelo superusuário do banco descartável; no Neon dev, pelo pool do aplicativo
+// (`has_table_privilege` de outro papel é consulta de catálogo, qualquer papel a faz). Assim tabela `mapa_*` sem entrada na matriz
+// também reprova no Neon. Os testes que CONCEDEM privilégio ficam só no banco local.
+const consultarNoAdmin: Consulta = (sql, params) =>
+  emNeon() ? obterPool().query(sql, params) : admin.query(sql, params);
 
 beforeAll(async () => {
-  if (emNeon()) return;
+  if (emNeon()) {
+    aplicarEnvDeTeste();
+    return;
+  }
   admin = new pg.Client({ connectionString: inject("urlBancoExecucao") });
   await admin.connect();
 });
 
 afterAll(async () => {
   await admin?.end().catch(() => {});
+  if (emNeon()) await obterPool().end();
 });
 
-describe.skipIf(emNeon())("matriz de privilégios do Mapa: o harness", () => {
+describe("matriz de privilégios do Mapa: o harness", () => {
   it("lê todo arquivo de tests/support/matriz-privilegios e lista as entradas", async () => {
     const lidos = await lerMatriz();
     expect(lidos.map((l) => l.arquivo)).toContain("nos.ts");
@@ -207,7 +230,7 @@ const entradasDaMatriz = (await lerMatriz()).flatMap((l) =>
   l.entradas.map((e) => [e.tabela, e] as const),
 );
 
-describe.skipIf(emNeon())("matriz de privilégios do Mapa: o que cada tabela concede", () => {
+describe("matriz de privilégios do Mapa: o que cada tabela concede", () => {
   it.each(entradasDaMatriz)(
     "%s concede exatamente o que a matriz diz",
     async (_tabela, entrada) => {
@@ -333,6 +356,36 @@ describe.skipIf(emNeon())("migração 0039: idempotência e autoverificação", 
       conceder: "grant select on acervo.mapa_pericope to public",
       desfazer: "revoke all on acervo.mapa_pericope from public",
       cita: /mapa_pericope.*jnf_assistente|jnf_assistente.*mapa_pericope/,
+    },
+    {
+      nome: "o público (PUBLIC) recebe MAINTAIN (bloquear a tabela com LOCK TABLE), que o revoke por papel não alcança",
+      conceder: "grant maintain on acervo.mapa_pessoa to public",
+      desfazer: "revoke maintain on acervo.mapa_pessoa from public",
+      cita: /mapa_pessoa.*jnf_assistente|jnf_assistente.*mapa_pessoa/,
+    },
+    {
+      nome: "a carga recebe TRUNCATE (apagaria a tabela inteira)",
+      conceder: "grant truncate on acervo.mapa_pessoa to jnf_carga",
+      desfazer: "revoke truncate on acervo.mapa_pessoa from jnf_carga",
+      cita: /mapa_pessoa.*jnf_carga|jnf_carga.*mapa_pessoa/,
+    },
+    {
+      nome: "a carga perde o delete (a matriz exige o DML inteiro)",
+      conceder: "revoke delete on acervo.mapa_tema from jnf_carga",
+      desfazer: "grant delete on acervo.mapa_tema to jnf_carga",
+      cita: /mapa_tema.*jnf_carga|jnf_carga.*mapa_tema/,
+    },
+    {
+      nome: "o Assistente pode assumir o papel da carga (SET ROLE), mesmo sem herdar privilégio",
+      conceder: "grant jnf_carga to jnf_assistente with inherit false, set true",
+      desfazer: "revoke jnf_carga from jnf_assistente",
+      cita: /jnf_assistente.*jnf_carga/,
+    },
+    {
+      nome: "o aplicativo é membro do papel de migração",
+      conceder: "grant jnf_migra to jnf_app with inherit false, set false",
+      desfazer: "revoke jnf_migra from jnf_app",
+      cita: /jnf_app.*jnf_migra/,
     },
   ];
 
