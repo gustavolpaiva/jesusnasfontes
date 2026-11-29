@@ -24,7 +24,10 @@ export function ChipDaProposta({
     <>
       <ChipDoEstado estado={estado} grauAprovado={grauAprovado} />
       {publicadaIa ? (
-        <ChipEstado tom="pendente" className="ml-2">
+        <ChipEstado
+          tom="pendente"
+          className="max-w-full whitespace-normal text-left [overflow-wrap:anywhere]"
+        >
           <span data-slot="marca-publicada-por-ia">{MARCA_DO_ADMIN_GRAU_PUBLICADO_POR_IA}</span>
         </ChipEstado>
       ) : null}
