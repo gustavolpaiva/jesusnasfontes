@@ -21,10 +21,7 @@ const ANO = /\d{3,4}/;
 
 /** Comparação sem acento e sem caixa: "Perdão" e "perdao" são o mesmo nome. */
 export function semAcentoECaixa(texto: string): string {
-  return texto
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase();
+  return texto.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 }
 
 export const esquemaTema = z.strictObject({

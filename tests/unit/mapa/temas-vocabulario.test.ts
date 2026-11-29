@@ -113,9 +113,9 @@ describe("esquema do vocabulário: o que recusa (uma regra por caso)", () => {
   });
 
   it("descrição vazia, com ponto de exclamação ou longa demais", () => {
-    expect(
-      mensagem(cheio(MIN_TEMAS, (i) => base(i, i === 0 ? { descricao_pt: "" } : {}))),
-    ).toMatch(/temas\.0\.descricao_pt:.*vazia/);
+    expect(mensagem(cheio(MIN_TEMAS, (i) => base(i, i === 0 ? { descricao_pt: "" } : {})))).toMatch(
+      /temas\.0\.descricao_pt:.*vazia/,
+    );
     expect(
       mensagem(cheio(MIN_TEMAS, (i) => base(i, i === 0 ? { descricao_pt: "Frase!" } : {}))),
     ).toMatch(/temas\.0\.descricao_pt:.*exclamação/);
