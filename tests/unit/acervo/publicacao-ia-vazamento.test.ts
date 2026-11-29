@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
+import { stringify as escreverYaml } from "yaml";
 import {
   acharVazamentos,
   descreverVazamento,
@@ -101,6 +102,36 @@ describe("o detector de vazamento", () => {
         [{ numero: 1, texto: reservado }],
       ),
     ).toEqual([]);
+  });
+
+  it("linha reservada com barra invertida ou aspas, que o YAML ESCAPA na saída, também é acusada (compara o valor decodificado)", () => {
+    const linhas = [
+      "Arquivo: C:\\privado\\avaliacao.txt contém uma observação interna sobre a classificação das respostas.",
+      'Na pergunta 7 a resposta "esperada" não pode aparecer em nenhum texto que o Estudante leia ou veja.',
+      "Há ainda o caso da linha com um acento ou caractere \u0001 de controle dentro dela, bem acima dos sessenta.",
+    ];
+    for (const [i, linha] of linhas.entries()) {
+      const reservado = `curta\n${linha}\n`;
+      const texto = escreverYaml(
+        [{ afirmacao: "bh01-a1", texto: "x", grau_proposto: "consenso", justificativa: linha }],
+        { lineWidth: 110, defaultStringType: "PLAIN", defaultKeyType: "PLAIN" },
+      );
+      // Controle do INSTRUMENTO: com barra invertida ou caractere de controle o texto serializado NÃO contém a linha crua (é isto que
+      // fazia a comparação por texto falhar); a linha só com aspas o YAML deixa como está, e também tem de ser acusada.
+      if (i !== 1) expect(texto.replace(/\s+/g, " ")).not.toContain(linha.slice(0, 60));
+      const v = acharVazamentos([{ nome: "graus.yaml", texto }], [{ numero: 3, texto: reservado }]);
+      expect(
+        v.map((x) => x.regra),
+        `linha ${i}`,
+      ).toEqual(["linha-reservada(arquivo 3, linha 2)"]);
+      // Sem a linha na saída, nada é acusado.
+      expect(
+        acharVazamentos(
+          [{ nome: "graus.yaml", texto: escreverYaml([{ afirmacao: "bh01-a1", texto: "x" }]) }],
+          [{ numero: 3, texto: reservado }],
+        ),
+      ).toEqual([]);
+    }
   });
 });
 

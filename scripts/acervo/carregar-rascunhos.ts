@@ -41,7 +41,19 @@ export type ResultadoRascunhos = {
   removidas: number;
   /** Citações que apontavam para um item que saiu e foram soltas (a proposta as grava de novo no mesmo passo). */
   citacoesSoltas: number;
+  /** Fichas que a guarda do chamador recusou DENTRO da transação (nada foi escrito nelas). */
+  guardadas: { slug: string; motivo: "conflito" | "pulada" }[];
 };
+
+/**
+ * Guarda opcional do chamador, rodada DENTRO da transação da carga (depois da trava consultiva da carga), antes de qualquer escrita na
+ * ficha: devolve `seguir`, ou `conflito` / `pulada` para a carga não tocar nessa ficha. Serve para a decisão e a escrita serem
+ * atômicas: a decisão tomada antes da transação pode ser desfeita por um Admin ou por outro build que chegue no meio.
+ */
+export type GuardaDeFicha = (
+  c: pg.Client,
+  ficha: FichaYaml,
+) => Promise<"seguir" | "conflito" | "pulada">;
 
 type LinhaFonte = {
   id: string;
@@ -90,7 +102,7 @@ const iguais = (a: readonly unknown[], b: readonly unknown[]) => a.every((v, i) 
 
 export async function carregarRascunhos(
   fichas: readonly FichaYaml[],
-  opcoes: { cliente: pg.Client },
+  opcoes: { cliente: pg.Client; guarda?: GuardaDeFicha },
 ): Promise<ResultadoRascunhos> {
   const c = opcoes.cliente;
   const total: Contagem = {
@@ -111,13 +123,21 @@ export async function carregarRascunhos(
       throw new ErroCarga("marcador de ambiente ausente no banco: rode as migrações");
     decidirAmbiente(amb.rows[0].nome, process.env.VERCEL_ENV);
 
-    for (const ficha of fichas) await carregarUma(c, ficha, total);
+    const guardadas: ResultadoRascunhos["guardadas"] = [];
+    for (const ficha of fichas) {
+      const g = opcoes.guarda ? await opcoes.guarda(c, ficha) : "seguir";
+      if (g !== "seguir") {
+        guardadas.push({ slug: ficha.slug, motivo: g });
+        continue;
+      }
+      await carregarUma(c, ficha, total);
+    }
     await c.query("commit");
+    return { fichas: fichas.length, ...total, guardadas };
   } catch (erro) {
     await c.query("rollback").catch(() => {});
     throw sanitizarErroDeBanco(erro);
   }
-  return { fichas: fichas.length, ...total };
 }
 
 async function carregarUma(c: pg.Client, ficha: FichaYaml, total: Contagem): Promise<void> {

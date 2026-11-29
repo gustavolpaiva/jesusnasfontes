@@ -72,6 +72,15 @@ export function linhasReservadas(texto: string): { linha: number; trecho: string
     .filter((l) => l.trecho.length >= 60);
 }
 
+/** Todos os textos (valores) de um YAML já lido, sem as chaves: é o que o Estudante leria, sem o escape da serialização. */
+function textosDoYaml(valor: unknown, saida: string[] = []): string[] {
+  if (typeof valor === "string") saida.push(valor);
+  else if (Array.isArray(valor)) for (const v of valor) textosDoYaml(v, saida);
+  else if (valor !== null && typeof valor === "object")
+    for (const v of Object.values(valor)) textosDoYaml(v, saida);
+  return saida;
+}
+
 /**
  * Tudo o que não pode ir para o produto, por arquivo: comentário de rascunho (`#`), termo interno, edição que não começa por
  * "A confirmar" (só ficha) e linha de arquivo reservado. Devolve SÓ nome do arquivo, a regra e a linha: nunca o texto achado.
@@ -98,10 +107,20 @@ export function acharVazamentos(
       if (!/^["']?A confirmar/.test(edicao.trim()))
         achados.push({ arquivo: s.nome, regra: "edicao-nao-comeca-por-a-confirmar", linha: null });
     }
-    const corpo = colapsar(s.texto);
+    // A serialização do YAML ESCAPA o que o texto reservado traz cru (barra invertida, aspas, caractere de controle, acentos em escape),
+    // então comparar só o texto serializado deixa passar a linha reservada. Compara também os VALORES decodificados, um a um e juntos.
+    const corpoSerializado = colapsar(s.texto);
+    let decodificado = "";
+    try {
+      const valores = textosDoYaml(lerYaml(s.texto)).map(colapsar);
+      decodificado = [...valores, valores.join(" ")].join("\n");
+    } catch {
+      // Texto que não é YAML (o teste usa pedaços): vale a comparação do texto serializado.
+    }
     for (const r of reservadasPorArquivo)
       for (const l of r.linhas) {
-        if (corpo.includes(l.trecho.slice(0, 60)))
+        const prefixo = l.trecho.slice(0, 60);
+        if (corpoSerializado.includes(prefixo) || decodificado.includes(prefixo))
           achados.push({
             arquivo: s.nome,
             regra: `linha-reservada(arquivo ${r.numero}, linha ${l.linha})`,
@@ -211,6 +230,12 @@ export function gerarSaidas(privadas: { fichas: string; propostas: string }): Ma
 /** O lock que as saídas pedem, subindo a `revisao` só do arquivo cujo conteúdo mudou (e nunca descendo). */
 export function montarLock(saidas: Map<string, string>, anterior: LockIa | null): LockIa {
   const arquivos: LockIa["arquivos"] = {};
+  // Arquivo que ENTRA num lock que já existia (ficha nova, ou ficha que volta de `retiradas`) nasce com a revisão MAIOR que todas as do
+  // lock anterior: é isso que permite ao carregador reconhecer, só pelas revisões, que um build antigo é mais antigo que o banco.
+  const maiorAnterior = Math.max(
+    0,
+    ...Object.values(anterior?.arquivos ?? {}).map((a) => a.revisao),
+  );
   for (const nome of [...saidas.keys()].sort()) {
     const texto = saidas.get(nome) as string;
     const bytes = Buffer.byteLength(texto, "utf8");
@@ -219,7 +244,13 @@ export function montarLock(saidas: Map<string, string>, anterior: LockIa | null)
     arquivos[nome] = {
       sha256: hash,
       bytes,
-      revisao: antes ? (antes.sha256 === hash ? antes.revisao : antes.revisao + 1) : 1,
+      revisao: antes
+        ? antes.sha256 === hash
+          ? antes.revisao
+          : antes.revisao + 1
+        : anterior
+          ? maiorAnterior + 1
+          : 1,
     };
   }
   return {

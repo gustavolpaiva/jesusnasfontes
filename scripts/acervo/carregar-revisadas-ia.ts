@@ -27,6 +27,7 @@ import { abrirCarga, ErroCarga } from "../ingest/carregar-biblia";
 import {
   carregarPropostas,
   carregarRascunhos,
+  type GuardaDeFicha,
   lerPropostasConferidas,
   type ResultadoPropostas,
 } from "./carregar-rascunhos";
@@ -198,8 +199,31 @@ export async function carregarRevisadasIa(
     }
 
     // ───── conteúdo das fichas (uma transação, trava consultiva da carga do Acervo)
+    // A decisão de escrever ou não a ficha é tomada AQUI DENTRO, depois de travar a linha da ficha: o que se leu antes da transação
+    // (acima) pode ter mudado (um Admin verificou a ficha, ou outro build, de revisão maior, chegou no meio). `verificar_ficha` trava a
+    // mesma linha, então uma verificação em curso termina antes desta guarda ler, e uma que chegar depois confere o hash NOVO e falha.
+    const guarda: GuardaDeFicha = async (c, ficha) => {
+      const l = (
+        await c.query<LinhaDoBanco>(
+          `select o.slug, f.conteudo_hash, p.revisao as revisao_marca,
+                  acervo.ficha_verificada_por_humano(o.slug) as verificada
+             from acervo.fonte o
+             join acervo.ficha f on f.fonte_id = o.id
+             left join acervo.publicacao_ia_ficha p on p.ficha_id = f.fonte_id
+            where o.tipo_texto = 'ficha' and o.slug = $1
+              for update of f`,
+          [ficha.slug],
+        )
+      ).rows[0];
+      if (!l) return "seguir";
+      const revisao = comRevisaoDeArquivo.get(ficha.slug) ?? 0;
+      if (l.revisao_marca !== null && l.revisao_marca > revisao) return "pulada";
+      if (l.verificada && l.conteudo_hash !== hashDaFicha(ficha, itensDaFicha(ficha)))
+        return "conflito";
+      return "seguir";
+    };
     if (acervoPorCarregar.length > 0) {
-      const r = await carregarRascunhos(acervoPorCarregar, { cliente });
+      const r = await carregarRascunhos(acervoPorCarregar, { cliente, guarda });
       resultado.fichas = {
         inseridas: r.inseridas,
         atualizadas: r.atualizadas,
@@ -207,39 +231,87 @@ export async function carregarRevisadasIa(
         removidas: r.removidas,
         citacoesSoltas: r.citacoesSoltas,
       };
+      for (const g of r.guardadas) {
+        comRevisaoDeArquivo.delete(g.slug);
+        if (g.motivo === "conflito") {
+          resultado.conflitos.push(g.slug);
+          escrever(`conflito: ficha ${g.slug}`);
+        } else {
+          puladas.add(g.slug);
+          resultado.marcasDeFicha.puladasPorRevisao++;
+          escrever(
+            `aviso: ficha ${g.slug}: o banco passou a ter uma revisão maior durante a carga; a carga não a tocou.`,
+          );
+        }
+      }
     }
 
-    // ───── a marca de cada ficha carregada, pela função do banco (o hash gravado é o lido do banco com a linha travada)
-    const hashes = new Map(
+    // ───── a marca de cada ficha carregada, pela função do banco. O hash enviado é o do ARQUIVO (o que o lock conferiu), nunca o lido
+    // do banco depois da carga: se outra carga mexeu na ficha no intervalo, o banco, que lê o hash na linha travada, recusa (40001) e
+    // este build não publica conteúdo que o seu lock não conferiu.
+    const idsDasFichas = new Map(
       (
-        await cliente.query<{ slug: string; id: string; hash: string }>(
-          `select o.slug, o.id, f.conteudo_hash as hash from acervo.fonte o join acervo.ficha f on f.fonte_id = o.id
-            where o.slug = any($1::text[])`,
+        await cliente.query<{ slug: string; id: string }>(
+          `select o.slug, o.id from acervo.fonte o where o.tipo_texto = 'ficha' and o.slug = any($1::text[])`,
           [[...comRevisaoDeArquivo.keys()]],
         )
-      ).rows.map((l) => [l.slug, l]),
+      ).rows.map((l) => [l.slug, l.id]),
     );
+    const fichaPorSlug = new Map(fichas.map((f) => [f.ficha.slug, f.ficha]));
     for (const [slug, revisao] of comRevisaoDeArquivo) {
-      const l = hashes.get(slug);
-      if (!l) throw new ErroCarga(`ficha ${slug}: não está no banco depois da carga`);
-      const r = await cliente.query<{ r: string }>(
-        "select acervo.publicar_ficha_revisada_por_ia($1::uuid, $2, $3) as r",
-        [l.id, l.hash, revisao],
-      );
-      const estado = r.rows[0]?.r;
+      const id = idsDasFichas.get(slug);
+      const ficha = fichaPorSlug.get(slug);
+      if (!id || !ficha) throw new ErroCarga(`ficha ${slug}: não está no banco depois da carga`);
+      let estado: string | undefined;
+      try {
+        const r = await cliente.query<{ r: string }>(
+          "select acervo.publicar_ficha_revisada_por_ia($1::uuid, $2, $3) as r",
+          [id, hashDaFicha(ficha, itensDaFicha(ficha)), revisao],
+        );
+        estado = r.rows[0]?.r;
+      } catch (erro) {
+        if ((erro as { code?: string }).code !== "40001") throw erro;
+        // O conteúdo da ficha mudou depois da carga deste build (outro build ou outra escrita): quem o mudou a marca.
+        puladas.add(slug);
+        resultado.marcasDeFicha.puladasPorRevisao++;
+        escrever(
+          `aviso: ficha ${slug}: o conteúdo mudou durante a carga; este build não a marcou.`,
+        );
+        continue;
+      }
       if (estado === "marcada") resultado.marcasDeFicha.marcadas++;
       else if (estado === "inalterada") resultado.marcasDeFicha.inalteradas++;
       else if (estado === "pulada") resultado.marcasDeFicha.puladasPorRevisao++;
       else throw new ErroCarga(`ficha ${slug}: resposta inesperada da função de marca`);
     }
 
-    // ───── as retiradas: só a MARCA sai, nunca a ficha
-    for (const slug of lock.retiradas) {
-      const r = await cliente.query<{ n: number }>(
-        "select acervo.retirar_publicacao_ia_ficha($1) as n",
-        [slug],
+    // ───── as retiradas: só a MARCA sai, nunca a ficha. Um build MAIS ANTIGO que o banco não retira nada: ele poderia apagar a marca
+    // de uma ficha que uma versão mais nova republicou. A idade é a maior `revisao` do lock contra a maior já gravada em qualquer marca
+    // (o preparador dá a uma ficha que volta ao conjunto a revisão MAIOR que todas, então a republicação sempre passa o build antigo).
+    if (lock.retiradas.length > 0) {
+      const maiorNoBanco = Number(
+        (
+          await cliente.query(
+            `select greatest(
+                (select coalesce(max(revisao), 0) from acervo.publicacao_ia_ficha),
+                (select coalesce(max(revisao), 0) from acervo.publicacao_ia_afirmacao))::int as n`,
+          )
+        ).rows[0].n,
       );
-      resultado.marcasDeFicha.retiradas += Number(r.rows[0]?.n ?? 0);
+      const maiorDoLock = Math.max(0, ...Object.values(lock.arquivos).map((a) => a.revisao));
+      if (maiorNoBanco > maiorDoLock) {
+        escrever(
+          `aviso: retiradas: o banco já tem a revisão ${maiorNoBanco} e este build traz até a ${maiorDoLock}; a carga não retirou nada.`,
+        );
+      } else {
+        for (const slug of lock.retiradas) {
+          const r = await cliente.query<{ n: number }>(
+            "select acervo.retirar_publicacao_ia_ficha($1) as n",
+            [slug],
+          );
+          resultado.marcasDeFicha.retiradas += Number(r.rows[0]?.n ?? 0);
+        }
+      }
     }
 
     // ───── as propostas e os Graus

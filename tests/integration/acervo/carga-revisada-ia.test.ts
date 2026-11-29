@@ -79,6 +79,7 @@ function pacote(
   return { pasta, lock: lockCaminho };
 }
 
+const lerIa = (p: Pacote) => lerLockIa(p.lock);
 const rodar = async (p: Pacote) => {
   const linhas: string[] = [];
   const r = await carregarRevisadasIa({
@@ -93,6 +94,35 @@ const rodar = async (p: Pacote) => {
   });
   return { r, saida: linhas.join("\n") };
 };
+
+/**
+ * Como `rodar`, mas com um GANCHO que roda DEPOIS de cada consulta do passo, no intervalo entre duas consultas dele: é assim que o
+ * teste faz acontecer, no ponto exato, o que uma corrida real faria (um Admin verifica a ficha, outro build chega, outra carga mexe).
+ */
+const rodarComGancho = async (p: Pacote, gancho: (sql: string) => Promise<void>) => {
+  const linhas: string[] = [];
+  const r = await carregarRevisadasIa({
+    pasta: p.pasta,
+    lock: p.lock,
+    abrir: async () => {
+      const c = new pg.Client({ connectionString: urlDoPapel("carga", { agrupada: false }) });
+      await c.connect();
+      const original = c.query.bind(c) as (...a: unknown[]) => Promise<unknown>;
+      (c as unknown as { query: unknown }).query = async (...a: unknown[]) => {
+        const res = await original(...a);
+        const sql = typeof a[0] === "string" ? a[0] : ((a[0] as { text?: string })?.text ?? "");
+        await gancho(sql);
+        return res;
+      };
+      return c;
+    },
+    escrever: (l) => linhas.push(l),
+  });
+  return { r, saida: linhas.join("\n") };
+};
+/** A consulta do passo que lê o estado das fichas ANTES da transação de carga (a decisão antiga era tomada com ela). */
+const ehLeituraPrevia = (sql: string) =>
+  sql.includes("ficha_verificada_por_humano") && !sql.includes("for update");
 
 const contar = async (sql: string, params: unknown[] = []) =>
   Number(((await dono.query(sql, params)).rows[0] as { n: number }).n);
@@ -215,15 +245,27 @@ describe.skipIf(emNeon())("o passo carrega, marca, e é idempotente", () => {
 
   it("tira só a MARCA da ficha em `retiradas`, nunca a ficha; o Grau que dependia dela deixa de valer sozinho", async () => {
     await limpar();
-    await rodar(pacote());
+    const v1 = pacote();
+    await rodar(v1);
     expect(await contar("select count(*)::int as n from acervo.publicacao_ia_ficha")).toBe(1);
     const vale = () => contar("select acervo.publicacao_ia_vale('pc91-a2')::int as n");
     expect(await vale()).toBe(1);
-    const p = pacote({ fichas: {}, graus: null, ajustes: { retiradas: ["obra-de-teste"] } });
+    // A versão seguinte tira a ficha do conjunto e traz outra no lugar (um lock de verdade sempre tem arquivos).
+    const p = pacote({
+      fichas: { "outra-obra": FICHA.replace("obra-de-teste", "outra-obra") },
+      graus: null,
+      anterior: v1.lock,
+      ajustes: { retiradas: ["obra-de-teste"] },
+    });
     const { r } = await rodar(p);
     expect(r.marcasDeFicha.retiradas).toBe(1);
-    expect(await contar("select count(*)::int as n from acervo.publicacao_ia_ficha")).toBe(0);
-    expect(await contar("select count(*)::int as n from acervo.ficha")).toBe(1);
+    const marcasDaRetirada = () =>
+      contar(
+        "select count(*)::int as n from acervo.publicacao_ia_ficha p join acervo.fonte o on o.id = p.ficha_id where o.slug = 'obra-de-teste'",
+      );
+    expect(await marcasDaRetirada()).toBe(0);
+    // A ficha retirada continua no banco (e a que entrou no lugar também está lá).
+    expect(await contar("select count(*)::int as n from acervo.ficha")).toBe(2);
     expect(await vale()).toBe(0);
   }, 120_000);
 });
@@ -287,6 +329,120 @@ describe.skipIf(emNeon())("nunca sobrescreve a ficha que um Admin verificou", ()
     expect(saida).not.toContain(MARCADOR_PRIVADO);
   }, 120_000);
 });
+
+describe.skipIf(emNeon())(
+  "corridas entre a leitura e a escrita (a decisão é tomada dentro da transação)",
+  () => {
+    const mudar = (f: string, de: string, para: string) => {
+      const m = f.replace(de, para);
+      expect(m).not.toBe(f);
+      return m;
+    };
+
+    it("um Admin verifica a ficha DEPOIS de o passo ler que ela não estava verificada: a carga recusa (conflito), não escreve e a verificação continua valendo", async () => {
+      await limpar();
+      const v1 = pacote({ graus: null });
+      await rodar(v1);
+      const mudada = mudar(
+        FICHA,
+        "A obra de teste afirma",
+        "A obra de teste, mudada na corrida, afirma",
+      );
+      const v2 = pacote({ fichas: { "obra-de-teste": mudada }, graus: null, anterior: v1.lock });
+      const teseAntes = (await dono.query("select tese_pt from acervo.ficha")).rows[0]
+        .tese_pt as string;
+      let verificou = false;
+      const { r, saida } = await rodarComGancho(v2, async (sql) => {
+        if (!verificou && ehLeituraPrevia(sql)) {
+          verificou = true;
+          await verificarFichaParaTeste(ambiente, "obra-de-teste");
+        }
+      });
+      expect(verificou).toBe(true);
+      expect(r.conflitos).toEqual(["obra-de-teste"]);
+      expect(saida).toContain("conflito: ficha obra-de-teste");
+      expect((await dono.query("select tese_pt from acervo.ficha")).rows[0].tese_pt).toBe(
+        teseAntes,
+      );
+      expect(
+        await contar(
+          "select count(*)::int as n from acervo.verificacao_ficha v join acervo.ficha f on f.fonte_id = v.ficha_id and f.conteudo_hash = v.ficha_hash",
+        ),
+      ).toBe(1);
+      expect(saida).not.toContain("na corrida");
+    }, 120_000);
+
+    it("outro build, de revisão MAIOR, chega no meio: o build antigo não sobrescreve o conteúdo novo (pulada, com aviso) e a marca continua a nova", async () => {
+      await limpar();
+      const v1 = pacote({ graus: null });
+      const mudada = mudar(
+        FICHA,
+        "A obra de teste afirma",
+        "A obra de teste, em outra revisão, afirma",
+      );
+      const v2 = pacote({ fichas: { "obra-de-teste": mudada }, graus: null, anterior: v1.lock });
+      let chegou = false;
+      const { saida } = await rodarComGancho(v1, async (sql) => {
+        if (!chegou && ehLeituraPrevia(sql)) {
+          chegou = true;
+          await rodar(v2);
+        }
+      });
+      expect(chegou).toBe(true);
+      expect((await dono.query("select tese_pt from acervo.ficha")).rows[0].tese_pt).toContain(
+        "em outra revisão",
+      );
+      expect(await contar("select revisao::int as n from acervo.publicacao_ia_ficha")).toBe(2);
+      expect(saida).toContain("passou a ter uma revisão maior durante a carga");
+    }, 120_000);
+
+    it("outra escrita muda a ficha entre o commit da carga e a marca: o passo envia o hash do ARQUIVO, o banco recusa (40001) e nada alheio é publicado", async () => {
+      await limpar();
+      const v1 = pacote({ graus: null });
+      let mexeu = false;
+      const { saida } = await rodarComGancho(v1, async (sql) => {
+        // A consulta que vem logo depois do commit da carga e antes de a marca ser pedida.
+        if (!mexeu && sql.includes("select o.slug, o.id")) {
+          mexeu = true;
+          await dono.query(
+            "update acervo.ficha set tese_pt = tese_pt || ' (mexida por outra carga)'",
+          );
+        }
+      });
+      expect(mexeu).toBe(true);
+      expect(await contar("select count(*)::int as n from acervo.publicacao_ia_ficha")).toBe(0);
+      expect(saida).toContain("o conteúdo mudou durante a carga");
+      expect(saida).not.toContain("mexida por outra carga");
+    }, 120_000);
+
+    it("retiradas: um build MAIS ANTIGO que o banco não retira nada (a ficha republicada por uma versão nova não perde a marca)", async () => {
+      await limpar();
+      const v1 = pacote({ graus: null });
+      // A versão 2 tira a ficha do conjunto (retirada) e a versão 3 a traz de volta: a ficha que volta nasce com a revisão MAIOR que todas.
+      const v2 = pacote({
+        fichas: { "outra-obra": FICHA.replace("obra-de-teste", "outra-obra") },
+        graus: null,
+        anterior: v1.lock,
+        ajustes: { retiradas: ["obra-de-teste"] },
+      });
+      const v3 = pacote({ graus: null, anterior: v2.lock, ajustes: { retiradas: [] } });
+      expect(lerIa(v3).arquivos["fichas/obra-de-teste.yaml"]?.revisao).toBeGreaterThan(
+        lerIa(v2).arquivos["fichas/outra-obra.yaml"]?.revisao ?? 0,
+      );
+      await rodar(v3);
+      expect(await contar("select count(*)::int as n from acervo.publicacao_ia_ficha")).toBe(1);
+      // O build da versão 2 (mais antiga que o banco) chega depois: NÃO retira a marca da ficha republicada.
+      const { r, saida } = await rodar(v2);
+      expect(saida).toContain("a carga não retirou nada");
+      expect(r.marcasDeFicha.retiradas).toBe(0);
+      expect(
+        await contar(
+          "select count(*)::int as n from acervo.publicacao_ia_ficha p join acervo.fonte o on o.id = p.ficha_id where o.slug = 'obra-de-teste'",
+        ),
+      ).toBe(1);
+    }, 120_000);
+  },
+);
 
 describe.skipIf(emNeon())("tetos, item que sai e erros", () => {
   it("teto de fichas: o lock com mais arquivos que o teto reprova sem conexão; o banco que já tem as marcas do teto recusa a ficha nova, sem escrever", async () => {
