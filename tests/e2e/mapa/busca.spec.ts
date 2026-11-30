@@ -189,4 +189,209 @@ test.describe("mapa busca", () => {
     await expect(doPastor(page)).toBeVisible();
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   });
+
+  test("a Passagem do versículo: o link leva a /passagem/{ref}#v-{n} e a Passagem abre no versículo", async ({
+    page,
+  }) => {
+    await entrar(page);
+    await abrirMapa(page);
+    await campo(page).fill(PASTOR.termo);
+    await botao(page).click();
+    const achado = doPastor(page);
+    await expect(achado).toBeVisible();
+    // A referência do versículo é Rótulo, com "Versículo " só para o leitor de tela.
+    await expect(achado).toContainText("Jo 10:11");
+    const link = achado.getByRole("link", { name: /Versículo Jo 10\s*:\s*11/ });
+    await expect(link).toHaveAttribute("href", /^\/passagem\/joao-10\.\d+(-\d+)?#v-11$/);
+    // O título do grupo é um link para a Passagem do grupo (h2).
+    const grupo = page.locator('[data-slot="resultado-passagem"]').filter({ has: achado });
+    await expect(grupo.getByRole("heading", { level: 2 }).getByRole("link")).toHaveAttribute(
+      "href",
+      /^\/passagem\/joao-10\./,
+    );
+    await link.click();
+    await expect(page).toHaveURL(/\/passagem\/joao-10\..*#v-11$/);
+    await expect(page.locator("#v-11")).toBeVisible();
+  });
+
+  test("com 'Só falas de Jesus': o aviso junto da caixa e o aviso acima da lista, e os chips por forma", async ({
+    page,
+  }) => {
+    await entrar(page);
+    await abrirMapa(page);
+    const caixa = page.getByRole("checkbox", { name: BUSCA.caixa });
+    // Sem o filtro, só o aviso curto junto da caixa; o aviso longo não existe.
+    await expect(page.getByText(BUSCA.avisoDaCaixa)).toBeVisible();
+    await expect(page.getByText(RESULTADO.avisoDoFiltro)).toHaveCount(0);
+    await campo(page).fill("amor");
+    await botao(page).click();
+    const nao = page.locator('[data-slot="versiculo-achado"][data-fala="nao"]');
+    await expect(nao.first()).toBeVisible();
+    // Um versículo sem marcação de fala (Jo 11:3) não traz chip.
+    const semFala = page.locator('[data-slot="versiculo-achado"]').filter({
+      hasText: "[teste] Senhor, aquele de quem tens amor está doente.",
+    });
+    await expect(semFala).toBeVisible();
+    await expect(semFala.locator('[data-slot="chip-de-fala"]')).toHaveCount(0);
+    await expect(page.getByText(RESULTADO.avisoDoFiltro)).toHaveCount(0);
+
+    // Marcar o filtro vale na hora e refaz a busca; Jo 11:3 (sem fala) sai.
+    await caixa.click();
+    await expect(caixa).toHaveAttribute("aria-checked", "true");
+    await expect(semFala).toHaveCount(0);
+    const aviso = page.getByText(RESULTADO.avisoDoFiltro);
+    await expect(aviso).toBeVisible();
+    const aviso1 = await page.getByText(BUSCA.avisoDaCaixa).boundingBox();
+    const caixaBox = await caixa.boundingBox();
+    const avisoLongo = await aviso.boundingBox();
+    const primeiroGrupo = await page
+      .locator('[data-slot="resultado-passagem"]')
+      .first()
+      .boundingBox();
+    expect(aviso1 && caixaBox && avisoLongo && primeiroGrupo).toBeTruthy();
+    // Junto da caixa: o aviso curto logo abaixo dela. Acima da lista: o longo antes do primeiro grupo.
+    expect((aviso1?.y ?? 0) >= (caixaBox?.y ?? 0) + (caixaBox?.height ?? 0) - 1).toBe(true);
+    expect((aviso1?.y ?? 0) - ((caixaBox?.y ?? 0) + (caixaBox?.height ?? 0))).toBeLessThan(40);
+    expect((avisoLongo?.y ?? 0) + (avisoLongo?.height ?? 0) <= (primeiroGrupo?.y ?? 0)).toBe(true);
+    expect((avisoLongo?.y ?? 0) > (aviso1?.y ?? 0)).toBe(true);
+
+    // Chips: Jo 13:34 é fala de Jesus (contorno sólido); Jo 21:15 é fala parcial (tracejado). Os dois têm texto.
+    const proximas = async () => {
+      while (await page.getByRole("button", { name: BUSCA.botaoMostrarMais }).isVisible()) {
+        const antes = await page.locator('[data-slot="resultado-passagem"]').count();
+        await page.getByRole("button", { name: BUSCA.botaoMostrarMais }).click();
+        await expect
+          .poll(() => page.locator('[data-slot="resultado-passagem"]').count())
+          .toBeGreaterThan(antes);
+      }
+    };
+    await proximas();
+    const jesus = page
+      .locator('[data-slot="versiculo-achado"]')
+      .filter({ hasText: "[teste] Um mandamento novo vos dou" })
+      .locator('[data-slot="chip-de-fala"]');
+    await expect(jesus).toHaveText(RESULTADO.chipFalaDeJesus);
+    expect(await jesus.evaluate((e) => getComputedStyle(e).borderTopStyle)).toBe("solid");
+    const parcial = page
+      .locator('[data-slot="versiculo-achado"]')
+      .filter({ hasText: "[teste] Simão, tens mais amor por mim" })
+      .locator('[data-slot="chip-de-fala"]');
+    await expect(parcial).toHaveText(RESULTADO.chipFalaParcial);
+    expect(await parcial.evaluate((e) => getComputedStyle(e).borderTopStyle)).toBe("dashed");
+    expect(new URL(page.url()).search).toBe("");
+
+    // Desmarcar o filtro tira o aviso longo e traz Jo 11:3 de volta.
+    await caixa.click();
+    await expect(page.getByText(RESULTADO.avisoDoFiltro)).toHaveCount(0);
+    await expect(semFala).toBeVisible();
+  });
+
+  test("a ordem canônica: os versículos da semente saem de Mateus a João, sem repetir nem pular", async ({
+    page,
+  }) => {
+    await entrar(page);
+    await abrirMapa(page);
+    await campo(page).fill("amor");
+    await botao(page).click();
+    await expect(page.locator('[data-slot="versiculo-achado"]').first()).toBeVisible();
+    while (await page.getByRole("button", { name: BUSCA.botaoMostrarMais }).isVisible()) {
+      const antes = await page.locator('[data-slot="resultado-passagem"]').count();
+      await page.getByRole("button", { name: BUSCA.botaoMostrarMais }).click();
+      await expect
+        .poll(() => page.locator('[data-slot="resultado-passagem"]').count())
+        .toBeGreaterThan(antes);
+    }
+    const rotulos = await page
+      .locator('[data-slot="versiculo-achado"] a')
+      .evaluateAll((els) => els.map((e) => (e.textContent ?? "").replace("Versículo ", "").trim()));
+    const doCatalogo = ["Mt 17:21", "Jo 11:3", "Jo 13:34", "Jo 21:15", "Jo 21:16", "Jo 21:17"];
+    const vistos = rotulos.filter((r) => doCatalogo.includes(r));
+    expect(vistos).toEqual(doCatalogo);
+    // Cada versículo aparece uma só vez (a paginação não repete nem pula).
+    expect(new Set(rotulos).size).toBe(rotulos.length);
+    // E no total: a contagem diz quantas Passagens, e a tela as mostra todas.
+    const texto = await page
+      .getByRole("status")
+      .filter({ hasText: /para “amor”/ })
+      .textContent();
+    const m = /(\d+) versículos? em (\d+) Passagens?/.exec(texto ?? "");
+    expect(m).not.toBeNull();
+    expect(await page.locator('[data-slot="resultado-passagem"]').count()).toBe(Number(m?.[2]));
+    expect(await page.locator('[data-slot="versiculo-achado"]').count()).toBe(Number(m?.[1]));
+  });
+
+  test("20 Passagens por vez, 'Mostrar mais resultados' acrescenta e diz quantas restam", async ({
+    page,
+  }) => {
+    await entrar(page);
+    await abrirMapa(page);
+    await campo(page).fill("Jesus");
+    await botao(page).click();
+    const grupos = page.locator('[data-slot="resultado-passagem"]');
+    await expect(grupos.first()).toBeVisible();
+    await expect(grupos).toHaveCount(20);
+    const mais = page.getByRole("button", { name: BUSCA.botaoMostrarMais });
+    await expect(mais).toBeVisible();
+    await expect(page.getByText(/^Restam \d+ Passagens\.$/)).toBeVisible();
+    const primeiro = await grupos.first().getByRole("heading", { level: 2 }).textContent();
+    await mais.click();
+    await expect.poll(() => grupos.count()).toBeGreaterThan(20);
+    // O que já estava na tela continua (a página só acrescenta).
+    expect(await grupos.first().getByRole("heading", { level: 2 }).textContent()).toBe(primeiro);
+  });
+
+  test("sem fala de Jesus com a palavra: o estado do filtro e 'Mostrar todos os versículos' desfaz o filtro", async ({
+    page,
+  }) => {
+    await entrar(page);
+    await abrirMapa(page);
+    const caixa = page.getByRole("checkbox", { name: BUSCA.caixa });
+    // "crítico" só existe no texto de teste de Mt 17:21, que não é fala.
+    await caixa.click();
+    await campo(page).fill("crítico");
+    await botao(page).click();
+    await expect(page.getByText(RESULTADO.semFalas)).toBeVisible();
+    await expect(page.getByText(RESULTADO.semFalasDescricao)).toBeVisible();
+    await expect(page.locator('[data-slot="versiculo-achado"]')).toHaveCount(0);
+    await page.getByRole("button", { name: RESULTADO.semFalasAcao }).click();
+    await expect(caixa).toHaveAttribute("aria-checked", "false");
+    await expect(page.getByText(RESULTADO.semFalas)).toHaveCount(0);
+    await expect(
+      page.locator('[data-slot="versiculo-achado"]').filter({ hasText: "[teste] Este versículo" }),
+    ).toBeVisible();
+  });
+
+  test("erro do servidor: a mensagem de erro com 'Tentar de novo' que repete a mesma busca", async ({
+    page,
+  }) => {
+    await entrar(page);
+    await abrirMapa(page);
+    let derrubar = true;
+    await page.route("**/mapa", async (rota) => {
+      const r = rota.request();
+      if (derrubar && r.method() === "POST" && r.headers()["next-action"] !== undefined) {
+        return rota.abort("failed");
+      }
+      return rota.continue();
+    });
+    await campo(page).fill("pastor");
+    await botao(page).click();
+    const erro = page.locator('[data-slot="alert"][data-tipo="erro"]');
+    await expect(erro).toContainText("Não conseguimos buscar agora. Tente de novo.");
+    await expect(erro).not.toContainText("Erro. Erro.");
+    derrubar = false;
+    await page.getByRole("button", { name: RESULTADO.erroAcao }).click();
+    await expect(doPastor(page)).toBeVisible();
+    await expect(erro).toHaveCount(0);
+  });
+
+  test("o texto do banco é só texto: nada de HTML do versículo vira elemento", async ({ page }) => {
+    await entrar(page);
+    await abrirMapa(page);
+    await campo(page).fill(PASTOR.termo);
+    await botao(page).click();
+    const texto = doPastor(page).locator("p[lang='pt-BR']");
+    await expect(texto).toBeVisible();
+    expect(await texto.locator("*:not(mark):not(span)").count()).toBe(0);
+  });
 });
