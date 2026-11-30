@@ -1,0 +1,577 @@
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  baseUrlPermitida,
+  type ConfiguracaoDoAdaptador,
+  criarAdaptadorOpenAi,
+} from "@/modules/assistente/adaptador-openai";
+import type { PedidoGerar } from "@/modules/assistente/porta";
+
+// Nenhum teste faz chamada real: `fetch` injetado ou servidor HTTP em 127.0.0.1 (D-31, D-37).
+
+const CHAVE = "SENTINELA-chave-NAO-PODE-VAZAR-9f3c1b";
+const NOME_CHAVE = "CLOUDFLARE_API_KEY_TESTE";
+const BASE = "https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID_TESTE}/ai/v1";
+const AMBIENTE = { [NOME_CHAVE]: CHAVE, CLOUDFLARE_ACCOUNT_ID_TESTE: "conta123" };
+
+const CONFIG: ConfiguracaoDoAdaptador = {
+  id: "cloudflare",
+  baseUrl: BASE,
+  modelo: "modelo-de-teste",
+  nomeDaVariavelDaChave: NOME_CHAVE,
+  timeoutMs: 5_000,
+};
+
+function pedido(sobre: Partial<PedidoGerar> = {}): PedidoGerar {
+  return {
+    mensagens: [
+      { papel: "system", conteudo: "Responda em português." },
+      { papel: "user", conteudo: "Quem foi Davi?" },
+    ],
+    maxTokens: 256,
+    temperatura: 0.2,
+    sinal: new AbortController().signal,
+    ...sobre,
+  };
+}
+
+function resposta(corpo: unknown, init: ResponseInit = {}): Response {
+  return new Response(typeof corpo === "string" ? corpo : JSON.stringify(corpo), {
+    status: 200,
+    headers: { "content-type": "application/json" },
+    ...init,
+  });
+}
+
+const CORPO_OK = {
+  model: "modelo-de-teste",
+  choices: [
+    { index: 0, message: { role: "assistant", content: "Davi foi rei." }, finish_reason: "stop" },
+  ],
+  usage: { prompt_tokens: 12, completion_tokens: 5, total_tokens: 17 },
+};
+
+let saidaDeErro: string[];
+beforeEach(() => {
+  saidaDeErro = [];
+  vi.spyOn(console, "error").mockImplementation((...args: unknown[]) => {
+    saidaDeErro.push(args.map(String).join(" "));
+  });
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("sucesso", () => {
+  it("faz UM POST em /chat/completions com Bearer, corpo exato e sem response_format", async () => {
+    const fetchFalso = vi.fn(async (..._a: Parameters<typeof fetch>) => resposta(CORPO_OK));
+    const porta = criarAdaptadorOpenAi(CONFIG, { fetch: fetchFalso, ambiente: AMBIENTE });
+    const r = await porta.gerar(pedido({ semente: 7 }));
+    expect(fetchFalso).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchFalso.mock.calls[0] ?? [];
+    expect(url).toBe(
+      "https://api.cloudflare.com/client/v4/accounts/conta123/ai/v1/chat/completions",
+    );
+    expect(init?.method).toBe("POST");
+    expect((init?.headers as Record<string, string> | undefined)?.authorization).toBe(
+      `Bearer ${CHAVE}`,
+    );
+    expect(init?.redirect).toBe("error");
+    const corpo = JSON.parse(String(init?.body));
+    expect(corpo).toEqual({
+      model: "modelo-de-teste",
+      messages: [
+        { role: "system", content: "Responda em português." },
+        { role: "user", content: "Quem foi Davi?" },
+      ],
+      max_tokens: 256,
+      temperature: 0.2,
+      seed: 7,
+      stream: false,
+    });
+    expect(corpo).not.toHaveProperty("response_format");
+    expect(r).toEqual({
+      ok: true,
+      valor: {
+        texto: "Davi foi rei.",
+        fim: "stop",
+        uso: { entrada: 12, saida: 5, total: 17, origem: "provedor" },
+        modelo: "modelo-de-teste",
+      },
+    });
+    expect(porta.id).toBe("cloudflare");
+  });
+
+  it("sem semente o corpo não leva seed", async () => {
+    const fetchFalso = vi.fn(async (..._a: Parameters<typeof fetch>) => resposta(CORPO_OK));
+    await criarAdaptadorOpenAi(CONFIG, { fetch: fetchFalso, ambiente: AMBIENTE }).gerar(pedido());
+    expect(JSON.parse(String(fetchFalso.mock.calls[0]?.[1]?.body))).not.toHaveProperty("seed");
+  });
+
+  it("sem usage o uso é estimado (caracteres/4), marcado e nunca do provedor", async () => {
+    const { usage: _u, ...semUso } = CORPO_OK;
+    const porta = criarAdaptadorOpenAi(CONFIG, {
+      fetch: async () => resposta(semUso),
+      ambiente: AMBIENTE,
+    });
+    const r = await porta.gerar(pedido());
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const entrada = Math.ceil(("Responda em português." + "Quem foi Davi?").length / 4);
+    const saida = Math.ceil("Davi foi rei.".length / 4);
+    expect(r.valor.uso).toEqual({ entrada, saida, total: entrada + saida, origem: "estimado" });
+  });
+
+  it("usage malformado também vira estimado", async () => {
+    const porta = criarAdaptadorOpenAi(CONFIG, {
+      fetch: async () => resposta({ ...CORPO_OK, usage: { prompt_tokens: "x" } }),
+      ambiente: AMBIENTE,
+    });
+    const r = await porta.gerar(pedido());
+    expect(r.ok && r.valor.uso.origem).toBe("estimado");
+  });
+
+  it("finish_reason: length e outro", async () => {
+    for (const [bruto, esperado] of [
+      ["length", "length"],
+      ["content_filter", "outro"],
+      [null, "outro"],
+    ] as const) {
+      const corpo = {
+        ...CORPO_OK,
+        choices: [{ message: { content: "x" }, finish_reason: bruto }],
+      };
+      const r = await criarAdaptadorOpenAi(CONFIG, {
+        fetch: async () => resposta(corpo),
+        ambiente: AMBIENTE,
+      }).gerar(pedido());
+      expect(r.ok && r.valor.fim).toBe(esperado);
+    }
+  });
+});
+
+describe("as oito classes de erro", () => {
+  async function erroPara(resp: () => Response | Promise<Response>) {
+    const fetchFalso = vi.fn(async (..._a: Parameters<typeof fetch>) => resp());
+    const r = await criarAdaptadorOpenAi(CONFIG, { fetch: fetchFalso, ambiente: AMBIENTE }).gerar(
+      pedido(),
+    );
+    expect(fetchFalso).toHaveBeenCalledTimes(1); // sem retry interno
+    expect(r.ok).toBe(false);
+    return r.ok ? null : r.erro;
+  }
+
+  it("401 e 403 são autenticacao", async () => {
+    expect(await erroPara(() => resposta("{}", { status: 401 }))).toEqual({
+      classe: "autenticacao",
+      http: 401,
+    });
+    expect(await erroPara(() => resposta("{}", { status: 403 }))).toEqual({
+      classe: "autenticacao",
+      http: 403,
+    });
+  });
+
+  it("429 é limite_de_taxa e lê Retry-After em segundos", async () => {
+    expect(
+      await erroPara(() => resposta("{}", { status: 429, headers: { "retry-after": "12" } })),
+    ).toEqual({
+      classe: "limite_de_taxa",
+      http: 429,
+      retryAposMs: 12_000,
+    });
+    // sem cabeçalho ou ilegível: sem retryAposMs
+    expect(await erroPara(() => resposta("{}", { status: 429 }))).toEqual({
+      classe: "limite_de_taxa",
+      http: 429,
+    });
+    expect(
+      await erroPara(() => resposta("{}", { status: 429, headers: { "retry-after": "amanhã" } })),
+    ).toEqual({
+      classe: "limite_de_taxa",
+      http: 429,
+    });
+  });
+
+  it("5xx é indisponivel", async () => {
+    expect(await erroPara(() => resposta("{}", { status: 503 }))).toEqual({
+      classe: "indisponivel",
+      http: 503,
+    });
+    expect(await erroPara(() => resposta("{}", { status: 500 }))).toEqual({
+      classe: "indisponivel",
+      http: 500,
+    });
+  });
+
+  it("falha de rede é indisponivel, e o erro original não vaza", async () => {
+    const erro = await erroPara(() => {
+      throw new TypeError(`fetch failed ${CHAVE}`);
+    });
+    expect(erro).toEqual({ classe: "indisponivel" });
+  });
+
+  it("timeout (AbortSignal.timeout) é timeout", async () => {
+    const lento: typeof fetch = (_url, init) =>
+      new Promise((_resolve, rejeita) => {
+        init?.signal?.addEventListener("abort", () => rejeita(init.signal?.reason));
+      });
+    const porta = criarAdaptadorOpenAi(
+      { ...CONFIG, timeoutMs: 30 },
+      { fetch: lento, ambiente: AMBIENTE },
+    );
+    expect(await porta.gerar(pedido())).toEqual({ ok: false, erro: { classe: "timeout" } });
+  });
+
+  it("404 e 410 são modelo_aposentado", async () => {
+    expect(await erroPara(() => resposta("{}", { status: 404 }))).toEqual({
+      classe: "modelo_aposentado",
+      http: 404,
+    });
+    expect(await erroPara(() => resposta("{}", { status: 410 }))).toEqual({
+      classe: "modelo_aposentado",
+      http: 410,
+    });
+  });
+
+  it("400 e 422 (e demais 4xx) são pedido_invalido", async () => {
+    expect(await erroPara(() => resposta("{}", { status: 400 }))).toEqual({
+      classe: "pedido_invalido",
+      http: 400,
+    });
+    expect(await erroPara(() => resposta("{}", { status: 422 }))).toEqual({
+      classe: "pedido_invalido",
+      http: 422,
+    });
+    expect(await erroPara(() => resposta("{}", { status: 413 }))).toEqual({
+      classe: "pedido_invalido",
+      http: 413,
+    });
+  });
+
+  it("corpo sem choices[0].message.content é resposta_invalida", async () => {
+    const invalidos: unknown[] = [
+      {},
+      { choices: [] },
+      { choices: [{ message: {} }] },
+      { choices: [{ message: { content: null } }] },
+      { choices: [{ message: { content: 42 } }] },
+      { success: false, errors: [{ code: 1 }] },
+      "isto não é JSON",
+      "null",
+    ];
+    for (const corpo of invalidos) {
+      expect(await erroPara(() => resposta(corpo))).toEqual({
+        classe: "resposta_invalida",
+        http: 200,
+      });
+    }
+  });
+
+  it("cota_esgotada nunca sai do adaptador (é do livro de cota local)", async () => {
+    const classes = new Set<string>();
+    for (const status of [400, 401, 403, 404, 410, 422, 429, 500, 502, 503, 402, 408, 451]) {
+      const e = await erroPara(() => resposta("{}", { status }));
+      if (e) classes.add(e.classe);
+    }
+    expect(classes.has("cota_esgotada")).toBe(false);
+  });
+});
+
+describe("chave e marcador: sem chamada de rede", () => {
+  it("variável da chave ausente ou vazia: autenticacao sem rede", async () => {
+    for (const ambiente of [
+      { CLOUDFLARE_ACCOUNT_ID_TESTE: "conta123" },
+      { ...AMBIENTE, [NOME_CHAVE]: "" },
+    ]) {
+      const fetchFalso = vi.fn(async () => resposta(CORPO_OK));
+      const r = await criarAdaptadorOpenAi(CONFIG, { fetch: fetchFalso, ambiente }).gerar(pedido());
+      expect(r).toEqual({ ok: false, erro: { classe: "autenticacao" } });
+      expect(fetchFalso).not.toHaveBeenCalled();
+    }
+  });
+
+  it("chave com caractere de controle ou não ASCII: autenticacao sem rede", async () => {
+    for (const chave of ["abc\r\nX-Injetado: 1", "chave com espaço", "chavé"]) {
+      const fetchFalso = vi.fn(async () => resposta(CORPO_OK));
+      const r = await criarAdaptadorOpenAi(CONFIG, {
+        fetch: fetchFalso,
+        ambiente: { ...AMBIENTE, [NOME_CHAVE]: chave },
+      }).gerar(pedido());
+      expect(r).toEqual({ ok: false, erro: { classe: "autenticacao" } });
+      expect(fetchFalso).not.toHaveBeenCalled();
+    }
+  });
+
+  it("marcador {VAR} da URL base sem variável: pedido_invalido sem rede", async () => {
+    const fetchFalso = vi.fn(async () => resposta(CORPO_OK));
+    const r = await criarAdaptadorOpenAi(CONFIG, {
+      fetch: fetchFalso,
+      ambiente: { [NOME_CHAVE]: CHAVE },
+    }).gerar(pedido());
+    expect(r).toEqual({ ok: false, erro: { classe: "pedido_invalido" } });
+    expect(fetchFalso).not.toHaveBeenCalled();
+  });
+
+  it("valor do marcador forjado (barra, ponto e vírgula, @) é recusado sem rede", async () => {
+    for (const valor of ["a/../../b", "x@evil.example", "a?b=1", "a#b", "a b", ""]) {
+      const fetchFalso = vi.fn(async () => resposta(CORPO_OK));
+      const r = await criarAdaptadorOpenAi(CONFIG, {
+        fetch: fetchFalso,
+        ambiente: { ...AMBIENTE, CLOUDFLARE_ACCOUNT_ID_TESTE: valor },
+      }).gerar(pedido());
+      expect(r).toEqual({ ok: false, erro: { classe: "pedido_invalido" } });
+      expect(fetchFalso).not.toHaveBeenCalled();
+    }
+  });
+
+  it("marcador no host ou base que não é https (fora do loopback): pedido_invalido sem rede", async () => {
+    for (const baseUrl of [
+      "https://{CLOUDFLARE_ACCOUNT_ID_TESTE}.evil.example/v1",
+      "http://api.cloudflare.com/v1",
+      "https://usuario:senha@api.example.com/v1",
+      "https://api.cloudflare.com/v1?x=1",
+      "ftp://api.cloudflare.com/v1",
+      "nao-e-url",
+    ]) {
+      const fetchFalso = vi.fn(async () => resposta(CORPO_OK));
+      const r = await criarAdaptadorOpenAi(
+        { ...CONFIG, baseUrl },
+        { fetch: fetchFalso, ambiente: AMBIENTE },
+      ).gerar(pedido());
+      expect(r, baseUrl).toEqual({ ok: false, erro: { classe: "pedido_invalido" } });
+      expect(fetchFalso).not.toHaveBeenCalled();
+    }
+  });
+
+  it("pedido malformado (papel developer, maxTokens inválido, temperatura NaN) não chega à rede", async () => {
+    const fetchFalso = vi.fn(async () => resposta(CORPO_OK));
+    const porta = criarAdaptadorOpenAi(CONFIG, { fetch: fetchFalso, ambiente: AMBIENTE });
+    const ruins = [
+      pedido({ mensagens: [{ papel: "developer" as never, conteudo: "x" }] }),
+      pedido({ mensagens: [] }),
+      pedido({ maxTokens: 0 }),
+      pedido({ maxTokens: 1.5 }),
+      pedido({ temperatura: Number.NaN }),
+    ];
+    for (const p of ruins) {
+      expect(await porta.gerar(p)).toEqual({ ok: false, erro: { classe: "pedido_invalido" } });
+    }
+    expect(fetchFalso).not.toHaveBeenCalled();
+  });
+
+  it("baseUrlPermitida: https sempre; http só em loopback", () => {
+    expect(baseUrlPermitida("https://api.cloudflare.com/client/v4/accounts/{ID}/ai/v1")).toBe(true);
+    expect(baseUrlPermitida("http://127.0.0.1:8080/v1")).toBe(true);
+    expect(baseUrlPermitida("http://localhost:8080/v1")).toBe(true);
+    expect(baseUrlPermitida("http://exemplo.com/v1")).toBe(false);
+    expect(baseUrlPermitida("https://{ID}.exemplo.com/v1")).toBe(false);
+  });
+});
+
+describe("a chave sentinela não aparece em nenhum caminho", () => {
+  it("retorno, console.error e URL em sucesso e em todas as falhas", async () => {
+    const respostas: Array<() => Response | Promise<Response>> = [
+      () => resposta(CORPO_OK),
+      () => resposta({ error: { message: `chave ${CHAVE} inválida` } }, { status: 401 }),
+      () => resposta(`eco ${CHAVE}`, { status: 429, headers: { "retry-after": "3" } }),
+      () => resposta({ detail: CHAVE }, { status: 400 }),
+      () => resposta(`{"choices":[{"message":{"content":5}}],"eco":"${CHAVE}"}`),
+      () => resposta(`${CHAVE} não é JSON`),
+      () => {
+        throw new TypeError(`falha ${CHAVE}`);
+      },
+      () => {
+        const e = new Error(`erro ${CHAVE}`);
+        e.name = "AbortError";
+        throw e;
+      },
+    ];
+    const vistos: string[] = [];
+    for (const fazer of respostas) {
+      const r = await criarAdaptadorOpenAi(CONFIG, {
+        fetch: async () => fazer(),
+        ambiente: AMBIENTE,
+      }).gerar(pedido());
+      vistos.push(JSON.stringify(r));
+    }
+    // sem chave / sem rede
+    vistos.push(
+      JSON.stringify(
+        await criarAdaptadorOpenAi(CONFIG, {
+          fetch: async () => resposta(CORPO_OK),
+          ambiente: {},
+        }).gerar(pedido()),
+      ),
+    );
+    expect(vistos.join("\n")).not.toContain(CHAVE);
+    expect(saidaDeErro.join("\n")).not.toContain(CHAVE);
+    expect(saidaDeErro.join("\n")).not.toContain("conta123");
+  });
+
+  it("o texto do Estudante não vai a console.error", async () => {
+    const r = await criarAdaptadorOpenAi(CONFIG, {
+      fetch: async () => {
+        throw new TypeError("rede");
+      },
+      ambiente: AMBIENTE,
+    }).gerar(pedido({ mensagens: [{ papel: "user", conteudo: "PERGUNTA-PRIVADA-DO-ESTUDANTE" }] }));
+    expect(r.ok).toBe(false);
+    expect(saidaDeErro.join("\n")).not.toContain("PERGUNTA-PRIVADA-DO-ESTUDANTE");
+  });
+});
+
+describe("leitura preguiçosa do ambiente", () => {
+  it("criar o adaptador não lê a chave; o ambiente é consultado dentro de gerar", async () => {
+    const lidas: string[] = [];
+    const ambiente = new Proxy({} as Record<string, string | undefined>, {
+      get(_alvo, nome) {
+        lidas.push(String(nome));
+        return nome === NOME_CHAVE ? CHAVE : "conta123";
+      },
+    });
+    const porta = criarAdaptadorOpenAi(CONFIG, { fetch: async () => resposta(CORPO_OK), ambiente });
+    expect(lidas).toEqual([]);
+    await porta.gerar(pedido());
+    expect(lidas).toContain(NOME_CHAVE);
+  });
+
+  it("sem ambiente injetado, lê process.env no momento da chamada", async () => {
+    const fetchFalso = vi.fn(async (..._a: Parameters<typeof fetch>) => resposta(CORPO_OK));
+    const porta = criarAdaptadorOpenAi(CONFIG, { fetch: fetchFalso });
+    vi.stubEnv(NOME_CHAVE, CHAVE);
+    vi.stubEnv("CLOUDFLARE_ACCOUNT_ID_TESTE", "conta123");
+    try {
+      expect((await porta.gerar(pedido())).ok).toBe(true);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(await porta.gerar(pedido())).toEqual({ ok: false, erro: { classe: "autenticacao" } });
+  });
+});
+
+// Contrato contra servidores HTTP locais que imitam o formato (T3.1): a MESMA chamada, trocando só a configuração.
+describe("contrato contra servidor HTTP local em 127.0.0.1", () => {
+  const servidores: Server[] = [];
+  const recebidos: { url?: string; auth?: string; corpo?: string }[] = [];
+
+  async function subir(
+    tratar: (req: IncomingMessage, res: ServerResponse) => void,
+  ): Promise<string> {
+    const servidor = createServer((req, res) => {
+      const partes: Buffer[] = [];
+      req.on("data", (p: Buffer) => partes.push(p));
+      req.on("end", () => {
+        recebidos.push({
+          url: req.url,
+          auth: req.headers.authorization,
+          corpo: Buffer.concat(partes).toString("utf8"),
+        });
+        tratar(req, res);
+      });
+    });
+    servidores.push(servidor);
+    await new Promise<void>((ok) => servidor.listen(0, "127.0.0.1", ok));
+    return `http://127.0.0.1:${(servidor.address() as AddressInfo).port}/v1`;
+  }
+
+  afterEach(async () => {
+    recebidos.length = 0;
+    await Promise.all(
+      servidores.splice(0).map(
+        (s) =>
+          new Promise<void>((ok) => {
+            s.closeAllConnections();
+            s.close(() => ok());
+          }),
+      ),
+    );
+  });
+
+  function json(
+    res: ServerResponse,
+    status: number,
+    corpo: unknown,
+    cab: Record<string, string> = {},
+  ) {
+    res.writeHead(status, { "content-type": "application/json", ...cab });
+    res.end(JSON.stringify(corpo));
+  }
+
+  const ambienteLocal = { [NOME_CHAVE]: CHAVE };
+  const configLocal = (baseUrl: string): ConfiguracaoDoAdaptador => ({
+    ...CONFIG,
+    baseUrl,
+    timeoutMs: 2_000,
+  });
+
+  it("com usage, sem usage, 429 com Retry-After, 503 e 410", async () => {
+    const comUso = await subir((_q, res) => json(res, 200, CORPO_OK));
+    const { usage: _u, ...semUso } = CORPO_OK;
+    const semUsage = await subir((_q, res) => json(res, 200, semUso));
+    const limite = await subir((_q, res) => json(res, 429, { error: "x" }, { "retry-after": "2" }));
+    const fora = await subir((_q, res) => json(res, 503, { error: "x" }));
+    const aposentado = await subir((_q, res) => json(res, 410, { error: "x" }));
+
+    const chamar = (base: string) =>
+      criarAdaptadorOpenAi(configLocal(base), { ambiente: ambienteLocal }).gerar(pedido());
+
+    const a = await chamar(comUso);
+    expect(a.ok && a.valor.uso.origem).toBe("provedor");
+    const b = await chamar(semUsage);
+    expect(b.ok && b.valor.uso.origem).toBe("estimado");
+    expect(await chamar(limite)).toEqual({
+      ok: false,
+      erro: { classe: "limite_de_taxa", http: 429, retryAposMs: 2_000 },
+    });
+    expect(await chamar(fora)).toEqual({ ok: false, erro: { classe: "indisponivel", http: 503 } });
+    expect(await chamar(aposentado)).toEqual({
+      ok: false,
+      erro: { classe: "modelo_aposentado", http: 410 },
+    });
+
+    // formato de fio visto pelo servidor
+    expect(recebidos[0]?.url).toBe("/v1/chat/completions");
+    expect(recebidos[0]?.auth).toBe(`Bearer ${CHAVE}`);
+    expect(JSON.parse(recebidos[0]?.corpo ?? "{}").stream).toBe(false);
+  });
+
+  it("servidor que nunca responde: timeout", async () => {
+    const mudo = await subir(() => {
+      /* nunca responde */
+    });
+    const r = await criarAdaptadorOpenAi(
+      { ...configLocal(mudo), timeoutMs: 80 },
+      { ambiente: ambienteLocal },
+    ).gerar(pedido());
+    expect(r).toEqual({ ok: false, erro: { classe: "timeout" } });
+  });
+
+  it("redirecionamento não é seguido (a chave não vai a outro destino)", async () => {
+    const alvo = await subir((_q, res) => json(res, 200, CORPO_OK));
+    const redireciona = await subir((_q, res) => {
+      res.writeHead(307, { location: `${alvo}/chat/completions` });
+      res.end();
+    });
+    const r = await criarAdaptadorOpenAi(configLocal(redireciona), {
+      ambiente: ambienteLocal,
+    }).gerar(pedido());
+    expect(r.ok).toBe(false);
+    // só o servidor que redireciona recebeu o pedido; o alvo nunca
+    expect(recebidos).toHaveLength(1);
+  });
+
+  it("o sinal do chamador aborta a chamada", async () => {
+    const mudo = await subir(() => {
+      /* nunca responde */
+    });
+    const controle = new AbortController();
+    const porta = criarAdaptadorOpenAi(configLocal(mudo), { ambiente: ambienteLocal });
+    const andamento = porta.gerar(pedido({ sinal: controle.signal }));
+    setTimeout(() => controle.abort(), 30);
+    const r = await andamento;
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(["indisponivel", "timeout"]).toContain(r.erro.classe);
+  });
+});
