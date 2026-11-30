@@ -111,10 +111,11 @@ const PADROES_DE_DATA_PALAVRA = [
   new RegExp(`\\b(the\\s+)?(${ORDINAIS}|\\d{1,2}(st|nd|rd|th))\\s+(of\\s+)?(${MESES})\\b`, "i"),
 ];
 /** Estes valem só para o texto livre, no BRUTO (o id tem número legítimo no fim): corrida de 3 ou
- * mais dígitos e trinca numérica com separador coerente ("4/4/30", "4.4.30", "30-04-04"). */
+ * mais dígitos e trinca numérica com separador coerente, com espaço tolerado ao redor ("4/4/30",
+ * "4.4.30", "4 / 4 / 30", "30-04-04"). */
 const RE_CORRIDA_DE_DIGITOS = /\d{3,}/;
-const RE_TRINCA_NUMERICA = /\b\d{1,2}([/.-])\d{1,2}\1\d{2,4}\b/;
-const separadoresViramEspaco = (texto: string): string => texto.replace(/[\s,;_-]+/g, " ");
+const RE_TRINCA_NUMERICA = /\b\d{1,2}\s*([/.-])\s*\d{1,2}\s*\1\s*\d{2,4}\b/;
+const separadoresViramEspaco = (texto: string): string => texto.replace(/[\s,;:/_–—-]+/g, " ");
 
 function conferirTextoSemData(texto: string, contexto: string): void {
   const mensagem = `theographic: texto com padrão de data em ${contexto}: ${texto}`;

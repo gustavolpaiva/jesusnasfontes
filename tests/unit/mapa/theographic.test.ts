@@ -487,6 +487,15 @@ describe("revisão cruzada (rodada 1, dois achados ALTA corrigidos)", () => {
     expect(() => derivarTipos(mesNoIdComDigito)).toThrow(/id com padrão de data/);
   });
 
+  it("rodada 10: barra como separador e trinca com espaços também reprovam", () => {
+    const comBarra = clone();
+    item(comBarra.events, 0).fields.title = "Jesus (April/4/30)";
+    expect(() => derivarTipos(comBarra)).toThrow(/padrão de data/);
+    const trincaEspacada = clone();
+    item(trincaEspacada.events, 0).fields.title = "Jesus (4 / 4 / 30)";
+    expect(() => derivarTipos(trincaEspacada)).toThrow(/padrão de data/);
+  });
+
   it("rodada 5: slugs da forma REAL continuam aceitos (holy_spirit_7400, country-of-the-gerasenes_1303)", () => {
     const t = clone();
     item(t.people, 0).fields.slug = "holy_spirit_7400";
