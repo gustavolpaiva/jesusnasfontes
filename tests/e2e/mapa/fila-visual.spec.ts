@@ -188,7 +188,7 @@ test.describe("mapa fila visual", () => {
       if (PASTA && projeto === "computador") {
         const cinza = await page.addStyleTag({ content: "html{filter:grayscale(1)}" });
         await capturar(page, `estados-${largura}-cinza`);
-        await cinza.evaluate((e) => e.remove());
+        await cinza.evaluate((e) => (e as HTMLElement).remove());
       }
 
       // 4. Primeiro clique: UM clique abre o item e UM clique abre o formulário.
