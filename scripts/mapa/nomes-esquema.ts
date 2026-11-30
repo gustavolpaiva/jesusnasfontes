@@ -28,6 +28,7 @@ const MES =
 // algarismo nem sigla. A duração ("dezoito anos") e a contagem ("cinco mil") não são data e seguem aceitas, como no derivador.
 const NUMERAL_POR_EXTENSO =
   "um|uma|dois|duas|três|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze|quatorze|catorze|quinze|dezesseis|dezessete|dezoito|dezenove|vinte|trinta|quarenta|cinquenta|sessenta|setenta|oitenta|noventa|cem|cento|duzentos|trezentos|quatrocentos|quinhentos|seiscentos|setecentos|oitocentos|novecentos|mil";
+const NUMERAL_SEM_ARTIGO = NUMERAL_POR_EXTENSO.replace("um|uma|", "");
 const ORDINAL_POR_EXTENSO =
   "primeiro|segundo|terceiro|quarto|quinto|sexto|s[ée]timo|oitavo|nono|d[ée]cimo|vig[ée]simo|trig[ée]simo|quadrag[ée]simo|quinquag[ée]simo";
 const SEQUENCIA = (palavras: string) => `(?:${palavras})(?:\\s+(?:e\\s+)?(?:${palavras}))*`;
@@ -40,7 +41,8 @@ const ALTERNATIVAS_DE_ERA = [
   "anos?\\s+(?:antes|depois|ap[óo]s)\\s+d[eao]",
   // ordinal + ano ("décimo quinto ano do reinado") e ano + ordinal ou numeral ("ano décimo quinto de Tibério", "ano seiscentos")
   `${SEQUENCIA(ORDINAL_POR_EXTENSO)}\\s+ano\\b`,
-  `ano\\s+(?:d[eao]\\s+)?(?:${SEQUENCIA(`${ORDINAL_POR_EXTENSO}|${NUMERAL_POR_EXTENSO}`)}|\\d)`,
+  // "ano de uma nova oportunidade" (tema) não é data: depois de `ano` o artigo um/uma não conta como numeral; romano em maiúsculas conta ("ano XV")
+  `ano\\s+(?:d[eao]\\s+)?(?:${SEQUENCIA(`${ORDINAL_POR_EXTENSO}|${NUMERAL_SEM_ARTIGO}`)}|(?-i:[IVXLC]+\\b)|\\d)`,
   `h[áa]\\s+${SEQUENCIA(NUMERAL_POR_EXTENSO)}\\s+anos`,
   // século com número: "primeiro século", "século dois", "século XII"; "deste século" (mundo) não é data
   `(?:${SEQUENCIA(`${ORDINAL_POR_EXTENSO}|${NUMERAL_POR_EXTENSO}`)})\\s+s[ée]culo`,

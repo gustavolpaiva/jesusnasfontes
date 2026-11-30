@@ -122,6 +122,7 @@ describe("nomes em português: MAPA-11 (sem ano, sem época, sem data)", () => {
     ["há N anos", "Nascimento de Jesus há dois mil anos"],
     ["ordinal depois de ano", "Batismo no ano décimo quinto de Tibério"],
     ["N anos após", "Batismo quinze anos após a morte de Herodes"],
+    ["ano em romano", "Batismo no ano XV de Tibério"],
     ["era comum", "Nascimento na era comum"],
     ["anos antes de", "Fuga dois anos antes da ceia"],
   ];
@@ -157,6 +158,8 @@ describe("nomes em português: MAPA-11 (sem ano, sem época, sem data)", () => {
       "A moça de doze anos",
       "Os cuidados deste século",
       "O século civil",
+      "O ano de uma nova oportunidade para a figueira",
+      "O ano da graça",
       "Jesus anuncia um ano de graça",
       "Jesus permanece um ano na Judeia",
       "O ano inteiro de trabalho",
