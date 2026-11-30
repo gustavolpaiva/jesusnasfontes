@@ -1,0 +1,31 @@
+xml:id	ref	role	class	type	english	mandarin	gloss	text	after	lemma	normalized	strong	morph	person	number	gender	case	tense	voice	mood	degree	domain	ln	frame	subjref	referent
+n40001001001	MAT 1:1!1		noun	common	book		[The] book	Βίβλος	 	βίβλος	Βίβλος	976	N-NSF		singular	feminine	nominative					033005	33.38			
+n40001001002	MAT 1:1!2		noun	common	genealogy		of [the] genealogy	γενέσεως	 	γένεσις	γενέσεως	1078	N-GSF		singular	feminine	genitive					014079	14.78			
+n40001001003	MAT 1:1!3		noun	proper	Jesus		of Jesus	Ἰησοῦ	, 	Ἰησοῦς	Ἰησοῦ	2424	N-GSM		singular	masculine	genitive					093005	93.51			
+n40001002001	MAT 1:2!1		noun	proper	Abraham		of Abraham	Ἀβραάμ	 	Ἀβραάμ	Ἀβραάμ	11	N-PRI		singular	masculine	genitive					011003	11.3			
+n40001002002	MAT 1:2!2		noun	common	book		of [the] book	βίβλου	 	βίβλος	βίβλου	976	N-GSF		singular	feminine	genitive					033005	33.38			
+n40001003001	MAT 1:3!1		verb	common	fathered		fathered	ἐγέννησεν	 	γεννάω	ἐγέννησεν	1080	V-AAI-3S	3rd	singular			aorist	active	indicative		000015	15.37			
+n40001003002	MAT 1:3!2		verb	common	fathered		fathered	ἐγέννησεν	 	γεννάω	ἐγέννησεν	1080	V-AAI-3S	3rd	singular			aorist	active	indicative		000015	15.37			
+n40001004001	MAT 1:4!1		verb	common	fathered		fathered	ἐγέννησεν	 	γεννάω	ἐγέννησεν	1080	V-AAI-3S	3rd	singular			aorist	active	indicative		000015	15.37			
+n42014029001	LUK 14:29!1		verb	common	able		able is	δύναται	 	δύναμαι	δύναται	1410	V-PNI-3S	3rd	singular			present	middle	indicative		001410	14.98			
+n42014029002	LUK 14:29!2		verb	common	wanting		willing	θέλων	 	θέλω	θέλων	2309	V-PAP-NSM		singular	masculine	nominative	present	active	participle		002309	23.9			
+n42014029005	LUK 14:29!5	o	noun	common	foundation		a foundation	θεμέλιον	  	θεμέλιος	θεμέλιον	2310	N-NSM		singular	masculine	nominative					000008	8.4			
+n43008002003	JHN 8:2!3		adverb	common	again		again	πάλιν	 	πάλιν	πάλιν	3825	ADV									000003	3.2			
+n43021015015	JHN 21:15!15		verb	common	loved		love	ἀγαπᾶ	 	ἀγαπάω	ἀγαπᾶ	25	V-PAI-3S	3rd	singular			present	active	indicative		002516	25.116			
+n43021015017	JHN 21:15!17		verb	common	love		you love	ἀγαπᾶς	 	ἀγαπάω	ἀγαπᾶς	25	V-PAI-2S	2nd	singular			present	active	indicative		002516	25.116			
+n43021016016	JHN 21:16!16		verb	common	love		you love	ἀγαπᾶς	 	ἀγαπάω	ἀγαπᾶς	25	V-PAI-2S	2nd	singular			present	active	indicative		002516	25.116			
+n43021017012	JHN 21:17!12		verb	common	loves		love	ἀγαπᾶ	 	ἀγαπάω	ἀγαπᾶ	25	V-PAI-3S	3rd	singular			present	active	indicative		002516	25.116			
+n42102700005	LUK 10:27!5		verb	common	loving		you shall love	ἀγαπήσεις	 	ἀγαπάω	ἀγαπήσεις	25	V-FAI-2S	2nd	singular			future	active	indicative		002516	25.116			
+n43021015016	JHN 21:15!16		verb	common	love		I dearly love	φιλῶ	 	φιλέω	φιλῶ	5368	V-PAI-1S	1st	singular			present	active	indicative		002516	25.116			
+n43021016015	JHN 21:16!15		verb	common	love		I dearly love	φιλῶ	 	φιλέω	φιλῶ	5368	V-PAI-1S	1st	singular			present	active	indicative		002516	25.116			
+n43021017016	JHN 21:17!16		verb	common	kiss		do you love	φιλείς	 	φιλέω	φιλείς	5368	V-PAI-2S	2nd	singular			present	active	indicative		002516	25.116			
+n43001001004	JHN 1:1!4		noun	common	word		word	λόγον	 	λόγος	λόγον	3056	N-ASM		singular	masculine	accusative					033139	33.139			
+n43001014002	JHN 1:14!2		noun	common	word		Word	λόγος	 	λόγος	λόγος	3056	N-NSM		singular	masculine	nominative					033139	33.139			
+n41004002009	MRK 4:2!9		noun	common	saying		by word	λόγῳ	 	λόγος	λόγῳ	3056	N-DSM		singular	masculine	dative					033139	33.139			
+n41004002010	MRK 4:2!10		conjunction	common			that	ὅτι	 	ὅτι	ὅτι	3754	CONJ									000003	3.2			
+n41004002011	MRK 4:2!11		verb	common	was			ἦν	 	εἰμί	ἦν	1510	V-IAI-3S	3rd	singular			imperfect	active	indicative		001510	15.1			
+n41002001005	MRK 2:1!5		noun	common	head		at the head	κεφαλᾶ	 	κεφαλή	κεφαλᾶ	2776	N-GSF		singular	feminine	genitive					004517	45.17			
+n43001001001	JHN 1:1!1		noun	common	beginning		in beginning	ἀρχᾶ	 	ἀρχή	ἀρχᾶ	746	N-DSF		singular	feminine	dative					033005	33.38			
+n44001001001	ACT 1:1!1		noun	common	word		word	λόγον	 	λόγος	λόγον	3056	N-ASM		singular	masculine	accusative					033139	33.139			
+n45001001001	ROM 1:1!1		noun	common	servant		servant	δοῦλος	 	δοῦλος	δοῦλος	1401	N-NSM		singular	masculine	nominative					000014	14.5			
+n46001001001	1CO 1:1!1		adjective	common	called		called	κλητός	 	κλητός	κλητός	2822	A-NSM		singular	masculine	nominative					000013	13.1			

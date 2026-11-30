@@ -1,8 +1,26 @@
 {
   "orcamento_arquivo_bytes": 2097152,
   "orcamento_total_bytes": 6291456,
-  "geracao": 4,
+  "geracao": 5,
   "derivados": {
+    "mapa-derivados/macula/lemas.tsv": {
+      "sha256": "e8cf6d82df2e06be3973efd7a2472c273baea5aebc161c0b818098330ef16f7c",
+      "bytes": 158867,
+      "origem_id": "macula-sblgnt",
+      "bruto_sha256": "7f71504fdee8659bdd9f85342e4103d645864c2851b8205915bb298f0c004cc5"
+    },
+    "mapa-derivados/macula/versiculo-lema.tsv": {
+      "sha256": "c4296b8f722ccaec4dc24bf9ed4d35a0db8c3b0e2be74a46f1f09d45d9c96594",
+      "bytes": 1034598,
+      "origem_id": "macula-sblgnt",
+      "bruto_sha256": "7f71504fdee8659bdd9f85342e4103d645864c2851b8205915bb298f0c004cc5"
+    },
+    "mapa-derivados/macula/versiculos-com-grego.txt": {
+      "sha256": "bbb0351df119b146ad2de0d61927316a2596c528b4c8514287b7b463cd2c7b5e",
+      "bytes": 33912,
+      "origem_id": "macula-sblgnt",
+      "bruto_sha256": "7f71504fdee8659bdd9f85342e4103d645864c2851b8205915bb298f0c004cc5"
+    },
     "mapa-derivados/openbible-referencias.tsv": {
       "sha256": "507b7aa39eb3d22bb60bcda781416bc4138e24941b6b5c2774a5c697c6af30e1",
       "bytes": 1383031,

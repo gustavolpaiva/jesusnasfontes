@@ -1,0 +1,53 @@
+# Registro da origem MACULA Greek (SBLGNT) — pares versículo-lema (FUND-03, D-07, D-11, MAPA-03, SP-8c).
+# Versão fixada por COMMIT (a URL do raw.githubusercontent é versionada por ele): 8423afe47b9e8f24b7772e808af45c7159a6fe7e,
+# de 2026-07-07. Como o commit fixa o conteúdo, sha256 que divirja do medido na pesquisa (03-RESEARCH.md) é
+# ACHADO e vai para a medição — o que trava a versão do conjunto é o hash, nunca a promessa da origem.
+# O sha256 só é gravado por "pnpm mapa:baixar macula-sblgnt --fixar" (primeira leitura; nunca trocado depois).
+# O grego fica nos BASTIDORES (D-11): o derivado carrega lema e forma em NFC para o agrupamento e o
+# dicionário (plano 24); o Estudante verá o lema TRANSLITERADO (plano 12), nunca o texto grego.
+id: macula-sblgnt
+nome: MACULA Greek (SBLGNT) — pares versículo-lema dos evangelhos
+versao: 8423afe47b9e8f24b7772e808af45c7159a6fe7e
+arquivos:
+  - nome: macula-greek-SBLGNT.tsv
+    url: https://raw.githubusercontent.com/Clear-Bible/macula-greek/8423afe47b9e8f24b7772e808af45c7159a6fe7e/SBLGNT/tsv/macula-greek-SBLGNT.tsv
+    sha256: 7f71504fdee8659bdd9f85342e4103d645864c2851b8205915bb298f0c004cc5 # igual ao da pesquisa (7f71504f…): mesmo commit, bruto idêntico (20.843.282 bytes)
+    limite_bytes: 33554432 # 32 MiB (bruto medido na pesquisa: 20.843.282 bytes)
+# Contagens medidas na pesquisa NO MESMO commit (03-RESEARCH.md, "Medido nos quatro evangelhos"), e os
+# 32 formas / 101 lemas fora de NFC (SP-8c): a derivação falha se divergirem — número diferente com o
+# mesmo hash é achado, nunca corte silencioso. "ausente_<chave>": os 11 versículos que o Theographic/WEB
+# trazem e a edição crítica NÃO (lista fechada; nenhuma pode aparecer em versiculos-com-grego.txt; qualquer
+# ausência FORA da lista é achada pela carga — plano 17).
+esperado:
+  palavras: 64686
+  versiculos: 3768
+  pares: 51587
+  lemas: 2991
+  lemas_fora_de_nfc: 101
+  formas_fora_de_nfc: 32
+  ausente_40017021: 0 # Mt 17:21
+  ausente_40018011: 0 # Mt 18:11
+  ausente_40023014: 0 # Mt 23:14
+  ausente_41007016: 0 # Mc 7:16
+  ausente_41009044: 0 # Mc 9:44
+  ausente_41009046: 0 # Mc 9:46
+  ausente_41011026: 0 # Mc 11:26
+  ausente_41015028: 0 # Mc 15:28
+  ausente_42017036: 0 # Lc 17:36
+  ausente_42023017: 0 # Lc 23:17
+  ausente_43005004: 0 # Jo 5:4
+# Créditos a montante (D-07, ACER-12): de onde vêm as glosas `gloss` e `english` (LICENSE.md do MACULA
+# no commit fixado). O dicionário palavra→lema (plano 24) usa a coluna `english`, nunca as etiquetas
+# Strong do WEB (03-RESEARCH F6).
+creditos_a_montante:
+  - nome: Berean Interlinear Bible (coluna gloss)
+    licenca: Domínio público (The Berean Bible and Majority Bible texts are officially placed into the public domain as of April 30, 2023)
+  - nome: Cherith Glosses for the Greek New Testament, by Andi Wu (colunas english e chinese)
+    licenca: CC BY 4.0 (Copyright (C) 2023 by Cherith Analytics)
+# sblgnt.com recusou conexão na pesquisa E na execução deste plano (2026-11-30): a licença do SBLGNT foi
+# lida no README VERSIONADO do LogosBible/SBLGNT no commit 736fdc76 (github.com/LogosBible/SBLGNT).
+licenca:
+  nome: CC BY 4.0
+  url: https://github.com/Clear-Bible/macula-greek/blob/8423afe47b9e8f24b7772e808af45c7159a6fe7e/LICENSE.md
+  trecho_lido: 'MACULA Greek Linguistic Datasets © 2022-2024 by Biblica, Inc is licensed under CC BY 4.0; attribution: "MACULA Greek Linguistic Datasets, available at https://github.com/Clear-Bible/macula-greek/". SBLGNT (README da Logos no commit 736fdc76): "The SBLGNT is licensed under a Creative Commons Attribution 4.0 International License. Copyright 2010 by the Society of Biblical Literature and Logos Bible Software."'
+  lida_em: 2026-11-30
