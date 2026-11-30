@@ -33,8 +33,20 @@ const PARAGRAFO =
   "Pôncio Pilatos governou a Judeia durante o reinado de Tibério e mandou crucificar Jesus em Jerusalém.";
 
 describe("normalizar", () => {
-  it("tira acento, caixa, pontuação e espaço repetido", () => {
-    expect(normalizar("  Pôncio   PILATOS,  governou… ")).toBe("poncio pilatos governou");
+  it("tira caixa, pontuação e espaço repetido, mas NÃO o acento (avó e avô são pessoas diferentes)", () => {
+    expect(normalizar("  Pôncio   PILATOS,  governou… ")).toBe("pôncio pilatos governou");
+  });
+  it("o acento distingue palavras", () => {
+    expect(normalizar("avó")).not.toBe(normalizar("avô"));
+    expect(normalizar("avó")).toBe("avó");
+  });
+  it("forma decomposta e composta do mesmo acento são iguais", () => {
+    expect(normalizar("avo\u0301")).toBe(normalizar("avó"));
+  });
+  it("sinal, expoente e fração não se perdem", () => {
+    expect(normalizar("-10")).not.toBe(normalizar("10"));
+    expect(normalizar("10³")).not.toBe(normalizar("103"));
+    expect(normalizar("½")).not.toBe(normalizar("1 2"));
   });
   it("compatibilidade: ligadura e letra larga viram letras comuns", () => {
     expect(normalizar("ﬁnal ＡＢＣ")).toBe("final abc");
@@ -243,5 +255,24 @@ describe("validar: entrada hostil nunca lança, devolve recusa", () => {
       );
     }
     recusa(validar(afirma("Pilatos [1]", [1]), rec, undefined as unknown as Limiar));
+  });
+});
+
+describe("validar: custo limitado com entrada grande", () => {
+  it("32 marcadores, 32 citações válidas e parágrafos de 200 mil caracteres terminam em poucos segundos", () => {
+    const frase = "Pilatos governou a Judeia durante o reinado de Tibério";
+    const grande = `${frase}. `.repeat(3500);
+    const trechos = Array.from({ length: 32 }, (_, i) => trecho(i + 1, grande));
+    const rec = mapa(...trechos);
+    const marcadores = trechos.map((x) => x.n);
+    const citado = Array.from({ length: 32 }, () => "governou a Judeia durante o reinado");
+    const t0 = performance.now();
+    const v = validar(
+      afirma(`${frase} ${marcadores.map((n) => `[${n}]`).join("")}`, marcadores, citado),
+      rec,
+      LIMIAR_INICIAL,
+    );
+    expect(v).toMatchObject({ aceita: true });
+    expect(performance.now() - t0).toBeLessThan(5000);
   });
 });

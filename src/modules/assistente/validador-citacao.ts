@@ -85,24 +85,36 @@ const SIMBOLOS_RE = /[+%$€£¥°<>=±×÷≤≥≠∞]/gu;
 const SINAL_RE = /(^|[^\p{L}\p{N}])([+\-−–—])\s*(?=\p{N})/gu;
 
 function trocarSimbolos(s: string): string {
-  return s
-    .replace(SINAL_RE, (_t, antes: string, sinal: string) =>
-      sinal === "+" ? `${antes} sinalmais ` : `${antes} sinalmenos `,
-    )
-    .replace(SIMBOLOS_RE, (c) => SIMBOLOS[c] ?? " ")
-    .replace(/(?<=\p{N})[.,](?=\p{N})/gu, "dec"); // "1,5" e "1.5" são um número; "1 5" são dois
+  return (
+    s
+      .replace(SINAL_RE, (_t, antes: string, sinal: string) =>
+        sinal === "+" ? `${antes} sinalmais ` : `${antes} sinalmenos `,
+      )
+      .replace(SIMBOLOS_RE, (c) => SIMBOLOS[c] ?? " ")
+      // "1,5" e "1.5" não são o mesmo texto ("1,500" é um e meio; "1.500" é mil e quinhentos, em português) e "1 5" são dois
+      .replace(/(?<=\p{N}),(?=\p{N})/gu, "decv")
+      .replace(/(?<=\p{N})\.(?=\p{N})/gu, "decp")
+  );
 }
 
-/** NFKD sem marcas e com os símbolos de sentido trocados por palavras; a caixa é preservada. */
+/**
+ * NFKC (composição e compatibilidade, MAS com os acentos preservados: "avó" e "avô" são pessoas diferentes) e com os
+ * símbolos de sentido trocados por palavras; a caixa é preservada. Expoentes, índices e frações (`\p{No}`: "³", "½")
+ * viram palavra própria ANTES da compatibilidade, que os reduziria a algarismo comum ("10³" não é "103").
+ */
 function preparar(s: string): string {
-  return trocarSimbolos(trocarSimbolos(s).normalize("NFKD").replace(/\p{M}/gu, ""));
+  const semOutrosNumeros = s.replace(
+    /\p{No}/gu,
+    (c) => ` nr${(c.codePointAt(0) ?? 0).toString(16)} `,
+  );
+  return trocarSimbolos(trocarSimbolos(semOutrosNumeros).normalize("NFKC"));
 }
 
 /** Preparado, minúsculas, tudo que não é letra ou algarismo vira um espaço só. */
 export function normalizar(s: string): string {
   return preparar(s)
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .replace(/[^\p{L}\p{N}\p{M}]+/gu, " ")
     .trim();
 }
 
@@ -221,7 +233,15 @@ function validarSemProteger(
   // (3) cada citação literal é subcadeia, em fronteira de palavra, de um parágrafo CITADO: a do texto, de um dos
   // marcadores da própria afirmação; a da lista `citado`, de algum dos marcadores usados. Nunca de um parágrafo
   // recuperado que ninguém citou, nem de outro marcador.
-  const paragrafoDe = (n: number) => ` ${normalizar((recuperados.get(n) as Trecho).texto)} `;
+  const memoParagrafo = new Map<number, string>();
+  const paragrafoDe = (n: number) => {
+    let p = memoParagrafo.get(n);
+    if (p === undefined) {
+      p = ` ${normalizar((recuperados.get(n) as Trecho).texto)} `;
+      memoParagrafo.set(n, p);
+    }
+    return p;
+  };
   const dosMarcadores = (ns: readonly number[], q: string) =>
     ns.some((n) => paragrafoDe(n).includes(` ${q} `));
   const doArray: string[] = [];
@@ -290,8 +310,20 @@ const VAZIAS_EN: ReadonlySet<string> = new Set(
   ).split(" "),
 );
 
+// Palavras que só têm sentido no contexto de quem escreveu ("ele", "isso", "este", "seu", "lá", "hoje"): a sentença
+// do trecho continua igual, mas o referente muda quando ela vai para a resposta. Afirmação com elas é dúvida.
+const DEIXIS: ReadonlySet<string> = new Set(
+  (
+    "ele ela eles elas isso isto aquilo este esta estes estas esse essa esses essas aquele aquela aqueles aquelas " +
+    "seu sua seus suas lhe lhes ali lá aqui aí hoje ontem amanhã agora então anteriormente mencionado " +
+    "supracitado referido citado dito tal mesmo mesma outro outra outros outras"
+  ).split(" "),
+);
+
 const NEGACAO_PT: ReadonlySet<string> = new Set(
-  "nao nunca jamais nem nenhum nenhuma nenhuns nenhumas ninguem nada tampouco sem".split(" "),
+  "nao não nunca jamais nem nenhum nenhuma nenhuns nenhumas ninguem ninguém nada tampouco sem".split(
+    " ",
+  ),
 );
 const NEGACAO_EN: ReadonlySet<string> = new Set(
   "not no never nor neither none nobody nothing nowhere without cannot".split(" "),
@@ -316,6 +348,14 @@ const NUMEROS: ReadonlyMap<string, number> = new Map(
       return [palavra as string, Number(valor)] as const;
     }),
 );
+
+// "três" e "milhão" têm acento no texto; a lista acima os traz sem, então a consulta aceita as duas formas.
+const NUMEROS_SEM_ACENTO: ReadonlyMap<string, number> = new Map([
+  ["três", 3],
+  ["milhão", 1000000],
+]);
+const ehNumeroPorExtenso = (w: string) => NUMEROS.has(w) || NUMEROS_SEM_ACENTO.has(w);
+const valorPorExtenso = (w: string) => NUMEROS.get(w) ?? NUMEROS_SEM_ACENTO.get(w);
 
 const ROMANO_RE = /^(?=[IVXLCDM])M{0,3}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})$/;
 const VALOR_ROMANO: Readonly<Record<string, number>> = {
@@ -343,17 +383,24 @@ function palavras(normalizado: string): string[] {
 }
 
 /**
- * Fichas comparáveis de um texto: as palavras, em minúsculas e sem acento, menos os artigos; e ÂNCORAS, que começam
- * com "#": qualquer palavra com algarismo (de qualquer escrita), números por extenso e numerais romanos maiúsculos,
- * todos no mesmo valor.
+ * Fichas comparáveis de um texto: as palavras (minúsculas, COM acento), menos os artigos; ÂNCORAS, que começam com
+ * "#": qualquer palavra com algarismo (de qualquer escrita), números por extenso e numerais romanos maiúsculos, todos
+ * no mesmo valor; e a PONTUAÇÃO ESTRUTURAL, que começa com "%": vírgula, ponto e vírgula, dois pontos, parênteses,
+ * aspas, travessão, "?" e "!". Pontuação muda quem fez o quê ("Jesus, disse Pilatos, morreu" não é "Jesus disse:
+ * Pilatos morreu") e se há afirmação ("Pilatos governou a Judeia?" é pergunta). Só o ponto final de sentença sai.
  */
 function fichas(s: string): string[] {
   const saida: string[] = [];
-  const toks = preparar(s)
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter((x) => x !== "");
+  const toks =
+    preparar(s.replace(/[.…\s]+$/u, "")).match(/[\p{L}\p{N}\p{M}]+|[^\p{L}\p{N}\p{M}\s]/gu) ?? [];
   for (let i = 0; i < toks.length; i++) {
     const cru = toks[i] as string;
+    if (!/[\p{L}\p{N}\p{M}]/u.test(cru)) {
+      if (/^["'“”‘’«»„‟‹›]$/u.test(cru)) saida.push('%"');
+      else if (/^[-–—−‐‑]$/u.test(cru)) saida.push("%-");
+      else saida.push(`%${cru}`);
+      continue;
+    }
     if (ROMANO_RE.test(cru)) {
       saida.push(`#${valorRomano(cru)}`);
       continue;
@@ -363,22 +410,22 @@ function fichas(s: string): string[] {
       saida.push(`#${/^\d+$/u.test(w) ? w.replace(/^0+(?=\d)/u, "") : w}`);
       continue;
     }
-    if (NUMEROS.has(w)) {
+    if (NUMEROS.has(w) || NUMEROS_SEM_ACENTO.has(w)) {
       const corrida: string[] = [w];
       let j = i + 1;
       while (j < toks.length) {
         const prox = (toks[j] as string).toLowerCase();
         const depois = (toks[j + 1] ?? "").toLowerCase();
-        if (NUMEROS.has(prox)) {
+        if (ehNumeroPorExtenso(prox)) {
           corrida.push(prox);
           j += 1;
-        } else if ((prox === "e" || prox === "and") && NUMEROS.has(depois)) {
+        } else if ((prox === "e" || prox === "and") && ehNumeroPorExtenso(depois)) {
           corrida.push(depois);
           j += 2;
         } else break;
       }
       i = j - 1;
-      saida.push(corrida.length === 1 ? `#${NUMEROS.get(w)}` : `#c:${corrida.join("+")}`);
+      saida.push(corrida.length === 1 ? `#${valorPorExtenso(w)}` : `#c:${corrida.join("+")}`);
       continue;
     }
     if (!ARTIGOS.has(w)) saida.push(w);
@@ -387,13 +434,15 @@ function fichas(s: string): string[] {
 }
 
 const ehAncora = (f: string) => f.startsWith("#");
+const ehPontuacao = (f: string) => f.startsWith("%");
+const temPalavra = (fs: readonly string[]) => fs.some((f) => !ehPontuacao(f));
 
 function mesmaSequencia(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((x, i) => x === b[i]);
 }
 
 function sentencas(texto: string): string[] {
-  return texto.split(/(?<=[.!?…])\s+|[\r\n]+/u).filter((x) => x.trim() !== "");
+  return texto.split(/(?<=[.!?…])\s+|[\r\n\u0085\u2028\u2029]+/u).filter((x) => x.trim() !== "");
 }
 
 function temNegacao(normalizado: string, lista: ReadonlySet<string>): boolean {
@@ -433,7 +482,7 @@ function segmentar(texto: string, declarados: readonly number[]): Segmento[] | n
     pos = g.fim;
   }
   const resto = texto.slice(pos);
-  if (/«[^«»]*»/.test(resto) || fichas(resto).length > 0) return null;
+  if (/«[^«»]*»/.test(resto) || temPalavra(fichas(resto))) return null;
   return segmentos;
 }
 
@@ -448,10 +497,14 @@ function avaliarSegmento(
   const corpo = seg.texto.replace(/«[^«»]*»/g, " ");
   const afirmadas = sentencas(corpo)
     .map((cru) => ({ cru, fichas: fichas(cru) }))
-    .filter((x) => x.fichas.length > 0);
+    .filter((x) => temPalavra(x.fichas));
   if (afirmadas.length > MAX_SENTENCAS) return "duvida";
+  // Pergunta não afirma nada; palavra de referência ("ele", "isso", "hoje") perde o referente fora do trecho.
+  if (afirmadas.some((x) => x.fichas.includes("%?") || x.fichas.some((f) => DEIXIS.has(f)))) {
+    return "duvida";
+  }
   const todasAsFichas = afirmadas.flatMap((x) => x.fichas);
-  const termos = new Set(todasAsFichas.filter((f) => !ehAncora(f)));
+  const termos = new Set(todasAsFichas.filter((f) => !ehAncora(f) && !ehPontuacao(f)));
   const ancorasAfirmadas = new Set(todasAsFichas.filter(ehAncora));
   // Poucos termos (uma palavra só, como o nome próprio do trecho, não afirma nada): dúvida.
   if (termos.size < limiar.minTermos) return "duvida";
@@ -462,14 +515,20 @@ function avaliarSegmento(
 
   // Evidência em português: sentenças do parágrafo. Cada sentença da afirmação tem de SER uma delas.
   const evidencias = emPt.map((t) => ({
-    sentencas: sentencas(t.texto).map((cru) => ({ fichas: fichas(cru) })),
+    // Sentença do trecho que é pergunta não sustenta nada.
+    sentencas: sentencas(t.texto)
+      .map((cru) => ({ fichas: fichas(cru) }))
+      .filter((e) => !e.fichas.includes("%?")),
     contribuiu: false,
   }));
   const ancorasDaEvidencia = new Set<string>();
   const termosDaEvidencia = new Set<string>();
   for (const ev of evidencias) {
     for (const s of ev.sentencas) {
-      for (const f of s.fichas) (ehAncora(f) ? ancorasDaEvidencia : termosDaEvidencia).add(f);
+      for (const f of s.fichas) {
+        if (ehPontuacao(f)) continue;
+        (ehAncora(f) ? ancorasDaEvidencia : termosDaEvidencia).add(f);
+      }
     }
   }
 
@@ -490,7 +549,7 @@ function avaliarSegmento(
     if (dele.length === 0) return "nao_sustenta";
     if (t.apoioPt === null || !ehTexto(t.apoioPt) || normalizar(t.apoioPt) === "") return "duvida";
     citadasFora.push(...dele);
-    const apoio = new Set(fichas(t.apoioPt).filter((f) => !ehAncora(f)));
+    const apoio = new Set(fichas(t.apoioPt).filter((f) => !ehAncora(f) && !ehPontuacao(f)));
     apoiosPorMarcador.push(apoio);
     for (const f of apoio) termosDoApoio.add(f);
   }

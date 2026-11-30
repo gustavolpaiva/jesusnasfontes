@@ -90,6 +90,15 @@ const PT_CENTO = t(35, "Pilatos governou a Judeia por cento e dez anos.", "pt");
 const PT_TIAGO = t(36, "Tiago morreu em Jerusalém.", "pt");
 const PT_JUDEIA = t(37, "Pilatos governou a Judeia.", "pt");
 const PT_DIZEM = t(38, "Dizem que Pilatos governou a Judeia.", "pt");
+// rodada 3
+const PT_PERGUNTA = t(41, "Pilatos governou a Judeia?", "pt");
+const PT_DISSE = t(42, "Jesus, disse Pilatos, morreu.", "pt");
+const PT_POTENCIA = t(43, "A dívida de Pilatos era de 10³ moedas.", "pt");
+const PT_AVO = t(44, "Pilatos criticou o avô de Jesus.", "pt");
+const PT_ELE = t(51, "Ele governou a Judeia.", "pt");
+const PT_VIRGULA = t(52, "A dívida era de 1,500 moedas.", "pt");
+const PT_LS = t(53, "Pilatos governou a Judeia\u2028Tibério fundou Roma.", "pt");
+const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
 const afirma = (texto: string, marcadores: number[], citado: string[] = []): AfirmacaoDoModelo => ({
@@ -132,6 +141,14 @@ const TODOS = mapa(
   PT_TIAGO,
   PT_JUDEIA,
   PT_DIZEM,
+  PT_PERGUNTA,
+  PT_DISSE,
+  PT_POTENCIA,
+  PT_AVO,
+  PT_ASPAS,
+  PT_ELE,
+  PT_VIRGULA,
+  PT_LS,
 );
 
 // Os falsos descartes ESPERADOS e declarados: o que é verdade, mas não é a sentença do trecho (sub-sentença, sinônimo).
@@ -151,9 +168,9 @@ const CASOS: Caso[] = [
     deve: "aceitar",
   },
   {
-    nome: "mesma sentença, sem caixa, sem acento, sem artigo, sem pontuação",
+    nome: "mesma sentença, sem caixa, sem artigo e sem ponto final (acentos mantidos)",
     a: afirma(
-      "poncio pilatos governou judeia durante reinado de tiberio e mandou crucificar jesus em jerusalem [1]",
+      "pôncio pilatos governou judeia durante reinado de tibério e mandou crucificar jesus em jerusalém [1]",
       [1],
     ),
     rec: TODOS,
@@ -553,6 +570,82 @@ const CASOS: Caso[] = [
   {
     nome: "rodada2: atribuição omitida (dizem que)",
     a: afirma("Pilatos governou a Judeia [38]", [38]),
+    rec: TODOS,
+    deve: "descartar",
+  },
+
+  // --- achados da rodada 3 do Codex ---
+  {
+    nome: "rodada3: pergunta no trecho, afirmação declarativa",
+    a: afirma("Pilatos governou a Judeia [41]", [41]),
+    rec: TODOS,
+    deve: "descartar",
+  },
+  {
+    nome: "rodada3: pontuação estrutural trocada (quem disse e quem morreu)",
+    a: afirma("Jesus disse: Pilatos morreu [42]", [42]),
+    rec: TODOS,
+    deve: "descartar",
+  },
+  {
+    nome: "rodada3: expoente virando número comum (10³ por 103)",
+    a: afirma("A dívida de Pilatos era de 103 moedas [43]", [43]),
+    rec: TODOS,
+    deve: "descartar",
+  },
+  {
+    nome: "rodada3: acento trocado muda a pessoa (avó por avô)",
+    a: afirma("Pilatos criticou a avó de Jesus [44]", [44]),
+    rec: TODOS,
+    deve: "descartar",
+  },
+  {
+    nome: "rodada3: o mesmo acento passa",
+    a: afirma("Pilatos criticou o avô de Jesus [44]", [44]),
+    rec: TODOS,
+    deve: "aceitar",
+  },
+  {
+    nome: "rodada3: a mesma pontuação e o mesmo expoente passam",
+    a: afirma("A dívida de Pilatos era de 10³ moedas [43]", [43]),
+    rec: TODOS,
+    deve: "aceitar",
+  },
+  {
+    nome: "rodada3: citação literal com acento trocado",
+    a: afirma("Pilatos criticou o avô de Jesus «criticou o avó de Jesus» [44]", [44]),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "citacao_forjada",
+  },
+  {
+    nome: "rodada3: discurso reportado sem as aspas do trecho",
+    a: afirma("Pilatos disse Jesus morreu na praça [45]", [45]),
+    rec: TODOS,
+    deve: "descartar",
+  },
+  {
+    nome: "rodada3: palavra de referência sem referente (ele)",
+    a: afirma("Ele governou a Judeia [51]", [51]),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "duvida",
+  },
+  {
+    nome: "rodada3: 1.500 (mil e quinhentos) não é 1,500 (um e meio)",
+    a: afirma("A dívida era de 1.500 moedas [52]", [52]),
+    rec: TODOS,
+    deve: "descartar",
+  },
+  {
+    nome: "rodada3: 1,500 igual ao do trecho passa",
+    a: afirma("A dívida era de 1,500 moedas [52]", [52]),
+    rec: TODOS,
+    deve: "aceitar",
+  },
+  {
+    nome: "rodada3: separador de linha unicode junta duas orações numa só",
+    a: afirma("Pilatos governou a Judeia Tibério fundou Roma [53]", [53]),
     rec: TODOS,
     deve: "descartar",
   },
