@@ -263,6 +263,13 @@ const EN_OU = t(
   "en",
   "Pilatos e Herodes governaram a Judeia. Pilatos ou Herodes governaram a Judeia",
 );
+const PT_TRACO = t(241, "O saldo romano era 10–20 moedas.", "pt");
+const EN_PERMIL = t(
+  242,
+  "The recorded Roman tax rate was 10‰.",
+  "en",
+  "A taxa romana registrada era 10‱. A taxa romana registrada era 10‰",
+);
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -311,6 +318,8 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  PT_TRACO,
+  EN_PERMIL,
   EN_DEPOIS,
   EN_OU,
   EN_MENOS,
@@ -1346,6 +1355,46 @@ const CASOS: Caso[] = [
     ),
     rec: TODOS,
     deve: "descartar",
+  },
+  {
+    nome: "rodada12: sinal de menos (U+2212) contra travessão no mesmo idioma",
+    a: afirma("O saldo romano era 10\u221220 moedas [241]", [241]),
+    rec: TODOS,
+    deve: "descartar",
+  },
+  {
+    nome: "rodada12: o travessão do trecho passa",
+    a: afirma("O saldo romano era 10\u201320 moedas [241]", [241]),
+    rec: TODOS,
+    deve: "aceitar",
+  },
+  {
+    nome: "rodada12: citação literal com sinal de menos no lugar do travessão",
+    a: afirma("O saldo romano era «10\u221220 moedas» [241]", [241]),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "citacao_forjada",
+  },
+  {
+    nome: "rodada12: por dez mil contra por mil (símbolos de proporção), resumo repetindo",
+    a: afirma(
+      "A taxa romana registrada era 10\u2031 [242]",
+      [242],
+      ["The recorded Roman tax rate was 10\u2030"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada12: o mesmo símbolo de proporção passa",
+    a: afirma(
+      "A taxa romana registrada era 10\u2030 [242]",
+      [242],
+      ["The recorded Roman tax rate was 10\u2030"],
+    ),
+    rec: TODOS,
+    deve: "aceitar",
   },
 
   // --- entre idiomas ---

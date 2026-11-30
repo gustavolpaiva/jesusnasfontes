@@ -120,6 +120,12 @@ export function normalizar(s: string): string {
     .trim();
 }
 
+// Travessões e hífen valem o mesmo ("26-36" e "26–36"); o SINAL DE MENOS "−" (U+2212) é outro símbolo: "10−20" é subtração.
+const TRACO = /^[-‐‑‒–—]$/u;
+// Pontuação comum que não muda o que um número quer dizer. Qualquer outro símbolo ao lado de um número ("‰", "‱", "′",
+// "″") faz parte da âncora; fora de números vira âncora verbatim, pois não há equivalência conhecida entre idiomas.
+const BENIGNA = /^[,.;:!?()[\]{}"'“”‘’«»„‟‹›\-‐‑‒–—/\\]$/u;
+
 /**
  * Forma de uma palavra na comparação: minúscula, exceto SIGLA ou SÍMBOLO DE UNIDADE, que mantém a caixa ("MW" é
  * megawatt e "mW" é miliwatt: mil milhões de vezes de diferença). Maiúscula só na inicial é caixa de frase e cai.
@@ -145,7 +151,7 @@ export function literal(s: string): string {
       // Depois de um número a caixa fica ("10 B" bytes, "10 b" bits).
       if (/[\p{L}\p{N}\p{M}]/u.test(x)) return /\p{N}/u.test(toks[i - 1] ?? "") ? x : forma(x);
       if (/^["'“”‘’«»„‟‹›]$/u.test(x)) return '%"';
-      if (/^[-–—−‐‑]$/u.test(x)) return "%-";
+      if (TRACO.test(x)) return "%-";
       return `%${x}`;
     })
     .join(" ");
@@ -575,7 +581,6 @@ const CONECTORES: Readonly<Record<string, string>> = {
   ou: "O",
   or: "O",
 };
-const TRACO = /^[-–—−‐‑]$/u;
 
 function analisar(s: string): Analise {
   const fichas: string[] = [];
@@ -610,7 +615,14 @@ function analisar(s: string): Analise {
   const ancorarNumero = (valor: string, antes: number, depois: number) => {
     const anterior = minusculo(antes - 1);
     const moedaAntes = UNIDADES.get(anterior);
-    const prefixo = PALAVRAS_DE_SIMBOLO.has(anterior) ? `${anterior}:` : "";
+    const anteriorCru = toks[antes - 1] ?? "";
+    const simboloAntes =
+      anteriorCru !== "" && !/[\p{L}\p{N}\p{M}]/u.test(anteriorCru) && !BENIGNA.test(anteriorCru);
+    const prefixo = PALAVRAS_DE_SIMBOLO.has(anterior)
+      ? `${anterior}:`
+      : simboloAntes
+        ? `y${anteriorCru}:`
+        : "";
     let sufixo =
       moedaAntes !== undefined && !PALAVRAS_DE_SIMBOLO.has(anterior) ? `:u:${moedaAntes}` : "";
     // modificadores ao redor do número ("mais de", "quase", "pelo menos" antes; "ou mais", "or less" depois): até três
@@ -628,7 +640,12 @@ function analisar(s: string): Analise {
       const unidade = UNIDADES.get(proximo);
       if (unidade !== undefined) sufixo += `:u:${unidade}`;
       else if (SUFIXOS.has(proximo)) sufixo += `:${proximo}`;
-      else break;
+      else if (
+        !/[\p{L}\p{N}\p{M}]/u.test(toks[fim] as string) &&
+        !BENIGNA.test(toks[fim] as string)
+      ) {
+        sufixo += `:y${toks[fim]}`;
+      } else break;
     }
     const modificadoresDepois: string[] = [];
     for (let k = fim; k < toks.length && k < fim + 3; k++) {
@@ -674,6 +691,7 @@ function analisar(s: string): Analise {
       else fichas.push(`%${cru}`);
       if ((cru === "/" || cru === ":") && /\p{N}/u.test(toks[i - 1] ?? ""))
         sequencia.push(`%${cru}`);
+      if (!BENIGNA.test(cru)) ancorar(`#y:${cru}`);
       continue;
     }
     const w = cru.toLowerCase();
