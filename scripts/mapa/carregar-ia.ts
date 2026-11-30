@@ -580,15 +580,18 @@ async function aplicar(
     );
 }
 
+/** O id de seção é `rob-NNN` (a posição no Outline): texto livre nunca chega a uma mensagem (rodada 5 do Codex, MÉDIA). */
+const idDaSecao = z.string().regex(/^rob-\d{3}$/);
+
 const esquemaTemas = z.object({
   vocabulario_sha256: z.string().regex(/^[0-9a-f]{64}$/),
   modelos: z.array(z.string().min(1)).length(2),
   modo: z.enum(["completo", "endurecido"]),
   itens: z.array(
     z.discriminatedUnion("estado", [
-      z.object({ secao: z.string().min(1), tema: idDoNo, estado: z.literal("concordam") }),
+      z.object({ secao: idDaSecao, tema: idDoNo, estado: z.literal("concordam") }),
       z.object({
-        secao: z.string().min(1),
+        secao: idDaSecao,
         tema: idDoNo,
         estado: z.literal("discordam"),
         proposto_por: z.array(z.string().min(1)).min(1),

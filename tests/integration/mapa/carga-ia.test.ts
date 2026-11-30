@@ -888,6 +888,18 @@ describe.skipIf(emNeon())("os arquivos de IA são conferidos ANTES de escrever",
     await semNada();
   });
 
+  it("`secao` de `temas.json` com texto livre reprova SEM imprimir o texto (rodada 5 do Codex, MÉDIA)", async () => {
+    const temas = JSON.parse(lerFixture("ia/temas.json"));
+    temas.itens[0].secao = "CONTEUDO-DO-TITULO-DA-SECAO";
+    const c = nova({ ia: entradasIa({ "temas.json": `${JSON.stringify(temas, null, 2)}\n` }) });
+    const erro = await carregar(c).catch((e: Error) => e);
+    expect(String((erro as Error).message)).toContain(
+      "ligacoes-temas: fora do contrato (itens.0.secao)",
+    );
+    expect(String((erro as Error).message)).not.toContain("CONTEUDO-DO-TITULO-DA-SECAO");
+    await semNada();
+  });
+
   it("seção de `temas.json` fora de `robertson-secoes.yaml` reprova", async () => {
     const temas = JSON.parse(lerFixture("ia/temas.json"));
     temas.itens[0].secao = "rob-999";
