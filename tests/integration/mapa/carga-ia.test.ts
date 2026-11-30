@@ -816,6 +816,32 @@ describe.skipIf(emNeon())("os arquivos de IA são conferidos ANTES de escrever",
     await semNada();
   });
 
+  it("vocabulário com dois Temas de mesmo nome (sem acento e sem caixa) reprova (rodada 3 do Codex, MÉDIA)", async () => {
+    await umaCarga(
+      {
+        "temas-vocabulario.yaml": lerFixture("ia/temas-vocabulario.yaml").replace(
+          'nome_pt: "Perdão"',
+          'nome_pt: "FÉ"',
+        ),
+      },
+      "temas: nome de Tema repetido no vocabulário (sem acento e sem caixa)",
+    );
+    await semNada();
+  });
+
+  it("vocabulário com id repetido reprova", async () => {
+    await umaCarga(
+      {
+        "temas-vocabulario.yaml": lerFixture("ia/temas-vocabulario.yaml").replace(
+          "id: perdao",
+          "id: fe",
+        ),
+      },
+      "temas: id de Tema repetido no vocabulário",
+    );
+    await semNada();
+  });
+
   it("Tema de `temas.json` fora do vocabulário carregado reprova", async () => {
     const temas = JSON.parse(lerFixture("ia/temas.json"));
     temas.itens[0].tema = "inexistente";

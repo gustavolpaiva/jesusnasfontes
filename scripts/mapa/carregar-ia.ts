@@ -37,7 +37,7 @@ import { interpretarNomesYaml } from "./nomes-esquema";
 import type { ContextoDeCarga, PassoDeCarga, ResultadoDoPasso } from "./passos";
 import { chaveDoCredito, entradaDoConjunto } from "./registro-de-conjuntos";
 import { ErroDeReferencia } from "./regras-de-referencia";
-import { esquemaTema } from "./temas-esquema";
+import { esquemaTema, semAcentoECaixa } from "./temas-esquema";
 
 const LOTE = 1000;
 
@@ -316,6 +316,10 @@ function lerVocabulario(ctx: ContextoDeCarga, nome: string) {
   });
   const ids = bruto.temas.map((t) => t.id);
   if (new Set(ids).size !== ids.length) falhar(nome, "id de Tema repetido no vocabulário");
+  // Duas grafias do mesmo nome (sem acento e sem caixa) deixariam dois Temas indistinguíveis na tela: a regra do plano 03-19.
+  const nomes = bruto.temas.map((t) => semAcentoECaixa(t.nome_pt));
+  if (new Set(nomes).size !== nomes.length)
+    falhar(nome, "nome de Tema repetido no vocabulário (sem acento e sem caixa)");
   return bruto.temas;
 }
 
