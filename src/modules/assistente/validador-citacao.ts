@@ -515,9 +515,7 @@ const UNIDADES: ReadonlyMap<string, string> = mapaDe(
     "usd=dolar dolares dólar dólares dollar dollars;eur=euro euros;gbp=libra libras;" +
     "jpy=iene yen;brl=reais;talent=talento talentos;coin=moeda moedas coin coins",
 );
-// Nomes de mês e de dia em inglês que também são palavras comuns ("may" modal, "march" verbo, "august" adjetivo): só
-// valem como data quando escritos com maiúscula e fora do começo da frase, ou colados a um número.
-const MESES_AMBIGUOS_EN: ReadonlySet<string> = new Set("march april may june august".split(" "));
+// Nomes de mês e de dia em inglês (também nomes de pessoa, verbos e adjetivos): só valem como data colados a um número.
 const MESES_EM_INGLES: ReadonlySet<string> = new Set(
   (
     "january february march april may june july august september october november december sunday monday " +
@@ -614,7 +612,7 @@ const CONECTORES: Readonly<Record<string, string>> = {
   or: "O",
 };
 
-function analisar(s: string): Analise {
+function analisar(s: string, daCitacao = false): Analise {
   const fichas: string[] = [];
   const termos = new Set<string>();
   const ancoras = new Set<string>();
@@ -765,6 +763,19 @@ function analisar(s: string): Analise {
       ancorarNumero(/^\d+$/u.test(w) ? w.replace(/^0+(?=\d)/u, "") : forma(cru), i, i + 1);
       continue;
     }
+    // Na citação em inglês, palavra com inicial maiúscula fora do começo da frase é nome próprio ("Day", "Major",
+    // "West", "January Jones"), não mês, unidade, relação nem número: não fabrica âncora.
+    if (
+      daCitacao &&
+      i > 0 &&
+      /^\p{Lu}/u.test(cru) &&
+      !ehSigla(cru) &&
+      !/\p{N}/u.test(toks[i - 1] ?? "") &&
+      !/\p{N}/u.test(toks[i + 1] ?? "")
+    ) {
+      termos.add(w);
+      continue;
+    }
     // "segunda-feira", "sexta-feira": dia da semana, não ordinal
     const diaDeFeira = DIAS_DE_FEIRA.get(w);
     if (
@@ -819,11 +830,9 @@ function analisar(s: string): Analise {
     }
     const mes = MESES_E_DIAS.get(w);
     const colaAoNumero = /\p{N}/u.test(toks[i - 1] ?? "") || /\p{N}/u.test(toks[i + 1] ?? "");
-    // march, april, may, june e august também são verbo, adjetivo ou nome de pessoa: só valem colados a um número.
-    const dataPlausivel =
-      !MESES_EM_INGLES.has(w) ||
-      colaAoNumero ||
-      (!MESES_AMBIGUOS_EN.has(w) && /^\p{Lu}/u.test(cru) && i > 0);
+    // Nome de mês ou de dia em inglês também é nome de pessoa, verbo ou adjetivo ("January Jones", "may", "march"): só vale
+    // como data colado a um número.
+    const dataPlausivel = !MESES_EM_INGLES.has(w) || colaAoNumero;
     if (mes !== undefined && dataPlausivel) {
       ancorar(`#${mes}`);
       continue;
@@ -1057,7 +1066,8 @@ function avaliarSegmento(
     apoiosPorMarcador.push(apoio);
     for (const f of apoio) termosDoApoio.add(f);
   }
-  for (const c of citadasFora) for (const f of analisar(c.cru).ancoras) ancorasDaEvidencia.add(f);
+  for (const c of citadasFora)
+    for (const f of analisar(c.cru, true).ancoras) ancorasDaEvidencia.add(f);
 
   // Algarismos, números por extenso, ordinais e romanos da afirmação precisam existir na evidência: troca de número é
   // o jeito mais barato de inventar um fato com palavras verdadeiras.
@@ -1067,7 +1077,7 @@ function avaliarSegmento(
   // sentença da afirmação têm de aparecer seguidas, na mesma ordem, numa só citação ("10 de maio" não é "10 June ...
   // 20 May"; "1/3" não é "3/1").
   if (emPt.length === 0) {
-    const sequenciasCitadas = citadasFora.map((c) => analisar(c.cru).sequencia);
+    const sequenciasCitadas = citadasFora.map((c) => analisar(c.cru, true).sequencia);
     for (const a of afirmadas) {
       if (!sequenciasCitadas.some((q) => contigua(a.sequencia, q))) return "nao_sustenta";
     }

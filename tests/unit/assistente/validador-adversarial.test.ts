@@ -402,6 +402,12 @@ const EN_MAY_PESSOA = t(
   "en",
   "Pilatos nasceu em maio",
 );
+const EN_JANEIRO = t(
+  371,
+  "Pilate spoke with January Jones about the temple.",
+  "en",
+  "Pilatos nasceu em janeiro na Judeia",
+);
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -450,6 +456,7 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  EN_JANEIRO,
   EN_MAY_PESSOA,
   PT_SUPER,
   PT_NAT,
@@ -1745,14 +1752,14 @@ const CASOS: Caso[] = [
     motivo: "nao_sustenta",
   },
   {
-    nome: "rodada20: sexta-feira contra Friday passa (dia da semana, não ordinal)",
+    nome: "rodada20: sexta-feira contra Friday sem número ao lado não passa (nome de dia só vale colado a número)",
     a: afirma(
       "A legião chegou na sexta-feira em Roma [323]",
       [323],
       ["The legion arrived on Friday in Rome"],
     ),
     rec: TODOS,
-    deve: "aceitar",
+    deve: "descartar",
   },
   {
     nome: "rodada20: sexta-feira contra Monday não passa",
@@ -1814,6 +1821,17 @@ const CASOS: Caso[] = [
   {
     nome: "rodada23: May (nome de pessoa) não é maio",
     a: afirma("Pilatos nasceu em maio [361]", [361], ["Pilate spoke with May about Roman history"]),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada24: January Jones (nome de pessoa) não é janeiro",
+    a: afirma(
+      "Pilatos nasceu em janeiro na Judeia [371]",
+      [371],
+      ["Pilate spoke with January Jones about the temple"],
+    ),
     rec: TODOS,
     deve: "descartar",
     motivo: "nao_sustenta",
