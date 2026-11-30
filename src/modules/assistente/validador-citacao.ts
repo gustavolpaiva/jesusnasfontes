@@ -970,8 +970,26 @@ function mesmaSequencia(a: readonly string[], b: readonly string[]): boolean {
 }
 
 function sentencas(texto: string): string[] {
-  // quebra de linha é espaço: "Não é verdade que\nPilatos governou" é UMA sentença (a quebra não separa a negação)
-  return texto.split(/(?<=[.!?…])\s+/u).filter((x) => x.trim() !== "");
+  // Fronteira de sentença: terminador seguido de espaço. Ponto depois de palavra curta ou com ponto dentro ("sr.",
+  // "a.C.", "Dr.", "J.") é abreviatura em potencial: a fronteira é ambígua e NÃO separa (a sentença junta com a seguinte).
+  // Quebra de linha é espaço: "Não é verdade que\nPilatos governou" é uma sentença só.
+  const pedacos = texto.split(/(?<=[.!?…])\s+/u).filter((x) => x.trim() !== "");
+  const juntas: string[] = [];
+  let acumulado = "";
+  for (const pedaco of pedacos) {
+    acumulado = acumulado === "" ? pedaco : `${acumulado} ${pedaco}`;
+    const palavra = /([\p{L}\p{N}.]+)\.$/u.exec(acumulado)?.[1];
+    const abreviatura =
+      acumulado.endsWith(".") &&
+      !acumulado.endsWith("..") &&
+      palavra !== undefined &&
+      (palavra.includes(".") || palavra.length < 4);
+    if (abreviatura) continue;
+    juntas.push(acumulado);
+    acumulado = "";
+  }
+  if (acumulado !== "") juntas.push(acumulado);
+  return juntas;
 }
 
 function temNegacao(normalizado: string, lista: ReadonlySet<string>): boolean {

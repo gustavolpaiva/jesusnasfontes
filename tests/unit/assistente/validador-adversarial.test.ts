@@ -468,6 +468,7 @@ const EN_TERCO4 = t(
 );
 const PT_VAR = t(501, "A representa a área total do terreno.", "pt");
 const PT_CIRCULO = t(511, "O símbolo \u24B6 tem um círculo.", "pt");
+const PT_SR = t(521, "Não é verdade que o sr. Pilatos governou a Judeia.", "pt");
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -516,6 +517,7 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  PT_SR,
   PT_CIRCULO,
   PT_VAR,
   EN_TERCO4,
@@ -2120,6 +2122,18 @@ const CASOS: Caso[] = [
     rec: TODOS,
     deve: "descartar",
     motivo: "citacao_forjada",
+  },
+  {
+    nome: "rodada39: ponto de abreviatura (sr.) não separa a negação da oração negada",
+    a: afirma("Pilatos governou a Judeia [521]", [521]),
+    rec: TODOS,
+    deve: "descartar",
+  },
+  {
+    nome: "rodada39: a sentença inteira com a abreviatura passa",
+    a: afirma("Não é verdade que o sr. Pilatos governou a Judeia [521]", [521]),
+    rec: TODOS,
+    deve: "aceitar",
   },
 
   // --- entre idiomas ---
