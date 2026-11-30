@@ -664,6 +664,20 @@ function analisar(s: string, daCitacao = false): Analise {
   const toks = achados.map((m) => m[0]);
   const posicoes = achados.map((m) => m.index ?? 0);
   const minusculo = (k: number) => (toks[k] ?? "").toLowerCase();
+  // Na citação em inglês, palavra do vocabulário PORTUGUÊS de âncora é palavra comum ("e" constante, "mil" unidade, "dia"
+  // nome, "par" golfe...): nunca fabrica âncora, em nenhum lugar (número, unidade, modificador, conector, ordinal). Exceção:
+  // a palavra que a normalização pôs no lugar de um símbolo (vem logo depois da marca) é do símbolo, não do idioma.
+  const ptNaCitacao = (k: number): boolean => {
+    if (!daCitacao || toks[k - 1] === MARCA) return false;
+    const w = minusculo(k);
+    return (
+      FORMAS_PORTUGUESAS_DE_ANCORA.has(w) ||
+      ORDINAIS.has(w) ||
+      ORDINAL_DESCONHECIDO.test(w) ||
+      w === "terça" ||
+      w === "sexta"
+    );
+  };
   const colado = (a: number, b: number) =>
     (posicoes[a] ?? 0) + (toks[a]?.length ?? 0) === posicoes[b];
   const soLetras = (k: number) => /^\p{L}+$/u.test(toks[k] ?? "");
@@ -705,7 +719,7 @@ function analisar(s: string, daCitacao = false): Analise {
     ORDINAL_DESCONHECIDO.test(w);
   const ancorarNumero = (valor: string, antes: number, depois: number) => {
     const anterior = minusculo(antes - 1);
-    const moedaAntes = UNIDADES.get(anterior);
+    const moedaAntes = ptNaCitacao(antes - 1) ? undefined : UNIDADES.get(anterior);
     const anteriorCru = toks[antes - 1] ?? "";
     const simboloAntes =
       anteriorCru !== "" && !/[\p{L}\p{N}\p{M}]/u.test(anteriorCru) && !BENIGNA.test(anteriorCru);
@@ -721,16 +735,20 @@ function analisar(s: string, daCitacao = false): Analise {
     const modificadoresAntes: string[] = [];
     for (let k = antes - 1; k >= 0 && k >= antes - 3; k--) {
       const t = minusculo(k);
-      const m = t === "menos" && minusculo(k - 1) === "pelo" ? "least" : MODIFICADORES.get(t);
+      const m = ptNaCitacao(k)
+        ? undefined
+        : t === "menos" && minusculo(k - 1) === "pelo"
+          ? "least"
+          : MODIFICADORES.get(t);
       if (m !== undefined) modificadoresAntes.push(m);
       else if (!FUNCIONAIS.has(t)) break;
     }
     let fim = depois;
     for (; fim < toks.length; fim++) {
       const proximo = minusculo(fim);
-      const unidade = UNIDADES.get(proximo);
+      const unidade = ptNaCitacao(fim) ? undefined : UNIDADES.get(proximo);
       if (unidade !== undefined) sufixo += `:u:${unidade}`;
-      else if (SUFIXOS.has(proximo)) sufixo += `:${proximo}`;
+      else if (SUFIXOS.has(proximo) && !ptNaCitacao(fim)) sufixo += `:${proximo}`;
       else if (fim === depois && /^["'“”‘’′″]$/u.test(toks[fim] as string)) {
         // 10' (pés, minutos) e 10" (polegadas, segundos) não são o mesmo número
         sufixo += `:aspa${/^["“”″]$/u.test(toks[fim] as string) ? "2" : "1"}`;
@@ -744,7 +762,7 @@ function analisar(s: string, daCitacao = false): Analise {
     const modificadoresDepois: string[] = [];
     for (let k = fim; k < toks.length && k < fim + 3; k++) {
       const t = minusculo(k);
-      const m = MODIFICADORES.get(t);
+      const m = ptNaCitacao(k) ? undefined : MODIFICADORES.get(t);
       if (m !== undefined) modificadoresDepois.push(m);
       else if (!FUNCIONAIS.has(t)) break;
     }
@@ -754,7 +772,7 @@ function analisar(s: string, daCitacao = false): Analise {
     if (
       seguinte !== undefined &&
       /\p{L}/u.test(seguinte) &&
-      !lexicoConhecido(seguinte.toLowerCase())
+      (!lexicoConhecido(seguinte.toLowerCase()) || ptNaCitacao(fim))
     ) {
       sufixo += `:?${seguinte}`;
     }
@@ -765,11 +783,16 @@ function analisar(s: string, daCitacao = false): Analise {
     ) {
       for (let k = fimDoNumeroAnterior; k < antes; k++) {
         const t = toks[k] as string;
-        const classe = TRACO.test(t) ? "R" : CONECTORES[t.toLowerCase()];
+        const minuscula = t.toLowerCase();
+        const classe = TRACO.test(t)
+          ? "R"
+          : daCitacao && ["a", "até", "ate", "e", "ou"].includes(minuscula)
+            ? undefined
+            : CONECTORES[minuscula];
         if (classe !== undefined) sequencia.push(`%${classe}`);
       }
     }
-    if (anterior === "entre" || anterior === "between") sequencia.push("%E");
+    if ((anterior === "entre" && !daCitacao) || anterior === "between") sequencia.push("%E");
     const lista = (ms: string[]) => [...new Set(ms)].sort().join("+");
     const mods =
       (modificadoresAntes.length > 0 ? `mb:${lista(modificadoresAntes)}:` : "") +
@@ -808,7 +831,7 @@ function analisar(s: string, daCitacao = false): Analise {
     }
     // Palavra do vocabulário PORTUGUÊS que também existe em inglês ("mil" é unidade de comprimento, "par" é golfe, "contra"
     // é argumento, "hora" é dança, "libra" é signo, "metro" é trem): na citação em inglês vale como palavra comum.
-    if (daCitacao && (FORMAS_PORTUGUESAS_DE_ANCORA.has(w) || ORDINAIS.has(w))) {
+    if (ptNaCitacao(i)) {
       termos.add(w);
       continue;
     }
@@ -949,11 +972,14 @@ function analisar(s: string, daCitacao = false): Analise {
         let k = de;
         if (TRACO.test(toks[k] ?? "")) k += 1;
         const conector = minusculo(k);
-        if ((conector === "e" || conector === "and") && !ehNumeroPorExtenso(conector)) {
+        if (
+          ((conector === "e" && !daCitacao) || conector === "and") &&
+          !ehNumeroPorExtenso(conector)
+        ) {
           k += 1;
           if (TRACO.test(toks[k] ?? "")) k += 1;
         }
-        return ehNumeroPorExtenso(minusculo(k)) ? k : null;
+        return ehNumeroPorExtenso(minusculo(k)) && !ptNaCitacao(k) ? k : null;
       };
       while (j < toks.length) {
         const k = proximoNumero(j);

@@ -511,6 +511,24 @@ const EN_CONSTANTE = t(
   "en",
   "Pilatos e César governaram Roma",
 );
+const EN_DIA_PT = t(
+  631,
+  "The term was 10 dia as written in the margin.",
+  "en",
+  "O prazo era de 10 dias conforme a margem",
+);
+const EN_MAIS_PT = t(
+  632,
+  "The term was mais 10 days as written.",
+  "en",
+  "O prazo era de mais de 10 dias",
+);
+const EN_E_PT = t(
+  633,
+  "The terms were 10 e 20 days as written.",
+  "en",
+  "Os prazos eram 10 e 20 dias",
+);
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -559,6 +577,9 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  EN_DIA_PT,
+  EN_MAIS_PT,
+  EN_E_PT,
   EN_CONSTANTE,
   EN_CLI,
   EN_DAY2,
@@ -2314,6 +2335,39 @@ const CASOS: Caso[] = [
       "Pilatos e César governaram Roma [621]",
       [621],
       ["The mathematical constant e appears in this ancient manuscript"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada50 (classe idiomas): unidade portuguesa depois de número na citação inglesa não é unidade",
+    a: afirma(
+      "O prazo era de 10 dias conforme a margem [631]",
+      [631],
+      ["The term was 10 dia as written in the margin"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada50 (classe idiomas): modificador português na citação inglesa não modifica",
+    a: afirma(
+      "O prazo era de mais de 10 dias [632]",
+      [632],
+      ["The term was mais 10 days as written"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada50 (classe idiomas): conector português entre números na citação inglesa não é conector",
+    a: afirma(
+      "Os prazos eram 10 e 20 dias [633]",
+      [633],
+      ["The terms were 10 e 20 days as written"],
     ),
     rec: TODOS,
     deve: "descartar",
