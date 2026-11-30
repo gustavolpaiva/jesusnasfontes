@@ -448,6 +448,12 @@ const EN_ATFIRST = t(
 );
 const PT_BELEM = t(452, "Jesus nasceu em Belém.", "pt");
 const PT_NEGA_LINHA = t(461, "Não é verdade que\nPilatos governou a Judeia.", "pt");
+const EN_NOTA = t(
+  471,
+  "C was the grade assigned to Pilate.",
+  "en",
+  "Pilatos arrecadou cem dos tributos",
+);
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -496,6 +502,7 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  EN_NOTA,
   PT_NEGA_LINHA,
   EN_ATFIRST,
   PT_BELEM,
@@ -2029,6 +2036,24 @@ const CASOS: Caso[] = [
   {
     nome: "rodada33: interrogação depois de quebra de linha ainda é pergunta",
     a: afirma("Jesus nasceu em Belém [452]\n?", [452]),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "duvida",
+  },
+  {
+    nome: "rodada34: letra C (nota) na citação em inglês não é o numeral 100",
+    a: afirma(
+      "Pilatos arrecadou cem dos tributos [471]",
+      [471],
+      ["C was the grade assigned to Pilate"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada34: ponto e interrogação depois do marcador ([1].?) é pergunta",
+    a: afirma("Jesus nasceu em Belém [452].?", [452]),
     rec: TODOS,
     deve: "descartar",
     motivo: "duvida",
