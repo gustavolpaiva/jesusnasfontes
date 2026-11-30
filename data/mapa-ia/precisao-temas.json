@@ -1,0 +1,25 @@
+{
+  "precisao": 0.93,
+  "acertos": 93,
+  "amostra_n": 100,
+  "wilson95": {
+    "inferior": 0.8625048519384759,
+    "superior": 0.9656807391201874
+  },
+  "limiar": 0.85,
+  "aprovado": true,
+  "criterios_commit": "dfb76ae09ab2cd515c67093c00bceca3413146a2",
+  "rodada": 1,
+  "modo": "completo",
+  "estimativa": "estimativa por IA, não por pessoa",
+  "julgado_por": "revisor de outra família (Codex)",
+  "temas_sha256": "18f31072313067b27ce09bdd1519c55abd3be11587012533fc1748fcbc778fb6",
+  "amostra_sha256": "6fa217c24c541913f46135b58cba7233d878bed4fbf2e0656c6f747bd5c29040",
+  "controle_do_revisor": {
+    "plantados_reprovados": 10,
+    "plantados": 10,
+    "reais_aprovados": 35,
+    "reais": 40
+  },
+  "historico": []
+}
