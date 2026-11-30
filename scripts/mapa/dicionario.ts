@@ -8,9 +8,9 @@
 // Este modulo tem duas camadas:
 //  - funcoes PURAS (lexemasDe, cobertura, validarDicionario, lerDicionario, amostraDePrecisao, resolverLema): a unica
 //    parte que precisa de banco, a consulta de lexemas, entra injetada, entao o teste de unidade nao toca em banco;
-//  - a linha de comando (so roda invocada direto), que LE o banco como `jnf_app` numa transacao somente-leitura, sob
-//    `as credenciais do ambiente dev injetadas no processo`: --vocabulario, --lexemas, --candidatos, --medir, --validar
-//    e --amostra. Nunca escreve no banco. Nenhum texto grego e impresso: lemas saem transliterados (plano 12).
+//  - a linha de comando (so roda invocada direto), que LE o banco como `jnf_app` numa transacao somente-leitura, com
+//    as credenciais do ambiente dev injetadas no processo (nunca impressas): --vocabulario, --lexemas, --candidatos,
+//    --propor, --medir, --validar e --amostra. Nunca escreve no banco. Nenhum texto grego e impresso: lemas saem transliterados (plano 12).
 //
 // Rodagem: `pnpm -C jesusnasfontes exec tsx scripts/mapa/dicionario.ts <modo>` (sem entrada nova em package.json).
 
