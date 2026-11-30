@@ -1,0 +1,54 @@
+# Critérios de aprovação da precisão dos Temas inferidos por IA (plano 03-23, SP-8d, D-15, T-03-35).
+#
+# ESTE ARQUIVO É FIXADO ANTES DE QUALQUER AMOSTRA E DE QUALQUER MEDIÇÃO: ele vai num commit só dele,
+# anterior ao script de medição, à amostra e ao relatório do revisor. O script `medir-temas.ts`
+# recusa amostrar e compilar se este arquivo não está commitado e limpo, e grava o sha desse commit
+# em `precisao-temas.json` (`criterios_commit`). Nunca se ajusta critério depois de ver o resultado:
+# mudar este arquivo depois da medição invalida a medição (o sha gravado deixa de bater).
+#
+# O julgamento é uma ESTIMATIVA POR IA, não por pessoa. Nenhum Tema vira "revisado por pessoa" por
+# esta medição.
+
+# Aprovação: a precisão PONTUAL (acertos / amostra) tem de ser maior ou igual ao limiar. O intervalo
+# de Wilson 95% é declarado no relatório, mas não é critério (D-15: o critério é a estimativa pontual).
+limiar: 0.85
+amostra: 100
+
+# Universo medido: as Ligações de Tema com estado `concordam` de `data/mapa-ia/temas.json` (as que
+# um dia podem chegar ao Estudante). As que `discordam` ficam na fila do Admin e não entram na conta.
+# Estratificação: proporcional ao tamanho de cada grupo do vocabulário (`grupo` do Tema), cotas pelo
+# maior resto (empate: pelo nome do grupo), itens de cada grupo em ordem de (seção, Tema),
+# embaralhados por Fisher-Yates com o gerador mulberry32 semeado e cortados na cota. A amostra sai
+# ordenada por (seção, Tema) e recebe ids T001 a T100 nessa ordem. Mesma semente e mesmo
+# `temas.json`: mesma amostra.
+estrato: grupo_do_tema
+semente: 20261129
+
+# Quem julga e o que se pergunta. A pergunta é por item: "o texto da seção trata deste Tema?"
+# (SIM ou NAO por id, com motivo curto). Acerto = SIM. Relatório que não traz uma linha SIM ou NAO
+# para cada id da amostra, ou traz id repetido ou fora da amostra, é INDETERMINADO: pede-se de novo
+# ao revisor; nunca se completa à mão.
+julgamento: "revisor de outra família (Codex) contra o texto; estimativa por IA, não por pessoa"
+
+# Controle positivo do revisor (antes de compilar): numa cópia do briefing FORA do produto, 50 itens
+# da própria amostra, 10 deles com o Tema TROCADO por um Tema de outro grupo sem relação com o texto.
+# O controle passa se o revisor reprova (NAO) os 10 plantados e aprova (SIM) ao menos 35 dos 40
+# itens reais. Se não passar, a rodada de medição não conta e se refaz uma vez; se falhar de novo, a
+# medição para (NEEDS_CONTEXT).
+controle_do_revisor:
+  itens: 50
+  plantados: 10
+  exige_reprovar_plantados: 10
+  exige_aprovar_reais: 35
+
+# Se a precisão da rodada 1 (modo completo) ficar abaixo do limiar: endurecer a regra e medir de
+# novo com amostra NOVA, uma vez. O endurecimento mantém como `concordam` só o Tema nas três
+# primeiras posições dos DOIS modelos (a Ligação de Tema já é por seção inteira); a rodada 2 usa
+# a semente abaixo e exclui do universo os itens já julgados na rodada 1. Ainda abaixo do limiar na
+# rodada 2: `aprovado: false` e nenhum Tema inferido chega ao Estudante (fica só na fila do Admin).
+rodadas_maximas: 2
+endurecimento:
+  top_n: 3
+  so_concordam: true
+  secao_inteira: true
+  semente: 20261130
