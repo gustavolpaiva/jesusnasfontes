@@ -24,6 +24,23 @@ const PERMITIDAS: Record<string, string> = {
     "pega a trava por Estudante ANTES de ler; o instantâneo de REPEATABLE READ nasce na primeira consulta (o set_config da " +
     "porta), antes de a trava esperar, e leria o estado de ANTES da escrita que a trava aguardou. A fila é o que dá a " +
     "consistência aqui.",
+  "assistente/disjuntor.ts::podeChamar":
+    "ESCREVE (um `update ... returning` em SQL cru que ganha a sonda, que o medidor não vê porque só reconhece `.update(`) e " +
+    "depois lê o estado; roda na porta `comAssistente`, de leitura e escrita em READ COMMITTED de propósito: o desempate da " +
+    "sonda sob corrida depende de a segunda transação reler a linha que a primeira confirmou, e em REPEATABLE READ o Postgres " +
+    "devolveria erro de serialização. A porta nem aceita `instantaneo`. A resposta nasce de UMA linha de estado, não de partes " +
+    "de dois estados.",
+  "assistente/recuperacao.ts::fabricarRecuperar":
+    "roda na porta `comAssistente` (READ COMMITTED, leitura e escrita; não aceita `instantaneo`). Cada trecho devolvido vem de " +
+    "UMA consulta que decide a visibilidade e traz o conteúdo juntos (a política de linha esconde Fonte não publicada, ficha em " +
+    "rascunho, revisada por IA ou com verificação velha na própria leitura do texto), e os trechos são independentes entre si; " +
+    "o pior caso de uma mudança no meio é um candidato que sai da lista, nunca um trecho com partes de dois estados nem um " +
+    "rótulo `verificada` sobre ficha que deixou de valer.",
+  "mapa/busca.ts::buscarNoMapa":
+    "a resposta inteira (linhas, contagem de grupos e de versículos) sai de UMA consulta, portanto de um só instantâneo; as duas " +
+    "anteriores só resolvem o parâmetro (`textoId` da edição exibida) e conferem que há vetor. O `textoId` lido vira parâmetro " +
+    "fixo da consulta principal, então uma troca de edição no meio devolve a edição antiga inteira, nunca uma mistura; a troca " +
+    "de edição é migração, não concorrência de requisição.",
 };
 
 type Achado = {
