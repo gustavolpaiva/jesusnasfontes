@@ -321,6 +321,8 @@ describe.skipIf(emNeon())("migração 0039: idempotência e autoverificação", 
     conceder: string;
     desfazer: string;
     cita: RegExp;
+    // Papel é global ao cluster: a concessão vive numa transação que nunca confirma (o bloco a vê, nenhum outro arquivo de teste).
+    papel?: true;
   }> = [
     {
       nome: "o Assistente lê uma tabela dos nós",
@@ -386,12 +388,14 @@ describe.skipIf(emNeon())("migração 0039: idempotência e autoverificação", 
     {
       nome: "o Assistente pode assumir o papel da carga (SET ROLE), mesmo sem herdar privilégio",
       conceder: "grant jnf_carga to jnf_assistente with inherit false, set true",
+      papel: true,
       desfazer: "revoke jnf_carga from jnf_assistente",
       cita: /jnf_assistente.*jnf_carga/,
     },
     {
       nome: "o aplicativo assume um papel predefinido que lê todos os dados (pg_read_all_data)",
       conceder: "grant pg_read_all_data to jnf_app with inherit false, set true",
+      papel: true,
       desfazer: "revoke pg_read_all_data from jnf_app",
       cita: /jnf_app.*pg_read_all_data/,
     },
@@ -404,6 +408,7 @@ describe.skipIf(emNeon())("migração 0039: idempotência e autoverificação", 
     {
       nome: "o aplicativo é membro do papel de migração",
       conceder: "grant jnf_migra to jnf_app with inherit false, set false",
+      papel: true,
       desfazer: "revoke jnf_migra from jnf_app",
       cita: /jnf_app.*jnf_migra/,
     },
@@ -413,7 +418,29 @@ describe.skipIf(emNeon())("migração 0039: idempotência e autoverificação", 
     await expect(aplicar(blocoDeAutoverificacao(texto))).resolves.toBeUndefined();
   });
 
-  it.each(CASOS)("falha alto (42501) quando $nome", async ({ conceder, desfazer, cita }) => {
+  it.each(CASOS)("falha alto (42501) quando $nome", async ({ conceder, desfazer, cita, papel }) => {
+    if (papel) {
+      // Concessão de papel por conexão confirmada apareceria, por alguns milissegundos, para os bancos de outros arquivos que
+      // migram em paralelo (a autoverificação recusa membro de papel). Aqui nunca confirma.
+      const c = new pg.Client({ connectionString: banco?.url });
+      await c.connect();
+      let erro: { code?: string; message?: string } | null = null;
+      try {
+        await c.query("begin");
+        await c.query(conceder);
+        erro = await c.query(blocoDeAutoverificacao(texto)).then(
+          () => null,
+          (e: { code?: string; message?: string }) => e,
+        );
+      } finally {
+        await c.query("rollback").catch(() => {});
+        await c.end();
+      }
+      expect(erro?.code).toBe("42501");
+      expect(erro?.message ?? "").toMatch(cita);
+      await expect(aplicar(blocoDeAutoverificacao(texto))).resolves.toBeUndefined();
+      return;
+    }
     await administrador(conceder);
     try {
       const erro = await aplicar(blocoDeAutoverificacao(texto)).then(
