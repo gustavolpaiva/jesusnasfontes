@@ -824,6 +824,25 @@ describe.skipIf(emNeon())("função de revisão da Ligação do Mapa (migração
       expect(r3.conteudo_hash).not.toBe(escondida);
     });
 
+    it("a versão é o CONTEÚDO (decisão D-06): voltar ao mesmo conteúdo devolve o mesmo hash, e o ato velho vale porque o que o Admin viu é o que está lá", async () => {
+      // Rodada 2 do Codex apontou isto como ALTA; contestado por escrito (03-06-briefing-r3): o hash amarra a decisão AO QUE O ADMIN VIU. Se o
+      // conteúdo voltou a ser exatamente esse, a decisão sobre ele continua tomada sobre o que ele viu. Fica registrado como contrato, não esquecimento.
+      const l = await semear(tema({ b_id: "tema-a" }));
+      const r1 = await revisar(app, sessaoDoAdmin(), l.id, "corrigir", l.hash, { b_id: "tema-b" });
+      const h = r1.conteudo_hash;
+      const r2 = await revisar(app, sessaoDoAdmin(), l.id, "corrigir", h, { b_id: "tema-a" });
+      expect(r2.conteudo_hash).not.toBe(h);
+      // Entre o ato antigo e a volta ao conteúdo visto, o hash velho é recusado (controle positivo da recusa).
+      expect(await falha(() => revisar(app, sessaoDoAdmin(), l.id, "remover", h))).toBe("40001");
+      const r3 = await revisar(app, sessaoDoAdmin(), l.id, "corrigir", r2.conteudo_hash, {
+        b_id: "tema-b",
+      });
+      expect(r3.conteudo_hash).toBe(h);
+      expect((await revisar(app, sessaoDoAdmin(), l.id, "remover", h)).estado_revisao).toBe(
+        "removida",
+      );
+    });
+
     it("corrigir para um Tema enquanto a carga atualiza esse Tema e depois a Ligação não trava em ciclo", async () => {
       // Ordem de trava: Tema antes da Ligação, a mesma da carga. A função segura o Tema (FOR SHARE) e espera a Ligação; a carga, que já
       // tinha o Tema, espera... nada: o FOR SHARE vem ANTES do FOR UPDATE da Ligação, então não há ciclo (sem 40P01).
