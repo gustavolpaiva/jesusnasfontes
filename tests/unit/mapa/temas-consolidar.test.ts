@@ -11,9 +11,9 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { parse as lerYaml } from "yaml";
 import { ErroContrato } from "@/modules/acervo/schemas";
-import type { Vocabulario } from "../../../scripts/mapa/temas-esquema";
-import { type SaidaDeModelo, lerSaidasDaPasta } from "../../../scripts/mapa/temas-lote";
 import { consolidar, serializar } from "../../../scripts/mapa/temas-consolidar";
+import type { Vocabulario } from "../../../scripts/mapa/temas-esquema";
+import { lerSaidasDaPasta, type SaidaDeModelo } from "../../../scripts/mapa/temas-lote";
 
 const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const BOAS = path.join(RAIZ, "tests", "fixtures", "mapa", "temas", "boas");
@@ -28,7 +28,10 @@ const saida = (modelo: string, secao: string, ids: string[]): SaidaDeModelo => (
   temas: ids.map((id) => ({ id, justificativa: `justificativa de ${id}` })),
 });
 
-const A: SaidaDeModelo[] = [saida("glm", "rob-001", ["oracao", "fe"]), saida("glm", "rob-002", ["curas"])];
+const A: SaidaDeModelo[] = [
+  saida("glm", "rob-001", ["oracao", "fe"]),
+  saida("glm", "rob-002", ["curas"]),
+];
 const B: SaidaDeModelo[] = [
   saida("kimi", "rob-001", ["fe", "ensino-de-jesus", "oracao"]),
   saida("kimi", "rob-002", ["curas", "fe"]),
@@ -121,16 +124,18 @@ describe("consolidar: seção faltante", () => {
     const so001 = [saida("kimi", "rob-001", ["fe"])];
     const c = consolidar(A, so001, OPCOES);
     expect(c.secoes_sem_saida).toEqual([{ secao: "rob-002", modelo: "kimi" }]);
-    // rob-002 tem curas proposto por glm, mas a seção fica SEM Tema (falta o outro modelo)
+    // rob-002 tem curas proposto por glm, mas a seção fica SEM Tema (falta o outro modelo);
+    // rob-001 está coberta pelos dois: fe concordam e oracao (só de glm) discordam
     expect(c.itens.filter((i) => i.secao === "rob-002")).toEqual([]);
     expect(c.itens).toEqual([
       { secao: "rob-001", tema: "fe", estado: "concordam", posicoes: { glm: 1, kimi: 0 } },
+      { secao: "rob-001", tema: "oracao", estado: "discordam", proposto_por: ["glm"] },
     ]);
     expect(c.totais).toEqual({
       secoes: 1,
-      itens: 1,
+      itens: 2,
       concordam: 1,
-      discordam: 0,
+      discordam: 1,
       secoes_sem_saida: 1,
     });
   });
@@ -138,7 +143,7 @@ describe("consolidar: seção faltante", () => {
   it("o lado que falta é o certo, também quando falta do primeiro", () => {
     const so001 = [saida("kimi", "rob-001", ["fe"])];
     const c = consolidar(so001, A, OPCOES);
-    expect(c.secoes_sem_saida).toEqual([{ secao: "rob-002", modelo: "glm" }]);
+    expect(c.secoes_sem_saida).toEqual([{ secao: "rob-002", modelo: "kimi" }]);
   });
 });
 
@@ -188,7 +193,11 @@ describe("consolidar e serializar: determinismo e forma do arquivo", () => {
     const s1 = serializar(consolidar(A, B, OPCOES));
     expect(serializar(consolidar([...A], [...B], OPCOES))).toBe(s1);
     expect(serializar(consolidar(B, A, OPCOES))).toBe(s1);
-    expect(serializar(consolidar([A[1], A[0]] as SaidaDeModelo[], [B[1], B[0]] as SaidaDeModelo[], OPCOES))).toBe(s1);
+    expect(
+      serializar(
+        consolidar([A[1], A[0]] as SaidaDeModelo[], [B[1], B[0]] as SaidaDeModelo[], OPCOES),
+      ),
+    ).toBe(s1);
     expect(s1).toContain('"estado": "concordam"');
     expect(s1).toContain('"vocabulario_sha256": "abc123"');
   });
