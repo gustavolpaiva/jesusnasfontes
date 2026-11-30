@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import pg from "pg";
 import {
   afterAll,
@@ -17,6 +18,7 @@ import {
   executarCargaMapa,
   type OpcoesDaCargaMapa,
 } from "../../../scripts/mapa/carregar";
+import { travar } from "../../../scripts/mapa/lock";
 import { PASSO_CONJUNTOS, type PassoDeCarga } from "../../../scripts/mapa/passos";
 import { urlDoPapel } from "../../../src/db/url";
 import {
@@ -213,11 +215,11 @@ describe.skipIf(emNeon())("a carga do Mapa sob trava e com geração monótona",
     const r = await executarCargaMapa(opcoes(antigo), { escrever: (l) => avisos.push(l) });
     expect(r.alvos.derivados).toMatchObject({ acao: "pular", geracaoDoLock: 1, geracaoDoBanco: 2 });
     expect(r.alvos.ia.acao).toBe("igual");
-    // O aviso do alvo e um por conjunto que ele produz (`origem-a` e `origem-b`); o da IA continua igual.
-    expect(r.avisos).toHaveLength(3);
-    expect(
-      r.avisos.filter((a) => a.includes("não foi tocado: o banco já tem o alvo derivados")),
-    ).toHaveLength(2);
+    // O aviso do alvo e o do passo `conjuntos` (que, com um alvo pulado, não toca conjunto algum).
+    expect(r.avisos).toHaveLength(2);
+    expect(r.avisos.filter((a) => a.startsWith("aviso: nenhum conjunto foi tocado"))).toHaveLength(
+      1,
+    );
     expect(
       avisos.some((l) => l.startsWith("aviso: o banco já tem a geração 2 do alvo derivados")),
     ).toBe(true);
@@ -363,9 +365,56 @@ describe.skipIf(emNeon())("a carga do Mapa sob trava e com geração monótona",
     expect(r.alvos.derivados.acao).toBe("pular");
     expect(r.alvos.ia.acao).toBe("igual");
     expect(r.passos).toEqual([{ nome: "conjuntos", inseridos: 0, atualizados: 0 }]);
-    expect(r.avisos.some((a) => a.includes("o conjunto origem-a não foi tocado"))).toBe(true);
+    expect(r.avisos.some((a) => a.startsWith("aviso: nenhum conjunto foi tocado"))).toBe(true);
     expect(await conjuntos()).toEqual(antesCj);
     expect(await registro()).toEqual(antesReg);
+  });
+
+  it("o conjunto que um alvo NOVO passa a citar não é restaurado por um build antigo que não o conhece (rodada 2, ALTA)", async () => {
+    // D1 só tem origem-b; I1 tem origem-a; D2 acrescenta origem-a. O build antigo (D1/I1) acha que origem-a é só da IA.
+    const ia = [{ caminho: "nomes.yaml", conteudo: "nomes: [um]\n", origemId: "origem-a" }];
+    const d1 = [{ caminho: "um.tsv", conteudo: "b\n", origemId: "origem-b" }];
+    const registros = [{ id: "origem-a" }, { id: "origem-b" }];
+    const completo = nova({ derivados: d1, ia, registros });
+    // D2: acrescenta a participação de origem-a nos derivados.
+    writeFileSync(path.join(completo.pastaDerivados, "novo.tsv"), "a\n");
+    travar("derivados", {
+      pasta: completo.pastaDerivados,
+      caminhoLock: completo.lockDerivados,
+      metadados: {
+        "mapa-derivados/novo.tsv": { origem_id: "origem-a", bruto_sha256: "b".repeat(64) },
+      },
+    });
+    await carregar(completo);
+    const antesCj = await conjuntos();
+    const antesReg = await registro();
+    expect(antesReg.derivados?.geracao).toBe(2);
+
+    // Sequência do revisor: o último build é D1/I1, e o selo de origem-a (dois alvos) NÃO pode voltar a ser só o da IA.
+    const antigo = nova({ derivados: d1, ia, registros });
+    const r = await carregar(antigo);
+    expect(r.alvos.derivados.acao).toBe("pular");
+    expect(r.alvos.ia.acao).toBe("igual");
+    expect(r.passos).toEqual([{ nome: "conjuntos", inseridos: 0, atualizados: 0 }]);
+    expect(await conjuntos()).toEqual(antesCj);
+    expect(await registro()).toEqual(antesReg);
+  });
+
+  it("com um alvo pulado nenhum conjunto é tocado, nem o que só o outro alvo cita", async () => {
+    const novo = nova();
+    mudarArquivo(novo, "derivados", "um.tsv", "a\tb\n7\t8\n", "origem-a");
+    await carregar(novo);
+    // Só `ia` muda no build seguinte (geração 2) e o lock de `derivados` é o antigo (geração 1).
+    const antigo = nova();
+    mudarArquivo(antigo, "ia", "nomes.yaml", "nomes:\n  - dois\n", "origem-ia");
+    const antesCj = await conjuntos();
+    const r = await carregar(antigo);
+    expect(r.alvos.derivados.acao).toBe("pular");
+    expect(r.alvos.ia.acao).toBe("rodar");
+    expect(r.passos).toEqual([{ nome: "conjuntos", inseridos: 0, atualizados: 0 }]);
+    // `origem-ia` só é citada pela IA e o alvo da IA avançou, mas a linha do conjunto espera um build que não esteja atrás.
+    expect(await conjuntos()).toEqual(antesCj);
+    expect((await registro()).ia?.geracao).toBe(2);
   });
 
   it("duas cargas simultâneas serializam pela trava `jnf-carga-mapa`; só uma roda de verdade", async () => {
@@ -379,7 +428,9 @@ describe.skipIf(emNeon())("a carga do Mapa sob trava e com geração monótona",
         // Com a trava em mãos a outra carga espera: o banco mostra UMA trava concedida e a outra aguardando.
         const t = await dono.query<{ concedida: boolean }>(
           `select granted as concedida from pg_locks
-            where locktype = 'advisory' and objid::bigint = (hashtext('jnf-carga-mapa')::bigint & 4294967295)`,
+            where locktype = 'advisory'
+              and database = (select oid from pg_database where datname = current_database())
+              and objid::bigint = (hashtext('jnf-carga-mapa')::bigint & 4294967295)`,
         );
         travas = Math.max(travas, t.rows.filter((l) => l.concedida).length);
         await new Promise((resolve) => setTimeout(resolve, 600));

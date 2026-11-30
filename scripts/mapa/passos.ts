@@ -53,8 +53,8 @@ export type PassoDeCarga = {
 };
 
 /**
- * Registra cada conjunto de dados que os locks citam (e que o alvo deixa tocar) em `acervo.conjunto_dados`, com a
- * licença e o selo do lock. Nada é apagado; `edicao_exibida` fica nulo.
+ * Registra cada conjunto de dados que os locks citam em `acervo.conjunto_dados`, com a licença e o selo do lock. Nada é
+ * apagado; `edicao_exibida` fica nulo. Com qualquer alvo pulado (banco mais novo) não toca conjunto algum.
  */
 export const PASSO_CONJUNTOS: PassoDeCarga = {
   nome: "conjuntos",
@@ -65,11 +65,19 @@ export const PASSO_CONJUNTOS: PassoDeCarga = {
       conflitos: [],
       avisos: [],
     };
-    // Um conjunto pode ter arquivos nos dois alvos. Ele é UMA linha: o selo é o dos arquivos dele em TODOS os alvos, e
-    // se algum desses alvos já está mais novo no banco (`pular`), este build não conhece o conjunto inteiro e o deixa
-    // como está (senão um build antigo reescreveria, com a visão dele, a linha que o build novo completou).
+    // A linha de um conjunto reúne os arquivos dele nos DOIS alvos (o selo) e o crédito. A invariante: ela só é escrita por um
+    // build que NÃO está atrás do banco em nenhum componente que ela resume (a geração de cada alvo e a revisão do crédito).
+    // Se algum alvo está `pular` (o banco o tem mais novo), este build não sabe o que o alvo mais novo dá a cada conjunto
+    // (um conjunto que este lock não cita pode estar no lock novo), e qualquer selo que ele calculasse seria uma visão parcial
+    // por cima da completa: nenhum conjunto é tocado. O que sobra é consertado pelo primeiro build que não esteja atrás.
+    const pulados = (["derivados", "ia"] as const).filter((a) => ctx.alvos[a].acao === "pular");
+    if (pulados.length > 0) {
+      resultado.avisos.push(
+        `aviso: nenhum conjunto foi tocado: o banco já tem o alvo ${pulados.join(", ")} mais novo que este build.`,
+      );
+      return resultado;
+    }
     const porConjunto = new Map<string, Record<string, LockMapa["derivados"][string]>>();
-    const alvosDeCada = new Map<string, AlvoLock[]>();
     for (const alvo of ["derivados", "ia"] as const) {
       const { lock } = ctx.alvos[alvo];
       for (const id of origensDoLock(lock.derivados)) {
@@ -77,18 +85,9 @@ export const PASSO_CONJUNTOS: PassoDeCarga = {
         for (const [chave, e] of Object.entries(lock.derivados))
           if (e.origem_id === id) dele[chave] = e;
         porConjunto.set(id, dele);
-        alvosDeCada.set(id, [...(alvosDeCada.get(id) ?? []), alvo]);
       }
     }
     for (const id of [...porConjunto.keys()].sort()) {
-      const alvos = alvosDeCada.get(id) ?? [];
-      const pulados = alvos.filter((a) => ctx.alvos[a].acao === "pular");
-      if (pulados.length > 0) {
-        resultado.avisos.push(
-          `aviso: o conjunto ${id} não foi tocado: o banco já tem o alvo ${pulados.join(", ")} mais novo que este build.`,
-        );
-        continue;
-      }
       const entrada = entradaDoConjunto(id, ctx.registro);
       const selo = seloDoConjunto(id, porConjunto.get(id) ?? {});
       const r = await gravarConjunto(tx, id, entrada, selo);
