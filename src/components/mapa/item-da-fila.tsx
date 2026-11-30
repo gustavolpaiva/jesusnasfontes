@@ -94,7 +94,7 @@ function Visibilidade({ aparece }: { aparece: boolean }) {
     <span
       data-slot="visibilidade-da-ligacao"
       data-visibilidade={aparece ? "aparece" : "so-na-fila"}
-      className={`${PARTE} border text-ink ${aparece ? "border-solid border-ink" : "border-dashed border-ink-muted"}`}
+      className={`${PARTE} text-balance border text-ink ${aparece ? "border-solid border-ink" : "border-dashed border-ink-muted"}`}
     >
       {aparece ? FILA.visibilidade.aparece : FILA.visibilidade.soNaFila}
     </span>
