@@ -286,6 +286,8 @@ export function criarAdaptadorOpenAi(
         : undefined;
       const conteudo = (primeira?.message as { content?: unknown } | null | undefined)?.content;
       if (typeof conteudo !== "string") return falha("resposta_invalida", { http: resp.status });
+      // Texto do modelo é dado não confiável: se ecoa a chave, a resposta é descartada sem registrar o conteúdo.
+      if (conteudo.includes(chave)) return falha("resposta_invalida", { http: resp.status });
 
       return {
         ok: true,

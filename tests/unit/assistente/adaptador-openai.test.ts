@@ -589,6 +589,16 @@ describe("achados do Codex (rodada 2)", () => {
     expect(fetchFalso.mock.calls[0]).toBeDefined();
   });
 
+  it("resposta de sucesso que ecoa a chave é descartada como resposta_invalida", async () => {
+    const r = await criarAdaptadorOpenAi(CONFIG, {
+      fetch: async () => resposta({ choices: [{ message: { content: `Bearer ${CHAVE}` } }] }),
+      ambiente: AMBIENTE,
+    }).gerar(pedido());
+    expect(r).toEqual({ ok: false, erro: { classe: "resposta_invalida", http: 200 } });
+    expect(JSON.stringify(r)).not.toContain(CHAVE);
+    expect(saidaDeErro.join("\n")).not.toContain(CHAVE);
+  });
+
   it("cancelamento do chamador com motivo carregando dado privado não vai ao log", async () => {
     const controle = new AbortController();
     const lento: typeof fetch = (_url, init) =>
