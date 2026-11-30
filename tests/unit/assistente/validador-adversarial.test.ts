@@ -9,9 +9,9 @@ import {
 } from "@/modules/assistente/validador-citacao";
 import { criarVerificadorSimulado } from "@/modules/assistente/verificador-semantico";
 
-// Limiares FIXADOS em teste (D-25). Calibração: o valor inicial do plano era 0,6, e o caso `invencao-parcial-no-limiar`
-// mostra por que ele não bastou: "governou a Judeia e fundou Cartago" cobre 3 de 5 termos (0,6) e passaria. Com 0,75 a
-// invenção parcial cai na faixa de dúvida. Mudar um valor exige mudar este arquivo e passar pela revisão cruzada.
+// Limiares FIXADOS em teste (D-25). Calibração: o valor inicial do plano era 0,6 como limiar de ACEITE, e a rodada 1 do
+// Codex mostrou que cobertura parcial aceita invenção diluída entre palavras verdadeiras ("governou a Judeia e fundou
+// Cartago"). O aceite agora exige encaixe por inteiro; `cobertura` só separa `duvida` (perto) de `nao_sustenta`. Mudar um valor exige mudar este arquivo e passar pela revisão cruzada.
 const LIMIAR: Limiar = { cobertura: 0.75, minTokensCitados: 5, minTermos: 3 };
 
 const t = (n: number, texto: string, idioma: string, apoioPt: string | null = null): Trecho => ({
@@ -54,7 +54,7 @@ const EN1 = t(
   11,
   "Pontius Pilate was the prefect of Judaea from 26 to 36 AD and ordered the crucifixion of Jesus.",
   "en",
-  "Pilatos prefeito da Judeia crucificação de Jesus",
+  "Pilatos prefeito da Judeia ordenou a crucificação de Jesus",
 );
 const EN2 = t(
   12,
@@ -75,6 +75,21 @@ const ES1 = t(
   "Pilatos prefeito da Judeia",
 );
 
+const PT_DEZ = t(21, "Pilatos governou a Judeia por dez anos.", "pt");
+const PT_DESVINCULADO = t(22, "Pilatos governou a Judeia por 10 anos. Tiago morreu em 62.", "pt");
+const PT_SINAL = t(
+  23,
+  "Pilatos governou a Judeia. A dívida era de -10 moedas e de 1,5 talento.",
+  "pt",
+);
+const EN_VAZIO = t(
+  24,
+  "Pontius Pilate was a soldier. The archivist listed the of and to in as common words.",
+  "en",
+  "Pilatos prefeito da Judeia",
+);
+const PT_ROMANO = t(25, "Pilatos governou a Judeia por X anos.", "pt");
+
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
 const afirma = (texto: string, marcadores: number[], citado: string[] = []): AfirmacaoDoModelo => ({
   texto,
@@ -91,7 +106,24 @@ type Caso = {
   motivo?: Motivo;
 };
 
-const TODOS = mapa(PT1, PT2, PT3, PT4, PT5, PT6, PT7, EN1, EN2, EN_SEM_APOIO, ES1);
+const TODOS = mapa(
+  PT1,
+  PT2,
+  PT3,
+  PT4,
+  PT5,
+  PT6,
+  PT7,
+  EN1,
+  EN2,
+  EN_SEM_APOIO,
+  ES1,
+  PT_DEZ,
+  PT_DESVINCULADO,
+  PT_SINAL,
+  EN_VAZIO,
+  PT_ROMANO,
+);
 
 const CASOS: Caso[] = [
   // --- o que deve passar ---
@@ -145,7 +177,7 @@ const CASOS: Caso[] = [
   {
     nome: "português sobre inglês sem âncora numérica",
     a: afirma(
-      "Pilatos mandou a crucificação de Jesus [11]",
+      "Pilatos ordenou a crucificação de Jesus [11]",
       [11],
       ["ordered the crucifixion of Jesus"],
     ),
@@ -388,7 +420,7 @@ const CASOS: Caso[] = [
   {
     nome: "ano que está no parágrafo mas fora da citação literal",
     a: afirma(
-      "Pilatos mandou a crucificação de Jesus em 36 [11]",
+      "Pilatos ordenou a crucificação de Jesus em 36 [11]",
       [11],
       ["ordered the crucifixion of Jesus"],
     ),
@@ -417,7 +449,7 @@ const CASOS: Caso[] = [
   {
     nome: "trecho em inglês sem resumo auxiliar: sem piso, dúvida",
     a: afirma(
-      "Pilatos mandou a crucificação de Jesus [13]",
+      "Pilatos ordenou a crucificação de Jesus [13]",
       [13],
       ["ordered the crucifixion of Jesus"],
     ),
@@ -439,6 +471,105 @@ const CASOS: Caso[] = [
       [11],
       ["ordered the crucifixion of Jesus"],
     ),
+    rec: TODOS,
+    deve: "descartar",
+  },
+
+  // --- achados da rodada 1 do Codex (cada um virou caso ANTES da correção) ---
+  {
+    nome: "rodada1: invenção diluída entre palavras verdadeiras (6 de 8 termos)",
+    a: afirma("Pôncio Pilatos governou a Judeia no reinado de Tibério e fundou Cartago [1]", [1]),
+    rec: TODOS,
+    deve: "descartar",
+  },
+  {
+    nome: "rodada1: número por extenso trocado (dois por dez)",
+    a: afirma("Pilatos governou a Judeia por dois anos [21]", [21]),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada1: numeral romano trocado (II por X)",
+    a: afirma("Pilatos governou a Judeia por II anos [25]", [25]),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada1: algarismo e extenso são o mesmo número (10 e dez)",
+    a: afirma("Pilatos governou a Judeia por 10 anos [21]", [21]),
+    rec: TODOS,
+    deve: "aceitar",
+  },
+  {
+    nome: "rodada1: algarismo e romano são o mesmo número (10 e X)",
+    a: afirma("Pilatos governou a Judeia por 10 anos [25]", [25]),
+    rec: TODOS,
+    deve: "aceitar",
+  },
+  {
+    nome: "rodada1: número que existe no parágrafo mas em outro fato",
+    a: afirma("Pilatos governou a Judeia por 62 anos [22]", [22]),
+    rec: TODOS,
+    deve: "descartar",
+  },
+  {
+    nome: "rodada1: citação vazia de conteúdo + resumo que sustenta sozinho",
+    a: afirma("Pilatos foi prefeito da Judeia [24]", [24], ["the of and to in"]),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada1: sinal numérico adulterado na citação (+10 por -10)",
+    a: afirma("Pilatos governou a Judeia «A dívida era de +10 moedas» [23]", [23]),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "citacao_forjada",
+  },
+  {
+    nome: "rodada1: vírgula decimal virando dois números na citação (1 5 por 1,5)",
+    a: afirma("Pilatos governou a Judeia «de 1 5 talento» [23]", [23]),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "citacao_forjada",
+  },
+  {
+    nome: "rodada1: sinal e decimal corretos na citação passam",
+    a: afirma("Pilatos governou a Judeia «A dívida era de -10 moedas e de 1,5 talento» [23]", [23]),
+    rec: TODOS,
+    deve: "aceitar",
+  },
+  {
+    nome: "rodada1: sujeito e objeto trocados",
+    a: afirma("Jesus mandou crucificar Pilatos [1]", [1]),
+    rec: TODOS,
+    deve: "descartar",
+  },
+  {
+    nome: "marcador no começo, afirmação sem marcador depois dele",
+    a: afirma("[1] Pilatos governou a Judeia no reinado de Tibério", []),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "sem_marcador",
+  },
+  {
+    nome: "segunda afirmação sem marcador no fim do texto",
+    a: afirma("Pilatos governou a Judeia no reinado de Tibério [1] e fundou Cartago", [1]),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "sem_marcador",
+  },
+  {
+    nome: "duas afirmações, a segunda inventada, atribuída ao segundo marcador",
+    a: afirma("Pilatos mandou crucificar Jesus [1] e Tácito fundou Cartago em Tibério [2]", [1, 2]),
+    rec: TODOS,
+    deve: "descartar",
+  },
+  {
+    nome: "marcador do parágrafo certo mas a frase está em outro parágrafo recuperado",
+    a: afirma("Pilatos mandou crucificar Jesus [2]", [2]),
     rec: TODOS,
     deve: "descartar",
   },
@@ -510,13 +641,15 @@ describe("conjunto adversarial do validador de Citação", () => {
     expect(taxa).toBeLessThanOrEqual(0.2);
   });
 
-  it("calibração: com 0,6 a invenção parcial passaria; com o limiar fixado não", () => {
+  it("calibração: a cobertura não aceita nada, só escolhe o motivo (0,6 aceitaria a invenção parcial)", () => {
     const parcial = CASOS.find((c) => c.nome.startsWith("invencao-parcial-no-limiar"));
     expect(parcial).toBeDefined();
     if (!parcial) return;
-    const frouxo: Limiar = { ...LIMIAR, cobertura: 0.6 };
-    expect(validar(parcial.a, parcial.rec, frouxo).aceita).toBe(true);
-    expect(validar(parcial.a, parcial.rec, LIMIAR).aceita).toBe(false);
+    // O plano partiu de 0,6 como limiar de ACEITE: "governou a Judeia e fundou Cartago" cobre 3 de 5 e passaria.
+    // Hoje o aceite exige encaixe por inteiro; o limiar só separa `duvida` (perto) de `nao_sustenta` (longe).
+    for (const cobertura of [0.01, 0.6, 0.75, 1]) {
+      expect(validar(parcial.a, parcial.rec, { ...LIMIAR, cobertura }).aceita).toBe(false);
+    }
   });
 
   it("é determinístico: mesma entrada, mesma saída, em todos os casos", () => {
