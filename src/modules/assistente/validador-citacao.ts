@@ -422,7 +422,7 @@ const ORDINAIS: ReadonlyMap<string, number> = (() => {
     for (const fim of ["o", "a", "os", "as"]) m.set(radical + fim, Number(valor));
   }
   for (const par of (
-    "first:1 second:2 third:3 fourth:4 fifth:5 sixth:6 seventh:7 eighth:8 ninth:9 tenth:10 eleventh:11 " +
+    "first:1 third:3 fourth:4 fifth:5 sixth:6 seventh:7 eighth:8 ninth:9 tenth:10 eleventh:11 " +
     "twelfth:12 thirteenth:13 fourteenth:14 fifteenth:15 sixteenth:16 seventeenth:17 eighteenth:18 " +
     "nineteenth:19 twentieth:20 thirtieth:30 fortieth:40 fiftieth:50 sixtieth:60 seventieth:70 eightieth:80 " +
     "ninetieth:90 hundredth:100 thousandth:1000 millionth:1000000"
@@ -536,6 +536,14 @@ const UNIDADES_AMBIGUAS_EN: ReadonlySet<string> = new Set(
     " ",
   ),
 );
+// Dias da semana escritos "segunda-feira": o nome é de ordinal, o conjunto "X-feira" é o dia (mesmas âncoras de Monday...).
+const DIAS_DE_FEIRA: ReadonlyMap<string, string> = new Map([
+  ["segunda", "d1"],
+  ["terça", "d2"],
+  ["quarta", "d3"],
+  ["quinta", "d4"],
+  ["sexta", "d5"],
+]);
 const MESES_E_DIAS: ReadonlyMap<string, string> = mapaDe(
   "m1=janeiro january;m2=fevereiro february;m3=março march;m4=abril april;m5=maio may;m6=junho june;" +
     "m7=julho july;m8=agosto august;m9=setembro september;m10=outubro october;m11=novembro november;" +
@@ -614,9 +622,23 @@ function analisar(s: string): Analise {
     ancoras.add(a);
     sequencia.push(a);
   };
-  const toks =
-    preparar(s.replace(/[.…\s]+$/u, "")).match(/[\p{L}\p{N}\p{M}]+|[^\p{L}\p{N}\p{M}\s]/gu) ?? [];
+  const achados = [
+    ...preparar(s.replace(/[.…\s]+$/u, "")).matchAll(/[\p{L}\p{N}\p{M}]+|[^\p{L}\p{N}\p{M}\s]/gu),
+  ];
+  const toks = achados.map((m) => m[0]);
+  const posicoes = achados.map((m) => m.index ?? 0);
   const minusculo = (k: number) => (toks[k] ?? "").toLowerCase();
+  const colado = (a: number, b: number) =>
+    (posicoes[a] ?? 0) + (toks[a]?.length ?? 0) === posicoes[b];
+  const soLetras = (k: number) => /^\p{L}+$/u.test(toks[k] ?? "");
+  // Componente de palavra composta com hífen ("coin-operated", "guarda-chuva"): sozinho não vale como unidade, mês,
+  // ordinal ou qualquer outra âncora; a palavra composta é outra coisa.
+  const emComposta = (k: number) =>
+    (TRACO.test(toks[k + 1] ?? "") &&
+      colado(k, k + 1) &&
+      soLetras(k + 2) &&
+      colado(k + 1, k + 2)) ||
+    (TRACO.test(toks[k - 1] ?? "") && colado(k - 1, k) && soLetras(k - 2) && colado(k - 2, k - 1));
   let fimDoNumeroAnterior = -1;
   // Âncora numérica COMPOSTA: o valor com o símbolo que vem antes (sinal, moeda) e os símbolos e unidades que vêm
   // depois (%, graus, anos). "+10", "-10", "10", "10%" e "10 anos" são âncoras diferentes, nunca uma só. A sequência
@@ -733,6 +755,24 @@ function analisar(s: string): Analise {
       ancorarNumero(/^\d+$/u.test(w) ? w.replace(/^0+(?=\d)/u, "") : forma(cru), i, i + 1);
       continue;
     }
+    // "segunda-feira", "sexta-feira": dia da semana, não ordinal
+    const diaDeFeira = DIAS_DE_FEIRA.get(w);
+    if (
+      diaDeFeira !== undefined &&
+      TRACO.test(toks[i + 1] ?? "") &&
+      minusculo(i + 2) === "feira" &&
+      colado(i, i + 1) &&
+      colado(i + 1, i + 2)
+    ) {
+      fichas.push("%-", "feira");
+      ancorar(`#${diaDeFeira}`);
+      i += 2;
+      continue;
+    }
+    if (emComposta(i)) {
+      termos.add(w);
+      continue;
+    }
     if (ehSigla(cru)) {
       ancorar(`#x:${cru}`);
       continue;
@@ -779,28 +819,7 @@ function analisar(s: string): Analise {
       ancorar(`#f${fracao}`);
       continue;
     }
-    // "second" também é verbo ("they second the motion"): só vale como ordinal entre artigo/preposição e substantivo.
-    const segundoVerbo =
-      (w === "second" || w === "seconds") &&
-      !(
-        [
-          "the",
-          "a",
-          "an",
-          "in",
-          "on",
-          "of",
-          "at",
-          "to",
-          "by",
-          "this",
-          "that",
-          "his",
-          "her",
-          "their",
-        ].includes(minusculo(i - 1)) && !FUNCIONAIS.has(minusculo(i + 1))
-      );
-    if (!segundoVerbo && (ORDINAIS.has(w) || ORDINAL_DESCONHECIDO.test(w))) {
+    if (ORDINAIS.has(w) || ORDINAL_DESCONHECIDO.test(w)) {
       // sequência de ordinais ("vigésimo primeiro") é UMA âncora; forma desconhecida vale pela própria palavra
       const corridaO: string[] = [String(ORDINAIS.get(w) ?? w)];
       let j = i + 1;

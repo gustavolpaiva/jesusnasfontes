@@ -352,6 +352,30 @@ const EN_MINUTO = t(
   "Pilatos esperou um minuto na praça",
 );
 const EN_SEXTA = t(311, "The legion arrived on Friday.", "en", "A legião chegou na sexta-feira");
+const EN_DUELO = t(
+  321,
+  "Pilate thanked his second following the duel in Rome.",
+  "en",
+  "Pilatos foi o segundo governador de Roma",
+);
+const EN_MOEDAS2 = t(
+  322,
+  "Pilate inspected ten coin-operated machines in Rome.",
+  "en",
+  "Pilatos inspecionou dez moedas em Roma",
+);
+const EN_SEXTAFEIRA = t(
+  323,
+  "The legion arrived on Friday in Rome.",
+  "en",
+  "A legião chegou na sexta-feira em Roma",
+);
+const EN_SEGUNDAFEIRA = t(
+  324,
+  "The legion arrived on Monday in Rome.",
+  "en",
+  "A legião chegou na sexta-feira em Roma",
+);
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -400,6 +424,10 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  EN_DUELO,
+  EN_MOEDAS2,
+  EN_SEXTAFEIRA,
+  EN_SEGUNDAFEIRA,
   EN_SEXTA,
   PT_POLEGADA,
   EN_MINUTO,
@@ -1629,14 +1657,14 @@ const CASOS: Caso[] = [
     motivo: "nao_sustenta",
   },
   {
-    nome: "rodada17: the second century é o segundo século",
+    nome: "rodada17: the second century não vira segundo século (second é homógrafo: sem equivalência automática)",
     a: afirma(
       "Pilatos governou durante o segundo século [294]",
       [294],
       ["Pilate ruled during the second century"],
     ),
     rec: TODOS,
-    deve: "aceitar",
+    deve: "descartar",
   },
   {
     nome: "rodada18: 10 polegadas contra 10 pés (aspas duplas e simples)",
@@ -1658,6 +1686,49 @@ const CASOS: Caso[] = [
   {
     nome: "rodada19: sexta (ordinal) não é Friday",
     a: afirma("A sexta legião chegou [311]", [311], ["The legion arrived on Friday"]),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada20: second (auxiliar de duelo) não é segundo ordinal",
+    a: afirma(
+      "Pilatos foi o segundo governador de Roma [321]",
+      [321],
+      ["Pilate thanked his second following the duel in Rome"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada20: coin-operated (palavra composta) não é moedas",
+    a: afirma(
+      "Pilatos inspecionou dez moedas em Roma [322]",
+      [322],
+      ["Pilate inspected ten coin-operated machines in Rome"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada20: sexta-feira contra Friday passa (dia da semana, não ordinal)",
+    a: afirma(
+      "A legião chegou na sexta-feira em Roma [323]",
+      [323],
+      ["The legion arrived on Friday in Rome"],
+    ),
+    rec: TODOS,
+    deve: "aceitar",
+  },
+  {
+    nome: "rodada20: sexta-feira contra Monday não passa",
+    a: afirma(
+      "A legião chegou na sexta-feira em Roma [324]",
+      [324],
+      ["The legion arrived on Monday in Rome"],
+    ),
     rec: TODOS,
     deve: "descartar",
     motivo: "nao_sustenta",
