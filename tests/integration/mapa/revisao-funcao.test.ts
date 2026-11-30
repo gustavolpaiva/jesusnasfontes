@@ -254,7 +254,7 @@ describe.skipIf(emNeon())("função de revisão da Ligação do Mapa (migração
     it("a sessão sem direito não aprende nada: sobre linha inexistente também é 42501, nunca 22023", async () => {
       expect(
         await falha(() =>
-          revisar(app, sessoes["estudante"], ID_INEXISTENTE, "confirmar", "x".repeat(64)),
+          revisar(app, sessoes.estudante, ID_INEXISTENTE, "confirmar", "x".repeat(64)),
         ),
       ).toBe("42501");
     });
@@ -612,9 +612,9 @@ describe.skipIf(emNeon())("função de revisão da Ligação do Mapa (migração
       const l = await semear(tema());
       await app.query("begin isolation level repeatable read");
       try {
-        expect(
-          await falha(() => revisar(app, sessoes["estudante"], l.id, "confirmar", l.hash)),
-        ).toBe("42501");
+        expect(await falha(() => revisar(app, sessoes.estudante, l.id, "confirmar", l.hash))).toBe(
+          "42501",
+        );
       } finally {
         await app.query("rollback").catch(() => {});
       }
