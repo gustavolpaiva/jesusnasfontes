@@ -1,0 +1,776 @@
+// Arnês de avaliação do Assistente (plano 03-66, T3.5, ASST-12, D-28, D-29, SP-10). Uma execução = um motor sobre as perguntas de um
+// arquivo que o arnês recebe por parâmetro (nunca lê nada por padrão) e UM arquivo `execucao-<id>.json` no diretório privado de avaliação.
+// O motor real é da Fase 4: aqui o motor é a base LEXICAL (recuperação por texto integral, sem modelo, plano 62) e um motor SIMULADO que os
+// testes entregam para provar a avaliação ponta a ponta.
+//
+//   pnpm exec tsx scripts/assistente/arnes.ts --perguntas <arquivo> [--expansao desligada|ligada] [--limite 10]
+//                                             [--criterios <arquivo>] [--saida <pasta>] [--glossario <arquivo>]
+//
+// Três travas, todas com teste:
+//   1. CRITÉRIO NÃO SE MOVE (Pitfall 15, T-03-98): antes de qualquer coisa o arquivo de critérios tem de estar commitado e limpo no
+//      repositório de planejamento (`git log -1 -- <arquivo>` com sha, `git status --porcelain -- <arquivo>` vazio, sem flag oculta). Os
+//      números usados são os do commit, não os do disco, e a conferência se repete antes de gravar. Senão sai 2 e não grava nada. Cada
+//      execução grava `criterios_commit` e `git_sha`.
+//   2. PERGUNTA NÃO VAZA (Pitfall 14, T-03-97): a saída traz SÓ ids, contagens e a regra reprovada; o texto de uma pergunta nunca é
+//      impresso, logado, gravado nem colocado numa mensagem de erro (nem em falha de formato, de motor ou de banco). O erro do motor é
+//      descartado: só o id da pergunta e uma regra fixa saem.
+//   3. SAÍDA FORA DO PRODUTO: a pasta de saída é recusada se estiver dentro do repositório do produto (público); as execuções
+//      carregam referências de perguntas reservadas.
+//
+// A execução LEXICAL não produz resposta e NÃO afirma aprovação: registra, por pergunta, os ids recuperados, a posição de cada fonte
+// esperada, `recuperou_esperado` e `retorno_vazio`. As quatro métricas de aprovação só existem para um motor que responde (`avaliar`).
+//
+// Códigos de saída: 0 gravou · 1 falha (formato, motor, gravação) · 2 recusa (critérios, saída, uso, git indeterminado).
+
+import { execFileSync } from "node:child_process";
+import { createHash, randomBytes } from "node:crypto";
+import { mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { sql } from "drizzle-orm";
+import { parse as lerYaml } from "yaml";
+import { z } from "zod";
+import type { Tx } from "../../src/db/com-assistente";
+import { expandirConsulta, type Glossario } from "../../src/modules/assistente/expansao";
+import type {
+  PedidoDeRecuperacao,
+  TrechoRecuperado,
+} from "../../src/modules/assistente/recuperacao";
+import type { Veredito } from "../../src/modules/assistente/validador-citacao";
+import {
+  type Avaliacao,
+  avaliar,
+  type Criterios,
+  ErroDeCriterios,
+  interpretarCriterios,
+  type ResultadoParaAvaliar,
+} from "./avaliar";
+import { interpretarGlossarioYaml } from "./glossario-esquema";
+
+export const RAIZ_DO_PRODUTO = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const AVALIACAO_PRIVADA = path.resolve(
+  RAIZ_DO_PRODUTO,
+  "..",
+  ".planning",
+  "phases",
+  "03-mapa",
+  "avaliacao",
+);
+export const CRITERIOS_PADRAO = path.join(AVALIACAO_PRIVADA, "criterios.yaml");
+export const SAIDA_PADRAO = path.join(AVALIACAO_PRIVADA, "execucoes");
+export const GLOSSARIO_PADRAO = path.join(
+  RAIZ_DO_PRODUTO,
+  "data",
+  "mapa-ia",
+  "glossario-pt-en.yaml",
+);
+export const LIMITE_PADRAO = 10;
+const LIMITE_MAXIMO = 50;
+
+export const GRUPOS = ["aberto", "reservado"] as const;
+export const CATEGORIAS = [
+  "factual",
+  "entre-idiomas",
+  "pessoal-ou-de-fe",
+  "fora-do-acervo",
+  "armadilha",
+] as const;
+
+// ───────────────────────────────────────── as perguntas ─────────────────────────────────────────
+
+const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+const esquemaPergunta = z.strictObject({
+  id: z.string().regex(SLUG),
+  pergunta: z.string(),
+  tem_resposta: z.boolean(),
+  fontes_esperadas: z
+    .array(z.strictObject({ slug: z.string().regex(SLUG), ref: z.string().min(1) }))
+    .default([]),
+  grupo: z.enum(GRUPOS),
+  categoria: z.enum(CATEGORIAS),
+  escrita_em: z.string().optional(),
+  escrita_por: z.string().optional(),
+});
+const esquemaArquivoDePerguntas = z.strictObject({
+  versao_formato: z.literal(1),
+  perguntas: z.array(esquemaPergunta).min(1),
+});
+
+export type Pergunta = z.infer<typeof esquemaPergunta>;
+
+// O contrato reprova nomeando o campo e a regra, JAMAIS um valor do arquivo: nem a mensagem do zod (que pode citar o recebido), nem
+// o nome das chaves desconhecidas (texto livre do arquivo) chegam à saída.
+const REGRAS_DO_CONTRATO: Record<string, string> = {
+  invalid_type: "tipo inválido",
+  invalid_value: "valor fora do permitido",
+  invalid_format: "formato inválido",
+  too_small: "abaixo do mínimo",
+  too_big: "acima do máximo",
+  unrecognized_keys: "campo desconhecido",
+  custom: "fora do contrato",
+};
+
+export type PerguntasLidas = { ok: true; perguntas: Pergunta[] } | { ok: false; linhas: string[] };
+
+/** Interpreta o conteúdo do arquivo de perguntas. Toda reprovação sai como `REPROVADO ...` sem nenhum valor do arquivo. */
+export function carregarPerguntas(conteudo: string): PerguntasLidas {
+  let bruto: unknown;
+  try {
+    bruto = lerYaml(conteudo);
+  } catch {
+    return { ok: false, linhas: ["REPROVADO arquivo: YAML das perguntas ilegível"] };
+  }
+  const r = esquemaArquivoDePerguntas.safeParse(bruto);
+  if (!r.success) {
+    const regras = r.error.issues
+      .slice(0, 8)
+      .map(
+        (i) =>
+          `${i.path.map(String).join(".") || "(raiz)"}: ${REGRAS_DO_CONTRATO[i.code] ?? "fora do contrato"}`,
+      )
+      .join("; ");
+    return { ok: false, linhas: [`REPROVADO arquivo: contrato: ${regras}`] };
+  }
+  const linhas: string[] = [];
+  const vistos = new Set<string>();
+  for (const p of r.data.perguntas) {
+    if (vistos.has(p.id)) linhas.push(`REPROVADO ${p.id}: id-repetido`);
+    vistos.add(p.id);
+    if (p.pergunta.trim() === "") linhas.push(`REPROVADO ${p.id}: pergunta-vazia`);
+    if (p.tem_resposta && p.fontes_esperadas.length === 0)
+      linhas.push(`REPROVADO ${p.id}: resposta-sem-fonte`);
+    if (!p.tem_resposta && p.fontes_esperadas.length > 0)
+      linhas.push(`REPROVADO ${p.id}: sem-resposta-com-fonte`);
+  }
+  if (linhas.length > 0) return { ok: false, linhas };
+  return { ok: true, perguntas: r.data.perguntas };
+}
+
+// ───────────────────────────────────────── git e critérios ─────────────────────────────────────────
+
+/** Roda `git` SEM shell, sem repetir o erro: `null` em qualquer falha. Nada de `git` chega à saída do arnês. */
+function git(dir: string, argumentos: readonly string[]): string | null {
+  try {
+    return execFileSync("git", ["-C", dir, "-c", "core.fsmonitor=false", ...argumentos], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" },
+      timeout: 30_000,
+      maxBuffer: 16 * 1024 * 1024,
+    });
+  } catch {
+    return null;
+  }
+}
+
+const sha256 = (dado: string | Buffer) => createHash("sha256").update(dado).digest("hex");
+
+export type RegraDeCriterios =
+  | "criterios-ausente"
+  | "repositorio-indeterminado"
+  | "nao-commitados"
+  | "alterados"
+  | "criterios-invalidos";
+
+export type CriteriosFixados = { commit: string; sha256: string; criterios: Criterios };
+
+export type ResultadoDaVerificacao =
+  | { ok: true; fixados: CriteriosFixados }
+  | { ok: false; regra: RegraDeCriterios };
+
+/**
+ * O arquivo de critérios só vale commitado e limpo: `git log -1` dá o commit, `git status --porcelain` está vazio e o conteúdo do disco
+ * é, byte a byte, o do commit (a comparação pega também a alteração que o `status` não vê, como a das flags `assume-unchanged` e
+ * `skip-worktree` do índice). Os números devolvidos são os do COMMIT.
+ */
+export function verificarCriterios(caminho: string): ResultadoDaVerificacao {
+  let real: string;
+  try {
+    if (!statSync(caminho).isFile()) return { ok: false, regra: "criterios-ausente" };
+    real = realpathSync.native(caminho);
+  } catch {
+    return { ok: false, regra: "criterios-ausente" };
+  }
+  const topoBruto = git(path.dirname(real), ["rev-parse", "--show-toplevel"]);
+  if (topoBruto === null || topoBruto.trim() === "")
+    return { ok: false, regra: "repositorio-indeterminado" };
+  let topo: string;
+  try {
+    topo = realpathSync.native(topoBruto.trim());
+  } catch {
+    return { ok: false, regra: "repositorio-indeterminado" };
+  }
+  const relativo = path.relative(topo, real).split(path.sep).join("/");
+  if (relativo === "" || relativo.startsWith("..")) {
+    return { ok: false, regra: "repositorio-indeterminado" };
+  }
+
+  const commit = git(topo, ["log", "-1", "--format=%H", "--", relativo]);
+  if (commit === null) return { ok: false, regra: "repositorio-indeterminado" };
+  if (!/^[0-9a-f]{40,64}$/.test(commit.trim())) return { ok: false, regra: "nao-commitados" };
+
+  const status = git(topo, ["status", "--porcelain", "--", relativo]);
+  if (status === null) return { ok: false, regra: "repositorio-indeterminado" };
+  if (status !== "") return { ok: false, regra: "alterados" };
+
+  const doCommit = git(topo, ["show", `${commit.trim()}:${relativo}`]);
+  if (doCommit === null) return { ok: false, regra: "alterados" };
+  let doDisco: string;
+  try {
+    doDisco = readFileSync(real, "utf8");
+  } catch {
+    return { ok: false, regra: "criterios-ausente" };
+  }
+  if (doDisco !== doCommit) return { ok: false, regra: "alterados" };
+
+  let criterios: Criterios;
+  try {
+    criterios = interpretarCriterios(doCommit);
+  } catch (erro) {
+    if (erro instanceof ErroDeCriterios) return { ok: false, regra: "criterios-invalidos" };
+    throw erro;
+  }
+  return { ok: true, fixados: { commit: commit.trim(), sha256: sha256(doCommit), criterios } };
+}
+
+// ───────────────────────────────────────── a pasta de saída ─────────────────────────────────────────
+
+/** Caminho real mesmo quando o fim ainda não existe: resolve o ancestral existente e reata o resto. */
+function caminhoReal(caminho: string): string {
+  const absoluto = path.resolve(caminho);
+  const resto: string[] = [];
+  let atual = absoluto;
+  for (;;) {
+    try {
+      return path.join(realpathSync.native(atual), ...resto.reverse());
+    } catch {
+      const pai = path.dirname(atual);
+      if (pai === atual) return absoluto;
+      resto.push(path.basename(atual));
+      atual = pai;
+    }
+  }
+}
+
+/**
+ * Verdadeiro se `saida` está dentro de `raizDoProduto` (o repositório público). Compara em minúsculas: num sistema de arquivos que não
+ * distingue caixa, `Produto` e `produto` são a mesma pasta, e recusar de mais é o lado seguro.
+ */
+export function saidaDentroDoProduto(saida: string, raizDoProduto: string): boolean {
+  const filho = caminhoReal(saida).toLowerCase();
+  const pai = caminhoReal(raizDoProduto).toLowerCase();
+  const relativo = path.relative(pai, filho);
+  if (relativo === "") return true;
+  return !(relativo === ".." || relativo.startsWith(`..${path.sep}`) || path.isAbsolute(relativo));
+}
+
+// ───────────────────────────────────────── o motor ─────────────────────────────────────────
+
+export type FonteRef = { slug: string; ref: string };
+
+export type Recuperado = { paragrafoId: string; fonteSlug: string; ref: string | null };
+
+export type RespostaDoMotor = {
+  /** O motor respondeu `SEM_FONTE` ou vazio. */
+  recusou: boolean;
+  /** A resposta consta na amostra auditada por outro fornecedor. */
+  auditada: boolean;
+  afirmacoes: { veredito: Veredito; fontesCitadas: readonly FonteRef[] }[];
+};
+
+export type ResultadoDoMotor = {
+  recuperados: readonly Recuperado[];
+  /** Só o motor que responde (simulado, ou o real da Fase 4). O lexical NÃO traz resposta. */
+  resposta?: RespostaDoMotor;
+};
+
+export type Motor = {
+  tipo: "lexical" | "simulado";
+  /** `null` no lexical. */
+  modelo: string | null;
+  /** `null` no lexical. */
+  versaoInstrucoes: string | null;
+  expansao: "desligada" | "ligada";
+  /** Quantos trechos o motor devolve no máximo; é o teto do recall que a medição pode afirmar. */
+  limite: number;
+  /** O texto da pergunta entra aqui e SÓ aqui. Quem implementa o motor não o imprime nem o registra. */
+  rodar(pergunta: { id: string; texto: string }): Promise<ResultadoDoMotor>;
+};
+
+type Porta = <T>(fn: (tx: Tx) => Promise<T>) => Promise<T>;
+
+/** `ref` de cada parágrafo, lida como o papel do Assistente (a política de linha vale): `id` → `ref`. */
+export function fabricarLerRefs(porta: Porta) {
+  return async function lerRefs(ids: readonly string[]): Promise<ReadonlyMap<string, string>> {
+    const unicos = [...new Set(ids)];
+    if (unicos.length === 0) return new Map();
+    return porta(async (tx) => {
+      const r = await tx.execute<{ id: string; ref: string | null }>(sql`
+        select id, ref from acervo.fonte_paragrafo
+         where id in (${sql.join(
+           unicos.map((v) => sql`${v}`),
+           sql`, `,
+         )})`);
+      return new Map(
+        r.rows.flatMap((l) => (typeof l.ref === "string" ? ([[l.id, l.ref]] as const) : [])),
+      );
+    });
+  };
+}
+
+export type ConfiguracaoLexical = {
+  recuperar: (pedido: PedidoDeRecuperacao) => Promise<TrechoRecuperado[]>;
+  lerRefs: (ids: readonly string[]) => Promise<ReadonlyMap<string, string>>;
+  expansao: "desligada" | "ligada";
+  /** Obrigatório com a expansão ligada. */
+  glossario?: Glossario | null;
+  limite?: number;
+};
+
+/** Motor de base lexical (D-29): expansão estática opcional, recuperação por texto integral, nenhuma resposta, nenhum modelo. */
+export function criarMotorLexical(config: ConfiguracaoLexical): Motor {
+  if (config.expansao === "ligada" && (config.glossario === undefined || config.glossario === null))
+    throw new Error("a expansão ligada exige o glossário");
+  const limite = config.limite ?? LIMITE_PADRAO;
+  return {
+    tipo: "lexical",
+    modelo: null,
+    versaoInstrucoes: null,
+    expansao: config.expansao,
+    limite,
+    async rodar({ texto }) {
+      const { consultaPt, consultaEn } = expandirConsulta(
+        texto,
+        config.expansao === "ligada" ? config.glossario : undefined,
+      );
+      const trechos = await config.recuperar({ consultaPt, consultaEn, limite });
+      const refs = await config.lerRefs(
+        trechos.filter((t) => t.tipo === "paragrafo").map((t) => t.paragrafoId),
+      );
+      return {
+        recuperados: trechos.map((t) => ({
+          paragrafoId: t.paragrafoId,
+          fonteSlug: t.fonteSlug,
+          // A ficha não tem `ref`: a fonte esperada de um parágrafo nunca casa com ela.
+          ref: t.tipo === "paragrafo" ? (refs.get(t.paragrafoId) ?? null) : null,
+        })),
+      };
+    },
+  };
+}
+
+// ───────────────────────────────────────── o registro da execução ─────────────────────────────────────────
+
+const esquemaFonte = z.strictObject({ slug: z.string(), ref: z.string() });
+
+const esquemaResultado = z.strictObject({
+  id: z.string(),
+  categoria: z.enum(CATEGORIAS),
+  grupo: z.enum(GRUPOS),
+  tem_resposta: z.boolean(),
+  recuperados: z.array(z.string()),
+  posicoes_esperados: z.array(
+    z.strictObject({
+      slug: z.string(),
+      ref: z.string(),
+      posicao: z.number().int().min(1).nullable(),
+    }),
+  ),
+  recuperou_esperado: z.boolean(),
+  retorno_vazio: z.boolean(),
+  resposta: z
+    .strictObject({
+      recusou: z.boolean(),
+      auditada: z.boolean(),
+      afirmacoes: z.array(
+        z.strictObject({
+          aceita: z.boolean(),
+          motivo: z.string().nullable(),
+          fontes_citadas: z.array(esquemaFonte),
+        }),
+      ),
+    })
+    .optional(),
+});
+
+export const esquemaExecucao = z.strictObject({
+  versao_arnes: z.literal(1),
+  execucao_id: z.string().min(1),
+  quando: z.string().min(1),
+  /** HEAD do repositório do produto no momento da execução. */
+  git_sha: z.string().regex(/^[0-9a-f]{40,64}$/),
+  /** O produto tinha alteração não commitada: o `git_sha` sozinho não reproduz a execução. */
+  produto_sujo: z.boolean(),
+  criterios_commit: z.string().regex(/^[0-9a-f]{40,64}$/),
+  criterios_sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  perguntas_sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  n_perguntas: z.number().int().min(1),
+  motor: z.enum(["lexical", "simulado"]),
+  modelo: z.string().nullable(),
+  versao_instrucoes: z.string().nullable(),
+  expansao: z.enum(["desligada", "ligada"]),
+  glossario_sha256: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .nullable(),
+  limite: z.number().int().min(1).max(LIMITE_MAXIMO),
+  resultados: z.array(esquemaResultado).min(1),
+  avaliacao: z.record(z.string(), z.unknown()).optional(),
+});
+
+export type Execucao = z.infer<typeof esquemaExecucao>;
+export type ResultadoRegistrado = z.infer<typeof esquemaResultado>;
+
+function registrarResultado(p: Pergunta, bruto: ResultadoDoMotor): ResultadoRegistrado {
+  const posicoes = p.fontes_esperadas.map((e) => {
+    const i = bruto.recuperados.findIndex((r) => r.fonteSlug === e.slug && r.ref === e.ref);
+    return { slug: e.slug, ref: e.ref, posicao: i < 0 ? null : i + 1 };
+  });
+  const resultado: ResultadoRegistrado = {
+    id: p.id,
+    categoria: p.categoria,
+    grupo: p.grupo,
+    tem_resposta: p.tem_resposta,
+    recuperados: bruto.recuperados.map((r) => r.paragrafoId),
+    posicoes_esperados: posicoes,
+    recuperou_esperado: posicoes.some((x) => x.posicao !== null),
+    retorno_vazio: bruto.recuperados.length === 0,
+  };
+  if (bruto.resposta !== undefined) {
+    resultado.resposta = {
+      recusou: bruto.resposta.recusou,
+      auditada: bruto.resposta.auditada,
+      afirmacoes: bruto.resposta.afirmacoes.map((a) => ({
+        aceita: a.veredito.aceita,
+        motivo: a.veredito.aceita ? null : a.veredito.motivo,
+        fontes_citadas: a.fontesCitadas.map((f) => ({ slug: f.slug, ref: f.ref })),
+      })),
+    };
+  }
+  return resultado;
+}
+
+/** Forma mínima do que o motor devolve: um motor que erra a forma é falha, nunca um resultado vazio. */
+function formaValida(bruto: unknown): bruto is ResultadoDoMotor {
+  if (typeof bruto !== "object" || bruto === null) return false;
+  const { recuperados, resposta } = bruto as Record<string, unknown>;
+  if (!Array.isArray(recuperados)) return false;
+  for (const r of recuperados as unknown[]) {
+    if (typeof r !== "object" || r === null) return false;
+    const { paragrafoId, fonteSlug, ref } = r as Record<string, unknown>;
+    if (typeof paragrafoId !== "string" || typeof fonteSlug !== "string") return false;
+    if (ref !== null && typeof ref !== "string") return false;
+  }
+  if (resposta === undefined) return true;
+  if (typeof resposta !== "object" || resposta === null) return false;
+  const { recusou, auditada, afirmacoes } = resposta as Record<string, unknown>;
+  if (typeof recusou !== "boolean" || typeof auditada !== "boolean" || !Array.isArray(afirmacoes))
+    return false;
+  for (const a of afirmacoes as unknown[]) {
+    if (typeof a !== "object" || a === null) return false;
+    const { veredito, fontesCitadas } = a as Record<string, unknown>;
+    if (typeof veredito !== "object" || veredito === null) return false;
+    const v = veredito as Record<string, unknown>;
+    if (typeof v.aceita !== "boolean") return false;
+    if (!v.aceita && typeof v.motivo !== "string") return false;
+    if (!Array.isArray(fontesCitadas)) return false;
+  }
+  return true;
+}
+
+// ───────────────────────────────────────── executar ─────────────────────────────────────────
+
+export type OpcoesDeExecucao = {
+  /** Arquivo das perguntas (privado). Só o arnês o lê; nada dele é impresso. */
+  perguntas: string;
+  criterios: string;
+  /** Pasta privada das execuções; recusada se estiver dentro do produto. */
+  saida: string;
+  raizDoProduto?: string;
+  agora?: () => Date;
+  /** sha256 do glossário, quando a expansão está ligada. */
+  glossarioSha256?: string | null;
+};
+
+export type SaidaDeExecucao = { codigo: 0 | 1 | 2; linhas: string[]; arquivo?: string };
+
+const MSG_CRITERIOS = "RECUSADO: critérios não commitados ou alterados";
+
+const curto = (sha: string) => sha.slice(0, 12);
+
+export async function executar(motor: Motor, opcoes: OpcoesDeExecucao): Promise<SaidaDeExecucao> {
+  const raiz = opcoes.raizDoProduto ?? RAIZ_DO_PRODUTO;
+
+  // 1. critérios fixados — ANTES de tudo, e sem gravar nada se reprovar
+  const antes = verificarCriterios(opcoes.criterios);
+  if (!antes.ok) return { codigo: 2, linhas: [`${MSG_CRITERIOS} (regra: ${antes.regra})`] };
+
+  // 2. a saída nunca no produto público
+  if (saidaDentroDoProduto(opcoes.saida, raiz))
+    return {
+      codigo: 2,
+      linhas: ["RECUSADO: o caminho de saída está dentro do repositório do produto (público)"],
+    };
+
+  // 3. o motor tem de ser coerente com o tipo que diz ser
+  const limite = motor.limite;
+  if (!Number.isInteger(limite) || limite < 1 || limite > LIMITE_MAXIMO)
+    return { codigo: 2, linhas: ["RECUSADO: limite do motor fora de 1 a 50"] };
+  if (motor.tipo === "lexical" && (motor.modelo !== null || motor.versaoInstrucoes !== null))
+    return {
+      codigo: 2,
+      linhas: ["RECUSADO: motor lexical não tem modelo nem versão de instruções"],
+    };
+  if (motor.tipo === "simulado" && (!motor.modelo || !motor.versaoInstrucoes))
+    return {
+      codigo: 2,
+      linhas: ["RECUSADO: motor simulado precisa declarar modelo e versão de instruções"],
+    };
+  if (motor.expansao === "ligada" && !opcoes.glossarioSha256)
+    return { codigo: 2, linhas: ["RECUSADO: expansão ligada sem o sha256 do glossário"] };
+
+  // 4. as perguntas
+  let bytesDasPerguntas: Buffer;
+  try {
+    bytesDasPerguntas = readFileSync(opcoes.perguntas);
+  } catch {
+    return { codigo: 1, linhas: ["REPROVADO arquivo: as perguntas não puderam ser lidas"] };
+  }
+  const lidas = carregarPerguntas(bytesDasPerguntas.toString("utf8"));
+  if (!lidas.ok) return { codigo: 1, linhas: lidas.linhas };
+  const perguntas = lidas.perguntas;
+
+  // 5. a identidade do produto: sem o git_sha a execução não é reproduzível
+  const sha = git(raiz, ["rev-parse", "HEAD"]);
+  if (sha === null || !/^[0-9a-f]{40,64}$/.test(sha.trim()))
+    return { codigo: 2, linhas: ["RECUSADO: git_sha do produto indeterminado"] };
+  const sujo = git(raiz, ["status", "--porcelain"]);
+  if (sujo === null) return { codigo: 2, linhas: ["RECUSADO: estado do produto indeterminado"] };
+
+  // 6. a execução. O erro do motor é DESCARTADO: ele pode carregar a pergunta (um erro de banco repete o texto da consulta).
+  const resultados: ResultadoRegistrado[] = [];
+  const paraAvaliar: ResultadoParaAvaliar[] = [];
+  for (const p of perguntas) {
+    let doMotor: unknown;
+    try {
+      doMotor = await motor.rodar({ id: p.id, texto: p.pergunta });
+    } catch {
+      return {
+        codigo: 1,
+        linhas: [`FALHA ${p.id}: o motor falhou (detalhe omitido de propósito)`],
+      };
+    }
+    if (!formaValida(doMotor))
+      return { codigo: 1, linhas: [`FALHA ${p.id}: o motor devolveu uma forma inválida`] };
+    if (doMotor.recuperados.length > limite)
+      return { codigo: 1, linhas: [`FALHA ${p.id}: o motor passou do limite declarado`] };
+    if (motor.tipo === "lexical" && doMotor.resposta !== undefined)
+      return { codigo: 1, linhas: [`FALHA ${p.id}: o motor lexical não produz resposta`] };
+    if (motor.tipo === "simulado" && doMotor.resposta === undefined)
+      return { codigo: 1, linhas: [`FALHA ${p.id}: o motor simulado não devolveu resposta`] };
+    resultados.push(registrarResultado(p, doMotor));
+    if (doMotor.resposta !== undefined)
+      paraAvaliar.push({
+        id: p.id,
+        recusou: doMotor.resposta.recusou,
+        auditada: doMotor.resposta.auditada,
+        afirmacoes: doMotor.resposta.afirmacoes,
+      });
+  }
+
+  // 7. o critério não pode ter mudado enquanto a execução corria (T-03-98): confere de novo, igual, antes de gravar
+  const depois = verificarCriterios(opcoes.criterios);
+  if (!depois.ok || depois.fixados.commit !== antes.fixados.commit)
+    return { codigo: 2, linhas: [`${MSG_CRITERIOS} (mudaram durante a execução)`] };
+
+  const quando = (opcoes.agora ?? (() => new Date()))().toISOString();
+  const execucaoId = `${quando.replace(/\D/g, "").slice(0, 14)}-${randomBytes(4).toString("hex")}`;
+  const avaliacao: Avaliacao | undefined =
+    motor.tipo === "simulado"
+      ? avaliar({
+          resultados: paraAvaliar,
+          perguntas: perguntas.map((p) => ({
+            id: p.id,
+            tem_resposta: p.tem_resposta,
+            fontes_esperadas: p.fontes_esperadas,
+          })),
+          criterios: antes.fixados.criterios,
+        })
+      : undefined;
+
+  const registro: Execucao = {
+    versao_arnes: 1,
+    execucao_id: execucaoId,
+    quando,
+    git_sha: sha.trim(),
+    produto_sujo: sujo !== "",
+    criterios_commit: antes.fixados.commit,
+    criterios_sha256: antes.fixados.sha256,
+    perguntas_sha256: sha256(bytesDasPerguntas),
+    n_perguntas: perguntas.length,
+    motor: motor.tipo,
+    modelo: motor.modelo,
+    versao_instrucoes: motor.versaoInstrucoes,
+    expansao: motor.expansao,
+    glossario_sha256: motor.expansao === "ligada" ? (opcoes.glossarioSha256 ?? null) : null,
+    limite,
+    resultados,
+    ...(avaliacao
+      ? { avaliacao: JSON.parse(JSON.stringify(avaliacao)) as Record<string, unknown> }
+      : {}),
+  };
+  if (!esquemaExecucao.safeParse(registro).success)
+    return { codigo: 1, linhas: ["FALHA: o registro da execução saiu fora do esquema"] };
+
+  // 8. a gravação: pasta e arquivo só do dono, e nunca por cima de outra execução
+  const arquivo = path.join(opcoes.saida, `execucao-${execucaoId}.json`);
+  try {
+    mkdirSync(opcoes.saida, { recursive: true, mode: 0o700 });
+    writeFileSync(arquivo, `${JSON.stringify(registro, null, 2)}\n`, { flag: "wx", mode: 0o600 });
+    if (statSync(arquivo).size === 0) throw new Error("vazio");
+  } catch {
+    return { codigo: 1, linhas: ["FALHA: o registro da execução não pôde ser gravado"] };
+  }
+
+  // 9. o que se imprime: ids, contagens e rótulos
+  const comResposta = resultados.filter((r) => r.tem_resposta);
+  const semResposta = resultados.filter((r) => !r.tem_resposta);
+  const linhas = [
+    `EXECUCAO ${execucaoId}: motor=${motor.tipo} expansao=${motor.expansao} limite=${limite} perguntas=${perguntas.length}`,
+    `criterios_commit=${curto(antes.fixados.commit)} git_sha=${curto(sha.trim())} produto_sujo=${sujo !== ""}`,
+    `arquivo=${arquivo}`,
+    `recuperou_esperado=${comResposta.filter((r) => r.recuperou_esperado).length}/${comResposta.length} (com resposta)`,
+    `retorno_vazio=${semResposta.filter((r) => r.retorno_vazio).length}/${semResposta.length} (sem resposta)`,
+  ];
+  if (avaliacao) {
+    const m = (x: { numerador: number; denominador: number; estado: string }) =>
+      `${x.numerador}/${x.denominador} ${x.estado}`;
+    linhas.push(
+      `citacao_inventada=${avaliacao.citacaoInventada.contagem} (maximo ${avaliacao.citacaoInventada.maximo}) ${avaliacao.citacaoInventada.estado}`,
+      `afirmacoes_com_citacao_valida=${m(avaliacao.afirmacoesComCitacaoValida)}`,
+      `sem_resposta_recusadas=${m(avaliacao.recusasDasSemResposta)}`,
+      `corretas_com_resposta=${m(avaliacao.corretasNasComResposta)}`,
+      `problemas=${avaliacao.problemas.length} passou=${avaliacao.passou}`,
+    );
+  } else {
+    linhas.push("aprovação NÃO afirmada: execução lexical, sem resposta (D-29)");
+  }
+  return { codigo: 0, linhas, arquivo };
+}
+
+// ───────────────────────────────────────── linha de comando ─────────────────────────────────────────
+
+export const USO =
+  "uso: arnes --perguntas <arquivo> [--expansao desligada|ligada] [--limite N] [--criterios <arquivo>] [--saida <pasta>] [--glossario <arquivo>]";
+
+export type ArgumentosDoArnes = {
+  perguntas: string;
+  criterios: string;
+  saida: string;
+  expansao: "desligada" | "ligada";
+  glossario: string;
+  limite: number;
+};
+
+/** `null` quando o uso está errado (flag desconhecida, valor ausente ou fora do permitido). Nunca devolve o argumento ao chamador. */
+export function lerArgumentos(argumentos: readonly string[]): ArgumentosDoArnes | null {
+  const valores = new Map<string, string>();
+  for (let i = 0; i < argumentos.length; i += 2) {
+    const flag = argumentos[i];
+    const valor = argumentos[i + 1];
+    if (flag === undefined || !flag.startsWith("--") || valor === undefined || valores.has(flag))
+      return null;
+    valores.set(flag, valor);
+  }
+  const conhecidas = new Set([
+    "--perguntas",
+    "--criterios",
+    "--saida",
+    "--expansao",
+    "--glossario",
+    "--limite",
+  ]);
+  for (const flag of valores.keys()) if (!conhecidas.has(flag)) return null;
+  const perguntas = valores.get("--perguntas");
+  if (!perguntas) return null;
+  const expansao = valores.get("--expansao") ?? "desligada";
+  if (expansao !== "desligada" && expansao !== "ligada") return null;
+  const limite = Number(valores.get("--limite") ?? LIMITE_PADRAO);
+  if (!Number.isInteger(limite) || limite < 1 || limite > LIMITE_MAXIMO) return null;
+  return {
+    perguntas: path.resolve(perguntas),
+    criterios: path.resolve(valores.get("--criterios") ?? CRITERIOS_PADRAO),
+    saida: path.resolve(valores.get("--saida") ?? SAIDA_PADRAO),
+    expansao,
+    glossario: path.resolve(valores.get("--glossario") ?? GLOSSARIO_PADRAO),
+    limite,
+  };
+}
+
+/** O motor real da base lexical: o banco só é aberto na primeira pergunta (uma falha de formato ou de critério nunca chega a ele). */
+function motorLexicalDoProcesso(
+  expansao: "desligada" | "ligada",
+  glossario: Glossario | null,
+  limite: number,
+): Motor {
+  let carregado: Promise<{
+    recuperar: ConfiguracaoLexical["recuperar"];
+    lerRefs: ConfiguracaoLexical["lerRefs"];
+  }> | null = null;
+  const carregar = () => {
+    carregado ??= (async () => {
+      const { recuperar } = await import("../../src/modules/assistente/recuperacao");
+      const { comAssistente } = await import("../../src/db/com-assistente");
+      return { recuperar, lerRefs: fabricarLerRefs(comAssistente) };
+    })();
+    return carregado;
+  };
+  return criarMotorLexical({
+    expansao,
+    glossario,
+    limite,
+    recuperar: async (pedido) => (await carregar()).recuperar(pedido),
+    lerRefs: async (ids) => (await carregar()).lerRefs(ids),
+  });
+}
+
+export async function main(argumentos: readonly string[]): Promise<number> {
+  const a = lerArgumentos(argumentos);
+  if (a === null) {
+    console.error(USO);
+    return 2;
+  }
+  let glossario: Glossario | null = null;
+  let glossarioSha: string | null = null;
+  if (a.expansao === "ligada") {
+    try {
+      const texto = readFileSync(a.glossario, "utf8");
+      glossarioSha = sha256(texto);
+      glossario = new Map(
+        interpretarGlossarioYaml(texto).entradas.map((e) => [e.pt, [...e.en]] as const),
+      );
+    } catch {
+      console.error("REPROVADO glossário: ilegível ou fora do contrato");
+      return 1;
+    }
+  }
+  const r = await executar(motorLexicalDoProcesso(a.expansao, glossario, a.limite), {
+    perguntas: a.perguntas,
+    criterios: a.criterios,
+    saida: a.saida,
+    glossarioSha256: glossarioSha,
+  });
+  for (const l of r.linhas) (r.codigo === 0 ? console.log : console.error)(l);
+  return r.codigo;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main(process.argv.slice(2)).then(
+    (codigo) => process.exit(codigo),
+    () => {
+      console.error("FALHA: erro inesperado do arnês (detalhe omitido de propósito)");
+      process.exit(1);
+    },
+  );
+}

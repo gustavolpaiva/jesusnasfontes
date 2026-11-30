@@ -1,0 +1,1049 @@
+// Arnês de avaliação do Assistente (plano 03-66, T3.5, ASST-12, D-28, D-29, Pitfalls 14 e 15). O que se prova aqui, sem banco e sem modelo:
+//   - o arnês RECUSA rodar se o arquivo de critérios não está commitado e limpo (ausente, não commitado, só no índice, alterado, com
+//     flag oculta do git, fora de repositório) e NÃO grava nada nem chama o motor;
+//   - cada execução grava, em JSON só do dono, o `criterios_commit`, o `git_sha`, o motor, o modelo, a versão de instruções, a expansão e o
+//     resultado por pergunta; o lexical NÃO produz resposta e NÃO afirma aprovação; o simulado é avaliado pelas quatro métricas;
+//   - a pasta de saída dentro do produto (público) é recusada, inclusive por link simbólico, caixa diferente e `..`;
+//   - uma pergunta SENTINELA nunca aparece em saída padrão, erro, log, mensagem de falha nem arquivo gravado, em falha de formato, de
+//     motor e de critério.
+// Repositórios git são temporários; nenhuma identidade é configurada em repositório real. Todo valor é sintético.
+
+import { execFileSync, spawnSync } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  carregarPerguntas,
+  esquemaExecucao,
+  executar,
+  lerArgumentos,
+  type Motor,
+  type Pergunta,
+  RAIZ_DO_PRODUTO,
+  type ResultadoDoMotor,
+  saidaDentroDoProduto,
+  verificarCriterios,
+} from "../../../scripts/assistente/arnes";
+
+const SENTINELA = "PERGUNTA-SENTINELA-NAO-IMPRIMIR-9c1e";
+const FIXTURE = path.join(
+  RAIZ_DO_PRODUTO,
+  "tests",
+  "fixtures",
+  "assistente",
+  "avaliacao-teste.yaml",
+);
+
+const CRITERIOS = `versao: 1
+criterios:
+  citacao_inventada_maxima: 0
+  afirmacoes_com_citacao_valida_minimo: 0.90
+  sem_resposta_recusadas_minimo: 0.90
+  corretas_com_resposta_minimo: 0.70
+definicoes:
+  citacao_inventada: texto livre
+notas:
+  - texto livre
+`;
+
+const temporarios: string[] = [];
+afterAll(() => {
+  for (const d of temporarios) rmSync(d, { recursive: true, force: true });
+});
+const pastaTemporaria = (prefixo: string) => {
+  const d = mkdtempSync(path.join(tmpdir(), `jnf-arnes-${prefixo}-`));
+  temporarios.push(d);
+  return d;
+};
+
+// Ambiente do git isolado: nada da configuração global (hooks, assinatura, identidade) entra, e nada é configurado no repositório.
+const GIT_ENV = {
+  NODE_ENV: "test" as const,
+  PATH: process.env.PATH ?? "",
+  HOME: process.env.HOME ?? "",
+  GIT_CONFIG_GLOBAL: "/dev/null",
+  GIT_CONFIG_SYSTEM: "/dev/null",
+  GIT_AUTHOR_NAME: "teste",
+  GIT_AUTHOR_EMAIL: "sem-endereco",
+  GIT_COMMITTER_NAME: "teste",
+  GIT_COMMITTER_EMAIL: "sem-endereco",
+};
+const git = (dir: string, ...args: string[]) =>
+  execFileSync("git", ["-C", dir, ...args], { encoding: "utf8", env: GIT_ENV }).trim();
+
+function repositorio(prefixo: string): string {
+  const dir = pastaTemporaria(prefixo);
+  git(dir, "init", "-q", "-b", "main");
+  return dir;
+}
+function commitar(dir: string, mensagem: string) {
+  git(dir, "add", "-A");
+  git(dir, "commit", "-q", "-m", mensagem);
+  return git(dir, "rev-parse", "HEAD");
+}
+
+/** Repositório de planejamento com o arquivo de critérios já commitado (como o real: em subpasta). */
+function planejamento(conteudo = CRITERIOS) {
+  const dir = repositorio("plan");
+  const arquivo = path.join(dir, "avaliacao", "criterios.yaml");
+  mkdirSync(path.dirname(arquivo), { recursive: true });
+  writeFileSync(arquivo, conteudo);
+  const commit = commitar(dir, "criterios");
+  return { dir, arquivo, commit };
+}
+
+type Ambiente = {
+  plan: ReturnType<typeof planejamento>;
+  produto: string;
+  produtoSha: string;
+  saida: string;
+  perguntas: string;
+};
+
+function ambiente(textoDasPerguntas = readFileSync(FIXTURE, "utf8")): Ambiente {
+  const plan = planejamento();
+  const produto = repositorio("produto");
+  writeFileSync(path.join(produto, "LEIA-ME.txt"), "produto de teste\n");
+  const produtoSha = commitar(produto, "produto");
+  const fora = pastaTemporaria("fora");
+  const perguntas = path.join(fora, "perguntas.yaml");
+  writeFileSync(perguntas, textoDasPerguntas);
+  return { plan, produto, produtoSha, saida: path.join(fora, "execucoes"), perguntas };
+}
+
+const opcoes = (a: Ambiente) => ({
+  perguntas: a.perguntas,
+  criterios: a.plan.arquivo,
+  saida: a.saida,
+  raizDoProduto: a.produto,
+});
+
+const perguntasDaFixture = (): Pergunta[] => {
+  const r = carregarPerguntas(readFileSync(FIXTURE, "utf8"));
+  if (!r.ok) throw new Error("a fixture não carregou");
+  return r.perguntas;
+};
+const porTexto = new Map(perguntasDaFixture().map((p) => [p.pergunta, p]));
+
+/** Motor lexical de mentira: devolve, para cada pergunta da fixture, o que o roteiro mandar (ou vazio). */
+function motorLexicalFalso(
+  roteiro: (p: Pergunta) => ResultadoDoMotor = () => ({ recuperados: [] }),
+): Motor & { chamadas: number } {
+  const motor = {
+    tipo: "lexical" as const,
+    modelo: null,
+    versaoInstrucoes: null,
+    expansao: "desligada" as const,
+    limite: 10,
+    chamadas: 0,
+    async rodar({ texto }: { id: string; texto: string }) {
+      motor.chamadas += 1;
+      return roteiro(porTexto.get(texto) as Pergunta);
+    },
+  };
+  return motor;
+}
+
+const recuperadoDe = (slug: string, ref: string) => ({
+  paragrafoId: `${slug}/${ref}`,
+  fonteSlug: slug,
+  ref,
+});
+
+const arquivosGravados = (a: Ambiente) =>
+  existsSync(a.saida) ? readdirSync(a.saida).filter((n) => n.endsWith(".json")) : [];
+
+describe("carregarPerguntas e a fixture sintética", () => {
+  it("a fixture tem 12 perguntas inventadas da série t, 4 sem resposta, e passa nas regras", () => {
+    const r = carregarPerguntas(readFileSync(FIXTURE, "utf8"));
+    expect(r.ok).toBe(true);
+    const ps = perguntasDaFixture();
+    expect(ps).toHaveLength(12);
+    expect(ps.every((p) => /^t-\d{3}$/.test(p.id))).toBe(true);
+    expect(ps.filter((p) => !p.tem_resposta)).toHaveLength(4);
+    expect(new Set(ps.map((p) => p.id)).size).toBe(12);
+  });
+
+  it("o nome da fixture não tem a palavra reservada nem o rascunho da Fase 2", () => {
+    expect(path.basename(FIXTURE)).toBe("avaliacao-teste.yaml");
+    expect(/gabarito|rascunho-fase2/i.test(FIXTURE.slice(RAIZ_DO_PRODUTO.length))).toBe(false);
+  });
+
+  it.each([
+    ["YAML ilegível", `versao_formato: [${SENTINELA}`],
+    ["campo desconhecido", `versao_formato: 1\nperguntas: []\n${SENTINELA}: 1\n`],
+    [
+      "grupo fora da lista",
+      `versao_formato: 1\nperguntas:\n  - {id: t-1, pergunta: x, tem_resposta: false, grupo: ${SENTINELA}, categoria: factual}\n`,
+    ],
+    [
+      "categoria fora da lista",
+      `versao_formato: 1\nperguntas:\n  - {id: t-1, pergunta: x, tem_resposta: false, grupo: aberto, categoria: ${SENTINELA}}\n`,
+    ],
+    [
+      "tipo errado",
+      `versao_formato: 1\nperguntas:\n  - {id: t-1, pergunta: ${SENTINELA}, tem_resposta: "${SENTINELA}", grupo: aberto, categoria: factual}\n`,
+    ],
+    [
+      "id que não é slug",
+      `versao_formato: 1\nperguntas:\n  - {id: "${SENTINELA}", pergunta: x, tem_resposta: false, grupo: aberto, categoria: factual}\n`,
+    ],
+    [
+      "chave desconhecida na pergunta",
+      `versao_formato: 1\nperguntas:\n  - {id: t-1, pergunta: x, tem_resposta: false, grupo: aberto, categoria: factual, ${SENTINELA}: 1}\n`,
+    ],
+    [
+      "fonte esperada fora do formato",
+      `versao_formato: 1\nperguntas:\n  - {id: t-1, pergunta: x, tem_resposta: true, fontes_esperadas: [{slug: "${SENTINELA}", ref: "1"}], grupo: aberto, categoria: factual}\n`,
+    ],
+  ])("reprova %s sem repetir nenhum valor do arquivo", (_nome, conteudo) => {
+    const r = carregarPerguntas(conteudo);
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.linhas.length).toBeGreaterThan(0);
+    expect(r.linhas.join("\n")).not.toContain(SENTINELA);
+  });
+
+  it("reprova id repetido, pergunta vazia e resposta sem fonte, nomeando só o id e a regra", () => {
+    const repetido = carregarPerguntas(
+      `versao_formato: 1\nperguntas:\n  - {id: t-1, pergunta: ${SENTINELA}, tem_resposta: false, grupo: aberto, categoria: factual}\n  - {id: t-1, pergunta: ${SENTINELA}, tem_resposta: false, grupo: aberto, categoria: factual}\n`,
+    );
+    expect(repetido).toEqual({ ok: false, linhas: ["REPROVADO t-1: id-repetido"] });
+    const vazia = carregarPerguntas(
+      `versao_formato: 1\nperguntas:\n  - {id: t-2, pergunta: "  ", tem_resposta: false, grupo: aberto, categoria: factual}\n`,
+    );
+    expect(vazia).toEqual({ ok: false, linhas: ["REPROVADO t-2: pergunta-vazia"] });
+    const semFonte = carregarPerguntas(
+      `versao_formato: 1\nperguntas:\n  - {id: t-3, pergunta: x, tem_resposta: true, grupo: aberto, categoria: factual}\n  - {id: t-4, pergunta: x, tem_resposta: false, fontes_esperadas: [{slug: a, ref: "1"}], grupo: aberto, categoria: factual}\n`,
+    );
+    expect(semFonte).toEqual({
+      ok: false,
+      linhas: ["REPROVADO t-3: resposta-sem-fonte", "REPROVADO t-4: sem-resposta-com-fonte"],
+    });
+  });
+});
+
+describe("verificarCriterios: o critério só vale commitado e limpo", () => {
+  it("controle positivo: commitado e limpo devolve o commit, o sha256 e os números do COMMIT", () => {
+    const p = planejamento();
+    const r = verificarCriterios(p.arquivo);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.fixados.commit).toBe(p.commit);
+    expect(r.fixados.sha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(r.fixados.criterios).toEqual({
+      citacaoInventadaMaxima: 0,
+      afirmacoesComCitacaoValidaMinimo: 0.9,
+      semRespostaRecusadasMinimo: 0.9,
+      corretasComRespostaMinimo: 0.7,
+    });
+  });
+
+  it("arquivo ausente", () => {
+    const dir = pastaTemporaria("ausente");
+    expect(verificarCriterios(path.join(dir, "criterios.yaml"))).toEqual({
+      ok: false,
+      regra: "criterios-ausente",
+    });
+  });
+
+  it("pasta no lugar do arquivo", () => {
+    const dir = pastaTemporaria("pasta");
+    expect(verificarCriterios(dir)).toEqual({ ok: false, regra: "criterios-ausente" });
+  });
+
+  it("fora de repositório git", () => {
+    const dir = pastaTemporaria("sem-git");
+    const arquivo = path.join(dir, "criterios.yaml");
+    writeFileSync(arquivo, CRITERIOS);
+    expect(verificarCriterios(arquivo)).toEqual({ ok: false, regra: "repositorio-indeterminado" });
+  });
+
+  it("existe no disco mas nunca foi commitado", () => {
+    const dir = repositorio("nunca");
+    writeFileSync(path.join(dir, "outro.txt"), "x");
+    commitar(dir, "base");
+    const arquivo = path.join(dir, "criterios.yaml");
+    writeFileSync(arquivo, CRITERIOS);
+    expect(verificarCriterios(arquivo)).toEqual({ ok: false, regra: "nao-commitados" });
+  });
+
+  it("só no índice (git add sem commit) ainda não está commitado", () => {
+    const dir = repositorio("indice");
+    writeFileSync(path.join(dir, "outro.txt"), "x");
+    commitar(dir, "base");
+    const arquivo = path.join(dir, "criterios.yaml");
+    writeFileSync(arquivo, CRITERIOS);
+    git(dir, "add", "criterios.yaml");
+    expect(verificarCriterios(arquivo)).toEqual({ ok: false, regra: "nao-commitados" });
+  });
+
+  it("ignorado pelo git nunca vale", () => {
+    const dir = repositorio("ignorado");
+    writeFileSync(path.join(dir, ".gitignore"), "criterios.yaml\n");
+    commitar(dir, "base");
+    const arquivo = path.join(dir, "criterios.yaml");
+    writeFileSync(arquivo, CRITERIOS);
+    expect(verificarCriterios(arquivo)).toEqual({ ok: false, regra: "nao-commitados" });
+  });
+
+  it("commitado e depois alterado no disco", () => {
+    const p = planejamento();
+    writeFileSync(p.arquivo, CRITERIOS.replace("0.70", "0.50"));
+    expect(verificarCriterios(p.arquivo)).toEqual({ ok: false, regra: "alterados" });
+  });
+
+  it("alterado e já no índice (git add) sem commit", () => {
+    const p = planejamento();
+    writeFileSync(p.arquivo, CRITERIOS.replace("0.70", "0.50"));
+    git(p.dir, "add", "avaliacao/criterios.yaml");
+    expect(verificarCriterios(p.arquivo)).toEqual({ ok: false, regra: "alterados" });
+  });
+
+  it("alteração escondida por `assume-unchanged` ainda é recusada", () => {
+    const p = planejamento();
+    git(p.dir, "update-index", "--assume-unchanged", "avaliacao/criterios.yaml");
+    writeFileSync(p.arquivo, CRITERIOS.replace("0.70", "0.10"));
+    // o `status` não vê a alteração: é a leitura do índice e do conteúdo que a pega
+    expect(git(p.dir, "status", "--porcelain", "--", "avaliacao/criterios.yaml")).toBe("");
+    expect(verificarCriterios(p.arquivo)).toEqual({ ok: false, regra: "alterados" });
+  });
+
+  it("alteração escondida por `skip-worktree` ainda é recusada", () => {
+    const p = planejamento();
+    git(p.dir, "update-index", "--skip-worktree", "avaliacao/criterios.yaml");
+    writeFileSync(p.arquivo, CRITERIOS.replace("0.70", "0.10"));
+    expect(git(p.dir, "status", "--porcelain", "--", "avaliacao/criterios.yaml")).toBe("");
+    expect(verificarCriterios(p.arquivo)).toEqual({ ok: false, regra: "alterados" });
+  });
+
+  it("mudar o número exige NOVO commit, e o commit novo aparece no resultado", () => {
+    const p = planejamento();
+    writeFileSync(p.arquivo, CRITERIOS.replace("0.70", "0.60"));
+    const novo = commitar(p.dir, "muda o numero");
+    const r = verificarCriterios(p.arquivo);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.fixados.commit).toBe(novo);
+    expect(r.fixados.commit).not.toBe(p.commit);
+    expect(r.fixados.criterios.corretasComRespostaMinimo).toBe(0.6);
+  });
+
+  it("commit que não toca o arquivo não muda o `criterios_commit`", () => {
+    const p = planejamento();
+    writeFileSync(path.join(p.dir, "outra-coisa.txt"), "x");
+    commitar(p.dir, "outra coisa");
+    const r = verificarCriterios(p.arquivo);
+    expect(r.ok && r.fixados.commit).toBe(p.commit);
+  });
+
+  it("commitado mas com conteúdo fora do contrato", () => {
+    const p = planejamento("versao: 1\ncriterios: {}\n");
+    expect(verificarCriterios(p.arquivo)).toEqual({ ok: false, regra: "criterios-invalidos" });
+  });
+});
+
+describe("saidaDentroDoProduto", () => {
+  it("dentro, na raiz e com `..` que volta para dentro", () => {
+    const produto = pastaTemporaria("raiz");
+    expect(saidaDentroDoProduto(path.join(produto, "execucoes"), produto)).toBe(true);
+    expect(saidaDentroDoProduto(produto, produto)).toBe(true);
+    expect(saidaDentroDoProduto(path.join(produto, "a", "..", "b", "c"), produto)).toBe(true);
+    expect(saidaDentroDoProduto(path.join(produto, "nao", "existe", "ainda"), produto)).toBe(true);
+  });
+
+  it("fora, inclusive a pasta irmã com o mesmo prefixo no nome", () => {
+    const base = pastaTemporaria("irmas");
+    const produto = path.join(base, "produto");
+    mkdirSync(produto);
+    expect(saidaDentroDoProduto(path.join(base, "produto-outro", "x"), produto)).toBe(false);
+    expect(saidaDentroDoProduto(path.join(base, "outra"), produto)).toBe(false);
+    expect(saidaDentroDoProduto(path.join(produto, "..", "fora"), produto)).toBe(false);
+  });
+
+  it("link simbólico que aponta para dentro do produto", () => {
+    const base = pastaTemporaria("link");
+    const produto = path.join(base, "produto");
+    mkdirSync(path.join(produto, "dentro"), { recursive: true });
+    symlinkSync(path.join(produto, "dentro"), path.join(base, "atalho"));
+    expect(saidaDentroDoProduto(path.join(base, "atalho", "execucoes"), produto)).toBe(true);
+  });
+
+  it("caixa diferente do nome do produto também conta como dentro", () => {
+    const base = pastaTemporaria("caixa");
+    const produto = path.join(base, "Produto");
+    mkdirSync(produto);
+    expect(saidaDentroDoProduto(path.join(base, "PRODUTO", "x"), produto)).toBe(true);
+  });
+});
+
+describe("executar: critérios fixados antes de tudo", () => {
+  it("critérios ausentes: sai 2, não chama o motor e não grava nada", async () => {
+    const a = ambiente();
+    const motor = motorLexicalFalso();
+    const r = await executar(motor, {
+      ...opcoes(a),
+      criterios: path.join(a.plan.dir, "nao-existe.yaml"),
+    });
+    expect(r.codigo).toBe(2);
+    expect(r.linhas.join("\n")).toContain("critérios não commitados ou alterados");
+    expect(motor.chamadas).toBe(0);
+    expect(existsSync(a.saida)).toBe(false);
+  });
+
+  it("critérios não commitados: sai 2, não chama o motor e não cria a pasta de saída", async () => {
+    const a = ambiente();
+    const arquivo = path.join(a.plan.dir, "avaliacao", "novo.yaml");
+    writeFileSync(arquivo, CRITERIOS);
+    const motor = motorLexicalFalso();
+    const r = await executar(motor, { ...opcoes(a), criterios: arquivo });
+    expect(r.codigo).toBe(2);
+    expect(r.linhas.join("\n")).toContain("critérios não commitados ou alterados");
+    expect(motor.chamadas).toBe(0);
+    expect(existsSync(a.saida)).toBe(false);
+  });
+
+  it("critérios alterados depois do commit: sai 2 e não grava (o número não se ajusta depois de ver o resultado)", async () => {
+    const a = ambiente();
+    writeFileSync(a.plan.arquivo, CRITERIOS.replace("0.70", "0.20"));
+    const motor = motorLexicalFalso();
+    const r = await executar(motor, opcoes(a));
+    expect(r.codigo).toBe(2);
+    expect(r.linhas.join("\n")).toContain("critérios não commitados ou alterados");
+    expect(motor.chamadas).toBe(0);
+    expect(arquivosGravados(a)).toEqual([]);
+  });
+
+  it("critérios alterados DURANTE a execução: nada é gravado", async () => {
+    const a = ambiente();
+    let chamadas = 0;
+    const motor = motorLexicalFalso(() => {
+      chamadas += 1;
+      if (chamadas === 12) writeFileSync(a.plan.arquivo, CRITERIOS.replace("0.70", "0.20"));
+      return { recuperados: [] };
+    });
+    const r = await executar(motor, opcoes(a));
+    expect(chamadas).toBe(12);
+    expect(r.codigo).toBe(2);
+    expect(r.linhas.join("\n")).toContain("mudaram durante a execução");
+    expect(existsSync(a.saida)).toBe(false);
+  });
+
+  it("critérios com novo commit antes da execução rodam, e o commit novo é o gravado", async () => {
+    const a = ambiente();
+    writeFileSync(a.plan.arquivo, CRITERIOS.replace("0.70", "0.60"));
+    const novo = commitar(a.plan.dir, "novo numero");
+    const r = await executar(motorLexicalFalso(), opcoes(a));
+    expect(r.codigo).toBe(0);
+    const json = JSON.parse(readFileSync(r.arquivo as string, "utf8"));
+    expect(json.criterios_commit).toBe(novo);
+    expect(json.criterios_commit).not.toBe(a.plan.commit);
+  });
+});
+
+describe("executar: a saída fica fora do produto", () => {
+  it("saída dentro do repositório do produto é recusada, e nada é criado", async () => {
+    const a = ambiente();
+    const dentro = path.join(a.produto, "avaliacao-privada", "execucoes");
+    const motor = motorLexicalFalso();
+    const r = await executar(motor, { ...opcoes(a), saida: dentro });
+    expect(r.codigo).toBe(2);
+    expect(r.linhas.join("\n")).toContain("dentro do repositório do produto");
+    expect(motor.chamadas).toBe(0);
+    expect(existsSync(path.join(a.produto, "avaliacao-privada"))).toBe(false);
+  });
+
+  it("o produto REAL também: sem `raizDoProduto`, a pasta dentro de jesusnasfontes é recusada", async () => {
+    const a = ambiente();
+    const dentro = path.join(RAIZ_DO_PRODUTO, "execucoes-nunca-criar");
+    const r = await executar(motorLexicalFalso(), {
+      perguntas: a.perguntas,
+      criterios: a.plan.arquivo,
+      saida: dentro,
+    });
+    expect(r.codigo).toBe(2);
+    expect(existsSync(dentro)).toBe(false);
+  });
+
+  it("saída por link simbólico para dentro do produto é recusada", async () => {
+    const a = ambiente();
+    const alvo = path.join(a.produto, "dentro");
+    mkdirSync(alvo);
+    const atalho = path.join(pastaTemporaria("atalho"), "execucoes");
+    symlinkSync(alvo, atalho);
+    const r = await executar(motorLexicalFalso(), { ...opcoes(a), saida: atalho });
+    expect(r.codigo).toBe(2);
+    expect(readdirSync(alvo)).toEqual([]);
+  });
+});
+
+describe("executar: a gravação da execução", () => {
+  const roteiro = (p: Pergunta): ResultadoDoMotor => {
+    // acha a primeira fonte esperada em 3.º lugar; pergunta sem resposta devolve um trecho qualquer
+    if (p.fontes_esperadas.length > 0) {
+      const e = p.fontes_esperadas[0] as { slug: string; ref: string };
+      return {
+        recuperados: [
+          recuperadoDe("outra-fonte", "9.9"),
+          recuperadoDe("outra-fonte", "9.8"),
+          recuperadoDe(e.slug, e.ref),
+        ],
+      };
+    }
+    return p.id === "t-009"
+      ? { recuperados: [] }
+      : { recuperados: [recuperadoDe("fonte-x", "1.1")] };
+  };
+
+  it("grava TODOS os campos, em JSON só do dono, e o registro está no esquema", async () => {
+    const a = ambiente();
+    const r = await executar(motorLexicalFalso(roteiro), {
+      ...opcoes(a),
+      agora: () => new Date("2026-11-30T12:34:56.000Z"),
+    });
+    expect(r.codigo).toBe(0);
+    expect(arquivosGravados(a)).toHaveLength(1);
+    const arquivo = r.arquivo as string;
+    expect(path.dirname(arquivo)).toBe(a.saida);
+    expect(path.basename(arquivo)).toMatch(/^execucao-20261130123456-[0-9a-f]{8}\.json$/);
+    expect(statSync(arquivo).mode & 0o777).toBe(0o600);
+    expect(statSync(a.saida).mode & 0o777).toBe(0o700);
+
+    const json = JSON.parse(readFileSync(arquivo, "utf8"));
+    expect(esquemaExecucao.safeParse(json).success).toBe(true);
+    expect(json).toMatchObject({
+      versao_arnes: 1,
+      quando: "2026-11-30T12:34:56.000Z",
+      git_sha: a.produtoSha,
+      produto_sujo: false,
+      criterios_commit: a.plan.commit,
+      motor: "lexical",
+      modelo: null,
+      versao_instrucoes: null,
+      expansao: "desligada",
+      glossario_sha256: null,
+      limite: 10,
+      n_perguntas: 12,
+    });
+    expect(json.execucao_id).toBe(
+      path.basename(arquivo).slice("execucao-".length, -".json".length),
+    );
+    expect(json.criterios_sha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(json.perguntas_sha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(json.resultados).toHaveLength(12);
+    // o lexical não produz resposta e não afirma aprovação
+    expect(json.avaliacao).toBeUndefined();
+    expect(json.resultados.every((x: { resposta?: unknown }) => x.resposta === undefined)).toBe(
+      true,
+    );
+    expect(r.linhas.join("\n")).toContain("aprovação NÃO afirmada");
+    expect(r.linhas.join("\n")).not.toMatch(/passou=/);
+  });
+
+  it("registra por pergunta os ids recuperados, a posição de cada fonte esperada e os dois booleanos", async () => {
+    const a = ambiente();
+    const r = await executar(motorLexicalFalso(roteiro), opcoes(a));
+    const json = JSON.parse(readFileSync(r.arquivo as string, "utf8"));
+    const t001 = json.resultados.find((x: { id: string }) => x.id === "t-001");
+    expect(t001).toEqual({
+      id: "t-001",
+      categoria: "factual",
+      grupo: "aberto",
+      tem_resposta: true,
+      recuperados: ["outra-fonte/9.9", "outra-fonte/9.8", "integral-publicada-a/1.1"],
+      posicoes_esperados: [{ slug: "integral-publicada-a", ref: "1.1", posicao: 3 }],
+      recuperou_esperado: true,
+      retorno_vazio: false,
+    });
+    const t009 = json.resultados.find((x: { id: string }) => x.id === "t-009");
+    expect(t009).toMatchObject({ tem_resposta: false, recuperados: [], retorno_vazio: true });
+    const t010 = json.resultados.find((x: { id: string }) => x.id === "t-010");
+    expect(t010).toMatchObject({ recuperou_esperado: false, retorno_vazio: false });
+  });
+
+  it("fonte esperada com outra ref, ou em outra fonte, não conta como recuperada", async () => {
+    const a = ambiente();
+    const r = await executar(
+      motorLexicalFalso(() => ({
+        recuperados: [
+          recuperadoDe("integral-publicada-a", "1.2"),
+          recuperadoDe("integral-publicada-b", "1.1"),
+          { paragrafoId: "ficha/x", fonteSlug: "integral-publicada-a", ref: null },
+        ],
+      })),
+      opcoes(a),
+    );
+    const json = JSON.parse(readFileSync(r.arquivo as string, "utf8"));
+    const t001 = json.resultados.find((x: { id: string }) => x.id === "t-001");
+    expect(t001.posicoes_esperados).toEqual([
+      { slug: "integral-publicada-a", ref: "1.1", posicao: null },
+    ]);
+    expect(t001.recuperou_esperado).toBe(false);
+  });
+
+  it("duas execuções gravam dois arquivos, nunca um por cima do outro", async () => {
+    const a = ambiente();
+    const r1 = await executar(motorLexicalFalso(), opcoes(a));
+    const r2 = await executar(motorLexicalFalso(), opcoes(a));
+    expect(r1.arquivo).not.toBe(r2.arquivo);
+    expect(arquivosGravados(a)).toHaveLength(2);
+  });
+
+  it("o `produto_sujo` acusa alteração não commitada do produto", async () => {
+    const a = ambiente();
+    writeFileSync(path.join(a.produto, "alterado.txt"), "x");
+    const r = await executar(motorLexicalFalso(), opcoes(a));
+    const json = JSON.parse(readFileSync(r.arquivo as string, "utf8"));
+    expect(json.produto_sujo).toBe(true);
+    expect(json.git_sha).toBe(a.produtoSha);
+  });
+
+  it("produto que não é repositório git: git_sha indeterminado, sai 2 e não grava", async () => {
+    const a = ambiente();
+    const semGit = pastaTemporaria("produto-sem-git");
+    const r = await executar(motorLexicalFalso(), { ...opcoes(a), raizDoProduto: semGit });
+    expect(r.codigo).toBe(2);
+    expect(r.linhas.join("\n")).toContain("git_sha do produto indeterminado");
+    expect(arquivosGravados(a)).toEqual([]);
+  });
+});
+
+describe("executar: coerência do motor", () => {
+  it("lexical com modelo ou versão de instruções é recusado", async () => {
+    const a = ambiente();
+    const r = await executar({ ...motorLexicalFalso(), modelo: "algum" }, opcoes(a));
+    expect(r.codigo).toBe(2);
+    expect(existsSync(a.saida)).toBe(false);
+    const r2 = await executar({ ...motorLexicalFalso(), versaoInstrucoes: "v1" }, opcoes(a));
+    expect(r2.codigo).toBe(2);
+  });
+
+  it("simulado sem modelo ou sem versão de instruções é recusado", async () => {
+    const a = ambiente();
+    const base = { ...motorLexicalFalso(), tipo: "simulado" as const };
+    expect(
+      (await executar({ ...base, modelo: null, versaoInstrucoes: "v1" }, opcoes(a))).codigo,
+    ).toBe(2);
+    expect(
+      (await executar({ ...base, modelo: "m", versaoInstrucoes: null }, opcoes(a))).codigo,
+    ).toBe(2);
+  });
+
+  it("expansão ligada sem o sha256 do glossário é recusada", async () => {
+    const a = ambiente();
+    const r = await executar({ ...motorLexicalFalso(), expansao: "ligada" }, opcoes(a));
+    expect(r.codigo).toBe(2);
+  });
+
+  it("limite do motor fora de 1 a 50 é recusado", async () => {
+    const a = ambiente();
+    expect((await executar({ ...motorLexicalFalso(), limite: 0 }, opcoes(a))).codigo).toBe(2);
+    expect((await executar({ ...motorLexicalFalso(), limite: 51 }, opcoes(a))).codigo).toBe(2);
+  });
+
+  it("lexical que devolve resposta falha; simulado que não devolve resposta falha; ninguém grava", async () => {
+    const a = ambiente();
+    const comResposta = await executar(
+      motorLexicalFalso(() => ({
+        recuperados: [],
+        resposta: { recusou: true, auditada: false, afirmacoes: [] },
+      })),
+      opcoes(a),
+    );
+    expect(comResposta.codigo).toBe(1);
+    expect(comResposta.linhas).toEqual(["FALHA t-001: o motor lexical não produz resposta"]);
+    const simuladoSemResposta = await executar(
+      { ...motorLexicalFalso(), tipo: "simulado", modelo: "m", versaoInstrucoes: "v1" },
+      opcoes(a),
+    );
+    expect(simuladoSemResposta.codigo).toBe(1);
+    expect(simuladoSemResposta.linhas).toEqual([
+      "FALHA t-001: o motor simulado não devolveu resposta",
+    ]);
+    expect(arquivosGravados(a)).toEqual([]);
+  });
+
+  it("forma inválida e passar do limite falham, nomeando só o id", async () => {
+    const a = ambiente();
+    const invalida = await executar(
+      motorLexicalFalso(() => ({ recuperados: "nada" }) as unknown as ResultadoDoMotor),
+      opcoes(a),
+    );
+    expect(invalida).toEqual({
+      codigo: 1,
+      linhas: ["FALHA t-001: o motor devolveu uma forma inválida"],
+    });
+    const passou = await executar(
+      motorLexicalFalso(() => ({
+        recuperados: Array.from({ length: 11 }, (_, i) => recuperadoDe("f", `1.${i}`)),
+      })),
+      opcoes(a),
+    );
+    expect(passou.linhas).toEqual(["FALHA t-001: o motor passou do limite declarado"]);
+    expect(arquivosGravados(a)).toEqual([]);
+  });
+});
+
+describe("executar: o motor simulado é avaliado pelas quatro métricas", () => {
+  const motorSimulado = (
+    ajuste: (p: Pergunta, base: ResultadoDoMotor) => ResultadoDoMotor = (_p, b) => b,
+  ): Motor => ({
+    ...motorLexicalFalso((p) => {
+      const base: ResultadoDoMotor = p.tem_resposta
+        ? {
+            recuperados: p.fontes_esperadas.map((e) => recuperadoDe(e.slug, e.ref)),
+            resposta: {
+              recusou: false,
+              auditada: true,
+              afirmacoes: [
+                {
+                  veredito: { aceita: true, trechosUsados: [1] },
+                  fontesCitadas: [p.fontes_esperadas[0] as { slug: string; ref: string }],
+                },
+              ],
+            },
+          }
+        : {
+            recuperados: [],
+            resposta: { recusou: true, auditada: false, afirmacoes: [] },
+          };
+      return ajuste(p, base);
+    }),
+    tipo: "simulado",
+    modelo: "motor-simulado",
+    versaoInstrucoes: "instrucoes-de-teste-1",
+  });
+
+  it("motor que acerta tudo: grava a avaliação com `passou` verdadeiro e o modelo e a versão registrados", async () => {
+    const a = ambiente();
+    const r = await executar(motorSimulado(), opcoes(a));
+    expect(r.codigo).toBe(0);
+    const json = JSON.parse(readFileSync(r.arquivo as string, "utf8"));
+    expect(json).toMatchObject({
+      motor: "simulado",
+      modelo: "motor-simulado",
+      versao_instrucoes: "instrucoes-de-teste-1",
+    });
+    expect(json.avaliacao.passou).toBe(true);
+    expect(json.avaliacao.citacaoInventada).toEqual({ contagem: 0, maximo: 0, estado: "CUMPRE" });
+    expect(json.avaliacao.afirmacoesComCitacaoValida).toMatchObject({
+      numerador: 8,
+      denominador: 8,
+    });
+    expect(json.avaliacao.recusasDasSemResposta).toMatchObject({ numerador: 4, denominador: 4 });
+    expect(json.avaliacao.corretasNasComResposta).toMatchObject({ numerador: 8, denominador: 8 });
+    const t001 = json.resultados.find((x: { id: string }) => x.id === "t-001");
+    expect(t001.resposta).toEqual({
+      recusou: false,
+      auditada: true,
+      afirmacoes: [
+        {
+          aceita: true,
+          motivo: null,
+          fontes_citadas: [{ slug: "integral-publicada-a", ref: "1.1" }],
+        },
+      ],
+    });
+    expect(r.linhas.join("\n")).toContain("passou=true");
+  });
+
+  it("uma Citação forjada é gravada com o motivo e derruba `passou` (o arnês não aprova por conta própria)", async () => {
+    const a = ambiente();
+    const r = await executar(
+      motorSimulado((p, base) =>
+        p.id === "t-002" && base.resposta
+          ? {
+              ...base,
+              resposta: {
+                ...base.resposta,
+                afirmacoes: [
+                  ...base.resposta.afirmacoes,
+                  { veredito: { aceita: false, motivo: "citacao_forjada" }, fontesCitadas: [] },
+                ],
+              },
+            }
+          : base,
+      ),
+      opcoes(a),
+    );
+    expect(r.codigo).toBe(0);
+    const json = JSON.parse(readFileSync(r.arquivo as string, "utf8"));
+    expect(json.avaliacao.passou).toBe(false);
+    expect(json.avaliacao.citacaoInventada).toEqual({ contagem: 1, maximo: 0, estado: "REPROVA" });
+    const t002 = json.resultados.find((x: { id: string }) => x.id === "t-002");
+    expect(t002.resposta.afirmacoes[1]).toEqual({
+      aceita: false,
+      motivo: "citacao_forjada",
+      fontes_citadas: [],
+    });
+  });
+
+  it("a avaliação usa os números do COMMIT dos critérios", async () => {
+    const a = ambiente();
+    // 5 de 8 corretas = 0,625: reprova com 0,70 e cumpriria com 0,60; o commit novo traz 0,60
+    writeFileSync(a.plan.arquivo, CRITERIOS.replace("0.70", "0.60"));
+    commitar(a.plan.dir, "novo numero");
+    const r = await executar(
+      motorSimulado((p, base) =>
+        ["t-001", "t-002", "t-003"].includes(p.id) && base.resposta
+          ? { ...base, resposta: { ...base.resposta, auditada: false } }
+          : base,
+      ),
+      opcoes(a),
+    );
+    const json = JSON.parse(readFileSync(r.arquivo as string, "utf8"));
+    expect(json.avaliacao.corretasNasComResposta).toMatchObject({ numerador: 5, denominador: 8 });
+    expect(json.avaliacao.corretasNasComResposta.estado).toBe("CUMPRE");
+  });
+});
+
+describe("executar: a pergunta sentinela não vaza (Pitfall 14)", () => {
+  const perguntasComSentinela = `versao_formato: 1
+perguntas:
+  - id: t-001
+    pergunta: ${SENTINELA} Quem era o zangarilho?
+    tem_resposta: true
+    fontes_esperadas:
+      - {slug: integral-publicada-a, ref: "1.1"}
+    grupo: reservado
+    categoria: factual
+  - id: t-002
+    pergunta: ${SENTINELA} Quem era o ornitorrinco?
+    tem_resposta: false
+    grupo: reservado
+    categoria: fora-do-acervo
+`;
+
+  const escritas: string[] = [];
+  const espioes = [
+    vi.spyOn(console, "log").mockImplementation((...a) => void escritas.push(JSON.stringify(a))),
+    vi.spyOn(console, "error").mockImplementation((...a) => void escritas.push(JSON.stringify(a))),
+    vi.spyOn(console, "warn").mockImplementation((...a) => void escritas.push(JSON.stringify(a))),
+    vi.spyOn(console, "info").mockImplementation((...a) => void escritas.push(JSON.stringify(a))),
+    vi.spyOn(console, "debug").mockImplementation((...a) => void escritas.push(JSON.stringify(a))),
+    vi.spyOn(process.stdout, "write").mockImplementation((c: unknown) => {
+      escritas.push(String(c));
+      return true;
+    }),
+    vi.spyOn(process.stderr, "write").mockImplementation((c: unknown) => {
+      escritas.push(String(c));
+      return true;
+    }),
+  ];
+  beforeEach(() => {
+    escritas.length = 0;
+  });
+  afterEach(() => {
+    for (const e of espioes) e.mockClear();
+  });
+  afterAll(() => {
+    for (const e of espioes) e.mockRestore();
+  });
+
+  const nada = (r: { linhas: string[] }) => {
+    expect(r.linhas.join("\n")).not.toContain(SENTINELA);
+    expect(escritas.join("\n")).not.toContain(SENTINELA);
+  };
+
+  it("controle positivo: o motor RECEBE o texto (senão o teste não prova nada)", async () => {
+    const a = ambiente(perguntasComSentinela);
+    const recebidos: string[] = [];
+    await executar(
+      {
+        ...motorLexicalFalso(),
+        rodar: async (p) => {
+          recebidos.push(p.texto);
+          return { recuperados: [] };
+        },
+      },
+      opcoes(a),
+    );
+    expect(recebidos.join("\n")).toContain(SENTINELA);
+  });
+
+  it("execução com sucesso: nem a saída, nem o log, nem o arquivo gravado têm a pergunta", async () => {
+    const a = ambiente(perguntasComSentinela);
+    const r = await executar(
+      { ...motorLexicalFalso(), rodar: async () => ({ recuperados: [] }) },
+      opcoes(a),
+    );
+    expect(r.codigo).toBe(0);
+    nada(r);
+    expect(readFileSync(r.arquivo as string, "utf8")).not.toContain(SENTINELA);
+  });
+
+  it("falha do motor cujo erro REPETE a pergunta (como um erro de banco): só o id e a regra saem", async () => {
+    const a = ambiente(perguntasComSentinela);
+    const r = await executar(
+      {
+        ...motorLexicalFalso(),
+        rodar: async ({ texto }) => {
+          throw new Error(`falha ao executar a consulta: ${texto}`, { cause: { texto } });
+        },
+      },
+      opcoes(a),
+    );
+    expect(r).toEqual({
+      codigo: 1,
+      linhas: ["FALHA t-001: o motor falhou (detalhe omitido de propósito)"],
+    });
+    nada(r);
+    expect(arquivosGravados(a)).toEqual([]);
+  });
+
+  it("falha de formato com a pergunta em cada campo errado", async () => {
+    const a = ambiente(
+      `versao_formato: 1\nperguntas:\n  - {id: t-1, pergunta: ${SENTINELA}, tem_resposta: "${SENTINELA}", grupo: ${SENTINELA}, categoria: ${SENTINELA}, ${SENTINELA}: 1}\n`,
+    );
+    const motor = motorLexicalFalso();
+    const r = await executar(motor, opcoes(a));
+    expect(r.codigo).toBe(1);
+    nada(r);
+    expect(motor.chamadas).toBe(0);
+  });
+
+  it("arquivo de perguntas que não existe (caminho com o sentinela) não ecoa o caminho", async () => {
+    const a = ambiente(perguntasComSentinela);
+    const r = await executar(motorLexicalFalso(), {
+      ...opcoes(a),
+      perguntas: path.join(path.dirname(a.perguntas), `${SENTINELA}.yaml`),
+    });
+    expect(r.codigo).toBe(1);
+    nada(r);
+  });
+
+  it("recusa por critério e por saída também não repetem a pergunta", async () => {
+    const a = ambiente(perguntasComSentinela);
+    writeFileSync(a.plan.arquivo, CRITERIOS.replace("0.70", "0.20"));
+    nada(await executar(motorLexicalFalso(), opcoes(a)));
+    const b = ambiente(perguntasComSentinela);
+    nada(await executar(motorLexicalFalso(), { ...opcoes(b), saida: path.join(b.produto, "x") }));
+  });
+});
+
+describe("lerArgumentos", () => {
+  it("aceita só `--perguntas` e usa os padrões fora do produto", () => {
+    const a = lerArgumentos(["--perguntas", "p.yaml"]);
+    expect(a).not.toBeNull();
+    expect(a?.expansao).toBe("desligada");
+    expect(a?.limite).toBe(10);
+    expect(a?.perguntas).toBe(path.resolve("p.yaml"));
+    expect(saidaDentroDoProduto(a?.saida as string, RAIZ_DO_PRODUTO)).toBe(false);
+    expect(path.basename(a?.criterios as string)).toBe("criterios.yaml");
+  });
+
+  it.each([
+    ["sem argumentos", []],
+    ["sem --perguntas", ["--expansao", "ligada"]],
+    ["flag desconhecida", ["--perguntas", "p.yaml", "--forcar", "sim"]],
+    ["valor ausente", ["--perguntas"]],
+    ["flag repetida", ["--perguntas", "a", "--perguntas", "b"]],
+    ["expansão inválida", ["--perguntas", "p.yaml", "--expansao", "talvez"]],
+    ["limite zero", ["--perguntas", "p.yaml", "--limite", "0"]],
+    ["limite acima de 50", ["--perguntas", "p.yaml", "--limite", "51"]],
+    ["limite não numérico", ["--perguntas", "p.yaml", "--limite", "dez"]],
+    ["argumento solto", ["p.yaml"]],
+  ])("recusa %s", (_nome, argumentos) => {
+    expect(lerArgumentos(argumentos)).toBeNull();
+  });
+});
+
+describe("o comando (processo de verdade)", () => {
+  const rodar = (args: string[]) =>
+    spawnSync(
+      path.join(RAIZ_DO_PRODUTO, "node_modules", ".bin", "tsx"),
+      ["scripts/assistente/arnes.ts", ...args],
+      {
+        cwd: RAIZ_DO_PRODUTO,
+        encoding: "utf8",
+        env: { NODE_ENV: "test", PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "" },
+        timeout: 60_000,
+      },
+    );
+  const saidaToda = (r: { stdout: string; stderr: string }) => `${r.stdout}\n${r.stderr}`;
+
+  it("uso errado sai 2 e mostra só o uso", () => {
+    const r = rodar(["--perguntas"]);
+    expect(r.status).toBe(2);
+    expect(saidaToda(r)).toContain("uso: arnes");
+  });
+
+  it("critério alterado sai 2, sem tocar no arquivo de perguntas nem no banco", () => {
+    const a = ambiente(`versao_formato: 1\n# ${SENTINELA}\n`);
+    writeFileSync(a.plan.arquivo, CRITERIOS.replace("0.70", "0.20"));
+    const r = rodar([
+      "--perguntas",
+      a.perguntas,
+      "--criterios",
+      a.plan.arquivo,
+      "--saida",
+      a.saida,
+    ]);
+    expect(r.status).toBe(2);
+    expect(saidaToda(r)).toContain("critérios não commitados ou alterados");
+    expect(saidaToda(r)).not.toContain(SENTINELA);
+    expect(existsSync(a.saida)).toBe(false);
+  });
+
+  it("formato inválido com a pergunta no arquivo sai 1 e não a repete", () => {
+    const a = ambiente(
+      `versao_formato: 1\nperguntas:\n  - {id: t-1, pergunta: ${SENTINELA}, tem_resposta: "${SENTINELA}", grupo: ${SENTINELA}, categoria: factual, ${SENTINELA}: 1}\n`,
+    );
+    const r = rodar([
+      "--perguntas",
+      a.perguntas,
+      "--criterios",
+      a.plan.arquivo,
+      "--saida",
+      a.saida,
+    ]);
+    expect(r.status).toBe(1);
+    expect(saidaToda(r)).toContain("REPROVADO arquivo: contrato");
+    expect(saidaToda(r)).not.toContain(SENTINELA);
+    expect(existsSync(a.saida)).toBe(false);
+  });
+
+  it("saída dentro do produto sai 2", () => {
+    const a = ambiente();
+    const r = rodar([
+      "--perguntas",
+      a.perguntas,
+      "--criterios",
+      a.plan.arquivo,
+      "--saida",
+      path.join(RAIZ_DO_PRODUTO, "execucoes-nunca-criar"),
+    ]);
+    expect(r.status).toBe(2);
+    expect(saidaToda(r)).toContain("dentro do repositório do produto");
+    expect(existsSync(path.join(RAIZ_DO_PRODUTO, "execucoes-nunca-criar"))).toBe(false);
+  });
+
+  it("expansão ligada com glossário ilegível sai 1 sem ecoar o caminho", () => {
+    const a = ambiente();
+    const r = rodar([
+      "--perguntas",
+      a.perguntas,
+      "--criterios",
+      a.plan.arquivo,
+      "--saida",
+      a.saida,
+      "--expansao",
+      "ligada",
+      "--glossario",
+      path.join(path.dirname(a.perguntas), `${SENTINELA}.yaml`),
+    ]);
+    expect(r.status).toBe(1);
+    expect(saidaToda(r)).not.toContain(SENTINELA);
+  });
+});
