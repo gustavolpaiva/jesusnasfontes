@@ -13,6 +13,7 @@ import {
 } from "../../scripts/mapa/derivar-theographic";
 import { PASSO_CONJUNTOS, type PassoDeCarga } from "../../scripts/mapa/passos";
 import { type CargaDeFixture, montarCarga } from "./mapa-carga";
+import { assegurarAlvoDaSemente } from "./mapa-semente";
 
 // A fixture bruta do Theographic (plano 03-09, com valores-canário nos 14 campos de data, em `modified` e em `createdTime`)
 // levada ao banco pelos MESMOS passos da carga de produção (plano 03-50, MAPA-11): derivador, arquivos num diretório temporário,
@@ -106,7 +107,17 @@ export async function carregarTheographicDeFixture(opcoes: {
         lockDerivados: carga.lockDerivados,
         lockIa: carga.lockIa,
         datasetsYaml: carga.datasetsYaml,
-        cliente: opcoes.cliente,
+        // Só banco descartável local: a fábrica recusa qualquer outro destino antes de a carga escrever.
+        cliente: async () => {
+          const c = await opcoes.cliente();
+          try {
+            assegurarAlvoDaSemente(c);
+          } catch (erro) {
+            await c.end().catch(() => {});
+            throw erro;
+          }
+          return c;
+        },
       },
       { escrever: () => {}, passos: passosDoTheographic() },
     );
@@ -148,6 +159,8 @@ export async function carregarTheographicDeFixture(opcoes: {
 
 /** Esvazia o que a carga do Theographic gravou (só para o banco descartável de um teste que carrega duas vezes). */
 export async function esvaziarMapaDaFixture(dono: pg.Client): Promise<void> {
+  // O `truncate` apaga TODAS as linhas destas tabelas: só no banco descartável local de teste.
+  assegurarAlvoDaSemente(dono);
   await dono.query(
     "truncate acervo.mapa_ligacao, acervo.mapa_evento_versiculo, acervo.mapa_evento, acervo.mapa_lugar, acervo.mapa_pessoa cascade",
   );

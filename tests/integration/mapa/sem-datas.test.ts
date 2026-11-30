@@ -181,6 +181,10 @@ describe.skipIf(emNeon())(
         // dentro de outro número, de uma palavra ou de uma coordenada: não é o token
         expect(acharCanarios("1099999 e x99999y e 31.4003", canarios)).toEqual([]);
         expect(acharCanarios("Mc 11:1-5; chave 41011001", canarios)).toEqual([]);
+        // a coordenada não é ano; o inteiro antes do ponto e a data depois de um ponto são (rodada 1 da revisão cruzada)
+        expect(acharCanarios("lat 35.1450 e 31.0030", canarios)).toEqual([]);
+        expect(acharCanarios("1450.5", canarios)).toEqual(["1450"]);
+        expect(acharCanarios("1.0030-04-04", canarios)).toEqual(["0030-04-04"]);
       });
     });
 

@@ -64,8 +64,9 @@ const RE_EXECUCAO = /[A-Za-z0-9]+(?:[.:+,-][A-Za-z0-9]+)*/g;
 
 /**
  * Quais canários aparecem em `texto` como TOKEN DELIMITADO: o valor inteiro, sem letra nem dígito colado antes ou depois,
- * com o sinal negativo quando o texto o traz. A parte depois de um ponto ou vírgula entre dígitos (`31.1450`, uma
- * coordenada) não vale como token, para uma coordenada não ser lida como ano. Devolve os VALORES achados (a chamada decide
+ * com o sinal negativo quando o texto o traz. A parte numérica solta depois de um ponto ou vírgula entre dígitos
+ * (`31.1450`, uma coordenada) não vale como token, para uma coordenada não ser lida como ano; o inteiro antes do ponto
+ * (`1450.5`) vale, e uma data de mais de uma parte depois de um ponto (`1.0030-04-04`) também. Devolve os VALORES achados (a chamada decide
  * mostrar só os campos, nunca o valor).
  */
 export function acharCanarios(texto: string, canarios: Canarios): string[] {
@@ -83,9 +84,10 @@ export function acharCanarios(texto: string, canarios: Canarios): string[] {
         (separadorAntes === "." || separadorAntes === ",") &&
         /\d$/.test(parteAntes) &&
         /^\d/.test(parteDestaVez);
-      if (decimal) continue;
       const negativo = separadorAntes === "-";
       for (let j = i; j < partes.length; j += 2) {
+        // Depois de ponto ou vírgula entre dígitos só a parte numérica solta é descartada (coordenada); uma data de mais de uma parte (`0030-04-04`) nunca é coordenada.
+        if (decimal && j === i) continue;
         const candidato = partes.slice(i, j + 1).join("");
         if (canarios.has(candidato)) achados.add(candidato);
         if (negativo && canarios.has(`-${candidato}`)) achados.add(`-${candidato}`);

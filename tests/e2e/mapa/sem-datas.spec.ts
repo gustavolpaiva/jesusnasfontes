@@ -63,7 +63,11 @@ const CONTENT_TYPES_DE_DADOS = /text\/html|application\/json|text\/x-component|t
 type Leitura = { rota: string; origem: string; texto: string };
 
 /** Visita a rota e junta tudo o que o Estudante e o navegador recebem dela: respostas de dados, DOM e payload RSC. */
-async function visitar(page: Page, rota: string): Promise<Leitura[]> {
+async function visitar(
+  page: Page,
+  rota: string,
+  adulterar: (origem: string, texto: string) => string = (_, texto) => texto,
+): Promise<Leitura[]> {
   const leituras: Leitura[] = [];
   const pendentes: Promise<void>[] = [];
   const aoResponder = (resposta: import("@playwright/test").Response) => {
@@ -73,11 +77,8 @@ async function visitar(page: Page, rota: string): Promise<Leitura[]> {
       resposta
         .text()
         .then((texto) => {
-          leituras.push({
-            rota,
-            origem: `resposta ${tipo.split(";")[0]} (${new URL(resposta.url()).pathname})`,
-            texto,
-          });
+          const origem = `resposta ${tipo.split(";")[0]} (${new URL(resposta.url()).pathname})`;
+          leituras.push({ rota, origem, texto: adulterar(origem, texto) });
         })
         .catch(() => {}),
     );
@@ -89,11 +90,12 @@ async function visitar(page: Page, rota: string): Promise<Leitura[]> {
     await page.waitForLoadState("networkidle");
     await Promise.all(pendentes);
     // O DOM depois da hidratação: atributos (aria-label, title, alt) e texto como o Estudante os tem.
-    leituras.push({ rota, origem: "DOM", texto: await page.content() });
+    leituras.push({ rota, origem: "DOM", texto: adulterar("DOM", await page.content()) });
     // O payload RSC da mesma rota, pedido como o roteador do Next o pede.
     const rsc = await page.request.get(`${rota}?_rsc=sem-datas`, { headers: { RSC: "1" } });
     const tipo = rsc.headers()["content-type"] ?? "";
-    leituras.push({ rota, origem: `RSC ${tipo.split(";")[0]}`, texto: await rsc.text() });
+    const origemRsc = `RSC ${tipo.split(";")[0]}`;
+    leituras.push({ rota, origem: origemRsc, texto: adulterar(origemRsc, await rsc.text()) });
   } finally {
     page.off("response", aoResponder);
   }
@@ -216,5 +218,23 @@ test.describe("mapa sem datas", () => {
     // O relatório traz rota, origem e nome de campo, nunca o valor.
     for (const valor of canarios.keys())
       expect(texto.includes(valor), "valor no relatório").toBe(false);
+  });
+  test("mapa sem datas: controle positivo por origem, a data injetada só no HTML, só no DOM ou só no RSC é pega naquela origem", async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    await preparar();
+    await entrar(page);
+    const rota = "/mapa/no/pessoa/jesus_904";
+    const injetado = ' {"startDate":"0030-04-04","birthYear":"-4003"} ';
+    for (const prefixo of ["resposta text/html", "DOM", "RSC"]) {
+      const leituras = await visitar(page, rota, (origem, texto) =>
+        origem.startsWith(prefixo) ? `${texto}${injetado}` : texto,
+      );
+      const achados = achadosDe(leituras);
+      expect(achados.length, `achados com a injeção só em ${prefixo}`).toBeGreaterThanOrEqual(1);
+      // Só a origem adulterada acusa: a varredura de cada origem é independente das outras.
+      for (const a of achados) expect(a, `origem do achado (${prefixo})`).toContain(`[${prefixo}`);
+    }
   });
 });
