@@ -28,13 +28,12 @@ export function mesclarGrego(
   atual: GregoDaBuscaDoMapa,
   novo: GregoDaBuscaDoMapa,
 ): GregoDaBuscaDoMapa {
-  const porLema = new Map(
-    atual.grupos.map((g) => [g.transliteracao, { ...g, versiculos: [...g.versiculos] }]),
-  );
+  // A identidade do grupo é o id opaco do lema: a transliteração pode coincidir entre lemas distintos.
+  const porLema = new Map(atual.grupos.map((g) => [g.id, { ...g, versiculos: [...g.versiculos] }]));
   for (const g of novo.grupos) {
-    const existente = porLema.get(g.transliteracao);
+    const existente = porLema.get(g.id);
     if (existente) existente.versiculos.push(...g.versiculos);
-    else porLema.set(g.transliteracao, { ...g, versiculos: [...g.versiculos] });
+    else porLema.set(g.id, { ...g, versiculos: [...g.versiculos] });
   }
   const grupos = [...porLema.values()].map((g) => ({
     ...g,
@@ -42,7 +41,9 @@ export function mesclarGrego(
   }));
   grupos.sort(
     (a, b) =>
-      b.versiculos.length - a.versiculos.length || (a.transliteracao < b.transliteracao ? -1 : 1),
+      b.versiculos.length - a.versiculos.length ||
+      (a.transliteracao < b.transliteracao ? -1 : a.transliteracao > b.transliteracao ? 1 : 0) ||
+      (a.id < b.id ? -1 : 1),
   );
   const outros = [...atual.outros, ...novo.outros].sort((a, b) => a.chave - b.chave);
   return { grupos, outros };
@@ -117,7 +118,7 @@ export function ResultadoPeloGrego({
       ) : null}
 
       {grego.grupos.map((g, i) => (
-        <GrupoDeLema key={g.transliteracao} id={`grupo-lema-${i}`} grupo={g} resolver={resolver} />
+        <GrupoDeLema key={g.id} id={`grupo-lema-${i}`} grupo={g} resolver={resolver} />
       ))}
       {grego.outros.length > 0 ? (
         <GrupoOutrosVersiculos id="grupo-outros" outros={grego.outros} resolver={resolver} />

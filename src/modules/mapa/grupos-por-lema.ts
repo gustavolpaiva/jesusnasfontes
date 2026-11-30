@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { sql } from "drizzle-orm";
 import type { Tx } from "@/db/com-estudante";
 
@@ -36,6 +37,12 @@ export type VersiculoNoGrupo = {
 
 /** Um grupo de versículos por lema grego. */
 export type GrupoDeLema = {
+  /**
+   * Identificador OPACO do lema (16 hex de um hash do lema interno): estável entre as páginas da mesma busca e sem
+   * nenhum caractere grego. A transliteração NÃO identifica o grupo: o banco não a exige única (dois lemas podem
+   * perder o acento e coincidir), então a tela soma páginas e escolhe chaves por este id (rodada 1 do Codex, 03-39).
+   */
+  id: string;
   transliteracao: string;
   glosaPt: string | null;
   /** A chave do método (lista fechada de chaves-de-origem.ts): a associação palavra→lema é inferida. */
@@ -56,6 +63,11 @@ export type AgrupamentoPorLema = {
   grupos: GrupoDeLema[];
   outros: VersiculoForaDosGrupos[];
 };
+
+/** O identificador opaco de um lema: o lema grego é chave interna e nunca sai (D-11); o hash não o revela. */
+export function idOpacoDoLema(lema: string): string {
+  return createHash("sha256").update(lema.normalize("NFC")).digest("hex").slice(0, 16);
+}
 
 /**
  * O agrupamento puro. `versiculos` são as chaves achadas (qualquer ordem); `lemasPorVersiculo` são
@@ -97,6 +109,7 @@ export function agruparPorLema({
       let grupo = grupos.get(lema);
       if (!grupo) {
         grupo = {
+          id: idOpacoDoLema(lema),
           transliteracao: candidato.transliteracao,
           glosaPt: candidato.glosaPt,
           origem: "associacao-de-palavra",
@@ -116,7 +129,9 @@ export function agruparPorLema({
 
   const ordenados = [...grupos.values()].sort(
     (a, b) =>
-      b.versiculos.length - a.versiculos.length || (a.transliteracao < b.transliteracao ? -1 : 1),
+      b.versiculos.length - a.versiculos.length ||
+      (a.transliteracao < b.transliteracao ? -1 : a.transliteracao > b.transliteracao ? 1 : 0) ||
+      (a.id < b.id ? -1 : 1),
   );
   return { semDistincao: false, grupos: ordenados, outros };
 }

@@ -221,6 +221,7 @@ describe("agrupamento pelo grego (plano 03-32, D-12)", () => {
       totalPassagens: 1,
     });
     const grupo = {
+      id: "0123456789abcdef",
       transliteracao: "agape",
       glosaPt: "amar",
       origem: "associacao-de-palavra" as const,

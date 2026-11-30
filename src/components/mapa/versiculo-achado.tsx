@@ -116,8 +116,9 @@ function NotasDoGrego({ notas }: { notas: NonNullable<Props["notasDoGrego"]> }) 
       data-slot="notas-do-grego"
       className="text-meta flex flex-col items-start gap-0.5 text-ink-muted"
     >
-      {tambemEm.map((outro) => (
-        <p key={outro}>{RESULTADO.emDoisGrupos(outro)}</p>
+      {tambemEm.map((outro, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: duas transliterações podem coincidir; a lista é fixa nesta renderização
+        <p key={`${i}-${outro}`}>{RESULTADO.emDoisGrupos(outro)}</p>
       ))}
       {semGregoCritico ? <p>{RESULTADO.semGregoCritico}</p> : null}
       {passagem?.endereco ? (

@@ -13,7 +13,8 @@ import { RESULTADO } from "@/modules/mapa/textos";
 const chave = (c: number, v: number) => 43_000_000 + c * 1_000 + v;
 const GREGO = /[Ͱ-Ͽἀ-῿]/;
 
-const grupo = (translit: string, chaves: [number, string[]][]) => ({
+const grupo = (translit: string, chaves: [number, string[]][], id = `id-${translit}`) => ({
+  id,
   transliteracao: translit,
   glosaPt: translit === "agape" ? "amor" : "afeição",
   origem: "associacao-de-palavra" as const,
@@ -44,6 +45,25 @@ describe("mesclarGrego", () => {
     ]);
     expect(r.outros.map((o) => o.chave)).toEqual([chave(2, 1), chave(14, 1)]);
     expect(r.outros[0]?.nota).toBe("sem-grego-critico");
+  });
+
+  it("dois lemas com a MESMA transliteração continuam dois grupos ao somar páginas (rodada 1 do Codex)", () => {
+    const a1: GregoDaBuscaDoMapa = {
+      grupos: [
+        grupo("tis", [[chave(1, 1), []]], "id-a"),
+        grupo("tis", [[chave(1, 2), []]], "id-b"),
+      ],
+      outros: [],
+    };
+    const a2: GregoDaBuscaDoMapa = {
+      grupos: [grupo("tis", [[chave(2, 1), []]], "id-b")],
+      outros: [],
+    };
+    const r = mesclarGrego(a1, a2);
+    expect(r.grupos.map((g) => [g.id, g.versiculos.map((v) => v.chave)])).toEqual([
+      ["id-b", [chave(1, 2), chave(2, 1)]],
+      ["id-a", [chave(1, 1)]],
+    ]);
   });
 
   it("não muda as entradas", () => {

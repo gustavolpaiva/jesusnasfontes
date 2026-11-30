@@ -114,6 +114,30 @@ describe("agruparPorLema (o cenário amor, D-12)", () => {
     expect(r).toEqual({ semDistincao: true, grupos: [], outros: [] });
   });
 
+  it("cada grupo traz um id opaco e estável; dois lemas com a mesma transliteração têm ids diferentes (Codex, 03-39)", () => {
+    const base = cenario();
+    const r1 = agruparPorLema(base);
+    const r2 = agruparPorLema({ ...base, versiculos: [...base.versiculos].reverse() });
+    expect(r1.grupos.map((g) => g.id).sort()).toEqual(r2.grupos.map((g) => g.id).sort());
+    for (const g of r1.grupos) expect(g.id).toMatch(/^[0-9a-f]{16}$/);
+    // Homógrafo: o segundo lema perde o acento e coincide com a transliteração do primeiro.
+    const homografo = agruparPorLema({
+      versiculos: [J1, J2],
+      lemasPorVersiculo: new Map([
+        [J1, [AGAPAO]],
+        [J2, [PHILEO]],
+      ]),
+      candidatos: [
+        { lema: AGAPAO, transliteracao: "tis", glosaPt: "alguém" },
+        { lema: PHILEO, transliteracao: "tis", glosaPt: "um certo" },
+      ],
+      ausentes: new Set(),
+    });
+    expect(homografo.grupos).toHaveLength(2);
+    expect(new Set(homografo.grupos.map((g) => g.id)).size).toBe(2);
+    expect(GREGO.test(JSON.stringify(homografo))).toBe(false);
+  });
+
   it("a saída não contém NENHUM caractere grego (D-11): só transliteração, glosa e chaves", () => {
     // Controle positivo do instrumento: a entrada grega casa a varredura.
     expect(GREGO.test(AGAPAO)).toBe(true);
