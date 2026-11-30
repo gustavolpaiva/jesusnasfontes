@@ -537,6 +537,18 @@ describe("revisão cruzada (rodada 1, dois achados ALTA corrigidos)", () => {
     expect(() => derivarTipos(idComDe)).toThrow(/id com padrão de data/);
   });
 
+  it("rodada 14: mês em português e o hebraico Av também reprovam", () => {
+    const pt = clone();
+    item(pt.events, 0).fields.title = "Jesus (4 de abril de 30)";
+    expect(() => derivarTipos(pt)).toThrow(/padrão de data/);
+    const av = clone();
+    item(av.events, 0).fields.title = "Jesus (14 Av)";
+    expect(() => derivarTipos(av)).toThrow(/padrão de data/);
+    const avNome = clone();
+    item(avNome.people, 0).fields.name = "Jesus (5 Av)";
+    expect(() => derivarTipos(avNome)).toThrow(/padrão de data/);
+  });
+
   it("rodada 5: slugs da forma REAL continuam aceitos (holy_spirit_7400, country-of-the-gerasenes_1303)", () => {
     const t = clone();
     item(t.people, 0).fields.slug = "holy_spirit_7400";

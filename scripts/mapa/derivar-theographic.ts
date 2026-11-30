@@ -92,7 +92,7 @@ const RE_VERSE_ID = /^\d{8}$/;
  * e `derivarDoConjunto` reconfere o sha256 de cada bruto contra o registro.
  */
 const MESES =
-  "January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec|Nisan|Iyar|Sivan|Tammuz|Elul|Tishrei|Tishri|Cheshvan|Marcheshvan|Kislev|Tevet|Shevat|Adar";
+  "January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec|Nisan|Iyar|Sivan|Tammuz|Av|Elul|Ellul|Tishrei|Tishri|Cheshvan|Marcheshvan|Kislev|Tevet|Shevat|Adar|janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro";
 const NUMEROS =
   "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand";
 const ORDINAIS =
