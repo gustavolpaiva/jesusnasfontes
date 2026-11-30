@@ -142,7 +142,8 @@ export const NO = {
   vazio: "Nenhuma ligação para mostrar",
   vazioDescricao: "As ligações deste nó foram removidas ou ainda não existem.",
   vazioAcao: VOLTAR_AO_MAPA,
-  mostrarMais: "Mostrar mais 40",
+  // O número é o que FALTA (no máximo 40), como o do painel da Passagem: com 5 restantes o botão diz "Mostrar mais 5".
+  mostrarMais: (m: number) => `Mostrar mais ${Math.min(40, m)}`,
   // Plano 03-42: o texto do erro de carga diz "deste nó", não "desta Passagem" (o contrato do 03-03
   // não tinha erro de carga no objeto do nó; acrescentado na execução, desvio registrado no resumo).
   erroDeCarga: "Erro. Não conseguimos carregar as ligações deste nó. Tente de novo.",

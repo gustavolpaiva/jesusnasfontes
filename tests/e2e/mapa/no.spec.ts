@@ -181,7 +181,7 @@ test.describe("mapa no", () => {
       "João (11)",
     ]);
     await expect(linhas(page)).toHaveCount(40);
-    await page.getByRole("link", { name: NO.mostrarMais, exact: true }).click();
+    await page.getByRole("link", { name: NO.mostrarMais(5), exact: true }).click();
     await expect(page).toHaveURL(/\?ate=40$/);
     await expect(linhas(page)).toHaveCount(45);
     await expect(page.getByRole("link", { name: /Mostrar mais/ })).toHaveCount(0);
@@ -194,7 +194,7 @@ test.describe("mapa no", () => {
     const pagina2 = await page.request.get(`${caminho}?ate=40`);
     const html2 = await pagina2.text();
     expect(html2.match(/data-slot="linha-de-ligacao"/g)?.length).toBe(45);
-    expect(html2).not.toContain(NO.mostrarMais);
+    expect(html2).not.toContain("Mostrar mais");
   });
 
   test("tipo fora da lista, id inválido, nó inexistente e Tema escondido respondem 404 sem ecoar o parâmetro", async ({

@@ -68,11 +68,11 @@ export function ExplorarMapa({ listas }: { listas: ListasParaExplorar }) {
                   >
                     <Link
                       href={`/mapa/no/${tipo}/${encodeURIComponent(no.id)}`}
-                      className="text-ui flex min-h-11 items-center rounded-sm font-semibold text-ink no-underline [overflow-wrap:anywhere] after:absolute after:inset-0 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      className="text-ui flex min-h-11 items-center rounded-sm py-1 font-semibold text-ink no-underline [overflow-wrap:anywhere] after:absolute after:inset-0 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     >
                       {no.nome}
                     </Link>
-                    <span className="text-meta -mt-1 pb-1 text-ink-muted">
+                    <span className="text-meta pb-1 text-ink-muted">
                       {RESULTADO.passagens(no.passagens)}
                     </span>
                   </li>

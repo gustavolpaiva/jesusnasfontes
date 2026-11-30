@@ -281,7 +281,9 @@ describe("contrato de copy das telas do Mapa", () => {
     expect(NO.vazio).toBe("Nenhuma ligação para mostrar");
     expect(NO.vazioDescricao).toBe("As ligações deste nó foram removidas ou ainda não existem.");
     expect(NO.vazioAcao).toBe("Voltar ao Mapa");
-    expect(NO.mostrarMais).toBe("Mostrar mais 40");
+    expect(NO.mostrarMais(40)).toBe("Mostrar mais 40");
+    expect(NO.mostrarMais(5)).toBe("Mostrar mais 5");
+    expect(NO.mostrarMais(300)).toBe("Mostrar mais 40");
   });
 
   it("a visão e o desenho", () => {

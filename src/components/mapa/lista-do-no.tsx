@@ -18,7 +18,7 @@ import { LIVROS } from "@/modules/referencias";
 // cada linha é uma `LinhaDeLigacao` com a Passagem por extenso como link para `/passagem/{ref}`, o
 // título da Passagem em meta quando há seção que coincide, e o `OrigemDaLigacao`. Versículos
 // contíguos já chegam como um intervalo da consulta (plano 03-33). 40 por vez, com "Mostrar mais
-// 40" (link com `?ate=`, `scroll={false}`) — servidor puro, sem JavaScript. Referência e título são
+// {m}" (m é o que falta, no máximo 40; link com `?ate=`, `scroll={false}`) — servidor puro, sem JavaScript. Referência e título são
 // dado não confiável: entram como texto React, nunca HTML. Nó sem Ligação visível (Pessoa, Lugar ou
 // Fonte) mostra o estado vazio honesto com a saída para o Mapa; o Tema sem Ligação visível não
 // chega aqui (a rota responde 404 antes).
@@ -139,7 +139,7 @@ export function ListaDoNo({
       ))}
       {entorno.proximo !== null ? (
         <Link href={`${caminho}?ate=${entorno.proximo}`} scroll={false} className={CLASSE_DO_LINK}>
-          {NO.mostrarMais}
+          {NO.mostrarMais(entorno.restante)}
         </Link>
       ) : null}
     </div>

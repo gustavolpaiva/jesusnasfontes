@@ -60,7 +60,11 @@ export function VersiculoAchado({ versiculo, endereco, variosCapitulos, notasDoG
   const referencia = (
     <>
       <span className="sr-only">Versículo </span>
-      <Algarismos>{rotuloCurtoDoVersiculo(versiculo.chave)}</Algarismos>
+      {/* Um só item: o link é `flex`, e sem este `span` o texto "Mt " e os algarismos viram itens separados e o espaço
+          do fim do texto some ("Mt17:21"). */}
+      <span>
+        <Algarismos>{rotuloCurtoDoVersiculo(versiculo.chave)}</Algarismos>
+      </span>
     </>
   );
   return (
