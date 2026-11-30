@@ -81,8 +81,8 @@ const SIMBOLOS: Readonly<Record<string, string>> = {
   "∞": " infinito ",
 };
 const SIMBOLOS_RE = /[+%$€£¥°<>=±×÷≤≥≠∞]/gu;
-// Sinal colado a um algarismo, sem letra nem algarismo antes ("-10", "+10", "−10"): "26-36" (intervalo) não conta.
-const SINAL_RE = /(^|[^\p{L}\p{N}])([+\-−–—])\s*(?=\p{N})/gu;
+// Sinal COLADO a um algarismo (sem espaço), sem letra nem algarismo antes; travessão nunca é sinal ('10 – 20' é intervalo) ("-10", "+10", "−10"): "26-36" (intervalo) não conta.
+const SINAL_RE = /(^|[^\p{L}\p{N}])([+\-−])(?=\p{N})/gu;
 
 // Marca de "isto era um símbolo, não a palavra": caractere de uso privado, que o texto de entrada nunca traz (é removido
 // antes). "€" vira [marca, "euro"] e a palavra "euro" fica só "euro": as duas formas não são iguais.

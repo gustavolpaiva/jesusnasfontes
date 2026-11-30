@@ -491,6 +491,7 @@ const EN_THUS = t(
   "en",
   "Pilatos falou; portanto os guardas cobraram tributo",
 );
+const PT_ESPACADO = t(581, "O cálculo registrado foi 10 \u2013 20 unidades.", "pt");
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -539,6 +540,7 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  PT_ESPACADO,
   EN_THUS,
   EN_LOOKED_AFTER,
   EN_ONE_COINS,
@@ -2240,6 +2242,19 @@ const CASOS: Caso[] = [
     rec: TODOS,
     deve: "descartar",
     motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada45: 10 − 20 (menos) contra 10 – 20 (intervalo), com espaços",
+    a: afirma("O cálculo registrado foi 10 \u2212 20 unidades [581]", [581]),
+    rec: TODOS,
+    deve: "descartar",
+  },
+  {
+    nome: "rodada45: citação literal com sinal de menos no lugar do travessão espaçado",
+    a: afirma("O cálculo «O cálculo registrado foi 10 \u2212 20 unidades» [581]", [581]),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "citacao_forjada",
   },
 
   // --- entre idiomas ---
