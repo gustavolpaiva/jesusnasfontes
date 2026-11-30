@@ -351,6 +351,7 @@ const EN_MINUTO = t(
   "en",
   "Pilatos esperou um minuto na praça",
 );
+const EN_SEXTA = t(311, "The legion arrived on Friday.", "en", "A legião chegou na sexta-feira");
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -399,6 +400,7 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  EN_SEXTA,
   PT_POLEGADA,
   EN_MINUTO,
   EN_METERS,
@@ -1649,6 +1651,13 @@ const CASOS: Caso[] = [
       [302],
       ["Pilate noticed one minute but crucial detail"],
     ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada19: sexta (ordinal) não é Friday",
+    a: afirma("A sexta legião chegou [311]", [311], ["The legion arrived on Friday"]),
     rec: TODOS,
     deve: "descartar",
     motivo: "nao_sustenta",

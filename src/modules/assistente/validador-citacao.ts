@@ -539,7 +539,7 @@ const UNIDADES_AMBIGUAS_EN: ReadonlySet<string> = new Set(
 const MESES_E_DIAS: ReadonlyMap<string, string> = mapaDe(
   "m1=janeiro january;m2=fevereiro february;m3=março march;m4=abril april;m5=maio may;m6=junho june;" +
     "m7=julho july;m8=agosto august;m9=setembro september;m10=outubro october;m11=novembro november;" +
-    "m12=dezembro december;d0=domingo sunday;d1=monday;d2=tuesday terça;d3=wednesday;d4=thursday;d5=friday sexta;" +
+    "m12=dezembro december;d0=domingo sunday;d1=monday;d2=tuesday;d3=wednesday;d4=thursday;d5=friday;" +
     "d6=sábado saturday",
 );
 
