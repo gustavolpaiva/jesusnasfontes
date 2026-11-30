@@ -1,0 +1,416 @@
+// Teste da medição da precisão dos Temas (plano 03-23, MAPA-05, D-15, SP-8d): amostra estratificada
+// com semente (mesma semente, mesma amostra), intervalo de Wilson 95% com valores conhecidos,
+// compilação do julgamento do revisor (recusa id fora da amostra, id repetido e item sem
+// julgamento), universo endurecido, controle positivo do revisor e a trava de critérios: o script
+// recusa medir quando `criterios-temas.yaml` não está commitado e limpo (T-03-35).
+
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, describe, expect, it } from "vitest";
+import { ErroContrato } from "@/modules/acervo/schemas";
+import type { Secao } from "../../../scripts/mapa/conferir-robertson";
+import {
+  amostrar,
+  compilar,
+  conferirCriteriosCommitados,
+  gerarBriefingDaAmostra,
+  interpretarCriterios,
+  lerRelatorio,
+  montarControle,
+  universoDeConcordam,
+  wilson95,
+} from "../../../scripts/mapa/medir-temas";
+import type { Vocabulario } from "../../../scripts/mapa/temas-esquema";
+
+const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+
+type Item = { secao: string; tema: string; grupo: string };
+
+/** Universo sintético: `porGrupo` itens em cada grupo, seções repetidas entre grupos. */
+function universo(porGrupo: Record<string, number>): Item[] {
+  const itens: Item[] = [];
+  let seq = 0;
+  for (const [grupo, quantos] of Object.entries(porGrupo))
+    for (let i = 0; i < quantos; i++) {
+      seq += 1;
+      itens.push({
+        secao: `rob-${String(seq).padStart(3, "0")}`,
+        tema: `t-${grupo}-${i}`,
+        grupo,
+      });
+    }
+  return itens;
+}
+
+const porGrupo = (item: Item): string => item.grupo;
+
+describe("amostrar", () => {
+  const itens = universo({ A: 300, B: 150, C: 40, D: 10 });
+
+  it("devolve exatamente n itens, sem repetição, ordenados por seção e Tema", () => {
+    const amostra = amostrar({ itens, n: 100, semente: 20261129, estrato: porGrupo });
+    expect(amostra).toHaveLength(100);
+    expect(new Set(amostra.map((i) => `${i.secao}/${i.tema}`)).size).toBe(100);
+    const chaves = amostra.map((i) => `${i.secao}/${i.tema}`);
+    expect([...chaves].sort()).toEqual(chaves);
+  });
+
+  it("mesma semente, mesma amostra; outra semente, outra amostra", () => {
+    const a = amostrar({ itens, n: 100, semente: 20261129, estrato: porGrupo });
+    const b = amostrar({
+      itens: [...itens].reverse(),
+      n: 100,
+      semente: 20261129,
+      estrato: porGrupo,
+    });
+    const c = amostrar({ itens, n: 100, semente: 20261130, estrato: porGrupo });
+    expect(b).toEqual(a);
+    expect(c).not.toEqual(a);
+  });
+
+  it("estratifica proporcionalmente por grupo (maior resto)", () => {
+    const amostra = amostrar({ itens, n: 100, semente: 1, estrato: porGrupo });
+    const conta = (g: string) => amostra.filter((i) => i.grupo === g).length;
+    // 500 itens: A 60%, B 30%, C 8%, D 2%
+    expect([conta("A"), conta("B"), conta("C"), conta("D")]).toEqual([60, 30, 8, 2]);
+  });
+
+  it("distribui o resto pelo maior resto, empate pelo nome do grupo", () => {
+    const pequeno = universo({ X: 7, Y: 7, Z: 6 }); // 20 itens, n=10: cotas 3,5 3,5 3 -> só X ganha o resto (empate pelo nome)
+    const amostra = amostrar({ itens: pequeno, n: 10, semente: 3, estrato: porGrupo });
+    const conta = (g: string) => amostra.filter((i) => i.grupo === g).length;
+    expect([conta("X"), conta("Y"), conta("Z")]).toEqual([4, 3, 3]);
+  });
+
+  it("devolve todos quando há menos itens que n", () => {
+    const poucos = universo({ A: 3, B: 2 });
+    expect(amostrar({ itens: poucos, n: 100, semente: 1, estrato: porGrupo })).toHaveLength(5);
+  });
+});
+
+describe("wilson95", () => {
+  it("85 de 100 dá 0,767 a 0,907", () => {
+    const { inferior, superior } = wilson95(85, 100);
+    expect(inferior).toBeCloseTo(0.767, 3);
+    expect(superior).toBeCloseTo(0.907, 3);
+  });
+
+  it("255 de 300 dá 0,805 a 0,886", () => {
+    const { inferior, superior } = wilson95(255, 300);
+    expect(inferior).toBeCloseTo(0.805, 3);
+    expect(superior).toBeCloseTo(0.886, 3);
+  });
+
+  it("recusa n inválido ou acerto fora de 0..n", () => {
+    expect(() => wilson95(1, 0)).toThrow(ErroContrato);
+    expect(() => wilson95(-1, 10)).toThrow(ErroContrato);
+    expect(() => wilson95(11, 10)).toThrow(ErroContrato);
+  });
+});
+
+describe("lerRelatorio", () => {
+  const ids = ["T001", "T002", "T003"];
+
+  it("lê a tabela `id | SIM/NAO | motivo` (NÃO com acento vale NAO)", () => {
+    const texto = [
+      "texto antes",
+      "| id | veredito | motivo |",
+      "|---|---|---|",
+      "| T001 | SIM | trata do perdão |",
+      "| T002 | NAO | só menciona o nome |",
+      "T003 | NÃO | fora do assunto",
+      "VEREDITO: APROVADO",
+    ].join("\n");
+    expect(lerRelatorio(texto, ids).map((j) => [j.id, j.veredito])).toEqual([
+      ["T001", "SIM"],
+      ["T002", "NAO"],
+      ["T003", "NAO"],
+    ]);
+  });
+
+  it("é INDETERMINADO quando falta um id, repete um id ou traz id fora da amostra", () => {
+    expect(() => lerRelatorio("| T001 | SIM | a |\n| T002 | SIM | b |", ids)).toThrow(
+      /INDETERMINADO/,
+    );
+    expect(() =>
+      lerRelatorio(
+        "| T001 | SIM | a |\n| T001 | NAO | b |\n| T002 | SIM | c |\n| T003 | SIM | d |",
+        ids,
+      ),
+    ).toThrow(/INDETERMINADO/);
+    expect(() =>
+      lerRelatorio(
+        "| T001 | SIM | a |\n| T002 | SIM | b |\n| T003 | SIM | c |\n| T099 | SIM | d |",
+        ids,
+      ),
+    ).toThrow(/INDETERMINADO/);
+  });
+});
+
+describe("compilar", () => {
+  const ids = Array.from({ length: 100 }, (_, i) => `T${String(i + 1).padStart(3, "0")}`);
+  const criterios = interpretarCriterios(
+    readFileSync(path.join(RAIZ, "data", "mapa-ia", "criterios-temas.yaml"), "utf8"),
+  );
+  const julgar = (acertos: number) =>
+    ids.map((id, i) => ({
+      id,
+      veredito: i < acertos ? ("SIM" as const) : ("NAO" as const),
+      motivo: "m",
+    }));
+
+  it("85 de 100 aprova (a precisão pontual é o critério); 84 reprova", () => {
+    const ok = compilar(julgar(85), ids, criterios);
+    expect(ok).toMatchObject({ precisao: 0.85, acertos: 85, amostra_n: 100, aprovado: true });
+    expect(ok.wilson95.inferior).toBeCloseTo(0.767, 3);
+    const ruim = compilar(julgar(84), ids, criterios);
+    expect(ruim).toMatchObject({ precisao: 0.84, aprovado: false });
+  });
+
+  it("recusa julgamento com id fora da amostra, repetido ou item sem julgamento", () => {
+    const base = julgar(90);
+    expect(() =>
+      compilar([...base, { id: "T500", veredito: "SIM", motivo: "m" }], ids, criterios),
+    ).toThrow(ErroContrato);
+    expect(() => compilar([...base, base[0] as (typeof base)[number]], ids, criterios)).toThrow(
+      ErroContrato,
+    );
+    expect(() => compilar(base.slice(1), ids, criterios)).toThrow(ErroContrato);
+  });
+});
+
+describe("interpretarCriterios", () => {
+  it("lê o arquivo de critérios do produto", () => {
+    const criterios = interpretarCriterios(
+      readFileSync(path.join(RAIZ, "data", "mapa-ia", "criterios-temas.yaml"), "utf8"),
+    );
+    expect(criterios).toMatchObject({
+      limiar: 0.85,
+      amostra: 100,
+      estrato: "grupo_do_tema",
+      semente: 20261129,
+      rodadas_maximas: 2,
+      endurecimento: { top_n: 3, so_concordam: true, secao_inteira: true, semente: 20261130 },
+    });
+    expect(criterios.julgamento).toContain("estimativa por IA, não por pessoa");
+  });
+
+  it("recusa campo desconhecido e limiar fora de 0..1", () => {
+    expect(() => interpretarCriterios("limiar: 2\n")).toThrow(ErroContrato);
+    expect(() => interpretarCriterios("qualquer: 1\n")).toThrow(ErroContrato);
+  });
+});
+
+describe("conferirCriteriosCommitados (T-03-35)", () => {
+  const pastas: string[] = [];
+  afterEach(() => {
+    for (const pasta of pastas.splice(0)) rmSync(pasta, { recursive: true, force: true });
+  });
+
+  const identidade = {
+    GIT_AUTHOR_NAME: "teste",
+    GIT_COMMITTER_NAME: "teste",
+    GIT_AUTHOR_EMAIL: ["teste", "exemplo.invalid"].join("@"),
+    GIT_COMMITTER_EMAIL: ["teste", "exemplo.invalid"].join("@"),
+  };
+  const git = (pasta: string, ...args: string[]) =>
+    execFileSync("git", ["-C", pasta, ...args], {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        ...identidade,
+        GIT_CONFIG_GLOBAL: "/dev/null",
+        GIT_CONFIG_SYSTEM: "/dev/null",
+      },
+    }).trim();
+
+  function repositorio(): string {
+    const pasta = mkdtempSync(path.join(tmpdir(), "medir-temas-"));
+    pastas.push(pasta);
+    git(pasta, "init", "-q");
+    mkdirSync(path.join(pasta, "data"));
+    return pasta;
+  }
+  const ARQUIVO = "data/criterios.yaml";
+
+  it("recusa arquivo que nunca foi commitado", () => {
+    const pasta = repositorio();
+    writeFileSync(path.join(pasta, ARQUIVO), "limiar: 0.85\n");
+    expect(() => conferirCriteriosCommitados(pasta, ARQUIVO)).toThrow(/commit/);
+    git(pasta, "add", ARQUIVO); // preparado no índice também não basta
+    expect(() => conferirCriteriosCommitados(pasta, ARQUIVO)).toThrow(/commit/);
+  });
+
+  it("devolve o sha do commit quando está commitado e limpo", () => {
+    const pasta = repositorio();
+    writeFileSync(path.join(pasta, ARQUIVO), "limiar: 0.85\n");
+    git(pasta, "add", ARQUIVO);
+    git(pasta, "commit", "-q", "-m", "criterios");
+    const sha = git(pasta, "rev-parse", "HEAD");
+    expect(conferirCriteriosCommitados(pasta, ARQUIVO)).toBe(sha);
+  });
+
+  it("recusa arquivo commitado e depois alterado (não commitado)", () => {
+    const pasta = repositorio();
+    writeFileSync(path.join(pasta, ARQUIVO), "limiar: 0.85\n");
+    git(pasta, "add", ARQUIVO);
+    git(pasta, "commit", "-q", "-m", "criterios");
+    writeFileSync(path.join(pasta, ARQUIVO), "limiar: 0.80\n");
+    expect(() => conferirCriteriosCommitados(pasta, ARQUIVO)).toThrow(/alteração não commitada/);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// universo, controle positivo e briefing
+
+const VOCABULARIO: Vocabulario = {
+  temas: [
+    { id: "perdao", nome_pt: "Perdão", descricao_pt: "Sobre perdoar.", grupo: "Ensino" },
+    { id: "oracao", nome_pt: "Oração", descricao_pt: "Sobre orar.", grupo: "Vida de oração" },
+    { id: "curas", nome_pt: "Curas", descricao_pt: "Sobre curar.", grupo: "Cura" },
+    { id: "paixao", nome_pt: "Paixão", descricao_pt: "Sobre a paixão.", grupo: "Paixão e morte" },
+    {
+      id: "riqueza",
+      nome_pt: "Riqueza",
+      descricao_pt: "Sobre riqueza.",
+      grupo: "Riqueza e pobreza",
+    },
+  ],
+};
+
+const TEMAS = {
+  modo: "completo" as const,
+  itens: [
+    { secao: "rob-001", tema: "perdao", estado: "concordam" as const, posicoes: { a: 0, b: 0 } },
+    { secao: "rob-001", tema: "oracao", estado: "concordam" as const, posicoes: { a: 3, b: 1 } },
+    { secao: "rob-001", tema: "curas", estado: "discordam" as const, proposto_por: ["a"] },
+    { secao: "rob-002", tema: "oracao", estado: "concordam" as const, posicoes: { a: 2, b: 2 } },
+  ],
+};
+
+describe("universoDeConcordam", () => {
+  it("só entra Ligação concordam, com o grupo do Tema, menos as excluídas", () => {
+    const u = universoDeConcordam(TEMAS.itens, VOCABULARIO);
+    expect(u.map((i) => `${i.secao}/${i.tema}/${i.grupo}`)).toEqual([
+      "rob-001/perdao/Ensino",
+      "rob-001/oracao/Vida de oração",
+      "rob-002/oracao/Vida de oração",
+    ]);
+    const sem = universoDeConcordam(TEMAS.itens, VOCABULARIO, new Set(["rob-001/perdao"]));
+    expect(sem).toHaveLength(2);
+  });
+
+  it("recusa Tema fora do vocabulário", () => {
+    expect(() =>
+      universoDeConcordam(
+        [{ secao: "rob-9", tema: "inventado", estado: "concordam", posicoes: {} }],
+        VOCABULARIO,
+      ),
+    ).toThrow(ErroContrato);
+  });
+});
+
+describe("montarControle", () => {
+  const itens = Array.from({ length: 12 }, (_, i) => ({
+    id: `T${String(i + 1).padStart(3, "0")}`,
+    secao: "rob-001",
+    tema: i % 2 === 0 ? "perdao" : "oracao",
+    grupo: i % 2 === 0 ? "Ensino" : "Vida de oração",
+  }));
+  const propostos = new Map<string, Set<string>>([["rob-001", new Set(["perdao", "oracao"])]]);
+
+  it("planta exatamente `plantados` itens com Tema de outro grupo, fora do que os modelos propuseram, de modo determinístico", () => {
+    const a = montarControle({
+      itens,
+      quantos: 8,
+      plantados: 3,
+      semente: 7,
+      vocabulario: VOCABULARIO,
+      propostosPorSecao: propostos,
+    });
+    const b = montarControle({
+      itens,
+      quantos: 8,
+      plantados: 3,
+      semente: 7,
+      vocabulario: VOCABULARIO,
+      propostosPorSecao: propostos,
+    });
+    expect(a).toEqual(b);
+    expect(a.itens).toHaveLength(8);
+    const plantados = a.itens.filter((i) => i.plantado);
+    expect(plantados).toHaveLength(3);
+    for (const p of plantados) {
+      const original = itens.find((i) => i.id === p.id);
+      expect(original).toBeDefined();
+      expect(p.tema).not.toBe(original?.tema);
+      expect(propostos.get(p.secao)?.has(p.tema)).toBe(false);
+      const grupoNovo = VOCABULARIO.temas.find((t) => t.id === p.tema)?.grupo;
+      expect(grupoNovo).not.toBe(original?.grupo);
+    }
+    // os não plantados ficam idênticos aos da amostra
+    for (const r of a.itens.filter((i) => !i.plantado))
+      expect(r.tema).toBe(itens.find((i) => i.id === r.id)?.tema);
+  });
+
+  it("recusa mais plantados que itens", () => {
+    expect(() =>
+      montarControle({
+        itens,
+        quantos: 2,
+        plantados: 3,
+        semente: 1,
+        vocabulario: VOCABULARIO,
+        propostosPorSecao: propostos,
+      }),
+    ).toThrow(ErroContrato);
+  });
+});
+
+describe("gerarBriefingDaAmostra", () => {
+  const secao: Secao = {
+    id: "rob-001",
+    ordem: 1,
+    titulo_en: "X",
+    titulo_pt: "Título da seção",
+    refs: { mt: [{ inicio: 40005001, fim: 40005002 }], lc: [{ inicio: 42006020, fim: 42006020 }] },
+  } as Secao;
+
+  it("traz o texto uma vez por seção, os itens por id e a pergunta, sem citar o limiar", async () => {
+    const chamadas: number[] = [];
+    const texto = await gerarBriefingDaAmostra({
+      itens: [
+        { id: "T001", secao: "rob-001", tema: "perdao" },
+        { id: "T002", secao: "rob-001", tema: "oracao" },
+      ],
+      secoes: [secao],
+      vocabulario: VOCABULARIO,
+      textoDoIntervalo: async (intervalo) => {
+        chamadas.push(intervalo.inicio);
+        return `texto ${intervalo.inicio}`;
+      },
+    });
+    expect(chamadas).toHaveLength(2); // um por intervalo, nunca um por item
+    expect(texto).toContain("T001");
+    expect(texto).toContain("T002");
+    expect(texto).toContain("Perdão");
+    expect(texto).toContain("estimativa por IA, não por pessoa");
+    expect(texto).toContain("SIM");
+    expect(texto).not.toMatch(/85|limiar/i);
+    expect(texto.match(/texto 40005001/g)).toHaveLength(1);
+  });
+
+  it("recusa item de seção que não existe", async () => {
+    await expect(
+      gerarBriefingDaAmostra({
+        itens: [{ id: "T001", secao: "rob-777", tema: "perdao" }],
+        secoes: [secao],
+        vocabulario: VOCABULARIO,
+        textoDoIntervalo: async () => "x",
+      }),
+    ).rejects.toThrow(ErroContrato);
+  });
+});
