@@ -798,11 +798,10 @@ function analisar(s: string, daCitacao = false): Analise {
       termos.add(w);
       continue;
     }
-    // Na citação em inglês, palavra com inicial maiúscula fora do começo da frase é nome próprio ("Day", "Major",
+    // Na citação em inglês, palavra com inicial maiúscula (até a que abre a frase: "Day received a letter") é nome próprio ("Day", "Major",
     // "West", "January Jones"), não mês, unidade, relação nem número: não fabrica âncora.
     if (
       daCitacao &&
-      i > 0 &&
       /^\p{Lu}/u.test(cru) &&
       !ehSigla(cru) &&
       !/\p{N}/u.test(toks[i - 1] ?? "") &&

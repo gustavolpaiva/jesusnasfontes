@@ -493,6 +493,12 @@ const EN_THUS = t(
 );
 const PT_ESPACADO = t(581, "O cálculo registrado foi 10 \u2013 20 unidades.", "pt");
 const EN_MIL = t(591, "A mil is a thousandth of an inch.", "en", "O tributo cobrado custou mil");
+const EN_DAY2 = t(
+  601,
+  "Day received a letter from Pilate.",
+  "en",
+  "Pilatos permaneceu preso por dias",
+);
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -541,6 +547,7 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  EN_DAY2,
   EN_MIL,
   PT_ESPACADO,
   EN_THUS,
@@ -2261,6 +2268,17 @@ const CASOS: Caso[] = [
   {
     nome: "rodada46: mil (unidade inglesa de comprimento) não é o numeral mil",
     a: afirma("O tributo cobrado custou mil [591]", [591], ["A mil is a thousandth of an inch"]),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada47: Day no começo da citação (sobrenome) não é dia",
+    a: afirma(
+      "Pilatos permaneceu preso por dias [601]",
+      [601],
+      ["Day received a letter from Pilate"],
+    ),
     rec: TODOS,
     deve: "descartar",
     motivo: "nao_sustenta",
