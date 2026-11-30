@@ -111,7 +111,10 @@ const PADROES_DE_DATA_PALAVRA = [
   /\b(BCE|BC|CE|AD)\b/i,
   /\bB\.C(\.E)?\.?|\bA\.D\.?|\bC\.E\.?|\bA\.C\.?/i,
   new RegExp(`\\b(${MESES})\\b[.\\s]*(the\\s+)?(${ALGARISMO_ORDINAL}|${NUMEROS}|${ORDINAIS})\\b`, "i"),
-  new RegExp(`\\b(the\\s+)?(${ALGARISMO_ORDINAL}|${ORDINAIS})\\s+(of\\s+)?(${MESES})\\b`, "i"),
+  new RegExp(
+    `\\b(the\\s+)?(${ALGARISMO_ORDINAL}|${NUMEROS}|${ORDINAIS})\\s+((day|days|month)\\s+)?(of\\s+(the\\s+)?)?(${MESES})\\b`,
+    "i",
+  ),
 ];
 /** Estes valem só para o texto livre, no BRUTO (o id tem número legítimo no fim): corrida de 3 ou
  * mais dígitos e trinca numérica com separador coerente, com espaço tolerado ao redor ("4/4/30",

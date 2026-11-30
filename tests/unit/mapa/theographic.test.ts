@@ -511,6 +511,18 @@ describe("revisão cruzada (rodada 1, dois achados ALTA corrigidos)", () => {
     expect(() => derivarTipos(hebraicoAntes)).toThrow(/padrão de data/);
   });
 
+  it("rodada 12: conectivo entre o dia e o mês também reprova (the fourteenth day of Nisan)", () => {
+    const comConectivo = clone();
+    item(comConectivo.events, 0).fields.title = "Jesus (the fourteenth day of Nisan)";
+    expect(() => derivarTipos(comConectivo)).toThrow(/padrão de data/);
+    const diaMes = clone();
+    item(diaMes.events, 0).fields.title = "Jesus (the 14th day of Nisan)";
+    expect(() => derivarTipos(diaMes)).toThrow(/padrão de data/);
+    const mesConectivo = clone();
+    item(mesConectivo.events, 0).fields.title = "Jesus (the third month of Adar)";
+    expect(() => derivarTipos(mesConectivo)).toThrow(/padrão de data/);
+  });
+
   it("rodada 5: slugs da forma REAL continuam aceitos (holy_spirit_7400, country-of-the-gerasenes_1303)", () => {
     const t = clone();
     item(t.people, 0).fields.slug = "holy_spirit_7400";
