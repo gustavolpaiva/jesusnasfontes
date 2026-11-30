@@ -523,6 +523,20 @@ describe("revisão cruzada (rodada 1, dois achados ALTA corrigidos)", () => {
     expect(() => derivarTipos(mesConectivo)).toThrow(/padrão de data/);
   });
 
+  it("rodada 13: conectivo em português também reprova (14 de Nisan), no texto e no id", () => {
+    const comDe = clone();
+    item(comDe.events, 0).fields.title = "Jesus (14 de Nisan)";
+    expect(() => derivarTipos(comDe)).toThrow(/padrão de data/);
+    const comDeAntes = clone();
+    item(comDeAntes.events, 0).fields.title = "Jesus (Nisan de 14)";
+    expect(() => derivarTipos(comDeAntes)).toThrow(/padrão de data/);
+    const idComDe = clone();
+    idComDe.people.forEach((p, i) => {
+      if (i === 0) p.fields.slug = "jesus_de_nisan_14";
+    });
+    expect(() => derivarTipos(idComDe)).toThrow(/id com padrão de data/);
+  });
+
   it("rodada 5: slugs da forma REAL continuam aceitos (holy_spirit_7400, country-of-the-gerasenes_1303)", () => {
     const t = clone();
     item(t.people, 0).fields.slug = "holy_spirit_7400";

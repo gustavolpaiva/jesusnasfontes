@@ -99,20 +99,26 @@ const ORDINAIS =
   "first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|nineteenth|twentieth|thirtieth";
 /** Algarismo com sufixo ordinal opcional: "4", "4th". */
 const ALGARISMO_ORDINAL = "\\d{1,2}(st|nd|rd|th)?";
+/** Conectivos entre o número e o mês: "day of", "de", "do", "the"… (pt e en). */
+const CONECTIVOS = "(day|days|month|of|de|do|da|dos|das|the)";
 /**
  * Padrões de PALAVRA: valem para texto livre e para o id, SEMPRE sobre o texto com separadores
  * normalizados (espaço, vírgula, dois-pontos, ponto-e-vírgula, sublinhado, hífen, traço e barra
  * viram espaço — o ponto fica, para as eras pontuadas). Mês exige borda dos dois lados ("Augustus"
  * e "Marker" não casam); o artigo "the" é opcional dos dois lados; o número pode ser algarismo,
- * algarismo ordinal ou escrito por extenso. Meses hebraicos incluídos (cronologia bíblica usa
- * "Nisan 14", "14 de Adar").
+ * algarismo ordinal ou escrito por extenso; conectivos (en e pt) entre o dia e o mês ("the
+ * fourteenth day of Nisan", "14 de Nisan"). Meses hebraicos incluídos (cronologia bíblica usa
+ * "Nisan 14").
  */
 const PADROES_DE_DATA_PALAVRA = [
   /\b(BCE|BC|CE|AD)\b/i,
   /\bB\.C(\.E)?\.?|\bA\.D\.?|\bC\.E\.?|\bA\.C\.?/i,
-  new RegExp(`\\b(${MESES})\\b[.\\s]*(the\\s+)?(${ALGARISMO_ORDINAL}|${NUMEROS}|${ORDINAIS})\\b`, "i"),
   new RegExp(
-    `\\b(the\\s+)?(${ALGARISMO_ORDINAL}|${NUMEROS}|${ORDINAIS})\\s+((day|days|month)\\s+)?(of\\s+(the\\s+)?)?(${MESES})\\b`,
+    `\\b(${MESES})\\b(\\s+(of|de|do|da))*[.\\s]*(the\\s+)?(${ALGARISMO_ORDINAL}|${NUMEROS}|${ORDINAIS})\\b`,
+    "i",
+  ),
+  new RegExp(
+    `\\b(the\\s+)?(${ALGARISMO_ORDINAL}|${NUMEROS}|${ORDINAIS})(\\s+${CONECTIVOS})*\\s+(${MESES})\\b`,
     "i",
   ),
 ];
