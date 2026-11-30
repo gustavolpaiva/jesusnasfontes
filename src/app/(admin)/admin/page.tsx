@@ -8,6 +8,8 @@ import {
 import { contarPropostasPendentes } from "@/modules/acervo/consultas-graus";
 import { listarConvites } from "@/modules/convites/consultas";
 import { exigirAdmin } from "@/modules/identidade/sessao";
+import { contagensDaFila } from "@/modules/mapa/consultas-revisao";
+import { NAVEGACAO } from "@/modules/mapa/textos";
 
 // Entrada da administração (UI-SPEC tela 10): as áreas, em linhas separadas por filete, com a pendência de cada uma.
 // Uma contagem que não carrega não derruba a página: a linha fica sem contagem e o link segue valendo.
@@ -29,7 +31,7 @@ async function contar<T>(
 
 export default async function PaginaAdministracao() {
   const sessao = await exigirAdmin();
-  const [convites, fontes, fichas, graus] = await Promise.all([
+  const [convites, fontes, fichas, graus, mapa] = await Promise.all([
     contar(listarConvites, (l) => {
       const n = l.filter((c) => c.estado === "pendente").length;
       return n === 0 ? "Nenhuma pendência" : plural(n, "convite pendente", "convites pendentes");
@@ -54,12 +56,20 @@ export default async function PaginaAdministracao() {
           ? "Nenhuma pendência"
           : plural(n, "proposta de Grau pendente", "propostas de Grau pendentes"),
     ),
+    contar(
+      () => contagensDaFila(sessao.sessao.id),
+      (c) =>
+        c.resumo.pendentes === 0
+          ? NAVEGACAO.semPendencia
+          : NAVEGACAO.ligacoesARevisar(c.resumo.pendentes),
+    ),
   ]);
   const areas = [
     { href: "/admin/convites", rotulo: "Convites", meta: convites },
     { href: "/admin/acervo/fontes", rotulo: "Fontes", meta: fontes },
     { href: "/admin/acervo/fichas", rotulo: "Fichas a verificar", meta: fichas },
     { href: "/admin/acervo/graus", rotulo: "Graus propostos", meta: graus },
+    { href: "/admin/mapa/revisao", rotulo: NAVEGACAO.destinoDeAdmin, meta: mapa },
   ];
   return (
     <div className="coluna-leitura flex flex-col gap-6">
