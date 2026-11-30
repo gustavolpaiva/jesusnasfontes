@@ -275,7 +275,10 @@ async function medirAvisos(page: Page, estado: string, largura: number, comFiltr
   const curto = await box(page.getByText(BUSCA.avisoDaCaixa));
   const bt = await box(botao(page));
   const lg = await box(longo);
-  const g1 = await box(page.locator('[data-slot="resultado-passagem"]').first());
+  // Desde o plano 03-39 o agrupamento padrão de "amor" é pelo grego (grupo de lema); o primeiro grupo de qualquer um dos dois modos.
+  const g1 = await box(
+    page.locator('[data-slot="resultado-passagem"], [data-slot="grupo-de-lema"]').first(),
+  );
   const colado = curto.y >= cx.y + cx.height - 1 && curto.y - (cx.y + cx.height) < 40;
   const acima = lg.y + lg.height <= g1.y && lg.y >= bt.y + bt.height;
   registrar(
@@ -307,9 +310,13 @@ async function medirFoco(page: Page, estado: string, largura: number) {
   }
   const papeis = paradas.map((p) => p.papel).slice(0, 5);
   const ordem =
-    JSON.stringify(papeis) === JSON.stringify(["checkbox", "button", "button", "link", "link"]) &&
+    // Desde o plano 03-39 os dois botões de agrupamento vêm entre "Limpar busca" e o primeiro grupo.
+    JSON.stringify(papeis) ===
+      JSON.stringify(["checkbox", "button", "button", "button", "button"]) &&
     paradas[1]?.nome === BUSCA.botaoBuscar &&
-    paradas[2]?.nome === BUSCA.botaoLimpar;
+    paradas[2]?.nome === BUSCA.botaoLimpar &&
+    paradas[3]?.nome === RESULTADO.alternarPeloGrego &&
+    paradas[4]?.nome === RESULTADO.alternarPorPassagem;
   const visual = paradas.every((p, i) => i === 0 || p.y >= (paradas[i - 1]?.y ?? 0) - 1);
   const contorno = paradas.every((p) => p.contorno);
   registrar(
