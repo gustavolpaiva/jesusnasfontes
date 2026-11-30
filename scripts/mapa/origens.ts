@@ -70,6 +70,16 @@ export const esquemaOrigemMapa = z
       trecho_lido: z.string().min(1),
       lida_em: data,
     }),
+    /**
+     * Corte de derivação do conjunto (ex.: o recorte dos evangelhos do OpenBible, D-09): escrito no YAML
+     * antes da carga, lido pelo derivador — nunca fixo no código. Opcional: só o conjunto que o tem declara.
+     */
+    corte: z
+      .strictObject({
+        voto_minimo: z.number().int().min(1),
+        max_por_passagem: z.number().int().min(1),
+      })
+      .optional(),
   })
   .superRefine((o, ctx) => {
     const nomes = new Set<string>();

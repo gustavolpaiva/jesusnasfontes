@@ -1,0 +1,22 @@
+# Registro da origem OpenBible — referências cruzadas (FUND-03, D-07, D-09).
+# O sha256 só é gravado por "pnpm mapa:baixar --fixar" (a URL não é versionada:
+# o bruto é regravado na origem; o que trava a versão é o hash).
+id: openbible-referencias
+nome: OpenBible — referências cruzadas
+versao: 2026-11-23 # Last-Modified do zip medido na pesquisa (23/11/2026)
+arquivos:
+  - nome: cross-references.zip
+    url: https://a.openbible.info/data/cross-references.zip
+    sha256: 650cafbdfe06458e78c67f33ce57cd11162de867f5842240846863e96bcd62f2 # vira o hash na primeira leitura (--fixar)
+    limite_bytes: 4194304
+    zip_entrada: cross_references.txt
+# Corte do recorte dos evangelhos (D-09, SP-8): lido pelo derivador, nunca fixo no código.
+# Se o derivado passar de 2 MiB, subir voto_minimo e registrar a nova contagem na medição.
+corte:
+  voto_minimo: 3
+  max_por_passagem: 10
+licenca:
+  nome: CC BY 4.0
+  url: https://creativecommons.org/licenses/by/4.0/
+  trecho_lido: Unless otherwise indicated, all content is licensed under a Creative Commons Attribution License.
+  lida_em: 2026-11-30
