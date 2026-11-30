@@ -982,7 +982,8 @@ function mesmaSequencia(a: readonly string[], b: readonly string[]): boolean {
 }
 
 function sentencas(texto: string): string[] {
-  return texto.split(/(?<=[.!?…])\s+|[\r\n\u0085\u2028\u2029]+/u).filter((x) => x.trim() !== "");
+  // quebra de linha é espaço: "Não é verdade que\nPilatos governou" é UMA sentença (a quebra não separa a negação)
+  return texto.split(/(?<=[.!?…])\s+/u).filter((x) => x.trim() !== "");
 }
 
 function temNegacao(normalizado: string, lista: ReadonlySet<string>): boolean {
@@ -1020,8 +1021,8 @@ function segmentar(texto: string, declarados: readonly number[]): Segmento[] | n
   // "[1]." : o ponto depois do marcador fecha a sentença e não é da próxima afirmação
   for (const g of grupos) {
     // pergunta ou exclamação depois do marcador muda o que a frase afirma: dúvida
-    if (/^[ \t]*[?!]/u.test(texto.slice(g.fim))) return "duvida";
-    const ponto = /^[ \t]*[.…]+/u.exec(texto.slice(g.fim));
+    if (/^\s*[?!]/u.test(texto.slice(g.fim))) return "duvida";
+    const ponto = /^\s*[.…]+/u.exec(texto.slice(g.fim));
     if (ponto !== null) {
       g.fim += ponto[0].length;
       g.terminou = true;

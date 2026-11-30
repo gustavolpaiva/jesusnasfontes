@@ -447,6 +447,7 @@ const EN_ATFIRST = t(
   "Pilatos governou o primeiro território",
 );
 const PT_BELEM = t(452, "Jesus nasceu em Belém.", "pt");
+const PT_NEGA_LINHA = t(461, "Não é verdade que\nPilatos governou a Judeia.", "pt");
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -495,6 +496,7 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  PT_NEGA_LINHA,
   EN_ATFIRST,
   PT_BELEM,
   PT_EURO,
@@ -1075,10 +1077,16 @@ const CASOS: Caso[] = [
     deve: "aceitar",
   },
   {
-    nome: "rodada3: separador de linha unicode junta duas orações numa só",
-    a: afirma("Pilatos governou a Judeia Tibério fundou Roma [53]", [53]),
+    nome: "rodada3: separador de linha unicode não separa sentenças: metade da linha não é a sentença",
+    a: afirma("Pilatos governou a Judeia [53]", [53]),
     rec: TODOS,
     deve: "descartar",
+  },
+  {
+    nome: "rodada33: quebra de linha é espaço (a sentença inteira passa)",
+    a: afirma("Pilatos governou a Judeia Tibério fundou Roma [53]", [53]),
+    rec: TODOS,
+    deve: "aceitar",
   },
   {
     nome: "rodada4: citação literal com a pontuação trocada (quem disse e quem morreu)",
@@ -2008,6 +2016,19 @@ const CASOS: Caso[] = [
   {
     nome: "rodada32: interrogação depois do marcador faz a frase ser pergunta",
     a: afirma("Jesus nasceu em Belém [452]?", [452]),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "duvida",
+  },
+  {
+    nome: "rodada33: negação separada por quebra de linha não vira o fato negado",
+    a: afirma("Pilatos governou a Judeia [461]", [461]),
+    rec: TODOS,
+    deve: "descartar",
+  },
+  {
+    nome: "rodada33: interrogação depois de quebra de linha ainda é pergunta",
+    a: afirma("Jesus nasceu em Belém [452]\n?", [452]),
     rec: TODOS,
     deve: "descartar",
     motivo: "duvida",
