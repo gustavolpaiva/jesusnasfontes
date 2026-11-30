@@ -9,6 +9,7 @@ import {
   semearAcervoReal,
   semearConteudo,
   semearFontesDoRegistro,
+  semearMapaDeTeste,
   semearTexto,
 } from "../../tests/support/preparar-banco";
 
@@ -53,6 +54,8 @@ async function main(): Promise<number> {
     // A página de créditos lê do banco quais Fontes estão publicadas: o que o registro publica e o banco não tem ganha
     // uma linha mínima, para a página mostrar o "Usado em" de todas as origens.
     await semearFontesDoRegistro(path.resolve("content/acervo/fontes"), envBanco);
+    // A semente do Mapa (plano 03-35): sete versículos com texto de teste, falas, lemas, nós e Ligações dos cenários nomeados.
+    await semearMapaDeTeste(envBanco);
     const porta = await portaLivre();
     const filho = spawn("pnpm", ["exec", "playwright", "test", ...process.argv.slice(2)], {
       stdio: "inherit",
