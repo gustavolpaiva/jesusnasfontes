@@ -452,7 +452,7 @@ const ORDINAIS: ReadonlyMap<string, number> = (() => {
     for (const fim of ["o", "a", "os", "as"]) m.set(radical + fim, Number(valor));
   }
   for (const par of (
-    "first:1 third:3 fourth:4 fifth:5 sixth:6 seventh:7 eighth:8 ninth:9 tenth:10 eleventh:11 " +
+    "third:3 fourth:4 fifth:5 sixth:6 seventh:7 eighth:8 ninth:9 tenth:10 eleventh:11 " +
     "twelfth:12 thirteenth:13 fourteenth:14 fifteenth:15 sixteenth:16 seventeenth:17 eighteenth:18 " +
     "nineteenth:19 twentieth:20 thirtieth:30 fortieth:40 fiftieth:50 sixtieth:60 seventieth:70 eightieth:80 " +
     "ninetieth:90 hundredth:100 thousandth:1000 millionth:1000000"
@@ -466,7 +466,7 @@ const ORDINAIS: ReadonlyMap<string, number> = (() => {
 // possessivo ou preposição ("the first", "in the first", "his third").
 const ORDINAIS_EN: ReadonlySet<string> = new Set(
   (
-    "first third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth fourteenth fifteenth " +
+    "third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth fourteenth fifteenth " +
     "sixteenth seventeenth eighteenth nineteenth twentieth thirtieth fortieth fiftieth sixtieth seventieth " +
     "eightieth ninetieth hundredth thousandth millionth"
   ).split(" "),
@@ -1019,7 +1019,9 @@ function segmentar(texto: string, declarados: readonly number[]): Segmento[] | n
   }
   // "[1]." : o ponto depois do marcador fecha a sentença e não é da próxima afirmação
   for (const g of grupos) {
-    const ponto = /^[ \t]*[.!?…]+/u.exec(texto.slice(g.fim));
+    // pergunta ou exclamação depois do marcador muda o que a frase afirma: dúvida
+    if (/^[ \t]*[?!]/u.test(texto.slice(g.fim))) return "duvida";
+    const ponto = /^[ \t]*[.…]+/u.exec(texto.slice(g.fim));
     if (ponto !== null) {
       g.fim += ponto[0].length;
       g.terminou = true;

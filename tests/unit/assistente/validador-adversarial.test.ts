@@ -440,6 +440,13 @@ const EN_DAY = t(423, "Pilate met Day in the temple.", "en", "O encontro durou d
 const PT_GAL = t(431, "Gal é uma unidade de aceleração no sistema CGS.", "pt");
 const PT_EURO = t(441, "O escriba escreveu euro no papiro.", "pt");
 const PT_DECIMAL = t(442, "A dívida era de 1,5 talento.", "pt");
+const EN_ATFIRST = t(
+  451,
+  "At first Pilate governed Judaea wisely.",
+  "en",
+  "Pilatos governou o primeiro território",
+);
+const PT_BELEM = t(452, "Jesus nasceu em Belém.", "pt");
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -488,6 +495,8 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  EN_ATFIRST,
+  PT_BELEM,
   PT_EURO,
   PT_DECIMAL,
   PT_GAL,
@@ -1984,6 +1993,24 @@ const CASOS: Caso[] = [
     a: afirma("O escriba escreveu \uE000 euro no papiro [441]", [441]),
     rec: TODOS,
     deve: "descartar",
+  },
+  {
+    nome: "rodada32: at first (advérbio) não é o primeiro (ordinal)",
+    a: afirma(
+      "Pilatos governou o primeiro território [451]",
+      [451],
+      ["At first Pilate governed Judaea wisely"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada32: interrogação depois do marcador faz a frase ser pergunta",
+    a: afirma("Jesus nasceu em Belém [452]?", [452]),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "duvida",
   },
 
   // --- entre idiomas ---
