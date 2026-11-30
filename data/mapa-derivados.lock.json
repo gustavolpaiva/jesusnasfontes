@@ -1,0 +1,13 @@
+{
+  "orcamento_arquivo_bytes": 2097152,
+  "orcamento_total_bytes": 6291456,
+  "geracao": 1,
+  "derivados": {
+    "mapa-derivados/openbible-referencias.tsv": {
+      "sha256": "507b7aa39eb3d22bb60bcda781416bc4138e24941b6b5c2774a5c697c6af30e1",
+      "bytes": 1383031,
+      "origem_id": "openbible-referencias",
+      "bruto_sha256": "650cafbdfe06458e78c67f33ce57cd11162de867f5842240846863e96bcd62f2"
+    }
+  }
+}
