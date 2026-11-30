@@ -16,7 +16,7 @@ import {
   removerBancoDeExecucao,
 } from "../../support/banco-local";
 import { CENARIOS, ELEMENTOS, semearMapa } from "../../support/mapa-semente";
-import { semearTexto } from "../../support/preparar-banco";
+import { semearMapaDeTeste, semearTexto } from "../../support/preparar-banco";
 
 // Integridade da semente única do Mapa (plano 03-35, D-23): idempotente, sem data, sem grego em texto de versículo,
 // com os oito cenários nomeados do contrato de interface, e sempre fora do alcance do papel do Assistente. Os cenários são
@@ -126,6 +126,8 @@ describe.skipIf(emNeon())("semente do Mapa (plano 03-35)", () => {
     const antes = await contagens();
     await semearMapa(carga);
     await semearMapa(carga);
+    // O caminho do banco de e2e (o auxiliar de `preparar-banco`) é o mesmo e também não duplica nada.
+    await semearMapaDeTeste(env);
     expect(await contagens()).toEqual(antes);
   });
 

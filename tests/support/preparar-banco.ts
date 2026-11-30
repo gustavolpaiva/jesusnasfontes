@@ -243,3 +243,14 @@ export async function semearAcervoReal(env: FonteDeEnv = process.env): Promise<R
     });
   return comCarga(env, (cliente) => carregarFontes(itens, { cliente }));
 }
+
+/**
+ * Semeia no banco da execução a semente única do Mapa (`mapa-semente.ts`, plano 03-35): texto de teste de poucos versículos,
+ * falas, lemas, dicionário, seções, nós e Ligações dos cenários das telas. Aditiva: nada nesta página a chama sozinha, então
+ * o banco das demais suítes não muda. Chamar DEPOIS de `semearTexto` com os livros 40 a 43 (a semente reescreve versículos que
+ * já existem e recusa o que falta). Recusa `ALVO_BANCO=neon` e qualquer destino fora do contêiner local de teste.
+ */
+export async function semearMapaDeTeste(env: FonteDeEnv = process.env): Promise<void> {
+  const { semearMapa } = await import("./mapa-semente");
+  await comCarga(env, (cliente) => semearMapa(cliente));
+}
