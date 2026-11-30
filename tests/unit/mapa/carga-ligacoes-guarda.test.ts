@@ -90,12 +90,65 @@ describe("os passos das Ligações extraídas e a ação `pular` (T-03-25)", () 
     });
   }
 
-  it("controle positivo: sem alvo pulado o passo tenta usar o banco ou o arquivo (a guarda não é um mudo geral)", async () => {
+  it("controle positivo: sem alvo pulado o passo começa a trabalhar e para no que falta (a guarda não é um mudo geral)", async () => {
     for (const passo of passos) {
       await expect(
         passo.rodar(clienteQueNaoPodeSerUsado, contexto({ derivados: "rodar", ia: "igual" })),
-      ).rejects.toThrow(/com um alvo pulado/);
+      ).rejects.toThrow(/o derivado não está no lock/);
     }
+  });
+});
+
+describe("o crédito do conjunto tem de estar registrado nesta carga (rodada 1 do Codex, ALTA)", () => {
+  const origem = (id: string) => ({
+    origem_id: id,
+    sha256: "0".repeat(64),
+    bytes: 1,
+    bruto_sha256: "b".repeat(64),
+  });
+  const ctx = (): ContextoDeCarga => {
+    const base = contexto({ derivados: "rodar", ia: "igual" });
+    const lock: LockMapa = {
+      ...lockVazio,
+      derivados: {
+        "mapa-derivados/openbible-referencias.tsv": origem("openbible-referencias"),
+        "mapa-derivados/theographic/versiculo-pessoa.tsv": origem("theographic"),
+      },
+    };
+    return { ...base, alvos: { ...base.alvos, derivados: { ...base.alvos.derivados, lock } } };
+  };
+  const clienteCom = (linhas: { geracao: number }[]) =>
+    ({ query: async () => ({ rows: linhas }) }) as unknown as pg.Client;
+  const [openbible, pessoa] = criarPassosDeLigacoes();
+
+  it("sem linha `credito:<id>` no banco (nada o registrou) o passo reprova, em vez de escrever com uma versão que ninguém conferiu", async () => {
+    await expect(openbible?.rodar(clienteCom([]), ctx())).rejects.toThrow(
+      "ligacoes-openbible: o crédito de openbible-referencias não está registrado nesta carga",
+    );
+    await expect(pessoa?.rodar(clienteCom([]), ctx())).rejects.toThrow(
+      "ligacoes-pessoa: o crédito de theographic não está registrado nesta carga",
+    );
+  });
+
+  it("revisão registrada MENOR que a do arquivo também reprova", async () => {
+    await expect(openbible?.rodar(clienteCom([{ geracao: 0 }]), ctx())).rejects.toThrow(
+      /não está registrado nesta carga/,
+    );
+  });
+
+  it("revisão registrada MAIOR que a do arquivo: o passo avisa e não escreve (build atrás do banco)", async () => {
+    const r = await openbible?.rodar(clienteCom([{ geracao: 9 }]), ctx());
+    expect(r).toMatchObject({ inseridos: 0, atualizados: 0, conflitos: [] });
+    expect(r?.avisos?.[0]).toContain("revisão do crédito de openbible-referencias mais nova");
+  });
+
+  it("derivado no lock com a origem de OUTRO conjunto reprova antes de qualquer consulta ao banco", async () => {
+    const trocado = ctx();
+    const lock = trocado.alvos.derivados.lock;
+    lock.derivados["mapa-derivados/openbible-referencias.tsv"] = origem("theographic");
+    await expect(openbible?.rodar(clienteQueNaoPodeSerUsado, trocado)).rejects.toThrow(
+      "ligacoes-openbible: o derivado está no lock com outra origem que a de openbible-referencias",
+    );
   });
 });
 

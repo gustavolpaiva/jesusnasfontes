@@ -488,6 +488,45 @@ describe.skipIf(emNeon())("a carga das Ligações extraídas (plano 03-18)", () 
     expect(await selosDoRestante()).toEqual(antes);
   });
 
+  describe("o derivado tem de estar no lock com a origem do conjunto que o passo usa (rodada 1 do Codex, ALTA)", () => {
+    const comOrigem = (caminho: string, origemId: string) =>
+      entradasDerivados().map((e) => (e.caminho === caminho ? { ...e, origemId } : e));
+
+    it.each([
+      ["openbible-referencias.tsv", "theographic", "ligacoes-openbible", "openbible-referencias"],
+      ["theographic/versiculo-pessoa.tsv", "macula-sblgnt", "ligacoes-pessoa", "theographic"],
+      [
+        "theographic/paralelas-eventos.json",
+        "openbible-referencias",
+        "ligacoes-paralelas-evento",
+        "theographic",
+      ],
+    ])(
+      "%s atribuído a %s: o passo %s reprova e nada fica gravado",
+      async (arquivo, origem, passo, conjunto) => {
+        const c = nova({ derivados: comOrigem(arquivo, origem) });
+        await expect(carregar(c)).rejects.toThrow(
+          `${passo}: o derivado está no lock com outra origem que a de ${conjunto}`,
+        );
+        for (const linhas of Object.values(await fotografia())) expect(linhas).toEqual([]);
+      },
+    );
+
+    it("a sequência do revisor: lock com a origem trocada e depois um registro mais velho NUNCA leva a versão para trás", async () => {
+      const trocado = nova({
+        derivados: comOrigem("openbible-referencias.tsv", "theographic"),
+        registros: registros(2, "commit-novo"),
+      });
+      await expect(carregar(trocado)).rejects.toThrow(/outra origem/);
+      const antigo = nova({
+        derivados: comOrigem("openbible-referencias.tsv", "theographic"),
+        registros: registros(1, "commit-velho"),
+      });
+      await expect(carregar(antigo)).rejects.toThrow(/outra origem/);
+      expect(await contar("select count(*) as n from acervo.mapa_ligacao")).toBe(0);
+    });
+  });
+
   describe("build antigo não reescreve dado novo", () => {
     it("derivados com geração menor que a do banco: nenhum passo de Ligação escreve, e cada um avisa", async () => {
       const novo = nova();

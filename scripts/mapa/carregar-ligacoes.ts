@@ -42,6 +42,7 @@ import {
 import { lerOrigem, PASTA_ORIGENS } from "./origens";
 import type { ContextoDeCarga, PassoDeCarga, ResultadoDoPasso } from "./passos";
 import { chaveDoCredito, entradaDoConjunto } from "./registro-de-conjuntos";
+import { ErroDeReferencia } from "./regras-de-referencia";
 
 const LOTE = 1000;
 /** O teto de intervalos por evangelho e evento para a Paralela (o entorno de 40 nós não comporta o produto cartesiano). */
@@ -71,6 +72,7 @@ async function versaoDoConjunto(
   tx: pg.Client,
   ctx: ContextoDeCarga,
   conjunto: ChaveDeOrigem,
+  nome: string,
 ): Promise<string | null> {
   const entrada = entradaDoConjunto(conjunto, ctx.registro);
   const r = await tx.query<{ geracao: number }>(
@@ -78,7 +80,13 @@ async function versaoDoConjunto(
     [chaveDoCredito(conjunto)],
   );
   const noBanco = r.rows[0]?.geracao;
-  if (noBanco !== undefined && noBanco > entrada.revisao) return null;
+  // O passo `conjuntos` (mesma transação, antes deste) registra a revisão de todo conjunto que o lock cita. Sem registro, ou com
+  // uma revisão MENOR que a do arquivo, o conjunto não foi registrado por esta carga e a versão não tem de onde vir.
+  if (noBanco === undefined || noBanco < entrada.revisao)
+    throw new ErroDeReferencia(
+      `${nome}: o crédito de ${conjunto} não está registrado nesta carga na revisão do registro de conjuntos`,
+    );
+  if (noBanco > entrada.revisao) return null;
   return entrada.commit;
 }
 
@@ -122,10 +130,28 @@ function avisar(resultado: ResultadoDoPasso, mensagem: string): void {
   resultado.avisos = [...(resultado.avisos ?? []), mensagem];
 }
 
+/**
+ * O arquivo que o passo consome tem de estar no lock com a `origem_id` do conjunto cujo crédito e versão o passo usa: um arquivo
+ * do OpenBible atribuído ao Theographic (ou o contrário) faria `conjuntos` não registrar o crédito do conjunto certo, e a versão
+ * do dado viria de um registro que a carga não conferiu.
+ */
+function conferirOrigemDoArquivo(
+  ctx: ContextoDeCarga,
+  nome: string,
+  arquivo: string,
+  conjunto: ChaveDeOrigem,
+): void {
+  const entrada = ctx.alvos.derivados.lock.derivados[arquivo];
+  if (!entrada) falhar(nome, "o derivado não está no lock");
+  else if (entrada.origem_id !== conjunto)
+    falhar(nome, `o derivado está no lock com outra origem que a de ${conjunto}`);
+}
+
 /** Um passo de Ligações de um conjunto: a guarda do `pular` (de `passo()`) e a do crédito atrasado vêm antes do corpo. */
 function passoDeLigacoes(
   nome: string,
   conjunto: ChaveDeOrigem,
+  arquivos: readonly string[],
   corpo: (
     tx: pg.Client,
     ctx: ContextoDeCarga,
@@ -134,7 +160,8 @@ function passoDeLigacoes(
   ) => Promise<void>,
 ): PassoDeCarga {
   return passo(nome, async (tx, ctx, resultado) => {
-    const versao = await versaoDoConjunto(tx, ctx, conjunto);
+    for (const arquivo of arquivos) conferirOrigemDoArquivo(ctx, nome, arquivo, conjunto);
+    const versao = await versaoDoConjunto(tx, ctx, conjunto, nome);
     if (versao === null) {
       avisar(
         resultado,
@@ -218,37 +245,42 @@ function lerOpenBible(texto: string, corte: { voto_minimo: number; max_por_passa
 }
 
 export function passoOpenBible(pastaOrigens: string = PASTA_ORIGENS): PassoDeCarga {
-  return passoDeLigacoes("ligacoes-openbible", OPENBIBLE, async (tx, ctx, resultado, versao) => {
-    const corte = lerOrigem(OPENBIBLE, pastaOrigens).corte;
-    if (!corte) falhar("ligacoes-openbible", "o registro da origem não traz o corte");
-    const { pares, repetidos } = lerOpenBible(
-      lerTexto(ctx, "derivados", CHAVES.openbible),
-      corte as { voto_minimo: number; max_por_passagem: number },
-    );
-    if (repetidos > 0)
-      avisar(
-        resultado,
-        `aviso: ligacoes-openbible: ${repetidos} par(es) repetido(s) no derivado (as duas pontas nos evangelhos); vale o de mais votos.`,
+  return passoDeLigacoes(
+    "ligacoes-openbible",
+    OPENBIBLE,
+    [CHAVES.openbible],
+    async (tx, ctx, resultado, versao) => {
+      const corte = lerOrigem(OPENBIBLE, pastaOrigens).corte;
+      if (!corte) falhar("ligacoes-openbible", "o registro da origem não traz o corte");
+      const { pares, repetidos } = lerOpenBible(
+        lerTexto(ctx, "derivados", CHAVES.openbible),
+        corte as { voto_minimo: number; max_por_passagem: number },
       );
-    const origem = origemDaChave(OPENBIBLE);
-    extraida(origem, OPENBIBLE);
-    const linhas: LinhaDeLigacao[] = pares.map((p) => ({
-      tipo: "referencia_cruzada",
-      a_inicio: p.a_inicio,
-      a_fim: p.a_fim,
-      b_tipo: "passagem",
-      b_id: null,
-      b_inicio: p.b_inicio,
-      b_fim: p.b_fim,
-      origem,
-      conjunto_ou_metodo: OPENBIBLE,
-      versao_do_dado: versao,
-      votos: p.votos,
-      evento_id: null,
-      exibir: true,
-    }));
-    await aplicar(tx, resultado, "ligacoes-openbible", "referencia_cruzada", OPENBIBLE, linhas);
-  });
+      if (repetidos > 0)
+        avisar(
+          resultado,
+          `aviso: ligacoes-openbible: ${repetidos} par(es) repetido(s) no derivado (as duas pontas nos evangelhos); vale o de mais votos.`,
+        );
+      const origem = origemDaChave(OPENBIBLE);
+      extraida(origem, OPENBIBLE);
+      const linhas: LinhaDeLigacao[] = pares.map((p) => ({
+        tipo: "referencia_cruzada",
+        a_inicio: p.a_inicio,
+        a_fim: p.a_fim,
+        b_tipo: "passagem",
+        b_id: null,
+        b_inicio: p.b_inicio,
+        b_fim: p.b_fim,
+        origem,
+        conjunto_ou_metodo: OPENBIBLE,
+        versao_do_dado: versao,
+        votos: p.votos,
+        evento_id: null,
+        exibir: true,
+      }));
+      await aplicar(tx, resultado, "ligacoes-openbible", "referencia_cruzada", OPENBIBLE, linhas);
+    },
+  );
 }
 
 // ───────────────────────── Theographic: Pessoa e Lugar ─────────────────────────
@@ -278,7 +310,7 @@ function passoDeNo(
   cabecalho: string,
   tabela: "mapa_pessoa" | "mapa_lugar",
 ): PassoDeCarga {
-  return passoDeLigacoes(nome, THEOGRAPHIC, async (tx, ctx, resultado, versao) => {
+  return passoDeLigacoes(nome, THEOGRAPHIC, [arquivo], async (tx, ctx, resultado, versao) => {
     const pares = lerVersiculoNo(lerTexto(ctx, "derivados", arquivo), nome, cabecalho);
     const unicos = [...new Map(pares.map((p) => [`${p.versiculo}\t${p.no}`, p])).values()];
     if (unicos.length !== pares.length)
@@ -363,6 +395,7 @@ export function paralelasDoEvento(intervalos: readonly (Intervalo & { livro: num
 const PASSO_PARALELAS = passoDeLigacoes(
   "ligacoes-paralelas-evento",
   THEOGRAPHIC,
+  [CHAVES.paralelas],
   async (tx, ctx, resultado, versao) => {
     const nome = "ligacoes-paralelas-evento";
     const eventos = lerJson(lerTexto(ctx, "derivados", CHAVES.paralelas), esquemaParalelas, nome);
