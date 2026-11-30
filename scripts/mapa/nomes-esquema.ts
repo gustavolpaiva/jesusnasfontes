@@ -1,0 +1,178 @@
+// Nomes em português do Theographic (MAPA-05, D-36, MAPA-11, plano 03-26): cada Pessoa, Lugar e
+// evento do derivado do plano 03-09 tem uma entrada com o nome (ou título) em português; o que não
+// tem forma consagrada mostra o nome original, marcado. O esquema é reutilizado pela carga (plano
+// 29). Só interpreta texto em memória e lê o derivado local; nunca abre conexão nem rede. O erro
+// nomeia o campo e a regra, nunca carrega o arquivo inteiro.
+//
+// Uso: `pnpm exec tsx scripts/mapa/nomes-esquema.ts --conferir` (exit 0 completo, 1 reprovado).
+
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { parse as lerYaml } from "yaml";
+import { z } from "zod";
+import { ErroContrato } from "../../src/modules/acervo/schemas";
+
+export const TAMANHO_MAX_NOME = 80;
+const ID = /^[a-z0-9_-]+$/;
+
+// MAPA-11: nenhum algarismo de ano (3 a 4 dígitos), sinal de época ou mês por extenso em nome ou
+// título. Fronteira por letra Unicode, para "Adão" ou "Bacia" não casarem com "AD" ou "BC".
+const ANO = /\d{3,4}/;
+const EPOCA_SIGLA = /(?<![\p{L}\d])(?:BCE|BC|AD|CE)(?![\p{L}\d])/u;
+const EPOCA_PONTUADA = /(?<![\p{L}\d])[ad]\.\s?C\.?/iu;
+const MES =
+  /(?<![\p{L}])(?:janeiro|fevereiro|marco|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)(?![\p{L}])/iu;
+
+const textoSemData = (campo: string) =>
+  z
+    .string()
+    .min(1, `${campo} não pode ser vazio`)
+    .max(TAMANHO_MAX_NOME, `${campo} deve ter até ${TAMANHO_MAX_NOME} caracteres`)
+    .refine((t) => t.trim() === t && t.length > 0, `${campo} não pode ter espaço nas pontas`)
+    .refine((t) => !ANO.test(t), `${campo} não pode conter algarismo de ano`)
+    .refine(
+      (t) => !EPOCA_SIGLA.test(t) && !EPOCA_PONTUADA.test(t),
+      `${campo} não pode conter sinal de época (BC, AD, a.C., d.C.)`,
+    )
+    .refine((t) => !MES.test(t), `${campo} não pode conter mês por extenso (data)`);
+
+const id = z.string().regex(ID, "id deve usar só letras minúsculas, números, hífen ou sublinhado");
+
+export const esquemaNomeDePessoaOuLugar = z.strictObject({
+  id,
+  nome_pt: textoSemData("nome_pt"),
+  /** true: não há forma consagrada; `nome_pt` repete o nome original e a tela o mostra com a nota. */
+  sem_forma_consagrada: z.boolean(),
+});
+
+export const esquemaTituloDeEvento = z.strictObject({
+  id,
+  titulo_pt: textoSemData("titulo_pt"),
+});
+
+export const esquemaNomes = z.strictObject({
+  pessoas: z.array(esquemaNomeDePessoaOuLugar),
+  lugares: z.array(esquemaNomeDePessoaOuLugar),
+  eventos: z.array(esquemaTituloDeEvento),
+});
+
+export type Nomes = z.infer<typeof esquemaNomes>;
+
+/** O que a conferência lê do derivado do Theographic (plano 03-09). */
+export type DerivadoNomes = {
+  pessoas: { id: string; nome_en: string }[];
+  lugares: { id: string; nome_en: string }[];
+  eventos: { id: string; titulo_en: string }[];
+};
+
+export type ContagemNomes = { pessoas: number; lugares: number; eventos: number };
+
+/** Interpreta o YAML dos nomes; falha com ErroContrato nomeando campo e regra. */
+export function interpretarNomesYaml(texto: string, arquivo = "nomes-pt.yaml"): Nomes {
+  let dado: unknown;
+  try {
+    dado = lerYaml(texto);
+  } catch {
+    throw new ErroContrato(`${arquivo}: YAML ilegível`);
+  }
+  if (dado == null) throw new ErroContrato(`${arquivo}: arquivo vazio`);
+  const resultado = esquemaNomes.safeParse(dado);
+  if (!resultado.success) {
+    const mensagens = resultado.error.issues.map(
+      (issue) => `${issue.path.join(".") || "raiz"}: ${issue.message}`,
+    );
+    throw new ErroContrato(`${arquivo}: ${mensagens.join("; ")}`);
+  }
+  return resultado.data;
+}
+
+type EntradaComId = { id: string; nome_pt?: string; sem_forma_consagrada?: boolean };
+
+function conferirTipo(
+  tipo: string,
+  entradas: readonly EntradaComId[],
+  originais: ReadonlyMap<string, string>,
+  problemas: string[],
+): void {
+  const vistos = new Set<string>();
+  for (const entrada of entradas) {
+    if (vistos.has(entrada.id)) {
+      problemas.push(`${tipo}: id ${entrada.id} repetido`);
+      continue;
+    }
+    vistos.add(entrada.id);
+    const original = originais.get(entrada.id);
+    if (original === undefined) {
+      problemas.push(`${tipo}: id ${entrada.id} não existe no derivado`);
+      continue;
+    }
+    if (entrada.sem_forma_consagrada === true && entrada.nome_pt !== original)
+      problemas.push(
+        `${tipo}: id ${entrada.id} marcado sem forma consagrada, mas nome_pt difere do nome original`,
+      );
+  }
+  for (const idDoDerivado of originais.keys()) {
+    if (!vistos.has(idDoDerivado)) problemas.push(`${tipo}: id ${idDoDerivado} sem entrada`);
+  }
+}
+
+/**
+ * Todo id do derivado tem entrada e nenhuma entrada sobra nem se repete; `sem_forma_consagrada`
+ * exige o nome original. Reprova com ErroContrato listando TODOS os problemas; devolve as contagens.
+ */
+export function conferirCompletude(nomes: Nomes, derivado: DerivadoNomes): ContagemNomes {
+  const problemas: string[] = [];
+  conferirTipo(
+    "pessoas",
+    nomes.pessoas,
+    new Map(derivado.pessoas.map((p) => [p.id, p.nome_en])),
+    problemas,
+  );
+  conferirTipo(
+    "lugares",
+    nomes.lugares,
+    new Map(derivado.lugares.map((l) => [l.id, l.nome_en])),
+    problemas,
+  );
+  conferirTipo(
+    "eventos",
+    nomes.eventos,
+    new Map(derivado.eventos.map((e) => [e.id, e.titulo_en])),
+    problemas,
+  );
+  if (problemas.length > 0) throw new ErroContrato(`nomes-pt: ${problemas.join("; ")}`);
+  return {
+    pessoas: nomes.pessoas.length,
+    lugares: nomes.lugares.length,
+    eventos: nomes.eventos.length,
+  };
+}
+
+const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const ARQUIVO_NOMES = path.join(RAIZ, "data", "mapa-ia", "nomes-pt.yaml");
+const DIR_DERIVADO = path.join(RAIZ, "data", "mapa-derivados", "theographic");
+
+function lerDerivado(): DerivadoNomes {
+  const ler = (nome: string) =>
+    JSON.parse(readFileSync(path.join(DIR_DERIVADO, `${nome}.json`), "utf8"));
+  return { pessoas: ler("pessoas"), lugares: ler("lugares"), eventos: ler("eventos") };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  if (!process.argv.slice(2).includes("--conferir")) {
+    console.error("uso: tsx scripts/mapa/nomes-esquema.ts --conferir");
+    process.exit(2);
+  }
+  try {
+    const nomes = interpretarNomesYaml(readFileSync(ARQUIVO_NOMES, "utf8"), "nomes-pt.yaml");
+    const c = conferirCompletude(nomes, lerDerivado());
+    console.log(
+      `nomes-pt: completo (pessoas ${c.pessoas}, lugares ${c.lugares}, eventos ${c.eventos})`,
+    );
+    process.exit(0);
+  } catch (erro) {
+    console.error(erro instanceof Error ? erro.message : "nomes-pt: falha desconhecida");
+    process.exit(1);
+  }
+}
