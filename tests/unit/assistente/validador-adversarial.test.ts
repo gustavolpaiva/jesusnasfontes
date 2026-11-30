@@ -170,6 +170,18 @@ const EN_MES = t(
   "en",
   "O édito foi emitido em 26 de março. O édito foi emitido em 26 de abril pelo governador",
 );
+const EN_DATA = t(
+  198,
+  "Pilate arrived on 10 June and departed on 20 May.",
+  "en",
+  "Pilatos chegou em 10 de maio. Pilatos chegou em 10 de junho e partiu em 20 de maio",
+);
+const EN_FRACAO = t(
+  199,
+  "Pilate received 3/1 of the treasury.",
+  "en",
+  "Pilatos recebeu 1/3 do tesouro. Pilatos recebeu 3/1 do tesouro",
+);
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -218,6 +230,8 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  EN_DATA,
+  EN_FRACAO,
   EN_UNID,
   EN_MES,
   EN_ZERO,
@@ -965,6 +979,48 @@ const CASOS: Caso[] = [
       "O édito foi emitido em 26 de abril pelo governador [97]",
       [97],
       ["The edict was issued on 26 April by the governor"],
+    ),
+    rec: TODOS,
+    deve: "aceitar",
+  },
+  {
+    nome: "rodada8: data com dia e mês de lugares diferentes da citação (10 de maio)",
+    a: afirma(
+      "Pilatos chegou em 10 de maio [198]",
+      [198],
+      ["Pilate arrived on 10 June and departed on 20 May"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada8: a data certa (10 de junho) passa",
+    a: afirma(
+      "Pilatos chegou em 10 de junho [198]",
+      [198],
+      ["Pilate arrived on 10 June and departed on 20 May"],
+    ),
+    rec: TODOS,
+    deve: "aceitar",
+  },
+  {
+    nome: "rodada8: fração com numerador e denominador trocados (1/3 contra 3/1)",
+    a: afirma(
+      "Pilatos recebeu 1/3 do tesouro [199]",
+      [199],
+      ["Pilate received 3/1 of the treasury"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada8: a fração certa passa",
+    a: afirma(
+      "Pilatos recebeu 3/1 do tesouro [199]",
+      [199],
+      ["Pilate received 3/1 of the treasury"],
     ),
     rec: TODOS,
     deve: "aceitar",

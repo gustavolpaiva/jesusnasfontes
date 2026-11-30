@@ -433,6 +433,8 @@ type Analise = {
   termos: Set<string>;
   /** Âncoras: algarismos (de qualquer escrita), números por extenso, ordinais, romanos maiúsculos e símbolos. */
   ancoras: Set<string>;
+  /** As mesmas âncoras NA ORDEM em que aparecem (com "/" e ":" entre números): data e fração têm estrutura. */
+  sequencia: string[];
 };
 
 // Palavras que a normalização põe no lugar de símbolos de sentido ("+", "%", "<"...): são âncoras, pois "+10" e "-10"
@@ -498,6 +500,11 @@ function analisar(s: string): Analise {
   const fichas: string[] = [];
   const termos = new Set<string>();
   const ancoras = new Set<string>();
+  const sequencia: string[] = [];
+  const ancorar = (a: string) => {
+    ancoras.add(a);
+    sequencia.push(a);
+  };
   const toks =
     preparar(s.replace(/[.…\s]+$/u, "")).match(/[\p{L}\p{N}\p{M}]+|[^\p{L}\p{N}\p{M}\s]/gu) ?? [];
   const minusculo = (k: number) => (toks[k] ?? "").toLowerCase();
@@ -516,7 +523,7 @@ function analisar(s: string): Analise {
       else if (SUFIXOS.has(proximo)) sufixo += `:${proximo}`;
       else break;
     }
-    ancoras.add(`#${prefixo}${valor}${sufixo}`);
+    ancorar(`#${prefixo}${valor}${sufixo}`);
   };
   for (let i = 0; i < toks.length; i++) {
     const cru = toks[i] as string;
@@ -524,6 +531,8 @@ function analisar(s: string): Analise {
       if (/^["'“”‘’«»„‟‹›]$/u.test(cru)) fichas.push('%"');
       else if (/^[-–—−‐‑]$/u.test(cru)) fichas.push("%-");
       else fichas.push(`%${cru}`);
+      if ((cru === "/" || cru === ":") && /\p{N}/u.test(toks[i - 1] ?? ""))
+        sequencia.push(`%${cru}`);
       continue;
     }
     const w = cru.toLowerCase();
@@ -538,25 +547,25 @@ function analisar(s: string): Analise {
     }
     const unidade = UNIDADES.get(w);
     if (unidade !== undefined) {
-      ancoras.add(`#u:${unidade}`);
+      ancorar(`#u:${unidade}`);
       continue;
     }
     const mes = MESES_E_DIAS.get(w);
     if (mes !== undefined) {
-      ancoras.add(`#${mes}`);
+      ancorar(`#${mes}`);
       continue;
     }
     if (PALAVRAS_DE_SIMBOLO.has(w) || /^nr[0-9a-f]{2,6}$/u.test(w)) {
-      ancoras.add(`#s:${w}`);
+      ancorar(`#s:${w}`);
       continue;
     }
     const ordinal = ORDINAIS.get(w);
     if (ordinal !== undefined) {
-      ancoras.add(`#o${ordinal}`);
+      ancorar(`#o${ordinal}`);
       continue;
     }
     if (QUANTIDADES.has(w)) {
-      ancoras.add(`#q:${w}`);
+      ancorar(`#q:${w}`);
       continue;
     }
     if (ehNumeroPorExtenso(w)) {
@@ -584,13 +593,22 @@ function analisar(s: string): Analise {
     }
     termos.add(w);
   }
-  return { fichas, termos, ancoras };
+  return { fichas, termos, ancoras, sequencia };
 }
 
 const fichas = (s: string): string[] => analisar(s).fichas;
 
 const ehPontuacao = (f: string) => f.startsWith("%");
 const temPalavra = (fs: readonly string[]) => fs.some((f) => !ehPontuacao(f));
+
+/** `a` aparece em `b` como trecho SEGUIDO (sem nada no meio): "10 de maio" não está em "10 June ... 20 May". */
+function contigua(a: readonly string[], b: readonly string[]): boolean {
+  if (a.length === 0) return true;
+  for (let i = 0; i + a.length <= b.length; i++) {
+    if (a.every((x, k) => x === b[i + k])) return true;
+  }
+  return false;
+}
 
 function mesmaSequencia(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((x, i) => x === b[i]);
@@ -644,7 +662,7 @@ function segmentar(texto: string, declarados: readonly number[]): Segmento[] | n
 }
 
 type Visao = {
-  afirmadas: { cru: string; fichas: string[] }[];
+  afirmadas: { cru: string; fichas: string[]; sequencia: string[] }[];
   termos: Set<string>;
   ancoras: Set<string>;
 };
@@ -660,7 +678,7 @@ function visao(texto: string): Visao | null {
     return null;
   }
   return {
-    afirmadas: analises.map((x) => ({ cru: x.cru, fichas: x.fichas })),
+    afirmadas: analises.map((x) => ({ cru: x.cru, fichas: x.fichas, sequencia: x.sequencia })),
     termos: new Set(analises.flatMap((x) => [...x.termos])),
     ancoras: new Set(analises.flatMap((x) => [...x.ancoras])),
   };
@@ -732,6 +750,16 @@ function avaliarSegmento(
   // Algarismos, números por extenso, ordinais e romanos da afirmação precisam existir na evidência: troca de número é
   // o jeito mais barato de inventar um fato com palavras verdadeiras.
   for (const f of v.ancoras) if (!ancorasDaEvidencia.has(f)) return "nao_sustenta";
+
+  // Estrutura numérica entre idiomas: data, fração e intervalo são ORDEM e ADJACÊNCIA de âncoras. As âncoras de cada
+  // sentença da afirmação têm de aparecer seguidas, na mesma ordem, numa só citação ("10 de maio" não é "10 June ...
+  // 20 May"; "1/3" não é "3/1").
+  if (emPt.length === 0) {
+    const sequenciasCitadas = citadasFora.map((c) => analisar(c.cru).sequencia);
+    for (const a of afirmadas) {
+      if (!sequenciasCitadas.some((q) => contigua(a.sequencia, q))) return "nao_sustenta";
+    }
+  }
 
   // Atribuição: cada marcador em outro idioma tem de contribuir com algo; marcador pendurado em outro assunto é
   // atribuição falsa.
