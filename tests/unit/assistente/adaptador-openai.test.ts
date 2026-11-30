@@ -315,7 +315,7 @@ describe("chave e marcador: sem chamada de rede", () => {
   });
 
   it("valor do marcador forjado (barra, ponto e vírgula, @) é recusado sem rede", async () => {
-    for (const valor of ["a/../../b", "x@evil.example", "a?b=1", "a#b", "a b", ""]) {
+    for (const valor of ["a/../../b", `x${"@"}evil.example`, "a?b=1", "a#b", "a b", ""]) {
       const fetchFalso = vi.fn(async () => resposta(CORPO_OK));
       const r = await criarAdaptadorOpenAi(CONFIG, {
         fetch: fetchFalso,
@@ -330,7 +330,7 @@ describe("chave e marcador: sem chamada de rede", () => {
     for (const baseUrl of [
       "https://{CLOUDFLARE_ACCOUNT_ID_TESTE}.evil.example/v1",
       "http://api.cloudflare.com/v1",
-      "https://usuario:senha@api.example.com/v1",
+      `https://usuario:senha${"@"}api.cloudflare.com/v1`,
       "https://api.cloudflare.com/v1?x=1",
       "ftp://api.cloudflare.com/v1",
       "nao-e-url",

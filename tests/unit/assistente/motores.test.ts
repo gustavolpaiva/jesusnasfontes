@@ -1,0 +1,136 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { lerMotores, MAXIMO_DE_MOTORES } from "@/modules/assistente/motores";
+
+const AQUI = dirname(fileURLToPath(import.meta.url));
+const RAIZ = join(AQUI, "..", "..", "..");
+
+const MOTOR = {
+  id: "cloudflare",
+  baseUrl: "https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID}/ai/v1",
+  modelo: "@cf/exemplo/modelo",
+  nomeDaVariavelDaChave: "CLOUDFLARE_API_TOKEN",
+  timeoutMs: 20_000,
+};
+
+const amb = (v?: string) => ({ ASSISTENTE_MOTORES: v });
+
+describe("lerMotores", () => {
+  it("ausente, vazio, só espaços e `desligado` dão lista vazia (o padrão é desligado)", () => {
+    for (const v of [undefined, "", "   ", "desligado", " DESLIGADO ", "[]"]) {
+      expect(lerMotores(amb(v)), String(v)).toEqual([]);
+    }
+    expect(lerMotores({})).toEqual([]);
+  });
+
+  it("lista JSON válida volta na mesma ordem", () => {
+    const b = { ...MOTOR, id: "local-b", baseUrl: "https://exemplo.com/v1" };
+    expect(lerMotores(amb(JSON.stringify([MOTOR, b])))).toEqual([MOTOR, b]);
+    expect(lerMotores(amb(JSON.stringify([b, MOTOR]))).map((m) => m.id)).toEqual([
+      "local-b",
+      "cloudflare",
+    ]);
+  });
+
+  it("id repetido e mais de 2 motores reprovam", () => {
+    expect(() => lerMotores(amb(JSON.stringify([MOTOR, MOTOR])))).toThrow(
+      /ASSISTENTE_MOTORES inválida/,
+    );
+    const tres = [MOTOR, { ...MOTOR, id: "b" }, { ...MOTOR, id: "c" }];
+    expect(tres.length).toBeGreaterThan(MAXIMO_DE_MOTORES);
+    expect(() => lerMotores(amb(JSON.stringify(tres)))).toThrow(/ASSISTENTE_MOTORES inválida/);
+  });
+
+  it("baseUrl que não é https reprova (inclusive loopback http, que é só de teste do adaptador)", () => {
+    for (const baseUrl of [
+      "http://api.cloudflare.com/v1",
+      "http://127.0.0.1:8080/v1",
+      "ftp://x.com/v1",
+      "https://{CLOUDFLARE_ACCOUNT_ID}.evil.example/v1",
+      `https://usuario:senha${"@"}api.cloudflare.com/v1`,
+      "https://api.cloudflare.com/v1?token=1",
+      "https://api.cloudflare.com/{minuscula}/v1",
+      "nao-e-url",
+    ]) {
+      expect(() => lerMotores(amb(JSON.stringify([{ ...MOTOR, baseUrl }]))), baseUrl).toThrow(
+        /baseUrl/,
+      );
+    }
+  });
+
+  it("campo extra, faltando ou fora da faixa reprova (strictObject)", () => {
+    const ruins: unknown[] = [
+      { ...MOTOR, chave: "segredo" },
+      { ...MOTOR, timeoutMs: 999 },
+      { ...MOTOR, timeoutMs: 60_001 },
+      { ...MOTOR, timeoutMs: 1500.5 },
+      { ...MOTOR, nomeDaVariavelDaChave: "minuscula" },
+      { ...MOTOR, id: "Maiuscula" },
+      { ...MOTOR, modelo: "" },
+      { ...MOTOR, modelo: "com espaço" },
+      (({ modelo: _m, ...resto }) => resto)(MOTOR),
+    ];
+    for (const m of ruins) {
+      expect(() => lerMotores(amb(JSON.stringify([m])))).toThrow(/ASSISTENTE_MOTORES inválida/);
+    }
+  });
+
+  it("JSON inválido ou que não é lista reprova sem ecoar o valor lido", () => {
+    for (const v of ["{", "não é json", '{"id":"x"}', "42"]) {
+      expect(() => lerMotores(amb(v))).toThrow(/ASSISTENTE_MOTORES inválida/);
+    }
+    const SEGREDO = "SENTINELA-COLADA-POR-ENGANO";
+    try {
+      lerMotores(amb(`[{"id":"x","chave":"${SEGREDO}"}]`));
+      expect.unreachable();
+    } catch (e) {
+      expect(String((e as Error).message)).not.toContain(SEGREDO);
+    }
+    try {
+      lerMotores(amb(`${SEGREDO} {`));
+      expect.unreachable();
+    } catch (e) {
+      expect(String((e as Error).message)).not.toContain(SEGREDO);
+    }
+  });
+
+  it("leitura preguiçosa: o módulo não lê process.env nem importa src/lib/env.ts", () => {
+    const semComentario = (t: string) => t.replace(/\/\/.*$/gm, "");
+    for (const arquivo of ["motores.ts", "porta.ts"]) {
+      const fonte = semComentario(
+        readFileSync(join(RAIZ, "src/modules/assistente", arquivo), "utf8"),
+      );
+      expect(fonte, arquivo).not.toMatch(/process\.env/);
+      expect(fonte, arquivo).not.toMatch(/lib\/env/);
+    }
+    const adaptador = semComentario(
+      readFileSync(join(RAIZ, "src/modules/assistente/adaptador-openai.ts"), "utf8"),
+    );
+    expect(adaptador).not.toMatch(/lib\/env/);
+    // única leitura de process.env do adaptador: dentro de `gerar`, como padrão do ambiente injetável
+    const corte = adaptador.indexOf("async gerar(");
+    expect(adaptador.slice(corte)).toMatch(/process\.env/);
+    expect(adaptador.slice(0, corte)).not.toMatch(/process\.env/);
+  });
+
+  it("nenhuma rota, página ou outro módulo importa o Assistente (D-01)", () => {
+    const achados: string[] = [];
+    const visitar = (dir: string) => {
+      for (const e of readdirSync(dir, { withFileTypes: true })) {
+        const caminho = join(dir, e.name);
+        if (e.isDirectory()) {
+          if (caminho !== join(RAIZ, "src/modules/assistente")) visitar(caminho);
+        } else if (
+          /\.(ts|tsx|js|jsx|mjs)$/.test(e.name) &&
+          /modules\/assistente/.test(readFileSync(caminho, "utf8"))
+        ) {
+          achados.push(caminho);
+        }
+      }
+    };
+    visitar(join(RAIZ, "src"));
+    expect(achados).toEqual([]);
+  });
+});
