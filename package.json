@@ -86,6 +86,7 @@
     "acervo:validar-propostas": "tsx scripts/acervo/validar-propostas.ts",
     "acervo:ia:preparar": "tsx scripts/acervo/preparar-publicacao-ia.ts",
     "acervo:ia:load": "tsx scripts/acervo/carregar-revisadas-ia.ts",
+    "mapa:carregar": "tsx scripts/mapa/carregar.ts",
     "mapa:baixar": "tsx scripts/mapa/baixar.ts",
     "mapa:derivar": "tsx scripts/mapa/derivar.ts",
     "mapa:travar": "tsx scripts/mapa/cli-lock.ts travar",

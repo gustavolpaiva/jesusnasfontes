@@ -8,6 +8,7 @@ import {
   linhasDeConflito,
   PASSO_DA_PUBLICACAO_IA,
   PASSO_DO_ACERVO,
+  PASSO_DO_MAPA,
   PASSOS,
 } from "../../../scripts/db/build-producao";
 import { gerarBootstrapSql, MARCADORES } from "../../../scripts/db/gerar-bootstrap-sql";
@@ -42,13 +43,14 @@ describe("passo de build de produção", () => {
     expect(PASSOS[0]?.argumentos).toEqual(["--ambiente", "producao"]);
   });
 
-  it("o Acervo vem depois do conteúdo e antes do Admin inicial, pelo carregador, sem argumentos", () => {
+  it("o Acervo vem depois do conteúdo e o Mapa depois das fichas por IA e antes do Admin inicial, pelos carregadores, sem argumentos", () => {
     expect(PASSOS.map((p) => p.nome)).toEqual([
       "migrações",
       "Bíblia",
       "conteúdo",
       "Acervo",
       "Fichas e Graus revisados por IA",
+      "Mapa",
       "Admin inicial",
     ]);
     expect(PASSOS[3]).toBe(PASSO_DO_ACERVO);
@@ -58,6 +60,10 @@ describe("passo de build de produção", () => {
     expect(PASSO_DA_PUBLICACAO_IA.argumentos).toEqual([]);
     expect(PASSO_DO_ACERVO.script).toBe("scripts/acervo/carregar.ts");
     expect(PASSO_DO_ACERVO.argumentos).toEqual([]);
+    // O Mapa vem logo depois das fichas por IA (plano 03-16): as Fontes e as Citações que as Ligações apontam já estão no banco.
+    expect(PASSOS[5]).toBe(PASSO_DO_MAPA);
+    expect(PASSO_DO_MAPA.script).toBe("scripts/mapa/carregar.ts");
+    expect(PASSO_DO_MAPA.argumentos).toEqual([]);
   });
 
   it("nenhum passo executa o baixador nem o derivador, e o script de build da Vercel não os chama", () => {
@@ -74,8 +80,8 @@ describe("passo de build de produção", () => {
     }
   });
 
-  it("o código 3 é tolerado SÓ nos passos do Acervo e das fichas e Graus por IA; qualquer outro código, em qualquer passo, para o build", () => {
-    const quemTolera = ["Acervo", "Fichas e Graus revisados por IA"];
+  it("o código 3 é tolerado SÓ nos passos do Acervo, das fichas e Graus por IA e do Mapa; qualquer outro código, em qualquer passo, para o build", () => {
+    const quemTolera = ["Acervo", "Fichas e Graus revisados por IA", "Mapa"];
     for (const codigo of [0, 1, 2, 3, 4, -1, null]) {
       for (const passo of PASSOS) {
         const d = decidirSobreOCodigo(passo, codigo, CONFLITO);
@@ -85,12 +91,13 @@ describe("passo de build de produção", () => {
         expect(d.avisos.length > 0, `${passo.nome} com código ${codigo}`).toBe(tolerado);
       }
     }
-    // Só estes dois passos declaram código tolerado, e só o 3.
+    // Só estes três passos declaram código tolerado, e só o 3.
     expect(PASSOS.filter((p) => (p.codigosTolerados?.length ?? 0) > 0).map((p) => p.nome)).toEqual(
       quemTolera,
     );
     expect(PASSO_DA_PUBLICACAO_IA.codigosTolerados).toEqual([CODIGO_DE_CONFLITO_COM_O_PAINEL]);
     expect(PASSO_DO_ACERVO.codigosTolerados).toEqual([CODIGO_DE_CONFLITO_COM_O_PAINEL]);
+    expect(PASSO_DO_MAPA.codigosTolerados).toEqual([CODIGO_DE_CONFLITO_COM_O_PAINEL]);
   });
 
   it("o aviso do 3 traz uma linha por conflito, do que o carregador imprimiu, e nada além dos conflitos", () => {

@@ -25,11 +25,17 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 //      apaga, nunca leva o conteúdo para trás, recusa com o código 3 a ficha que um Admin verificou ou o que passaria do teto)
 //      e as publica como "revisadas por IA", pelas funções do banco que só o papel de carga executa. Nunca marca nada como
 //      verificado nem aprovado;
-//   6. Admin inicial (ADMIN_EMAIL_INICIAL), sem enviar e-mail.
+//   6. Mapa (plano 03-16): carrega os conjuntos do Mapa SÓ dos derivados e dos dados de IA versionados
+//      (`data/mapa-derivados`, `data/mapa-ia`), com o mesmo desenho do passo do Acervo: os dois locks e o crédito de cada
+//      conjunto conferidos ANTES de abrir conexão, uma transação sob trava própria, no ambiente marcado, e a geração
+//      monótona (um build antigo nunca escreve por cima de um mais novo; ele pula o alvo com aviso, saída 0). Sem rede e
+//      sem credencial nova (só o papel de carga). Nunca apaga. Passo novo do Mapa entra em `scripts/mapa/passos.ts`;
+//   7. Admin inicial (ADMIN_EMAIL_INICIAL), sem enviar e-mail.
 // Qualquer falha sai diferente de 0 e o build para: a produção segue na versão anterior. A única
-// exceção é o código 3 do passo do Acervo (Fonte recusada porque foi editada no painel, ou porque passaria do teto
-// de unidades, e nada foi sobrescrito): vira AVISO impresso, uma linha por Fonte, e o build segue. Conflito com a edição do
-// painel não pode impedir a produção de receber uma correção de segurança; o painel mostra o conflito.
+// exceção é o código 3 dos passos do Acervo, das fichas por IA e do Mapa (Fonte recusada porque foi editada no painel, ou porque passaria do teto
+// de unidades, ou conflito de carga do Mapa com revisão do Admin, e nada foi sobrescrito): vira AVISO impresso, uma
+// linha por conflito, e o build segue. Conflito com a edição do painel não pode impedir a produção de receber uma correção
+// de segurança; o painel mostra o conflito.
 // A tolerância não vale para nenhum outro código e para nenhum outro passo.
 //
 // Ensaio em Preview (plano 02-22): com VERCEL_ENV=preview e `JNF_ENSAIO_ACERVO` exatamente "1" (passado por
@@ -67,12 +73,20 @@ export const PASSO_DA_PUBLICACAO_IA: Passo = {
   codigosTolerados: [CODIGO_DE_CONFLITO_COM_O_PAINEL],
 };
 
+export const PASSO_DO_MAPA: Passo = {
+  nome: "Mapa",
+  script: "scripts/mapa/carregar.ts",
+  argumentos: [],
+  codigosTolerados: [CODIGO_DE_CONFLITO_COM_O_PAINEL],
+};
+
 export const PASSOS: readonly Passo[] = [
   { nome: "migrações", script: "scripts/db/migrar.ts", argumentos: ["--ambiente", "producao"] },
   { nome: "Bíblia", script: "scripts/ingest/biblia-livre.ts", argumentos: [] },
   { nome: "conteúdo", script: "scripts/content/carregar.ts", argumentos: [] },
   PASSO_DO_ACERVO,
   PASSO_DA_PUBLICACAO_IA,
+  PASSO_DO_MAPA,
   { nome: "Admin inicial", script: "scripts/admin/semear-admin.ts", argumentos: [] },
 ];
 
