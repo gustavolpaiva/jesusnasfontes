@@ -15,7 +15,9 @@ import type { Secao } from "../../../scripts/mapa/conferir-robertson";
 import {
   amostrar,
   compilar,
+  conferirControleDaAmostra,
   conferirCriteriosCommitados,
+  exigirControleAprovado,
   gerarBriefingDaAmostra,
   interpretarCriterios,
   lerRelatorio,
@@ -412,5 +414,110 @@ describe("gerarBriefingDaAmostra", () => {
         textoDoIntervalo: async () => "x",
       }),
     ).rejects.toThrow(ErroContrato);
+  });
+});
+
+describe("controle do revisor amarrado à amostra e à compilação", () => {
+  const amostra = {
+    rodada: 1 as const,
+    itens: [
+      { id: "T001", secao: "rob-001", tema: "perdao", grupo: "Ensino" },
+      { id: "T002", secao: "rob-001", tema: "oracao", grupo: "Vida de oração" },
+      { id: "T003", secao: "rob-002", tema: "oracao", grupo: "Vida de oração" },
+      { id: "T004", secao: "rob-002", tema: "curas", grupo: "Cura" },
+    ],
+  };
+  const SHA = "a".repeat(64);
+  const controle = {
+    rodada: 1 as const,
+    amostra_sha256: SHA,
+    itens: [
+      { id: "T001", secao: "rob-001", tema: "perdao", plantado: false },
+      { id: "T002", secao: "rob-001", tema: "paixao", plantado: true, tema_original: "oracao" },
+      { id: "T003", secao: "rob-002", tema: "riqueza", plantado: true, tema_original: "oracao" },
+      { id: "T004", secao: "rob-002", tema: "curas", plantado: false },
+    ],
+  };
+  const exigencias = {
+    itens: 4,
+    plantados: 2,
+    exige_reprovar_plantados: 2,
+    exige_aprovar_reais: 2,
+  };
+  const relatorio = (v: Record<string, "SIM" | "NAO">) =>
+    Object.entries(v)
+      .map(([id, veredito]) => `| ${id} | ${veredito} | m |`)
+      .join("\n");
+
+  it("aceita o controle da mesma amostra e rodada", () => {
+    expect(() => conferirControleDaAmostra(controle, amostra, SHA)).not.toThrow();
+  });
+
+  it("recusa controle de outra amostra, outra rodada, item inexistente ou Tema que não bate", () => {
+    expect(() => conferirControleDaAmostra(controle, amostra, "b".repeat(64))).toThrow(
+      ErroContrato,
+    );
+    expect(() => conferirControleDaAmostra({ ...controle, rodada: 2 }, amostra, SHA)).toThrow(
+      ErroContrato,
+    );
+    expect(() =>
+      conferirControleDaAmostra(
+        { ...controle, itens: [{ id: "T099", secao: "rob-001", tema: "perdao", plantado: false }] },
+        amostra,
+        SHA,
+      ),
+    ).toThrow(ErroContrato);
+    expect(() =>
+      conferirControleDaAmostra(
+        { ...controle, itens: [{ id: "T001", secao: "rob-001", tema: "curas", plantado: false }] },
+        amostra,
+        SHA,
+      ),
+    ).toThrow(ErroContrato);
+  });
+
+  it("só devolve a avaliação quando o revisor reprova os plantados e aprova os reais", () => {
+    const bom = exigirControleAprovado({
+      controle,
+      textoDoRelatorio: relatorio({ T001: "SIM", T002: "NAO", T003: "NAO", T004: "SIM" }),
+      amostra,
+      amostraSha256: SHA,
+      exigencias,
+    });
+    expect(bom).toMatchObject({ passou: true, plantadosReprovados: 2, reaisAprovados: 2 });
+  });
+
+  it("recusa compilar com controle reprovado (revisor que aprova tudo) ou relatório incompleto", () => {
+    const aprovaTudo = relatorio({ T001: "SIM", T002: "SIM", T003: "SIM", T004: "SIM" });
+    expect(() =>
+      exigirControleAprovado({
+        controle,
+        textoDoRelatorio: aprovaTudo,
+        amostra,
+        amostraSha256: SHA,
+        exigencias,
+      }),
+    ).toThrow(/não passou/);
+    expect(() =>
+      exigirControleAprovado({
+        controle,
+        textoDoRelatorio: relatorio({ T001: "SIM", T002: "NAO" }),
+        amostra,
+        amostraSha256: SHA,
+        exigencias,
+      }),
+    ).toThrow(/INDETERMINADO/);
+  });
+
+  it("recusa controle menor ou com menos plantados do que os critérios fixaram", () => {
+    expect(() =>
+      exigirControleAprovado({
+        controle,
+        textoDoRelatorio: relatorio({ T001: "SIM", T002: "NAO", T003: "NAO", T004: "SIM" }),
+        amostra,
+        amostraSha256: SHA,
+        exigencias: { ...exigencias, itens: 50, plantados: 10 },
+      }),
+    ).toThrow(/tamanho/);
   });
 });

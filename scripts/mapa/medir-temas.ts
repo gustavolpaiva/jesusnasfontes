@@ -12,8 +12,8 @@
 // Uso (plano 23):
 //   --amostrar --rodada <1|2> --saida <amostra.json> [--excluir <amostra-anterior.json>]
 //   --briefing --amostra <amostra.json> --saida <briefing.md> --controle <controle.md> --controle-json <controle.json>
-//   --conferir-controle --relatorio <relatorio.md> --controle-json <controle.json>
-//   --compilar --relatorio <relatorio.md> --amostra <amostra.json> [--anterior <precisao.json>] [--saida <precisao.json>]
+//   --conferir-controle --relatorio <relatorio.md> --controle-json <controle.json> --amostra <amostra.json>
+//   --compilar --relatorio <relatorio.md> --amostra <amostra.json> --controle-relatorio <relatorio-do-controle.md> --controle-json <controle.json> [--anterior <precisao.json>] [--saida <precisao.json>]
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -397,6 +397,63 @@ export function avaliarControle(
   };
 }
 
+export type ControleEmDisco = {
+  rodada: 1 | 2;
+  /** sha256 do arquivo da amostra a que o controle pertence. */
+  amostra_sha256: string;
+  itens: ItemDoControle[];
+};
+
+/**
+ * O controle só vale se for da MESMA amostra e rodada: o sha da amostra bate, todo item existe nela
+ * com a mesma seção, o item real tem o mesmo Tema e o plantado traz o Tema original da amostra.
+ */
+export function conferirControleDaAmostra(
+  controle: ControleEmDisco,
+  amostra: Pick<AmostraEmDisco, "rodada" | "itens">,
+  amostraSha256: string,
+): void {
+  if (controle.rodada !== amostra.rodada || controle.amostra_sha256 !== amostraSha256)
+    throw new ErroContrato("o controle do revisor é de outra amostra ou de outra rodada");
+  const porId = new Map(amostra.itens.map((item) => [item.id, item]));
+  for (const item of controle.itens) {
+    const daAmostra = porId.get(item.id);
+    const tema = item.plantado ? item.tema_original : item.tema;
+    if (daAmostra === undefined || daAmostra.secao !== item.secao || daAmostra.tema !== tema)
+      throw new ErroContrato(`o controle do revisor não bate com a amostra no item ${item.id}`);
+  }
+}
+
+/**
+ * Trava de compilação (achado do Codex, ALTA): sem controle aprovado da mesma amostra e rodada a
+ * rodada não conta e nada é compilado. Devolve a avaliação para ficar registrada no resultado.
+ */
+export function exigirControleAprovado(entrada: {
+  controle: ControleEmDisco;
+  textoDoRelatorio: string;
+  amostra: Pick<AmostraEmDisco, "rodada" | "itens">;
+  amostraSha256: string;
+  exigencias: Criterios["controle_do_revisor"];
+}): ReturnType<typeof avaliarControle> {
+  const { controle, textoDoRelatorio, amostra, amostraSha256, exigencias } = entrada;
+  conferirControleDaAmostra(controle, amostra, amostraSha256);
+  if (
+    controle.itens.length !== exigencias.itens ||
+    controle.itens.filter((item) => item.plantado).length !== exigencias.plantados
+  )
+    throw new ErroContrato("o controle do revisor não tem o tamanho que os critérios fixaram");
+  const julgamentos = lerRelatorio(
+    textoDoRelatorio,
+    controle.itens.map((item) => item.id),
+  );
+  const avaliacao = avaliarControle(controle.itens, julgamentos, exigencias);
+  if (!avaliacao.passou)
+    throw new ErroContrato(
+      `o controle do revisor não passou (plantados reprovados ${avaliacao.plantadosReprovados} de ${avaliacao.plantados}; reais aprovados ${avaliacao.reaisAprovados} de ${avaliacao.reais}) — a rodada não conta`,
+    );
+  return avaliacao;
+}
+
 // ================================ briefing ================================
 
 const NOME_DO_EVANGELHO: Record<Evangelho, string> = {
@@ -666,7 +723,12 @@ async function modoBriefing(args: string[]): Promise<number> {
     vocabulario,
     propostosPorSecao,
   });
-  writeFileSync(jsonControle, `${JSON.stringify(controle, null, 2)}\n`, "utf8");
+  const controleEmDisco: ControleEmDisco = {
+    rodada: amostra.rodada,
+    amostra_sha256: sha256(readFileSync(caminhoAmostra)),
+    itens: controle.itens,
+  };
+  writeFileSync(jsonControle, `${JSON.stringify(controleEmDisco, null, 2)}\n`, "utf8");
   writeFileSync(
     saidaControle,
     await gerarBriefingDaAmostra({
@@ -686,16 +748,19 @@ async function modoBriefing(args: string[]): Promise<number> {
 }
 
 function modoConferirControle(args: string[]): number {
-  const { criterios } = exigirCriterios();
+  const { criterios, commit } = exigirCriterios();
   const relatorio = argumento(args, "--relatorio");
   const jsonControle = argumento(args, "--controle-json");
-  if (!relatorio || !jsonControle) return 2;
-  const { itens } = JSON.parse(readFileSync(jsonControle, "utf8")) as { itens: ItemDoControle[] };
+  const caminhoAmostra = argumento(args, "--amostra");
+  if (!relatorio || !jsonControle || !caminhoAmostra) return 2;
+  const amostra = lerAmostra(caminhoAmostra, commit);
+  const controle = JSON.parse(readFileSync(jsonControle, "utf8")) as ControleEmDisco;
+  conferirControleDaAmostra(controle, amostra, sha256(readFileSync(caminhoAmostra)));
   const julgamentos = lerRelatorio(
     readFileSync(relatorio, "utf8"),
-    itens.map((i) => i.id),
+    controle.itens.map((i) => i.id),
   );
-  const r = avaliarControle(itens, julgamentos, criterios.controle_do_revisor);
+  const r = avaliarControle(controle.itens, julgamentos, criterios.controle_do_revisor);
   console.log(
     `controle: plantados reprovados ${r.plantadosReprovados} de ${r.plantados}; reais aprovados ${r.reaisAprovados} de ${r.reais} → ${r.passou ? "PASSOU" : "NAO PASSOU"}`,
   );
@@ -706,11 +771,21 @@ function modoCompilar(args: string[]): number {
   const { criterios, commit } = exigirCriterios();
   const relatorio = argumento(args, "--relatorio");
   const caminhoAmostra = argumento(args, "--amostra");
-  if (!relatorio || !caminhoAmostra) return 2;
+  const relatorioDoControle = argumento(args, "--controle-relatorio");
+  const jsonControle = argumento(args, "--controle-json");
+  if (!relatorio || !caminhoAmostra || !relatorioDoControle || !jsonControle) return 2;
   const amostra = lerAmostra(caminhoAmostra, commit);
   const { sha } = lerTemas();
   if (sha !== amostra.temas_sha256)
     throw new ErroContrato("temas.json mudou depois da amostra — nada compilado");
+  const amostraSha256 = sha256(readFileSync(caminhoAmostra));
+  const controle = exigirControleAprovado({
+    controle: JSON.parse(readFileSync(jsonControle, "utf8")) as ControleEmDisco,
+    textoDoRelatorio: readFileSync(relatorioDoControle, "utf8"),
+    amostra,
+    amostraSha256,
+    exigencias: criterios.controle_do_revisor,
+  });
   const ids = amostra.itens.map((i) => i.id);
   const julgamentos = lerRelatorio(readFileSync(relatorio, "utf8"), ids);
   const resultado = compilar(julgamentos, ids, criterios);
@@ -736,7 +811,13 @@ function modoCompilar(args: string[]): number {
     estimativa: "estimativa por IA, não por pessoa",
     julgado_por: "revisor de outra família (Codex)",
     temas_sha256: amostra.temas_sha256,
-    amostra_sha256: sha256(readFileSync(caminhoAmostra)),
+    amostra_sha256: amostraSha256,
+    controle_do_revisor: {
+      plantados_reprovados: controle.plantadosReprovados,
+      plantados: controle.plantados,
+      reais_aprovados: controle.reaisAprovados,
+      reais: controle.reais,
+    },
     historico,
   };
   const destino = argumento(args, "--saida") ?? ARQUIVO_PRECISAO;
