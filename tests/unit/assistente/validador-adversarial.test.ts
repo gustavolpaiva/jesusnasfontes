@@ -302,6 +302,24 @@ const EN_MARCO = t(
   "en",
   "Os soldados romanos marcharam para Jerusalém em março",
 );
+const EN_POUNDS = t(
+  281,
+  "Pilate pounds the wooden gate fiercely.",
+  "en",
+  "Pilatos pagou libras aos soldados",
+);
+const EN_MINUTE = t(
+  282,
+  "The minute details of the trial were recorded.",
+  "en",
+  "Os detalhes do julgamento foram registrados em minutos",
+);
+const EN_LIBRAS = t(
+  283,
+  "Pilate paid ten pounds to the soldiers.",
+  "en",
+  "Pilatos pagou dez libras aos soldados",
+);
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -350,6 +368,9 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  EN_POUNDS,
+  EN_MINUTE,
+  EN_LIBRAS,
   EN_MAY,
   EN_MARCH,
   EN_MARCO,
@@ -1503,6 +1524,38 @@ const CASOS: Caso[] = [
       "Os soldados romanos marcharam para Jerusalém em março [273]",
       [273],
       ["The Roman soldiers marched towards Jerusalem in March"],
+    ),
+    rec: TODOS,
+    deve: "aceitar",
+  },
+  {
+    nome: "rodada16: pounds verbo não é libras (moeda)",
+    a: afirma(
+      "Pilatos pagou libras aos soldados [281]",
+      [281],
+      ["Pilate pounds the wooden gate fiercely"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada16: minute adjetivo não é minutos",
+    a: afirma(
+      "Os detalhes do julgamento foram registrados em minutos [282]",
+      [282],
+      ["The minute details of the trial were recorded"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada16: ten pounds depois de número é libras",
+    a: afirma(
+      "Pilatos pagou dez libras aos soldados [283]",
+      [283],
+      ["Pilate paid ten pounds to the soldiers"],
     ),
     rec: TODOS,
     deve: "aceitar",

@@ -522,6 +522,17 @@ const MESES_EM_INGLES: ReadonlySet<string> = new Set(
     "tuesday wednesday thursday friday saturday"
   ).split(" "),
 );
+// Modificadores ingleses que também são preposição ou advérbio comum ("a story about", "ruled over", "just"): fora de
+// um número não valem como âncora.
+const MODIFICADORES_AMBIGUOS_EN: ReadonlySet<string> = new Set(
+  "over under about around just only".split(" "),
+);
+
+// Palavras inglesas de unidade que também são verbo, adjetivo ou outra coisa ("pounds" bate, "minute" é miúdo, "talent"
+// é dom, "degree" é diploma): só valem como unidade logo DEPOIS de um número.
+const UNIDADES_AMBIGUAS_EN: ReadonlySet<string> = new Set(
+  "pound pounds minute minutes talent talents coin coins degree degrees second seconds".split(" "),
+);
 const MESES_E_DIAS: ReadonlyMap<string, string> = mapaDe(
   "m1=janeiro january;m2=fevereiro february;m3=março march;m4=abril april;m5=maio may;m6=junho june;" +
     "m7=julho july;m8=agosto august;m9=setembro september;m10=outubro october;m11=novembro november;" +
@@ -562,7 +573,7 @@ const RELACOES: ReadonlyMap<string, string> = mapaDe(
     "but=mas porém but however;although=embora although though;therefore=portanto therefore thus hence;" +
     "and=e and;or=ou or;unless=exceto unless except;without=sem without;until=até until;" +
     "always=sempre always;daily=diariamente daily;often=frequentemente often;rarely=raramente rarely;" +
-    "yearly=anualmente annually yearly;again=novamente again;still=ainda still;first=primeiramente firstly;yesterday=ontem yesterday;tomorrow=amanhã tomorrow",
+    "yearly=anualmente annually yearly;again=novamente again;first=primeiramente firstly;yesterday=ontem yesterday;tomorrow=amanhã tomorrow",
 );
 
 // Palavras gramaticais que não são "a coisa contada" nem modificador: ficam fora da amarração do número.
@@ -720,7 +731,11 @@ function analisar(s: string): Analise {
       continue;
     }
     const unidade = UNIDADES.get(w);
-    if (unidade !== undefined) {
+    const anteriorNumerico =
+      /\p{N}/u.test(toks[i - 1] ?? "") ||
+      ehNumeroPorExtenso(minusculo(i - 1)) ||
+      ROMANO_RE.test(toks[i - 1] ?? "");
+    if (unidade !== undefined && (!UNIDADES_AMBIGUAS_EN.has(w) || anteriorNumerico)) {
       ancorar(`#u:${unidade}`);
       continue;
     }
@@ -731,7 +746,12 @@ function analisar(s: string): Analise {
     }
     const modificador =
       w === "menos" && minusculo(i - 1) === "pelo" ? "least" : MODIFICADORES.get(w);
-    if (modificador !== undefined) {
+    const ladoNumerico =
+      /\p{N}/u.test(toks[i - 1] ?? "") ||
+      /\p{N}/u.test(toks[i + 1] ?? "") ||
+      ehNumeroPorExtenso(minusculo(i - 1)) ||
+      ehNumeroPorExtenso(minusculo(i + 1));
+    if (modificador !== undefined && (!MODIFICADORES_AMBIGUOS_EN.has(w) || ladoNumerico)) {
       ancorar(`#m:${modificador}`);
       continue;
     }
