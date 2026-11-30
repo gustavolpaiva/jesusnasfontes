@@ -1,0 +1,31 @@
+# Registro da origem WEB — marcação das falas de Jesus por versículo (FUND-03, D-07, D-10, MAPA-02).
+# Do zip saem SÓ os estados por versículo (jesus, parcial, nao): o texto do WEB não é carregado nem
+# exibido (D-10) e as etiquetas strong="G…" do WEB (\+w) são descartadas, nunca usadas como
+# alinhamento (03-RESEARCH, F6). A URL não é versionada (o bruto é regravado na origem): o que trava
+# a versão do conjunto é o sha256 do zip, gravado só por "pnpm mapa:baixar web-fala-de-jesus --fixar"
+# (primeira leitura; nunca trocado depois). Do zip só as QUATRO entradas dos evangelhos são infladas
+# (\id MAT, \id MRK, \id LUK, \id JHN — nomes reais conferidos dentro do zip, registrados no comentário
+# abaixo e em .planning/phases/03-mapa/medicoes/conjunto-web-falas.md); o resto não é lido. As quatro:
+#   70-MATeng-web.usfm (\id MAT), 71-MRKeng-web.usfm (\id MRK), 72-LUKeng-web.usfm (\id LUK),
+#   73-JHNeng-web.usfm (\id JHN).
+id: web-fala-de-jesus
+nome: World English Bible — marcação das falas de Jesus
+versao: 2026-11-24 # Last-Modified do zip medido na pesquisa (24/11/2026); página "Last updated 2026-11-13"
+arquivos:
+  - nome: eng-web_usfm.zip
+    url: https://eBible.org/Scriptures/eng-web_usfm.zip
+    sha256: 9d0fc1372e34140da9fad77175fd3da69adee997f5f6c21b5db3e74811625966 # esperado 9d0fc137… (pesquisa, zip de 24/11/2026); vira o hash na primeira leitura (--fixar)
+    limite_bytes: 8388608 # 8 MiB (zip medido na pesquisa: 3.249.946 bytes)
+# Contagens por evangelho medidas na pesquisa NO MESMO zip (03-RESEARCH.md, "Medido por versículo"):
+# a derivação falha se divergirem — número diferente com o mesmo hash é achado, nunca corte silencioso.
+esperado:
+  versiculos_40: 1071
+  versiculos_41: 678
+  versiculos_42: 1151
+  versiculos_43: 879
+  versiculos_total: 3779
+licenca:
+  nome: Domínio público
+  url: https://ebible.org/find/details.php?id=eng-web
+  trecho_lido: 'The World English Bible is in the Public Domain. That means that it is not copyrighted. However, "World English Bible" is a Trademark of eBible.org.'
+  lida_em: 2026-11-30
