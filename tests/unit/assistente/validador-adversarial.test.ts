@@ -471,6 +471,8 @@ const PT_CIRCULO = t(511, "O símbolo \u24B6 tem um círculo.", "pt");
 const PT_SR = t(521, "Não é verdade que o sr. Pilatos governou a Judeia.", "pt");
 const PT_PROF = t(531, "Não é verdade que o prof. Pilatos governou a Judeia.", "pt");
 const PT_DOIS = t(532, "Pilatos governou a Judeia. Tibério fundou Roma.", "pt");
+const PT_RETICENCIAS = t(541, "Não é verdade que… Pilatos governou a Judeia.", "pt");
+const PT_EXCLAMA = t(542, "Dizem tolices! Pilatos governou a Judeia.", "pt");
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -519,6 +521,8 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  PT_RETICENCIAS,
+  PT_EXCLAMA,
   PT_PROF,
   PT_DOIS,
   PT_SR,
@@ -2156,6 +2160,18 @@ const CASOS: Caso[] = [
     a: afirma("Pilatos governou a Judeia. Tibério fundou Roma [532]", [532]),
     rec: TODOS,
     deve: "aceitar",
+  },
+  {
+    nome: "rodada41: reticências no meio da construção não separam a negação",
+    a: afirma("Pilatos governou a Judeia. [541]", [541]),
+    rec: TODOS,
+    deve: "descartar",
+  },
+  {
+    nome: "rodada41: exclamação não é fronteira confiável (a segunda metade não é a sentença)",
+    a: afirma("Pilatos governou a Judeia [542]", [542]),
+    rec: TODOS,
+    deve: "descartar",
   },
 
   // --- entre idiomas ---

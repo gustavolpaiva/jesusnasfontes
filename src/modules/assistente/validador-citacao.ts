@@ -970,10 +970,12 @@ function mesmaSequencia(a: readonly string[], b: readonly string[]): boolean {
 }
 
 function sentencas(texto: string): string[] {
-  // O PONTO nunca separa sentenças: ele também é de abreviatura ("sr.", "prof.", "Exmo.", "a.C.", "Pe.") e não há como
-  // listar todas. Só "!", "?" e "…" seguidos de espaço separam. A consequência é declarada: a afirmação tem de ser o
-  // trecho inteiro entre esses terminadores (em geral, o parágrafo todo). Quebra de linha é espaço.
-  return texto.split(/(?<=[!?…])\s+/u).filter((x) => x.trim() !== "");
+  // NENHUM terminador separa sentenças: ponto é de abreviatura ("sr.", "prof.", "Exmo.", "a.C."), reticências e
+  // exclamação também ficam no meio de uma construção ("Não é verdade que… Pilatos governou"), e não há segmentador
+  // confiável. A "sentença" é o texto inteiro (o parágrafo, do lado do trecho; a afirmação inteira, do lado dela). A
+  // afirmação passa se for o trecho inteiro; a segmentação em sentenças verificadas é da Fase 4, feita na ingestão do
+  // Acervo e revisada, nunca adivinhada aqui. Quebra de linha é espaço.
+  return texto.trim() === "" ? [] : [texto];
 }
 
 function temNegacao(normalizado: string, lista: ReadonlySet<string>): boolean {
