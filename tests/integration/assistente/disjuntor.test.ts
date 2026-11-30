@@ -89,6 +89,19 @@ describe.skipIf(emNeon())("disjuntor por provedor (T3.3, D-26, D-37)", () => {
     for (let i = 0; i < vezes; i++) await disjuntor.registrarFalha(p, classe);
   };
   const abrir = (p: string) => falhar(p, 3);
+  /** O veredito de `podeChamar` sem a ficha: o que o plano chama de `sim`, `nao` e `sonda`. */
+  const pode = async (p: string) => (await disjuntor.podeChamar(p)).passagem;
+  /** Ganha a sonda (e prova que ganhou) e devolve a ficha que o relato da sonda tem de apresentar. */
+  const tomarSonda = async (p: string) => {
+    const r = await disjuntor.podeChamar(p);
+    expect(r.passagem).toBe("sonda");
+    return r.sonda as string;
+  };
+  const podeTodos = (p: string) =>
+    Promise.all(Array.from({ length: CORRIDA }, () => disjuntor.podeChamar(p)));
+  /** A ficha da única sonda de uma corrida. */
+  const fichaDe = (r: { passagem: string; sonda: string | null }[]) =>
+    r.find((x) => x.passagem === "sonda")?.sonda as string;
   const contarPor = <T>(lista: T[], valor: T) => lista.filter((v) => v === valor).length;
 
   beforeAll(async () => {
@@ -136,7 +149,7 @@ describe.skipIf(emNeon())("disjuntor por provedor (T3.3, D-26, D-37)", () => {
   describe("a abertura: três falhas seguidas e os gatilhos imediatos", () => {
     it("provedor sem linha de estado está fechado: chama, e ler o estado não cria linha", async () => {
       const p = await novoProvedor();
-      expect(await disjuntor.podeChamar(p)).toBe("sim");
+      expect(await pode(p)).toBe("sim");
       expect(await disjuntor.estadoDoDisjuntor(p)).toEqual({
         provedor: p,
         estado: "fechado",
@@ -147,7 +160,7 @@ describe.skipIf(emNeon())("disjuntor por provedor (T3.3, D-26, D-37)", () => {
       });
       expect(await linha(p)).toBeUndefined();
       // Provedor que nem existe: nada para barrar aqui (quem decide se o provedor está ativo é o roteador).
-      expect(await disjuntor.podeChamar("nao-existe")).toBe("sim");
+      expect(await pode("nao-existe")).toBe("sim");
     });
 
     it("duas falhas `indisponivel` mantêm fechado; a terceira abre por 30 s no relógio do banco", async () => {
@@ -155,7 +168,7 @@ describe.skipIf(emNeon())("disjuntor por provedor (T3.3, D-26, D-37)", () => {
       await definirRelogio(T0);
       await falhar(p, 2);
       expect(await linha(p)).toMatchObject({ estado: "fechado", falhas_seguidas: 2 });
-      expect(await disjuntor.podeChamar(p)).toBe("sim");
+      expect(await pode(p)).toBe("sim");
       const aberto = await disjuntor.registrarFalha(p, "indisponivel");
       expect(aberto).toMatchObject({
         estado: "aberto",
@@ -165,7 +178,7 @@ describe.skipIf(emNeon())("disjuntor por provedor (T3.3, D-26, D-37)", () => {
         motivo: "indisponivel",
       });
       expect(await segundosApos(p, T0)).toBe(30);
-      expect(await disjuntor.podeChamar(p)).toBe("nao");
+      expect(await pode(p)).toBe("nao");
     });
 
     it("as três classes que contam (`indisponivel`, `timeout`, `limite_de_taxa` sem Retry-After) somam entre si", async () => {
@@ -190,7 +203,7 @@ describe.skipIf(emNeon())("disjuntor por provedor (T3.3, D-26, D-37)", () => {
       expect(await linha(p)).toMatchObject({ estado: "fechado", falhas_seguidas: 0, motivo: null });
       await falhar(p, 2);
       expect(await linha(p)).toMatchObject({ estado: "fechado", falhas_seguidas: 2 });
-      expect(await disjuntor.podeChamar(p)).toBe("sim");
+      expect(await pode(p)).toBe("sim");
     });
 
     it("`autenticacao` abre na hora, com os mesmos 30 s", async () => {
@@ -204,7 +217,7 @@ describe.skipIf(emNeon())("disjuntor por provedor (T3.3, D-26, D-37)", () => {
         motivo: "autenticacao",
       });
       expect(await segundosApos(p, T0)).toBe(30);
-      expect(await disjuntor.podeChamar(p)).toBe("nao");
+      expect(await pode(p)).toBe("nao");
     });
 
     it("`limite_de_taxa` com Retry-After abre na hora e FIXA `aberto_ate` (nem o dobro, nem o teto de 10 min)", async () => {
@@ -225,9 +238,9 @@ describe.skipIf(emNeon())("disjuntor por provedor (T3.3, D-26, D-37)", () => {
       const curto = await novoProvedor();
       await disjuntor.registrarFalha(curto, "limite_de_taxa", 1500);
       expect(await segundosApos(curto, T0)).toBe(1.5);
-      expect(await disjuntor.podeChamar(curto)).toBe("nao");
+      expect(await pode(curto)).toBe("nao");
       await definirRelogio("2026-06-10T12:00:01.500Z");
-      expect(await disjuntor.podeChamar(curto)).toBe("sonda");
+      expect(await pode(curto)).toBe("sonda");
     });
 
     it("Retry-After absurdo é limitado a 24 h, e Retry-After inválido (0, negativo, NaN, infinito) conta como falha comum", async () => {
@@ -274,10 +287,10 @@ describe.skipIf(emNeon())("disjuntor por provedor (T3.3, D-26, D-37)", () => {
       const a = await novoProvedor();
       const b = await novoProvedor();
       await abrir(a);
-      expect(await disjuntor.podeChamar(a)).toBe("nao");
-      expect(await disjuntor.podeChamar(b)).toBe("sim");
+      expect(await pode(a)).toBe("nao");
+      expect(await pode(b)).toBe("sim");
       await falhar(b, 2);
-      expect(await disjuntor.podeChamar(b)).toBe("sim");
+      expect(await pode(b)).toBe("sim");
     });
 
     it("30 falhas simultâneas sobre um provedor fechado abrem uma vez só: 3 contam, as outras 27 não mexem", async () => {
@@ -301,14 +314,14 @@ describe.skipIf(emNeon())("disjuntor por provedor (T3.3, D-26, D-37)", () => {
       await definirRelogio(T0);
       await abrir(p);
       await definirRelogio("2026-06-10T12:00:29.999Z");
-      expect(await disjuntor.podeChamar(p)).toBe("nao");
+      expect(await pode(p)).toBe("nao");
       expect((await linha(p))?.estado).toBe("aberto");
       await definirRelogio("2026-06-10T12:00:30Z");
-      expect(await disjuntor.podeChamar(p)).toBe("sonda");
+      expect(await pode(p)).toBe("sonda");
       expect((await linha(p))?.estado).toBe("meio_aberto");
       // Quem chega depois da sonda não chama.
-      expect(await disjuntor.podeChamar(p)).toBe("nao");
-      expect(await disjuntor.podeChamar(p)).toBe("nao");
+      expect(await pode(p)).toBe("nao");
+      expect(await pode(p)).toBe("nao");
     });
 
     it("sonda com sucesso fecha, zera falhas e reaberturas e libera a todos", async () => {
@@ -317,12 +330,10 @@ describe.skipIf(emNeon())("disjuntor por provedor (T3.3, D-26, D-37)", () => {
       await abrir(p);
       // Uma reabertura antes, para provar que o sucesso zera `reaberturas`.
       await definirRelogio("2026-06-10T12:00:30Z");
-      expect(await disjuntor.podeChamar(p)).toBe("sonda");
-      await disjuntor.registrarFalha(p, "timeout");
+      await disjuntor.registrarFalha(p, "timeout", undefined, await tomarSonda(p));
       expect(await linha(p)).toMatchObject({ estado: "aberto", reaberturas: 1 });
       await definirRelogio("2026-06-10T12:01:30Z");
-      expect(await disjuntor.podeChamar(p)).toBe("sonda");
-      await disjuntor.registrarSucesso(p);
+      await disjuntor.registrarSucesso(p, await tomarSonda(p));
       expect(await linha(p)).toEqual({
         estado: "fechado",
         falhas_seguidas: 0,
@@ -330,7 +341,7 @@ describe.skipIf(emNeon())("disjuntor por provedor (T3.3, D-26, D-37)", () => {
         motivo: null,
         aberto_ate: null,
       });
-      const r = await Promise.all(Array.from({ length: 10 }, () => disjuntor.podeChamar(p)));
+      const r = await Promise.all(Array.from({ length: 10 }, () => pode(p)));
       expect(r).toEqual(Array.from({ length: 10 }, () => "sim"));
       // Fechado de novo: abrir exige outras três falhas, com o tempo de volta aos 30 s.
       await falhar(p, 2);
@@ -352,11 +363,11 @@ describe.skipIf(emNeon())("disjuntor por provedor (T3.3, D-26, D-37)", () => {
         // Um segundo antes de vencer: ninguém chama. No instante: uma sonda, que falha e reabre.
         const vence = new Date(Date.parse(agora) + segundos * 1000);
         await definirRelogio(new Date(vence.getTime() - 1000).toISOString());
-        expect(await disjuntor.podeChamar(p)).toBe("nao");
+        expect(await pode(p)).toBe("nao");
         agora = vence.toISOString();
         await definirRelogio(agora);
-        expect(await disjuntor.podeChamar(p)).toBe("sonda");
-        const reaberto = await disjuntor.registrarFalha(p, "indisponivel");
+        const ficha = await tomarSonda(p);
+        const reaberto = await disjuntor.registrarFalha(p, "indisponivel", undefined, ficha);
         expect(reaberto.estado).toBe("aberto");
         expect(reaberto.reaberturas).toBe(i + 1);
       }
@@ -367,8 +378,7 @@ describe.skipIf(emNeon())("disjuntor por provedor (T3.3, D-26, D-37)", () => {
       await definirRelogio(T0);
       await abrir(p);
       await definirRelogio("2026-06-10T12:00:30Z");
-      expect(await disjuntor.podeChamar(p)).toBe("sonda");
-      await disjuntor.registrarFalha(p, "limite_de_taxa", 200_000);
+      await disjuntor.registrarFalha(p, "limite_de_taxa", 200_000, await tomarSonda(p));
       expect(await linha(p)).toMatchObject({ estado: "aberto", reaberturas: 1 });
       expect(await segundosApos(p, "2026-06-10T12:00:30Z")).toBe(200);
     });
@@ -378,8 +388,7 @@ describe.skipIf(emNeon())("disjuntor por provedor (T3.3, D-26, D-37)", () => {
       await definirRelogio(T0);
       await disjuntor.registrarFalha(p, "autenticacao");
       await definirRelogio("2026-06-10T12:00:30Z");
-      expect(await disjuntor.podeChamar(p)).toBe("sonda");
-      await disjuntor.registrarFalha(p, "autenticacao");
+      await disjuntor.registrarFalha(p, "autenticacao", undefined, await tomarSonda(p));
       expect(await segundosApos(p, "2026-06-10T12:00:30Z")).toBe(60);
     });
 
@@ -411,7 +420,95 @@ describe.skipIf(emNeon())("disjuntor por provedor (T3.3, D-26, D-37)", () => {
       await abrir(p);
       await disjuntor.registrarSucesso(p);
       expect(await linha(p)).toMatchObject({ estado: "aberto", falhas_seguidas: 3 });
-      expect(await disjuntor.podeChamar(p)).toBe("nao");
+      expect(await pode(p)).toBe("nao");
+    });
+
+    it("relato antigo (sem a ficha da sonda) com o disjuntor meio aberto não libera outra sonda viva (rodada 1 do Codex)", async () => {
+      const p = await novoProvedor();
+      await definirRelogio(T0);
+      expect(await pode(p)).toBe("sim"); // a chamada A sai com o disjuntor fechado e fica pendente
+      await disjuntor.registrarFalha(p, "limite_de_taxa", 1); // outra chamada relata 429 com Retry-After de 1 ms: abre
+      await definirRelogio("2026-06-10T12:00:00.001Z");
+      const s1 = await tomarSonda(p); // a sonda S1 sai e fica pendente
+      await definirRelogio("2026-06-10T12:00:00.002Z");
+      const antes = await linha(p);
+      // O relato da chamada A chega agora: o mesmo 429 de 1 ms, falha comum, sucesso, autenticação... nenhum vale sem a ficha.
+      await disjuntor.registrarFalha(p, "limite_de_taxa", 1);
+      await disjuntor.registrarFalha(p, "indisponivel");
+      await disjuntor.registrarFalha(p, "autenticacao");
+      await disjuntor.registrarSucesso(p);
+      expect(await linha(p)).toEqual(antes);
+      await definirRelogio("2026-06-10T12:00:00.003Z");
+      expect(await pode(p)).toBe("nao"); // não há segunda sonda viva
+      // Controle positivo: a sonda S1, com a ficha dela, reabre normalmente (30 -> 60 s).
+      await disjuntor.registrarFalha(p, "indisponivel", undefined, s1);
+      expect(await linha(p)).toMatchObject({ estado: "aberto", reaberturas: 1 });
+    });
+
+    it("com a sonda viva, 20 tentativas e 30 relatos antigos ao mesmo tempo: nenhuma segunda sonda, e o estado não muda", async () => {
+      const p = await novoProvedor();
+      await abrir(p);
+      await admin.query(
+        "update acervo.assistente_provedor_estado set aberto_ate = now() - interval '1 second' where provedor = $1",
+        [p],
+      );
+      const ficha = await tomarSonda(p);
+      const antes = await linha(p);
+      expect(antes).toMatchObject({ estado: "meio_aberto", reaberturas: 0 });
+      const [todos] = await Promise.all([
+        podeTodos(p),
+        ...Array.from({ length: 30 }, (_, i) =>
+          i % 2 === 0
+            ? disjuntor.registrarFalha(p, "limite_de_taxa", 1)
+            : disjuntor.registrarSucesso(p),
+        ),
+      ]);
+      expect(
+        contarPor(
+          todos.map((r) => r.passagem),
+          "nao",
+        ),
+      ).toBe(CORRIDA);
+      expect(await linha(p)).toEqual(antes);
+      // A sonda de verdade ainda manda no estado.
+      await disjuntor.registrarSucesso(p, ficha);
+      expect((await linha(p))?.estado).toBe("fechado");
+    });
+
+    it("ficha de formato errado é recusada antes do SQL; ficha válida de outro instante é ignorada", async () => {
+      const p = await novoProvedor();
+      await definirRelogio(T0);
+      await abrir(p);
+      await definirRelogio("2026-06-10T12:00:30Z");
+      const ficha = await tomarSonda(p);
+      expect(ficha).toBe("2026-06-10T12:01:30.000000Z");
+      for (const errada of [
+        "",
+        "2026-06-10",
+        "2026-06-10T12:01:30Z",
+        "x",
+        `${ficha}; drop table x`,
+      ]) {
+        await expect(disjuntor.registrarSucesso(p, errada)).rejects.toThrow();
+        await expect(disjuntor.registrarFalha(p, "timeout", undefined, errada)).rejects.toThrow();
+      }
+      const outra = "2026-06-10T12:01:30.000001Z";
+      await disjuntor.registrarSucesso(p, outra);
+      await disjuntor.registrarFalha(p, "timeout", undefined, outra);
+      expect((await linha(p))?.estado).toBe("meio_aberto");
+      await disjuntor.registrarSucesso(p, ficha);
+      expect((await linha(p))?.estado).toBe("fechado");
+    });
+
+    it("a sonda que relata depois do prazo, mas antes de outra assumir, ainda vale (a ficha é a mesma)", async () => {
+      const p = await novoProvedor();
+      await definirRelogio(T0);
+      await abrir(p);
+      await definirRelogio("2026-06-10T12:00:30Z");
+      const ficha = await tomarSonda(p);
+      await definirRelogio("2026-06-10T12:05:00Z");
+      await disjuntor.registrarSucesso(p, ficha);
+      expect((await linha(p))?.estado).toBe("fechado");
     });
 
     it("sonda que morreu sem relatar: depois do prazo da sonda outra assume, e antes dele ninguém chama", async () => {
@@ -419,14 +516,19 @@ describe.skipIf(emNeon())("disjuntor por provedor (T3.3, D-26, D-37)", () => {
       await definirRelogio(T0);
       await abrir(p);
       await definirRelogio("2026-06-10T12:00:30Z");
-      expect(await disjuntor.podeChamar(p)).toBe("sonda");
+      const velha = await tomarSonda(p);
       // A função da sonda morreu: nunca chamou `registrarFalha` nem `registrarSucesso`.
       await definirRelogio("2026-06-10T12:01:29Z");
-      expect(await disjuntor.podeChamar(p)).toBe("nao");
+      expect(await pode(p)).toBe("nao");
       await definirRelogio("2026-06-10T12:01:30Z");
-      expect(await disjuntor.podeChamar(p)).toBe("sonda");
-      expect(await disjuntor.podeChamar(p)).toBe("nao");
-      await disjuntor.registrarSucesso(p);
+      const nova = await tomarSonda(p);
+      expect(nova).not.toBe(velha);
+      expect(await pode(p)).toBe("nao");
+      // A sonda que perdeu o prazo acorda e relata: a ficha dela já não vale (nem para fechar, nem para reabrir).
+      await disjuntor.registrarSucesso(p, velha);
+      await disjuntor.registrarFalha(p, "indisponivel", undefined, velha);
+      expect((await linha(p))?.estado).toBe("meio_aberto");
+      await disjuntor.registrarSucesso(p, nova);
       expect((await linha(p))?.estado).toBe("fechado");
     });
 
@@ -437,7 +539,7 @@ describe.skipIf(emNeon())("disjuntor por provedor (T3.3, D-26, D-37)", () => {
         "update acervo.assistente_provedor_estado set aberto_ate = null where provedor = $1",
         [p],
       );
-      expect(await disjuntor.podeChamar(p)).toBe("sonda");
+      expect(await pode(p)).toBe("sonda");
     });
   });
 
@@ -447,16 +549,14 @@ describe.skipIf(emNeon())("disjuntor por provedor (T3.3, D-26, D-37)", () => {
         const p = await novoProvedor();
         await abrir(p);
         // Antes do vencimento ninguém passa.
-        const antes = await Promise.all(
-          Array.from({ length: CORRIDA }, () => disjuntor.podeChamar(p)),
-        );
+        const antes = await Promise.all(Array.from({ length: CORRIDA }, () => pode(p)));
         expect(contarPor(antes, "nao")).toBe(CORRIDA);
         // O tempo é avançado no banco: o prazo vence por SQL.
         await admin.query(
           "update acervo.assistente_provedor_estado set aberto_ate = now() - interval '1 second' where provedor = $1",
           [p],
         );
-        const r = await Promise.all(Array.from({ length: CORRIDA }, () => disjuntor.podeChamar(p)));
+        const r = await Promise.all(Array.from({ length: CORRIDA }, () => pode(p)));
         expect(contarPor(r, "sonda")).toBe(1);
         expect(contarPor(r, "nao")).toBe(CORRIDA - 1);
         expect(contarPor(r, "sim")).toBe(0);
@@ -471,12 +571,12 @@ describe.skipIf(emNeon())("disjuntor por provedor (T3.3, D-26, D-37)", () => {
         "update acervo.assistente_provedor_estado set aberto_ate = now() - interval '1 second' where provedor = $1",
         [p],
       );
-      expect(await disjuntor.podeChamar(p)).toBe("sonda");
+      expect(await pode(p)).toBe("sonda");
       await admin.query(
         "update acervo.assistente_provedor_estado set aberto_ate = now() - interval '1 second' where provedor = $1",
         [p],
       );
-      const r = await Promise.all(Array.from({ length: CORRIDA }, () => disjuntor.podeChamar(p)));
+      const r = await Promise.all(Array.from({ length: CORRIDA }, () => pode(p)));
       expect(contarPor(r, "sonda")).toBe(1);
       expect(contarPor(r, "nao")).toBe(CORRIDA - 1);
     });
@@ -488,33 +588,37 @@ describe.skipIf(emNeon())("disjuntor por provedor (T3.3, D-26, D-37)", () => {
         "update acervo.assistente_provedor_estado set aberto_ate = now() - interval '1 second' where provedor = $1",
         [p],
       );
-      const um = await Promise.all(Array.from({ length: CORRIDA }, () => disjuntor.podeChamar(p)));
-      expect(contarPor(um, "sonda")).toBe(1);
-      await disjuntor.registrarFalha(p, "indisponivel");
-      const barrados = await Promise.all(
-        Array.from({ length: CORRIDA }, () => disjuntor.podeChamar(p)),
-      );
+      const um = await podeTodos(p);
+      expect(
+        contarPor(
+          um.map((r) => r.passagem),
+          "sonda",
+        ),
+      ).toBe(1);
+      await disjuntor.registrarFalha(p, "indisponivel", undefined, fichaDe(um));
+      const barrados = await Promise.all(Array.from({ length: CORRIDA }, () => pode(p)));
       expect(contarPor(barrados, "nao")).toBe(CORRIDA);
       await admin.query(
         "update acervo.assistente_provedor_estado set aberto_ate = now() - interval '1 second' where provedor = $1",
         [p],
       );
-      const dois = await Promise.all(
-        Array.from({ length: CORRIDA }, () => disjuntor.podeChamar(p)),
-      );
-      expect(contarPor(dois, "sonda")).toBe(1);
-      await disjuntor.registrarSucesso(p);
-      const livres = await Promise.all(
-        Array.from({ length: CORRIDA }, () => disjuntor.podeChamar(p)),
-      );
+      const dois = await podeTodos(p);
+      expect(
+        contarPor(
+          dois.map((r) => r.passagem),
+          "sonda",
+        ),
+      ).toBe(1);
+      await disjuntor.registrarSucesso(p, fichaDe(dois));
+      const livres = await Promise.all(Array.from({ length: CORRIDA }, () => pode(p)));
       expect(contarPor(livres, "sim")).toBe(CORRIDA);
     });
   });
 
   describe("entrada inválida e estado só no banco", () => {
     it("provedor fora do padrão, classe desconhecida e Retry-After de tipo errado são recusados antes do SQL", async () => {
-      await expect(disjuntor.podeChamar("Provedor Com Espaço")).rejects.toThrow();
-      await expect(disjuntor.podeChamar("")).rejects.toThrow();
+      await expect(pode("Provedor Com Espaço")).rejects.toThrow();
+      await expect(pode("")).rejects.toThrow();
       await expect(
         disjuntor.registrarSucesso("x'; drop table acervo.assistente_slot;--"),
       ).rejects.toThrow();
@@ -522,6 +626,34 @@ describe.skipIf(emNeon())("disjuntor por provedor (T3.3, D-26, D-37)", () => {
       const p = await novoProvedor();
       await expect(disjuntor.registrarFalha(p, "inventada" as ClasseDeErro)).rejects.toThrow();
       await expect(disjuntor.registrarFalha(p, "toString" as ClasseDeErro)).rejects.toThrow();
+      // Rodada 1 do Codex: a classe vai ao banco como texto, então só o NOME de uma classe conhecida passa. Objeto com `toString`,
+      // número, lista, nulo e símbolo nunca chegam ao SQL (antes o objeto era serializado em `motivo`).
+      const intrusos = [
+        { toString: () => "timeout", pergunta: "TEXTO_SINTETICO" },
+        ["timeout"],
+        42,
+        null,
+        undefined,
+        Symbol("timeout"),
+        new String("timeout"),
+      ];
+      for (const intruso of intrusos) {
+        await expect(
+          disjuntor.registrarFalha(p, intruso as unknown as ClasseDeErro),
+        ).rejects.toThrow();
+      }
+      // O mesmo para o provedor e para a ficha.
+      await expect(
+        disjuntor.registrarFalha({ toString: () => p } as unknown as string, "timeout"),
+      ).rejects.toThrow();
+      await expect(
+        disjuntor.podeChamar({ toString: () => p } as unknown as string),
+      ).rejects.toThrow();
+      await expect(
+        disjuntor.registrarSucesso(p, {
+          toString: () => "2026-06-10T12:01:30.000000Z",
+        } as unknown as string),
+      ).rejects.toThrow();
       await expect(
         disjuntor.registrarFalha(p, "limite_de_taxa", "90" as unknown as number),
       ).rejects.toThrow();

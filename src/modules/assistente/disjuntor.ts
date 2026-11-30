@@ -17,13 +17,15 @@ import type { ClasseDeErro } from "./porta";
 //   meio_aberto --sucesso-->  fechado (zera falhas e reaberturas)
 //   meio_aberto --falha-->    aberto, com `30 s * 2^reaberturas`, no máximo 10 min (ou o Retry-After, fixo)
 //
-// A sonda tem PRAZO: ao ganhá-la o `aberto_ate` passa a ser agora + 60 s. Se a função da sonda morrer sem relatar, o estado não
-// fica preso em `meio_aberto`: vencido o prazo, outra tentativa ganha a sonda (e ainda só uma).
+// A sonda tem PRAZO e DONO. Ao ganhá-la o `aberto_ate` passa a ser agora + 60 s: se a função da sonda morrer sem relatar, o estado não
+// fica preso em `meio_aberto`; vencido o prazo, outra tentativa ganha a sonda (e ainda só uma). O próprio `aberto_ate` desse prazo,
+// com microssegundos, é a FICHA da sonda: `podeChamar` a devolve em `sonda` e só o relato que a apresenta mexe no estado enquanto ele
+// é `meio_aberto`. Um relato sem ficha ou com a ficha de uma sonda antiga (uma chamada que saiu antes de o disjuntor abrir, ou a
+// sonda que perdeu o prazo) é ignorado: não reabre, não fecha e não libera uma segunda sonda viva (achado da rodada 1 do Codex).
 //
-// Falha ou sucesso ATRASADO (de uma chamada que saiu antes de o disjuntor abrir) não desfaz o que o disjuntor decidiu: com o disjuntor
-// aberto, falha comum e sucesso são ignorados (só Retry-After MAIOR estende o prazo, nunca o encurta); só a sonda fecha. Erro do
-// pedido ou nosso (`cota_esgotada`, `modelo_aposentado`, `pedido_invalido`, `resposta_invalida`) não diz nada do provedor e não
-// toca o disjuntor.
+// Com o disjuntor `aberto`, falha comum e sucesso atrasados também são ignorados (só Retry-After MAIOR estende o prazo, nunca o
+// encurta). Erro do pedido ou nosso (`cota_esgotada`, `modelo_aposentado`, `pedido_invalido`, `resposta_invalida`) não diz nada do
+// provedor e não toca o disjuntor.
 //
 // O que se grava é só estado, contagens e o NOME da classe da última falha (`motivo`): nenhum texto do provedor, do pedido nem da
 // pergunta (D-26, T-03-85).
@@ -51,7 +53,10 @@ export type EstadoDoDisjuntor = {
   motivo: string | null;
 };
 
-export type Passagem = "sim" | "nao" | "sonda";
+/** `sonda` traz a FICHA da sonda: quem a ganhou a apresenta em `registrarSucesso` ou `registrarFalha`. Nos outros casos é `null`. */
+export type Passagem =
+  | { passagem: "sim" | "nao"; sonda: null }
+  | { passagem: "sonda"; sonda: string };
 
 /** O que cada classe de erro faz com o disjuntor. `Record` completo: classe nova na porta quebra a compilação até ser decidida. */
 const EFEITO: Record<ClasseDeErro, "conta" | "imediata" | "ignora"> = {
@@ -66,6 +71,11 @@ const EFEITO: Record<ClasseDeErro, "conta" | "imediata" | "ignora"> = {
 };
 
 const textoDoProvedor = z.string().regex(/^[a-z0-9-]{1,80}$/);
+// A classe vai ao banco como texto: só o NOME de uma classe conhecida passa (objeto com `toString`, número e lista nunca).
+const classeConhecida = z.enum(Object.keys(EFEITO) as [ClasseDeErro, ...ClasseDeErro[]]);
+// A ficha da sonda é o instante `aberto_ate` em UTC com microssegundos, como o banco a formata.
+const FORMATO_DA_FICHA = 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"';
+const fichaDaSonda = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/);
 
 type Linha = {
   provedor: string;
@@ -127,45 +137,56 @@ export function fabricarDisjuntor(porta: Porta) {
 
   /**
    * Pode chamar o provedor agora? `sim`: fechado. `nao`: aberto (ainda no prazo, ou outra tentativa já tem a sonda). `sonda`: esta
-   * tentativa ganhou a troca depois de `aberto_ate` e DEVE chamar e relatar o resultado (`registrarSucesso` ou `registrarFalha`).
-   * Sob corrida o Postgres escolhe uma só: a segunda transação relê a linha já trocada, que agora tem prazo no futuro.
+   * tentativa ganhou a troca depois de `aberto_ate` e DEVE chamar e relatar o resultado com a FICHA que vem junto (`registrarSucesso`
+   * ou `registrarFalha`). Sob corrida o Postgres escolhe uma só: a segunda transação relê a linha já trocada, que agora tem prazo
+   * no futuro.
    */
   async function podeChamar(provedor: string): Promise<Passagem> {
     const p = textoDoProvedor.parse(provedor);
     return porta(async (tx) => {
-      const ganhou = await tx.execute(sql`
+      const ganhou = await tx.execute<{ ficha: string }>(sql`
         update acervo.assistente_provedor_estado e
            set estado = 'meio_aberto',
                aberto_ate = now() + make_interval(secs => ${PRAZO_DA_SONDA_SEGUNDOS}::double precision)
          where e.provedor = ${p}::text
            and e.estado in ('aberto', 'meio_aberto')
            and (e.aberto_ate is null or e.aberto_ate <= now())
-        returning e.provedor`);
-      if (ganhou.rows.length > 0) return "sonda";
+        returning to_char(e.aberto_ate at time zone 'UTC', ${FORMATO_DA_FICHA}::text) as ficha`);
+      const ficha = ganhou.rows[0]?.ficha;
+      if (ficha !== undefined) return { passagem: "sonda", sonda: String(ficha) };
       const r = await tx.execute<{ estado: string }>(sql`
         select e.estado from acervo.assistente_provedor_estado e where e.provedor = ${p}::text`);
       const estado = r.rows[0]?.estado;
-      return estado === undefined || estado === "fechado" ? "sim" : "nao";
+      return {
+        passagem: estado === undefined || estado === "fechado" ? "sim" : "nao",
+        sonda: null,
+      };
     });
   }
 
   /**
    * Relata uma falha do provedor. Devolve o estado resultante. Um único `insert ... on conflict do update` decide tudo: o Postgres
-   * serializa as falhas simultâneas sobre a mesma linha, então a terceira (e só ela) abre.
+   * serializa as falhas simultâneas sobre a mesma linha, então a terceira (e só ela) abre. `sonda` é a ficha que `podeChamar`
+   * devolveu a quem ganhou a sonda: com o disjuntor `meio_aberto`, relato sem a ficha atual é ignorado.
    */
   async function registrarFalha(
     provedor: string,
     classe: ClasseDeErro,
     retryAposMs?: number,
+    sonda?: string,
   ): Promise<EstadoDoDisjuntor> {
     const p = textoDoProvedor.parse(provedor);
-    if (!Object.hasOwn(EFEITO, classe)) throw new Error("classe de erro desconhecida");
+    const cl = classeConhecida.parse(classe);
+    const ficha = sonda === undefined ? null : fichaDaSonda.parse(sonda);
     // O Retry-After só significa algo no 429; nas outras classes é ignorado.
-    const retryMs = classe === "limite_de_taxa" ? retryValido(retryAposMs) : null;
-    if (EFEITO[classe] === "ignora") return estadoDoDisjuntor(p);
-    const imediata = EFEITO[classe] === "imediata" || retryMs !== null;
+    const retryMs = cl === "limite_de_taxa" ? retryValido(retryAposMs) : null;
+    if (EFEITO[cl] === "ignora") return estadoDoDisjuntor(p);
+    const imediata = EFEITO[cl] === "imediata" || retryMs !== null;
+    // Relato que não vale: o disjuntor está aberto, ou está meio aberto e o relato não traz a ficha da sonda de agora.
+    const fichaVale = sql`(${ficha}::timestamptz is not null and e.aberto_ate = ${ficha}::timestamptz)`;
+    const ignorado = sql`(e.estado = 'aberto' or (e.estado = 'meio_aberto' and not ${fichaVale}))`;
     // Reaberturas depois desta falha: a sonda que falha reabre com uma a mais; qualquer outro caso mantém.
-    const novasReaberturas = sql`(case when e.estado = 'meio_aberto' then least(e.reaberturas + 1, ${REABERTURAS_MAXIMAS}::integer) else e.reaberturas end)`;
+    const novasReaberturas = sql`(case when e.estado = 'meio_aberto' and not ${ignorado} then least(e.reaberturas + 1, ${REABERTURAS_MAXIMAS}::integer) else e.reaberturas end)`;
     const abre = sql`(e.estado = 'meio_aberto' or ${imediata}::boolean or e.falhas_seguidas + 1 >= ${FALHAS_PARA_ABRIR}::integer)`;
     const prazoCrescente = sql`least(${BASE_SEGUNDOS}::double precision * power(2::double precision, ${novasReaberturas}), ${TETO_SEGUNDOS}::double precision)`;
     const retrySegundos = sql`(${retryMs}::double precision / 1000.0)`;
@@ -181,21 +202,21 @@ export function fabricarDisjuntor(porta: Porta) {
                then now() + make_interval(secs => ${retryMs === null ? sql`${BASE_SEGUNDOS}::double precision` : retrySegundos})
                else null end,
           0,
-          ${classe}::text)
+          ${cl}::text)
         on conflict (provedor) do update set
-          estado = case when e.estado = 'aberto' then 'aberto' when ${abre} then 'aberto' else 'fechado' end,
-          falhas_seguidas = case when e.estado = 'aberto' then e.falhas_seguidas
+          estado = case when ${ignorado} then e.estado when ${abre} then 'aberto' else 'fechado' end,
+          falhas_seguidas = case when ${ignorado} then e.falhas_seguidas
                                  else least(e.falhas_seguidas + 1, ${FALHAS_MAXIMAS}::integer) end,
           reaberturas = ${novasReaberturas},
           aberto_ate = case
-            when e.estado = 'aberto' then ${
+            when ${ignorado} then ${
               retryMs === null
                 ? sql`e.aberto_ate`
-                : sql`greatest(e.aberto_ate, now() + make_interval(secs => ${retrySegundos}))`
+                : sql`(case when e.estado = 'aberto' then greatest(e.aberto_ate, now() + make_interval(secs => ${retrySegundos})) else e.aberto_ate end)`
             }
             when ${abre} then now() + make_interval(secs => ${prazoNovo})
             else e.aberto_ate end,
-          motivo = case when e.estado = 'aberto' then e.motivo else ${classe}::text end
+          motivo = case when ${ignorado} then e.motivo else ${cl}::text end
         returning ${COLUNAS}`);
       const linha = r.rows[0];
       if (!linha) throw new Error("o disjuntor não devolveu o estado");
@@ -204,19 +225,21 @@ export function fabricarDisjuntor(porta: Porta) {
   }
 
   /**
-   * Relata um sucesso. Fecha o disjuntor da sonda e zera as falhas seguidas do fechado; com o disjuntor aberto um sucesso atrasado
-   * não faz nada (respeita o prazo do provedor). No caminho saudável (fechado, sem falha) não escreve: o provedor sadio não disputa a linha.
+   * Relata um sucesso. Com o disjuntor fechado zera as falhas seguidas; com ele `meio_aberto`, só o relato que traz a FICHA da sonda
+   * de agora o fecha (e zera as reaberturas); com ele aberto, ou com a ficha de outra sonda, não faz nada (respeita o prazo do
+   * provedor). No caminho saudável (fechado, sem falha) não escreve: o provedor sadio não disputa a linha.
    */
-  async function registrarSucesso(provedor: string): Promise<void> {
+  async function registrarSucesso(provedor: string, sonda?: string): Promise<void> {
     const p = textoDoProvedor.parse(provedor);
+    const ficha = sonda === undefined ? null : fichaDaSonda.parse(sonda);
     await porta(async (tx) => {
       await tx.execute(sql`
         update acervo.assistente_provedor_estado e
            set estado = 'fechado', falhas_seguidas = 0, reaberturas = 0, aberto_ate = null, motivo = null
          where e.provedor = ${p}::text
-           and e.estado in ('fechado', 'meio_aberto')
-           and (e.estado = 'meio_aberto' or e.falhas_seguidas <> 0 or e.reaberturas <> 0
-                or e.aberto_ate is not null or e.motivo is not null)`);
+           and ((e.estado = 'meio_aberto' and ${ficha}::timestamptz is not null and e.aberto_ate = ${ficha}::timestamptz)
+                or (e.estado = 'fechado'
+                    and (e.falhas_seguidas <> 0 or e.reaberturas <> 0 or e.aberto_ate is not null or e.motivo is not null)))`);
     });
   }
 
