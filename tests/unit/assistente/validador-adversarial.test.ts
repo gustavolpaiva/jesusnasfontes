@@ -485,6 +485,12 @@ const EN_LOOKED_AFTER = t(
   "en",
   "Pilatos viveu depois de César",
 );
+const EN_THUS = t(
+  571,
+  "Pilate spoke thus to the guards collecting tribute.",
+  "en",
+  "Pilatos falou; portanto os guardas cobraram tributo",
+);
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -533,6 +539,7 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  EN_THUS,
   EN_LOOKED_AFTER,
   EN_ONE_COINS,
   PT_RETICENCIAS,
@@ -2222,6 +2229,17 @@ const CASOS: Caso[] = [
     rec: TODOS,
     deve: "descartar",
     motivo: "duvida",
+  },
+  {
+    nome: "rodada44: spoke thus (desta maneira) não é portanto",
+    a: afirma(
+      "Pilatos falou; portanto os guardas cobraram tributo [571]",
+      [571],
+      ["Pilate spoke thus to the guards collecting tribute"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
   },
 
   // --- entre idiomas ---

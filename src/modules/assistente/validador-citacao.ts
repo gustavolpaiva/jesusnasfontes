@@ -591,13 +591,15 @@ const MODIFICADORES: ReadonlyMap<string, string> = mapaDe(
     "only=apenas somente only just;least=mínimo least;most=máximo most",
 );
 
+// Só entram do lado inglês as relações sem outro uso comum ("thus" é também "assim", "however" e "but" têm usos
+// adverbiais, "above" e "inside" são substantivos): as outras ficam só do lado português e nunca casam.
 // Palavras de RELAÇÃO que invertem o sentido se trocadas ("antes de Tibério" não é "after Tiberius"). Têm equivalente nos
 // dois idiomas e viram âncora própria: a afirmação só passa se a citação trouxer a mesma relação.
 const RELACOES: ReadonlyMap<string, string> = mapaDe(
-  "before=antes;after=depois;during=durante during;since=desde;above=acima above;" +
-    "below=abaixo below;inside=dentro inside within;outside=fora outside;against=contra against;" +
+  "before=antes;after=depois;during=durante during;since=desde;above=acima;" +
+    "below=abaixo;inside=dentro within;outside=fora;against=contra against;" +
     "north=norte north;south=sul south;east=leste east;west=oeste west;because=porque because;" +
-    "but=mas porém but however;although=embora although though;therefore=portanto therefore thus hence;" +
+    "but=mas porém;although=embora although;therefore=portanto therefore;" +
     "and=e and;or=ou or;except=exceto;unless=unless;without=sem without;until=até until;" +
     "always=sempre always;daily=diariamente;often=frequentemente often;rarely=raramente rarely;" +
     "yearly=anualmente annually;again=novamente again;first=primeiramente firstly;yesterday=ontem yesterday;tomorrow=amanhã tomorrow",
