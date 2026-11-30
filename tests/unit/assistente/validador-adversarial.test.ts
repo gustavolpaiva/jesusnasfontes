@@ -198,15 +198,15 @@ const EN_SECULO2 = t(
 );
 const EN_MOEDAS = t(
   205,
-  "Pilate received from Rome 10 and 20 coins.",
+  "Pilate received from Rome 10 and 20 days.",
   "en",
-  "Pilatos recebeu de Roma 10-20 moedas. Pilatos recebeu de Roma 10 a 20 moedas. Pilatos recebeu de Roma 10 e 20 moedas",
+  "Pilatos recebeu de Roma 10-20 dias. Pilatos recebeu de Roma 10 a 20 dias. Pilatos recebeu de Roma 10 e 20 dias",
 );
 const EN_ENTRE = t(
   206,
-  "Pilate received between 10 and 20 coins.",
+  "Pilate received between 10 and 20 days.",
   "en",
-  "Pilatos recebeu entre 10 e 20 moedas",
+  "Pilatos recebeu entre 10 e 20 dias",
 );
 const PT_BITS = t(211, "O arquivo ocupava 10 b.", "pt");
 const EN_MASSA = t(
@@ -473,6 +473,12 @@ const PT_PROF = t(531, "Não é verdade que o prof. Pilatos governou a Judeia.",
 const PT_DOIS = t(532, "Pilatos governou a Judeia. Tibério fundou Roma.", "pt");
 const PT_RETICENCIAS = t(541, "Não é verdade que… Pilatos governou a Judeia.", "pt");
 const PT_EXCLAMA = t(542, "Dizem tolices! Pilatos governou a Judeia.", "pt");
+const EN_ONE_COINS = t(
+  551,
+  "In Rome one coins a new phrase for readers.",
+  "en",
+  "Pilatos recebeu uma moeda de Roma",
+);
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -521,6 +527,7 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  EN_ONE_COINS,
   PT_RETICENCIAS,
   PT_EXCLAMA,
   PT_PROF,
@@ -1433,9 +1440,9 @@ const CASOS: Caso[] = [
   {
     nome: "rodada9: intervalo com hífen contra duas quantidades (10-20 contra 10 and 20)",
     a: afirma(
-      "Pilatos recebeu de Roma 10-20 moedas [205]",
+      "Pilatos recebeu de Roma 10-20 dias [205]",
       [205],
-      ["Pilate received from Rome 10 and 20 coins"],
+      ["Pilate received from Rome 10 and 20 days"],
     ),
     rec: TODOS,
     deve: "descartar",
@@ -1444,9 +1451,9 @@ const CASOS: Caso[] = [
   {
     nome: "rodada9: intervalo com 'a' contra lista com 'and'",
     a: afirma(
-      "Pilatos recebeu de Roma 10 a 20 moedas [205]",
+      "Pilatos recebeu de Roma 10 a 20 dias [205]",
       [205],
-      ["Pilate received from Rome 10 and 20 coins"],
+      ["Pilate received from Rome 10 and 20 days"],
     ),
     rec: TODOS,
     deve: "descartar",
@@ -1455,9 +1462,9 @@ const CASOS: Caso[] = [
   {
     nome: "rodada9: a lista com 'e' contra 'and' passa",
     a: afirma(
-      "Pilatos recebeu de Roma 10 e 20 moedas [205]",
+      "Pilatos recebeu de Roma 10 e 20 dias [205]",
       [205],
-      ["Pilate received from Rome 10 and 20 coins"],
+      ["Pilate received from Rome 10 and 20 days"],
     ),
     rec: TODOS,
     deve: "aceitar",
@@ -1465,9 +1472,9 @@ const CASOS: Caso[] = [
   {
     nome: "rodada9: entre 10 e 20 contra between 10 and 20 passa",
     a: afirma(
-      "Pilatos recebeu entre 10 e 20 moedas [206]",
+      "Pilatos recebeu entre 10 e 20 dias [206]",
       [206],
-      ["Pilate received between 10 and 20 coins"],
+      ["Pilate received between 10 and 20 days"],
     ),
     rec: TODOS,
     deve: "aceitar",
@@ -2172,6 +2179,17 @@ const CASOS: Caso[] = [
     a: afirma("Pilatos governou a Judeia [542]", [542]),
     rec: TODOS,
     deve: "descartar",
+  },
+  {
+    nome: "rodada42: one coins (pronome e verbo) não é uma moeda",
+    a: afirma(
+      "Pilatos recebeu uma moeda de Roma [551]",
+      [551],
+      ["In Rome one coins a new phrase for readers"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
   },
 
   // --- entre idiomas ---

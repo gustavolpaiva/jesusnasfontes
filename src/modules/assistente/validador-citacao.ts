@@ -390,7 +390,7 @@ const NUMEROS: ReadonlyMap<string, number> = new Map(
     "novecentas:900 dezasseis:16 dezassete:17 trilhao:1000000000000 trilhoes:1000000000000 trillions:1000000000000 " +
     "mil:1000 milhao:1000000 milhoes:1000000 bilhao:1000000000 bilhoes:1000000000 billion:1000000000 " +
     "trillion:1000000000000 " +
-    "one:1 two:2 three:3 four:4 five:5 six:6 seven:7 eight:8 nine:9 ten:10 eleven:11 twelve:12 thirteen:13 " +
+    "two:2 three:3 four:4 five:5 six:6 seven:7 eight:8 nine:9 ten:10 eleven:11 twelve:12 thirteen:13 " +
     "fourteen:14 fifteen:15 sixteen:16 seventeen:17 eighteen:18 nineteen:19 twenty:20 thirty:30 forty:40 " +
     "fifty:50 sixty:60 seventy:70 eighty:80 ninety:90 hundred:100 thousand:1000 million:1000000"
   )
@@ -530,7 +530,7 @@ const UNIDADES: ReadonlyMap<string, string> = mapaDe(
     "meter=metro metros;kilometer=quilômetro quilômetros km kilometer kilometers kilometre kilometres;" +
     "mile=milha milhas mile miles;degree=grau graus;percent=porcento percent percentage;" +
     "usd=dolar dolares dólar dólares dollar dollars;eur=euro euros;gbp=libra libras;" +
-    "jpy=iene;brl=reais;talent=talento talentos;coin=moeda moedas coin coins",
+    "jpy=iene;brl=reais;talent=talento talentos;coin=moeda moedas",
 );
 // Nomes de mês e de dia em inglês (também nomes de pessoa, verbos e adjetivos): só valem como data colados a um número.
 const MESES_EM_INGLES: ReadonlySet<string> = new Set(
