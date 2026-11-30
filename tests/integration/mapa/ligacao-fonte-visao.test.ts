@@ -467,6 +467,14 @@ describe.skipIf(emNeon())("visão acervo.mapa_ligacao_fonte (migração 0042)", 
           cita: /funcao mapa_ligacao_hash/,
         },
         {
+          nome: "a carga pode repassar a execução da função do hash (WITH GRANT OPTION)",
+          conceder:
+            "grant execute on function acervo.mapa_ligacao_hash(text, integer, integer, text, text, integer, integer, text, text, text, boolean) to jnf_carga with grant option",
+          desfazer:
+            "revoke grant option for execute on function acervo.mapa_ligacao_hash(text, integer, integer, text, text, integer, integer, text, text, text, boolean) from jnf_carga",
+          cita: /funcao mapa_ligacao_hash.*jnf_carga.*grant option/,
+        },
+        {
           nome: "a carga perde a execução da função do hash",
           conceder:
             "revoke execute on function acervo.mapa_ligacao_hash(text, integer, integer, text, text, integer, integer, text, text, text, boolean) from jnf_carga",

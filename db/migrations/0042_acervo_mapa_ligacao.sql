@@ -325,15 +325,19 @@ begin
           raise exception using errcode = '42501',
             message = format('privilegio fora da matriz: tabela %s, politica %s alterada', t.relname, r.polname);
         end if;
+        -- A condição INTEIRA, sem espaço nem parêntese e em minúsculas (o `pg_get_expr` do Postgres 17 a escreve com parênteses e `::text`).
+        -- Condição que apenas CONTÉM as mesmas palavras (`exibir or estado_revisao <> 'removida'`) é outra condição e reprova.
         if r.polname = 'estudante_ve'
-           and not (r.polcmd = 'r' and r.polroles = array['jnf_app'::regrole::oid]
-                    and r.usando ~ 'exibir' and r.usando ~ 'removida' and r.usando !~* 'true') then
+           and not (r.polcmd = 'r' and r.polroles = array['jnf_app'::regrole::oid] and r.com_check is null
+                    and lower(regexp_replace(r.usando, '[\s()]', '', 'g'))
+                        = 'exibirandestado_revisao<>''removida''::text') then
           raise exception using errcode = '42501',
             message = format('privilegio fora da matriz: tabela %s, politica %s alterada', t.relname, r.polname);
         end if;
         if r.polname = 'admin_ve'
-           and not (r.polcmd = 'r' and r.polroles = array['jnf_app'::regrole::oid]
-                    and r.usando ~ 'exigir_admin_mfa' and r.usando ~ 'sessao_admin' and r.usando ~ 'IS NOT NULL') then
+           and not (r.polcmd = 'r' and r.polroles = array['jnf_app'::regrole::oid] and r.com_check is null
+                    and lower(regexp_replace(r.usando, '[\s()]', '', 'g'))
+                        = 'selectacervo.exigir_admin_mfanullifcurrent_setting''app.sessao_admin''::text,true,''''::text::uuidasexigir_admin_mfaisnotnull') then
           raise exception using errcode = '42501',
             message = format('privilegio fora da matriz: tabela %s, politica %s alterada', t.relname, r.polname);
         end if;
@@ -368,5 +372,12 @@ begin
     raise exception using errcode = '42501',
       message = 'privilegio fora da matriz: funcao mapa_ligacao_hash com execucao fora da carga';
   end if;
+  -- Nenhum dos três repassa a execução (a carga a executa, mas não a concede a outro papel).
+  foreach papel in array array['jnf_app', 'jnf_carga', 'jnf_assistente'] loop
+    if has_function_privilege(papel, funcao, 'execute with grant option') then
+      raise exception using errcode = '42501',
+        message = format('privilegio fora da matriz: funcao mapa_ligacao_hash, papel %s com opcao de repasse (grant option)', papel);
+    end if;
+  end loop;
 end
 $$;

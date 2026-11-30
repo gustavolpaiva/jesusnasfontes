@@ -843,6 +843,30 @@ describe.skipIf(emNeon())(
           cita: /mapa_ligacao.*politica.*estudante_ve/,
         },
         {
+          nome: "a política do Estudante usa `or` no lugar de `and` (contém as mesmas palavras e libera ocultas e removidas)",
+          conceder:
+            "drop policy estudante_ve on acervo.mapa_ligacao; create policy estudante_ve on acervo.mapa_ligacao for select to jnf_app using (exibir or estado_revisao <> 'removida')",
+          desfazer:
+            "drop policy estudante_ve on acervo.mapa_ligacao; create policy estudante_ve on acervo.mapa_ligacao for select to jnf_app using (exibir and estado_revisao <> 'removida')",
+          cita: /mapa_ligacao.*politica.*estudante_ve/,
+        },
+        {
+          nome: "a política do Estudante ganha uma saída (`or true` escondido na condição)",
+          conceder:
+            "drop policy estudante_ve on acervo.mapa_ligacao; create policy estudante_ve on acervo.mapa_ligacao for select to jnf_app using ((exibir and estado_revisao <> 'removida') or estado_revisao = 'removida')",
+          desfazer:
+            "drop policy estudante_ve on acervo.mapa_ligacao; create policy estudante_ve on acervo.mapa_ligacao for select to jnf_app using (exibir and estado_revisao <> 'removida')",
+          cita: /mapa_ligacao.*politica.*estudante_ve/,
+        },
+        {
+          nome: "a política do Admin ganha uma saída (`or exibir`: a condição tem as mesmas palavras)",
+          conceder:
+            "drop policy admin_ve on acervo.mapa_ligacao; create policy admin_ve on acervo.mapa_ligacao for select to jnf_app using (((select acervo.exigir_admin_mfa(nullif(current_setting('app.sessao_admin', true), '')::uuid)) is not null) or exibir)",
+          desfazer:
+            "drop policy admin_ve on acervo.mapa_ligacao; create policy admin_ve on acervo.mapa_ligacao for select to jnf_app using ((select acervo.exigir_admin_mfa(nullif(current_setting('app.sessao_admin', true), '')::uuid)) is not null)",
+          cita: /mapa_ligacao.*politica.*admin_ve/,
+        },
+        {
           nome: "a política do Admin é trocada por uma que não pede segundo fator",
           conceder:
             "drop policy admin_ve on acervo.mapa_ligacao; create policy admin_ve on acervo.mapa_ligacao for select to jnf_app using (true)",
