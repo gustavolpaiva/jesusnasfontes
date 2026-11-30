@@ -454,6 +454,12 @@ const EN_NOTA = t(
   "en",
   "Pilatos arrecadou cem dos tributos",
 );
+const EN_TERCO3 = t(
+  481,
+  "Pilate collected a third, leaving the remainder unpaid.",
+  "en",
+  "Pilatos cobrou o terceiro tributo",
+);
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -502,6 +508,7 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  EN_TERCO3,
   EN_NOTA,
   PT_NEGA_LINHA,
   EN_ATFIRST,
@@ -2057,6 +2064,17 @@ const CASOS: Caso[] = [
     rec: TODOS,
     deve: "descartar",
     motivo: "duvida",
+  },
+  {
+    nome: "rodada35: a third, (fração substantivada) não é o terceiro tributo",
+    a: afirma(
+      "Pilatos cobrou o terceiro tributo [481]",
+      [481],
+      ["Pilate collected a third, leaving the remainder unpaid"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
   },
 
   // --- entre idiomas ---

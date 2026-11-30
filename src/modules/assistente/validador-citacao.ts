@@ -915,7 +915,15 @@ function analisar(s: string, daCitacao = false): Analise {
       ancorar(`#f:${ORDINAIS.get(w) ?? w}`);
       continue;
     }
-    if (daCitacao && ORDINAIS_EN.has(w) && !ANTES_DE_ORDINAL_EN.has(minusculo(i - 1))) {
+    // Ordinal inglês de verdade tem substantivo logo depois ("the third tribute"); "a third," e "a third and" são fração.
+    const depoisDoOrdinal = toks[i + 1] ?? "";
+    const semSubstantivo =
+      !/^\p{L}/u.test(depoisDoOrdinal) || FUNCIONAIS.has(depoisDoOrdinal.toLowerCase());
+    if (
+      daCitacao &&
+      ORDINAIS_EN.has(w) &&
+      (!ANTES_DE_ORDINAL_EN.has(minusculo(i - 1)) || semSubstantivo)
+    ) {
       termos.add(w);
       continue;
     }
