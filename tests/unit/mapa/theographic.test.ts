@@ -447,6 +447,15 @@ describe("revisão cruzada (rodada 1, dois achados ALTA corrigidos)", () => {
     expect(() => derivarTipos(lugarComDigito)).toThrow(/forma dos slugs/);
   });
 
+  it("rodada 7: data por extenso dentro do id reprova (jesus_april_fourth_thirty_904)", () => {
+    const porExtenso = clone();
+    item(porExtenso.people, 0).fields.slug = "jesus_april_fourth_thirty_904";
+    expect(() => derivarTipos(porExtenso)).toThrow(/id com padrão de data/);
+    const mesNoId = clone();
+    item(mesNoId.places, 0).fields.slug = "bethany_april_4";
+    expect(() => derivarTipos(mesNoId)).toThrow(/id com padrão de data/);
+  });
+
   it("rodada 5: slugs da forma REAL continuam aceitos (holy_spirit_7400, country-of-the-gerasenes_1303)", () => {
     const t = clone();
     item(t.people, 0).fields.slug = "holy_spirit_7400";

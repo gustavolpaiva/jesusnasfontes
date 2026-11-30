@@ -62,6 +62,14 @@ function conferirId(id: string, contexto: string): void {
     if (!RE_SEGMENTO_SO_LETRAS.test(segmento))
       throw new ErroOrigem(`${contexto}: id fora da forma dos slugs: ${id}`);
   }
+  // Data por extenso dentro do id (achado ALTA da rodada 7: "jesus_april_fourth_thirty_904"):
+  // os padrões de PALAVRA valem para o id com _ e - normalizados como espaço; os padrões que
+  // dependem de algarismo corrido não valem (o personID do fim é número legítimo).
+  const normalizado = id.replace(/_/g, " ").replace(/-/g, " ");
+  for (const padrao of PADROES_DE_DATA_PALAVRA) {
+    if (padrao.test(normalizado))
+      throw new ErroOrigem(`theographic: id com padrão de data em ${contexto}: ${id}`);
+  }
 }
 /** Coordenada do Theographic: string numérica decimal (o bruto guarda como string). */
 const RE_COORDENADA = /^-?\d+(\.\d+)?$/;
@@ -89,14 +97,18 @@ const NUMEROS =
   "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand";
 const ORDINAIS =
   "first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|nineteenth|twentieth|thirtieth";
-const PADROES_DE_DATA_EM_TEXTO = [
-  /\d{3,}/,
+/** Padrões de PALAVRA (sem depender de algarismo corrido): valem para texto livre e para o id. */
+const PADROES_DE_DATA_PALAVRA = [
   /\b(BCE|BC|CE|AD)\b/i,
   /\bB\.C(\.E)?\.?|\bA\.D\.?|\bC\.E\.?|\bA\.C\.?/i,
   new RegExp(`\\b(${MESES})\\.?\\s+\\d`, "i"),
   new RegExp(`\\b\\d{1,4}\\s+(${MESES})\\b`, "i"),
   new RegExp(`\\b(${MESES})\\.?\\s+(the\\s+)?(${NUMEROS}|${ORDINAIS})\\b`, "i"),
   new RegExp(`\\b(the\\s+)?(${ORDINAIS})\\s+of\\s+(${MESES})\\b`, "i"),
+];
+const PADROES_DE_DATA_EM_TEXTO = [
+  /\d{3,}/,
+  ...PADROES_DE_DATA_PALAVRA,
   /\b\d{1,2}([/.-])\d{1,2}\1\d{2,4}\b/,
 ];
 
