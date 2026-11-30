@@ -1,4 +1,4 @@
-# Tradução proposta por IA, não revisada por pessoa; pendente de auditoria por outro fornecedor (plano 03-27).
+# Tradução proposta por IA, não revisada por pessoa; auditoria por outro fornecedor de IA feita no plano 03-27 (relatório do revisor em disco).
 # Nomes e títulos do Theographic (KJV, em inglês) em português (D-36). Forma consagrada é a de tradução de
 # Bíblia em uso e de enciclopédia; na dúvida, sem_forma_consagrada: true e o nome original (nunca inventar).
 # Título de evento descreve o que o texto trata, sem data nem época (MAPA-11). Descreve; não afirma fato histórico.
@@ -110,7 +110,7 @@ pessoas:
     nome_pt: "Cuza"
     sem_forma_consagrada: false
   - id: cleophas_950
-    nome_pt: "Clopas"
+    nome_pt: "Cleopas"
     sem_forma_consagrada: false
   - id: cosam_957
     nome_pt: "Cosã"
@@ -254,7 +254,7 @@ pessoas:
     nome_pt: "Jesus"
     sem_forma_consagrada: false
   - id: joanna_1628
-    nome_pt: "Joana"
+    nome_pt: "Joanã"
     sem_forma_consagrada: false
   - id: joanna_1629
     nome_pt: "Joana"
@@ -278,7 +278,7 @@ pessoas:
     nome_pt: "Jorim"
     sem_forma_consagrada: false
   - id: jose_1709
-    nome_pt: "José"
+    nome_pt: "Josué"
     sem_forma_consagrada: false
   - id: joseph_1710
     nome_pt: "José"
@@ -485,8 +485,8 @@ pessoas:
     nome_pt: "Raquel"
     sem_forma_consagrada: false
   - id: ram_2391
-    nome_pt: "Ram"
-    sem_forma_consagrada: true
+    nome_pt: "Rão"
+    sem_forma_consagrada: false
   - id: rehoboam_2412
     nome_pt: "Roboão"
     sem_forma_consagrada: false
@@ -666,8 +666,8 @@ lugares:
     nome_pt: "Corazim"
     sem_forma_consagrada: false
   - id: country-of-the-gerasenes_1303
-    nome_pt: "Gadarenes"
-    sem_forma_consagrada: true
+    nome_pt: "Gadarenos"
+    sem_forma_consagrada: false
   - id: cyrene_317
     nome_pt: "Cirene"
     sem_forma_consagrada: false
@@ -1043,7 +1043,7 @@ eventos:
   - id: "456"
     titulo_pt: "Julgamentos romanos"
   - id: "457"
-    titulo_pt: "Morte de Judas"
+    titulo_pt: "Suicídio de Judas"
   - id: "458"
     titulo_pt: "Carregando a cruz até o Gólgota"
   - id: "459"
