@@ -24,6 +24,15 @@ const EPOCA_PONTUADA = /(?<![\p{L}\d])[ad]\.\s?C\.?/iu;
 const MES =
   /(?<![\p{L}])(?:janeiro|fevereiro|marco|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)(?![\p{L}])/iu;
 
+// Era e ano ESCRITOS POR EXTENSO (rodada 1 da revisão cruzada do plano 03-50): "quatro mil e três anos antes de Cristo" não tem
+// algarismo nem sigla. A duração ("dezoito anos") e a contagem ("cinco mil") não são data e seguem aceitas, como no derivador.
+const NUMERAL_POR_EXTENSO =
+  "um|uma|dois|duas|três|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze|quatorze|catorze|quinze|dezesseis|dezessete|dezoito|dezenove|vinte|trinta|quarenta|cinquenta|sessenta|setenta|oitenta|noventa|cem|cento|duzentos|trezentos|quatrocentos|quinhentos|mil";
+const ERA_POR_EXTENSO = new RegExp(
+  `(?<![\\p{L}])(?:(?:antes|depois)\\s+de\\s+Cristo|era\\s+(?:comum|crist[ãa])|s[ée]culo|anos?\\s+(?:antes|depois)\\s+d[eao]|ano\\s+(?:d[eao]\\s+)?(?:${NUMERAL_POR_EXTENSO}))(?![\\p{L}])`,
+  "iu",
+);
+
 const textoSemData = (campo: string) =>
   z
     .string()
@@ -35,7 +44,11 @@ const textoSemData = (campo: string) =>
       (t) => !EPOCA_SIGLA.test(t) && !EPOCA_PONTUADA.test(t),
       `${campo} não pode conter sinal de época (BC, AD, a.C., d.C.)`,
     )
-    .refine((t) => !MES.test(t), `${campo} não pode conter mês por extenso (data)`);
+    .refine((t) => !MES.test(t), `${campo} não pode conter mês por extenso (data)`)
+    .refine(
+      (t) => !ERA_POR_EXTENSO.test(t),
+      `${campo} não pode conter era ou ano por extenso (antes de Cristo, século, ano e numeral)`,
+    );
 
 const id = z.string().regex(ID, "id deve usar só letras minúsculas, números, hífen ou sublinhado");
 

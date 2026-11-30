@@ -110,6 +110,13 @@ describe("nomes em português: MAPA-11 (sem ano, sem época, sem data)", () => {
     ["d.C.", "Ascensão d.C."],
     ["A.C. com espaço", "Nascimento a. C."],
     ["mês por extenso", "Ceia em março"],
+    // era e ano por extenso (rodada 1 da revisão cruzada do plano 03-50)
+    ["antes de Cristo por extenso", "Jesus nascido quatro mil e três anos antes de Cristo"],
+    ["depois de Cristo por extenso", "Reino no ano trinta depois de Cristo"],
+    ["ano e numeral por extenso", "Visita no ano de quinhentos"],
+    ["século", "Cura do século primeiro"],
+    ["era comum", "Nascimento na era comum"],
+    ["anos antes de", "Fuga dois anos antes da ceia"],
   ];
 
   for (const [rotulo, texto] of sujos) {
@@ -133,6 +140,19 @@ describe("nomes em português: MAPA-11 (sem ano, sem época, sem data)", () => {
     const dado = valido();
     dado.eventos[0] = { id: "10", titulo_pt: "Os 12 enviados; Adão e Eva; Bacia de bronze" };
     expect(() => interpretar(dado)).not.toThrow();
+  });
+
+  it("aceita a duração e a contagem, que não são data (como no derivador do plano 03-09)", () => {
+    for (const titulo of [
+      "Cura de uma mulher com enfermidade de dezoito anos",
+      "Alimentação de cinco mil",
+      "Alimentação de quatro mil",
+      "A moça de doze anos",
+    ]) {
+      const dado = valido();
+      dado.eventos[0] = { id: "10", titulo_pt: titulo };
+      expect(() => interpretar(dado), titulo).not.toThrow();
+    }
   });
 });
 
