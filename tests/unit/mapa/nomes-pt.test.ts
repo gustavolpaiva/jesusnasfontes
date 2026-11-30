@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -192,8 +192,8 @@ describe("nomes em português: YAML", () => {
 const lerDerivado = (nome: string) =>
   JSON.parse(readFileSync(path.join(DIR_DERIVADO, `${nome}.json`), "utf8")) as never;
 
-describe.skipIf(!existsSync(ARQUIVO))("nomes em português: arquivo real", () => {
-  const texto = existsSync(ARQUIVO) ? readFileSync(ARQUIVO, "utf8") : "";
+describe("nomes em português: arquivo real", () => {
+  const texto = readFileSync(ARQUIVO, "utf8");
 
   it("declara no cabeçalho tradução de IA, sem auditoria e sem revisão por pessoa", () => {
     const cabecalho = texto.split("\n").slice(0, 6).join("\n");

@@ -1,0 +1,1052 @@
+# Tradução proposta por IA, não revisada por pessoa; pendente de auditoria por outro fornecedor (plano 03-27).
+# Nomes e títulos do Theographic (KJV, em inglês) em português (D-36). Forma consagrada é a de tradução de
+# Bíblia em uso e de enciclopédia; na dúvida, sem_forma_consagrada: true e o nome original (nunca inventar).
+# Título de evento descreve o que o texto trata, sem data nem época (MAPA-11). Descreve; não afirma fato histórico.
+# Conferência de completude: pnpm exec tsx scripts/mapa/nomes-esquema.ts --conferir
+pessoas:
+  - id: aaron_1
+    nome_pt: "Arão"
+    sem_forma_consagrada: false
+  - id: abel_13
+    nome_pt: "Abel"
+    sem_forma_consagrada: false
+  - id: abiathar_20
+    nome_pt: "Abiatar"
+    sem_forma_consagrada: false
+  - id: abijah_36
+    nome_pt: "Abias"
+    sem_forma_consagrada: false
+  - id: abijah_38
+    nome_pt: "Abias"
+    sem_forma_consagrada: false
+  - id: abiud_56
+    nome_pt: "Abiúde"
+    sem_forma_consagrada: false
+  - id: abraham_58
+    nome_pt: "Abraão"
+    sem_forma_consagrada: false
+  - id: achim_65
+    nome_pt: "Aquim"
+    sem_forma_consagrada: false
+  - id: adam_78
+    nome_pt: "Adão"
+    sem_forma_consagrada: false
+  - id: addi_81
+    nome_pt: "Adi"
+    sem_forma_consagrada: false
+  - id: ahaz_118
+    nome_pt: "Acaz"
+    sem_forma_consagrada: false
+  - id: alexander_186
+    nome_pt: "Alexandre"
+    sem_forma_consagrada: false
+  - id: alphaeus_192
+    nome_pt: "Alfeu"
+    sem_forma_consagrada: false
+  - id: alphaeus_193
+    nome_pt: "Alfeu"
+    sem_forma_consagrada: false
+  - id: amminadab_228
+    nome_pt: "Aminadabe"
+    sem_forma_consagrada: false
+  - id: amon_236
+    nome_pt: "Amom"
+    sem_forma_consagrada: false
+  - id: amos_239
+    nome_pt: "Amós"
+    sem_forma_consagrada: false
+  - id: andrew_264
+    nome_pt: "André"
+    sem_forma_consagrada: false
+  - id: anna_268
+    nome_pt: "Ana"
+    sem_forma_consagrada: false
+  - id: annas_269
+    nome_pt: "Anás"
+    sem_forma_consagrada: false
+  - id: archelaus_291
+    nome_pt: "Arquelau"
+    sem_forma_consagrada: false
+  - id: arphaxad_312
+    nome_pt: "Arfaxade"
+    sem_forma_consagrada: false
+  - id: asa_318
+    nome_pt: "Asa"
+    sem_forma_consagrada: false
+  - id: asher_337
+    nome_pt: "Aser"
+    sem_forma_consagrada: false
+  - id: augustus_366
+    nome_pt: "Augusto"
+    sem_forma_consagrada: false
+  - id: azor_559
+    nome_pt: "Azor"
+    sem_forma_consagrada: false
+  - id: barabbas_399
+    nome_pt: "Barrabás"
+    sem_forma_consagrada: false
+  - id: bartholomew_405
+    nome_pt: "Bartolomeu"
+    sem_forma_consagrada: false
+  - id: bartimaeus_406
+    nome_pt: "Bartimeu"
+    sem_forma_consagrada: false
+  - id: boaz_519
+    nome_pt: "Boaz"
+    sem_forma_consagrada: false
+  - id: caiaphas_532
+    nome_pt: "Caifás"
+    sem_forma_consagrada: false
+  - id: cainan_534
+    nome_pt: "Cainã"
+    sem_forma_consagrada: false
+  - id: cainan_535
+    nome_pt: "Cainã"
+    sem_forma_consagrada: false
+  - id: canaan_914
+    nome_pt: "Canaã"
+    sem_forma_consagrada: false
+  - id: chuza_945
+    nome_pt: "Cuza"
+    sem_forma_consagrada: false
+  - id: cleophas_950
+    nome_pt: "Clopas"
+    sem_forma_consagrada: false
+  - id: cosam_957
+    nome_pt: "Cosã"
+    sem_forma_consagrada: false
+  - id: cyrenius_967
+    nome_pt: "Cirênio"
+    sem_forma_consagrada: false
+  - id: daniel_975
+    nome_pt: "Daniel"
+    sem_forma_consagrada: false
+  - id: daughter_of_herodias_983
+    nome_pt: "Filha de Herodias"
+    sem_forma_consagrada: false
+  - id: david_994
+    nome_pt: "Davi"
+    sem_forma_consagrada: false
+  - id: eber_1030
+    nome_pt: "Héber"
+    sem_forma_consagrada: false
+  - id: eleazar_1069
+    nome_pt: "Eleazar"
+    sem_forma_consagrada: false
+  - id: eliakim_1087
+    nome_pt: "Eliaquim"
+    sem_forma_consagrada: false
+  - id: eliakim_1088
+    nome_pt: "Eliaquim"
+    sem_forma_consagrada: false
+  - id: eliezer_1123
+    nome_pt: "Eliézer"
+    sem_forma_consagrada: false
+  - id: elijah_1131
+    nome_pt: "Elias"
+    sem_forma_consagrada: false
+  - id: elisabeth_1152
+    nome_pt: "Isabel"
+    sem_forma_consagrada: false
+  - id: elisha_1153
+    nome_pt: "Eliseu"
+    sem_forma_consagrada: false
+  - id: eliud_1164
+    nome_pt: "Eliúde"
+    sem_forma_consagrada: false
+  - id: elmodam_1175
+    nome_pt: "Elmadã"
+    sem_forma_consagrada: false
+  - id: enoch_1192
+    nome_pt: "Enoque"
+    sem_forma_consagrada: false
+  - id: enos_1193
+    nome_pt: "Enos"
+    sem_forma_consagrada: false
+  - id: ephraim_1206
+    nome_pt: "Efraim"
+    sem_forma_consagrada: false
+  - id: er_1211
+    nome_pt: "Er"
+    sem_forma_consagrada: false
+  - id: esli_1221
+    nome_pt: "Esli"
+    sem_forma_consagrada: false
+  - id: gabriel_1261
+    nome_pt: "Gabriel"
+    sem_forma_consagrada: false
+  - id: god_1324
+    nome_pt: "Deus"
+    sem_forma_consagrada: false
+  - id: heber_1469
+    nome_pt: "Éber"
+    sem_forma_consagrada: false
+  - id: heli_1484
+    nome_pt: "Heli"
+    sem_forma_consagrada: false
+  - id: herod_1504
+    nome_pt: "Herodes"
+    sem_forma_consagrada: false
+  - id: herod_1505
+    nome_pt: "Herodes Antipas"
+    sem_forma_consagrada: false
+  - id: herodias_1507
+    nome_pt: "Herodias"
+    sem_forma_consagrada: false
+  - id: hezekiah_1512
+    nome_pt: "Ezequias"
+    sem_forma_consagrada: false
+  - id: hezron_1520
+    nome_pt: "Esrom"
+    sem_forma_consagrada: false
+  - id: holy_spirit_7400
+    nome_pt: "Espírito Santo"
+    sem_forma_consagrada: false
+  - id: isaac_616
+    nome_pt: "Isaque"
+    sem_forma_consagrada: false
+  - id: isaiah_617
+    nome_pt: "Isaías"
+    sem_forma_consagrada: false
+  - id: israel_682
+    nome_pt: "Israel"
+    sem_forma_consagrada: false
+  - id: jacob_683
+    nome_pt: "Jacó"
+    sem_forma_consagrada: false
+  - id: jairus_711
+    nome_pt: "Jairo"
+    sem_forma_consagrada: false
+  - id: james_717
+    nome_pt: "Tiago"
+    sem_forma_consagrada: false
+  - id: james_718
+    nome_pt: "Tiago"
+    sem_forma_consagrada: false
+  - id: james_719
+    nome_pt: "Tiago"
+    sem_forma_consagrada: false
+  - id: janna_724
+    nome_pt: "Janai"
+    sem_forma_consagrada: false
+  - id: jared_730
+    nome_pt: "Jarede"
+    sem_forma_consagrada: false
+  - id: jehoiachin_791
+    nome_pt: "Joaquim"
+    sem_forma_consagrada: false
+  - id: jehoiada_793
+    nome_pt: "Joiada"
+    sem_forma_consagrada: false
+  - id: jehoram_803
+    nome_pt: "Jorão"
+    sem_forma_consagrada: false
+  - id: jehoshaphat_808
+    nome_pt: "Josafá"
+    sem_forma_consagrada: false
+  - id: jeremiah_853
+    nome_pt: "Jeremias"
+    sem_forma_consagrada: false
+  - id: jesse_903
+    nome_pt: "Jessé"
+    sem_forma_consagrada: false
+  - id: jesus_905
+    nome_pt: "Jesus"
+    sem_forma_consagrada: false
+  - id: joanna_1628
+    nome_pt: "Joana"
+    sem_forma_consagrada: false
+  - id: joanna_1629
+    nome_pt: "Joana"
+    sem_forma_consagrada: false
+  - id: john_1676
+    nome_pt: "João"
+    sem_forma_consagrada: false
+  - id: john_1677
+    nome_pt: "João"
+    sem_forma_consagrada: false
+  - id: jonah_1689
+    nome_pt: "Jonas"
+    sem_forma_consagrada: false
+  - id: jonan_1690
+    nome_pt: "Jonã"
+    sem_forma_consagrada: false
+  - id: jonas_1687
+    nome_pt: "Jonas"
+    sem_forma_consagrada: false
+  - id: jorim_1707
+    nome_pt: "Jorim"
+    sem_forma_consagrada: false
+  - id: jose_1709
+    nome_pt: "José"
+    sem_forma_consagrada: false
+  - id: joseph_1710
+    nome_pt: "José"
+    sem_forma_consagrada: false
+  - id: joseph_1715
+    nome_pt: "José"
+    sem_forma_consagrada: false
+  - id: joseph_1716
+    nome_pt: "José"
+    sem_forma_consagrada: false
+  - id: joseph_1717
+    nome_pt: "José"
+    sem_forma_consagrada: false
+  - id: joseph_1718
+    nome_pt: "José"
+    sem_forma_consagrada: false
+  - id: joseph_1719
+    nome_pt: "José"
+    sem_forma_consagrada: false
+  - id: joses_1721
+    nome_pt: "José"
+    sem_forma_consagrada: false
+  - id: josiah_1730
+    nome_pt: "Josias"
+    sem_forma_consagrada: false
+  - id: josiah_1731
+    nome_pt: "Josias"
+    sem_forma_consagrada: false
+  - id: jotham_1735
+    nome_pt: "Jotão"
+    sem_forma_consagrada: false
+  - id: juda_1749
+    nome_pt: "Judá"
+    sem_forma_consagrada: false
+  - id: juda_1750
+    nome_pt: "Judá"
+    sem_forma_consagrada: false
+  - id: judas_1760
+    nome_pt: "Judas"
+    sem_forma_consagrada: false
+  - id: jude_1756
+    nome_pt: "Judas"
+    sem_forma_consagrada: false
+  - id: lamech_1809
+    nome_pt: "Lameque"
+    sem_forma_consagrada: false
+  - id: lazarus_1811
+    nome_pt: "Lázaro"
+    sem_forma_consagrada: false
+  - id: lazarus_1812
+    nome_pt: "Lázaro"
+    sem_forma_consagrada: false
+  - id: lebbaeus_1815
+    nome_pt: "Lebeu"
+    sem_forma_consagrada: false
+  - id: levi_1821
+    nome_pt: "Levi"
+    sem_forma_consagrada: false
+  - id: levi_1822
+    nome_pt: "Levi"
+    sem_forma_consagrada: false
+  - id: lot_1830
+    nome_pt: "Ló"
+    sem_forma_consagrada: false
+  - id: lysanias_1838
+    nome_pt: "Lisânias"
+    sem_forma_consagrada: false
+  - id: maath_1871
+    nome_pt: "Maate"
+    sem_forma_consagrada: false
+  - id: mahalaleel_1885
+    nome_pt: "Maalalel"
+    sem_forma_consagrada: false
+  - id: malchus_1916
+    nome_pt: "Malco"
+    sem_forma_consagrada: false
+  - id: manasseh_1930
+    nome_pt: "Manassés"
+    sem_forma_consagrada: false
+  - id: martha_1937
+    nome_pt: "Marta"
+    sem_forma_consagrada: false
+  - id: mary_1938
+    nome_pt: "Maria"
+    sem_forma_consagrada: false
+  - id: mary_1939
+    nome_pt: "Maria"
+    sem_forma_consagrada: false
+  - id: mary_1940
+    nome_pt: "Maria"
+    sem_forma_consagrada: false
+  - id: mary_1943
+    nome_pt: "Maria"
+    sem_forma_consagrada: false
+  - id: mattatha_1961
+    nome_pt: "Matatá"
+    sem_forma_consagrada: false
+  - id: mattathias_1963
+    nome_pt: "Matatias"
+    sem_forma_consagrada: false
+  - id: mattathias_1964
+    nome_pt: "Matatias"
+    sem_forma_consagrada: false
+  - id: matthan_1968
+    nome_pt: "Matã"
+    sem_forma_consagrada: false
+  - id: matthat_1969
+    nome_pt: "Matate"
+    sem_forma_consagrada: false
+  - id: matthat_1970
+    nome_pt: "Matate"
+    sem_forma_consagrada: false
+  - id: matthew_1971
+    nome_pt: "Mateus"
+    sem_forma_consagrada: false
+  - id: melchi_1987
+    nome_pt: "Melqui"
+    sem_forma_consagrada: false
+  - id: melchi_1988
+    nome_pt: "Melqui"
+    sem_forma_consagrada: false
+  - id: melea_1992
+    nome_pt: "Meleá"
+    sem_forma_consagrada: false
+  - id: menan_1997
+    nome_pt: "Mená"
+    sem_forma_consagrada: false
+  - id: methuselah_2042
+    nome_pt: "Matusalém"
+    sem_forma_consagrada: false
+  - id: moses_2108
+    nome_pt: "Moisés"
+    sem_forma_consagrada: false
+  - id: mother_of_the_wife_of_simon_2111
+    nome_pt: "Mãe da mulher de Simão"
+    sem_forma_consagrada: false
+  - id: mother_of_zebedees_children_2112
+    nome_pt: "Mãe dos filhos de Zebedeu"
+    sem_forma_consagrada: false
+  - id: naaman_2122
+    nome_pt: "Naamã"
+    sem_forma_consagrada: false
+  - id: nagge_2132
+    nome_pt: "Nagai"
+    sem_forma_consagrada: false
+  - id: nahor_2142
+    nome_pt: "Naor"
+    sem_forma_consagrada: false
+  - id: nahshon_2144
+    nome_pt: "Naassom"
+    sem_forma_consagrada: false
+  - id: naphtali_2149
+    nome_pt: "Naftali"
+    sem_forma_consagrada: false
+  - id: nathan_2152
+    nome_pt: "Natã"
+    sem_forma_consagrada: false
+  - id: nathanael_2158
+    nome_pt: "Natanael"
+    sem_forma_consagrada: false
+  - id: naum_2160
+    nome_pt: "Naum"
+    sem_forma_consagrada: false
+  - id: neri_2185
+    nome_pt: "Neri"
+    sem_forma_consagrada: false
+  - id: nicodemus_2204
+    nome_pt: "Nicodemos"
+    sem_forma_consagrada: false
+  - id: noah_2210
+    nome_pt: "Noé"
+    sem_forma_consagrada: false
+  - id: obed_2228
+    nome_pt: "Obede"
+    sem_forma_consagrada: false
+  - id: peleg_2308
+    nome_pt: "Pelegue"
+    sem_forma_consagrada: false
+  - id: peter_2745
+    nome_pt: "Simão"
+    sem_forma_consagrada: false
+  - id: phanuel_2327
+    nome_pt: "Fanuel"
+    sem_forma_consagrada: false
+  - id: pharez_2338
+    nome_pt: "Perez"
+    sem_forma_consagrada: false
+  - id: philip_2344
+    nome_pt: "Filipe"
+    sem_forma_consagrada: false
+  - id: philip_2345
+    nome_pt: "Filipe"
+    sem_forma_consagrada: false
+  - id: philip_2346
+    nome_pt: "Filipe"
+    sem_forma_consagrada: false
+  - id: pilate_2365
+    nome_pt: "Pôncio"
+    sem_forma_consagrada: false
+  - id: rachab_2385
+    nome_pt: "Raabe"
+    sem_forma_consagrada: false
+  - id: rachel_2386
+    nome_pt: "Raquel"
+    sem_forma_consagrada: false
+  - id: ram_2391
+    nome_pt: "Ram"
+    sem_forma_consagrada: true
+  - id: rehoboam_2412
+    nome_pt: "Roboão"
+    sem_forma_consagrada: false
+  - id: reu_2428
+    nome_pt: "Reú"
+    sem_forma_consagrada: false
+  - id: rhesa_2438
+    nome_pt: "Resa"
+    sem_forma_consagrada: false
+  - id: rufus_2448
+    nome_pt: "Rufo"
+    sem_forma_consagrada: false
+  - id: ruth_2450
+    nome_pt: "Rute"
+    sem_forma_consagrada: false
+  - id: sadoc_2454
+    nome_pt: "Sadoque"
+    sem_forma_consagrada: false
+  - id: salah_2455
+    nome_pt: "Salá"
+    sem_forma_consagrada: false
+  - id: salathiel_2457
+    nome_pt: "Salatiel"
+    sem_forma_consagrada: false
+  - id: salmon_2463
+    nome_pt: "Salmom"
+    sem_forma_consagrada: false
+  - id: salome_2464
+    nome_pt: "Salomé"
+    sem_forma_consagrada: false
+  - id: satan_2476
+    nome_pt: "Satanás"
+    sem_forma_consagrada: false
+  - id: semei_2488
+    nome_pt: "Semei"
+    sem_forma_consagrada: false
+  - id: serug_2503
+    nome_pt: "Serugue"
+    sem_forma_consagrada: false
+  - id: seth_2504
+    nome_pt: "Sete"
+    sem_forma_consagrada: false
+  - id: shealtiel_2456
+    nome_pt: "Salatiel"
+    sem_forma_consagrada: false
+  - id: shem_2613
+    nome_pt: "Sem"
+    sem_forma_consagrada: false
+  - id: simeon_2742
+    nome_pt: "Simeão"
+    sem_forma_consagrada: false
+  - id: simeon_2743
+    nome_pt: "Simeão"
+    sem_forma_consagrada: false
+  - id: simon_2746
+    nome_pt: "Simão"
+    sem_forma_consagrada: false
+  - id: simon_2747
+    nome_pt: "Simão"
+    sem_forma_consagrada: false
+  - id: simon_2748
+    nome_pt: "Simão"
+    sem_forma_consagrada: false
+  - id: simon_2749
+    nome_pt: "Simão"
+    sem_forma_consagrada: false
+  - id: simon_2750
+    nome_pt: "Simão"
+    sem_forma_consagrada: false
+  - id: simon_2751
+    nome_pt: "Simão"
+    sem_forma_consagrada: false
+  - id: solomon_2762
+    nome_pt: "Salomão"
+    sem_forma_consagrada: false
+  - id: susanna_2804
+    nome_pt: "Susana"
+    sem_forma_consagrada: false
+  - id: tamar_2821
+    nome_pt: "Tamar"
+    sem_forma_consagrada: false
+  - id: terah_2841
+    nome_pt: "Terá"
+    sem_forma_consagrada: false
+  - id: theophilus_2849
+    nome_pt: "Teófilo"
+    sem_forma_consagrada: false
+  - id: thomas_2851
+    nome_pt: "Tomé"
+    sem_forma_consagrada: false
+  - id: tiberius_2852
+    nome_pt: "Tibério"
+    sem_forma_consagrada: false
+  - id: timaeus_2858
+    nome_pt: "Timeu"
+    sem_forma_consagrada: false
+  - id: uriah_2898
+    nome_pt: "Urias"
+    sem_forma_consagrada: false
+  - id: uzziah_375
+    nome_pt: "Uzias"
+    sem_forma_consagrada: false
+  - id: wife_of_simon_2943
+    nome_pt: "Mulher de Simão"
+    sem_forma_consagrada: false
+  - id: zacchaeus_2961
+    nome_pt: "Zaqueu"
+    sem_forma_consagrada: false
+  - id: zacharias_2971
+    nome_pt: "Zacarias"
+    sem_forma_consagrada: false
+  - id: zacharias_3011
+    nome_pt: "Zacarias"
+    sem_forma_consagrada: false
+  - id: zebedee_2998
+    nome_pt: "Zebedeu"
+    sem_forma_consagrada: false
+  - id: zebulun_3002
+    nome_pt: "Zebulom"
+    sem_forma_consagrada: false
+  - id: zerah_2984
+    nome_pt: "Zera"
+    sem_forma_consagrada: false
+  - id: zerubbabel_3054
+    nome_pt: "Zorobabel"
+    sem_forma_consagrada: false
+  - id: zorobabel_3106
+    nome_pt: "Zorobabel"
+    sem_forma_consagrada: false
+lugares:
+  - id: abilene_12
+    nome_pt: "Abilene"
+    sem_forma_consagrada: false
+  - id: aenon_33
+    nome_pt: "Enom"
+    sem_forma_consagrada: false
+  - id: akeldama_43
+    nome_pt: "Aceldama"
+    sem_forma_consagrada: false
+  - id: arimathea_90
+    nome_pt: "Arimateia"
+    sem_forma_consagrada: false
+  - id: babylon_151
+    nome_pt: "Babilônia"
+    sem_forma_consagrada: false
+  - id: bethany_186
+    nome_pt: "Betânia"
+    sem_forma_consagrada: false
+  - id: bethany_187
+    nome_pt: "Betânia"
+    sem_forma_consagrada: false
+  - id: bethesda_205
+    nome_pt: "Betesda"
+    sem_forma_consagrada: false
+  - id: bethlehem_218
+    nome_pt: "Belém"
+    sem_forma_consagrada: false
+  - id: bethphage_229
+    nome_pt: "Betfagé"
+    sem_forma_consagrada: false
+  - id: bethsaida_231
+    nome_pt: "Betsaida"
+    sem_forma_consagrada: false
+  - id: brook_kidron_688
+    nome_pt: "ribeiro de Cedrom"
+    sem_forma_consagrada: false
+  - id: caesarea_philippi_267
+    nome_pt: "Cesareia de Filipe"
+    sem_forma_consagrada: false
+  - id: cana_271
+    nome_pt: "Caná"
+    sem_forma_consagrada: false
+  - id: capernaum_274
+    nome_pt: "Cafarnaum"
+    sem_forma_consagrada: false
+  - id: chorazin_299
+    nome_pt: "Corazim"
+    sem_forma_consagrada: false
+  - id: country-of-the-gerasenes_1303
+    nome_pt: "Gadarenes"
+    sem_forma_consagrada: true
+  - id: cyrene_317
+    nome_pt: "Cirene"
+    sem_forma_consagrada: false
+  - id: dalmanutha_320
+    nome_pt: "Dalmanuta"
+    sem_forma_consagrada: false
+  - id: decapolis_328
+    nome_pt: "Decápolis"
+    sem_forma_consagrada: false
+  - id: egypt_362
+    nome_pt: "Egito"
+    sem_forma_consagrada: false
+  - id: emmaus_382
+    nome_pt: "Emaús"
+    sem_forma_consagrada: false
+  - id: ephraim_401
+    nome_pt: "Efraim"
+    sem_forma_consagrada: false
+  - id: gabbatha_430
+    nome_pt: "Gabatá"
+    sem_forma_consagrada: false
+  - id: galilee_433
+    nome_pt: "Galileia"
+    sem_forma_consagrada: false
+  - id: gennesaret_458
+    nome_pt: "Genesaré"
+    sem_forma_consagrada: false
+  - id: gethsemane_462
+    nome_pt: "Getsêmani"
+    sem_forma_consagrada: false
+  - id: golgotha_487
+    nome_pt: "Gólgota"
+    sem_forma_consagrada: false
+  - id: gomorrah_489
+    nome_pt: "Gomorra"
+    sem_forma_consagrada: false
+  - id: idumea_592
+    nome_pt: "Iduméia"
+    sem_forma_consagrada: false
+  - id: ituraea_604
+    nome_pt: "Itureia"
+    sem_forma_consagrada: false
+  - id: jericho_634
+    nome_pt: "Jericó"
+    sem_forma_consagrada: false
+  - id: jerusalem_636
+    nome_pt: "Jerusalém"
+    sem_forma_consagrada: false
+  - id: jordan_653
+    nome_pt: "Jordão"
+    sem_forma_consagrada: false
+  - id: judea_657
+    nome_pt: "Judeia"
+    sem_forma_consagrada: false
+  - id: magadan_753
+    nome_pt: "Magadã"
+    sem_forma_consagrada: false
+  - id: mount_of_olives_861
+    nome_pt: "monte das Oliveiras"
+    sem_forma_consagrada: false
+  - id: nain_872
+    nome_pt: "Naim"
+    sem_forma_consagrada: false
+  - id: naphtali_1284
+    nome_pt: "Naftali"
+    sem_forma_consagrada: false
+  - id: nazareth_878
+    nome_pt: "Nazaré"
+    sem_forma_consagrada: false
+  - id: nineveh_899
+    nome_pt: "Nínive"
+    sem_forma_consagrada: false
+  - id: pavement_1155
+    nome_pt: "Pavimento"
+    sem_forma_consagrada: false
+  - id: place_1153
+    nome_pt: "Place"
+    sem_forma_consagrada: true
+  - id: place_954
+    nome_pt: "Place"
+    sem_forma_consagrada: true
+  - id: salim_1019
+    nome_pt: "Salim"
+    sem_forma_consagrada: false
+  - id: samaria_1022
+    nome_pt: "Samaria"
+    sem_forma_consagrada: false
+  - id: sea_of_galilee_1032
+    nome_pt: "mar da Galileia"
+    sem_forma_consagrada: false
+  - id: sea_of_tiberias_1034
+    nome_pt: "mar de Tiberíades"
+    sem_forma_consagrada: false
+  - id: sheep_gate_1070
+    nome_pt: "porta das Ovelhas"
+    sem_forma_consagrada: false
+  - id: sidon_1093
+    nome_pt: "Sidom"
+    sem_forma_consagrada: false
+  - id: siloam_1096
+    nome_pt: "Siloé"
+    sem_forma_consagrada: false
+  - id: skull_1154
+    nome_pt: "Caveira"
+    sem_forma_consagrada: false
+  - id: sodom_1107
+    nome_pt: "Sodoma"
+    sem_forma_consagrada: false
+  - id: south_1110
+    nome_pt: "Sul"
+    sem_forma_consagrada: false
+  - id: sychar_1119
+    nome_pt: "Sicar"
+    sem_forma_consagrada: false
+  - id: syria_1122
+    nome_pt: "Síria"
+    sem_forma_consagrada: false
+  - id: tiberias_1161
+    nome_pt: "Tiberíades"
+    sem_forma_consagrada: false
+  - id: trachonitis_1181
+    nome_pt: "Traconites"
+    sem_forma_consagrada: false
+  - id: tyre_1184
+    nome_pt: "Tiro"
+    sem_forma_consagrada: false
+  - id: zarephath_1242
+    nome_pt: "Sarepta"
+    sem_forma_consagrada: false
+  - id: zebulun_1289
+    nome_pt: "Zebulom"
+    sem_forma_consagrada: false
+  - id: zion_1263
+    nome_pt: "Sião"
+    sem_forma_consagrada: false
+eventos:
+  - id: "7"
+    titulo_pt: "Nascimento de Sete"
+  - id: "11"
+    titulo_pt: "Nascimento de Cainã"
+  - id: "248"
+    titulo_pt: "Anúncio do nascimento de João"
+  - id: "249"
+    titulo_pt: "Noivado de Maria"
+  - id: "250"
+    titulo_pt: "A Anunciação"
+  - id: "251"
+    titulo_pt: "Maria visita Isabel"
+  - id: "252"
+    titulo_pt: "Nascimento de João Batista"
+  - id: "253"
+    titulo_pt: "Um anjo fala a José em sonho"
+  - id: "254"
+    titulo_pt: "Nascimento de Jesus"
+  - id: "255"
+    titulo_pt: "Os magos visitam Herodes"
+  - id: "256"
+    titulo_pt: "Os magos visitam Jesus"
+  - id: "257"
+    titulo_pt: "José e Maria fogem para o Egito"
+  - id: "258"
+    titulo_pt: "Herodes manda matar os meninos"
+  - id: "259"
+    titulo_pt: "Circuncisão de Jesus"
+  - id: "260"
+    titulo_pt: "José e Maria voltam do Egito"
+  - id: "261"
+    titulo_pt: "Apresentação de Jesus no Templo"
+  - id: "262"
+    titulo_pt: "José e Maria voltam a Nazaré"
+  - id: "263"
+    titulo_pt: "Infância de Jesus"
+  - id: "264"
+    titulo_pt: "Jesus menino no Templo"
+  - id: "265"
+    titulo_pt: "Jesus cresce"
+  - id: "266"
+    titulo_pt: "João Batista inicia o ministério"
+  - id: "267"
+    titulo_pt: "João batiza Jesus"
+  - id: "268"
+    titulo_pt: "Tentações de Jesus"
+  - id: "269"
+    titulo_pt: "Testemunho de João"
+  - id: "270"
+    titulo_pt: "Os primeiros discípulos reunidos"
+  - id: "271"
+    titulo_pt: "Água em vinho"
+  - id: "272"
+    titulo_pt: "Visita a Cafarnaum"
+  - id: "273"
+    titulo_pt: "Primeira Páscoa e purificação do Templo"
+  - id: "274"
+    titulo_pt: "Jesus e Nicodemos"
+  - id: "275"
+    titulo_pt: "Testemunho de João Batista"
+  - id: "276"
+    titulo_pt: "João Batista preso"
+  - id: "277"
+    titulo_pt: "Jesus deixa a Judeia rumo à Galileia"
+  - id: "278"
+    titulo_pt: "A mulher samaritana"
+  - id: "279"
+    titulo_pt: "Jesus visita a Galileia"
+  - id: "280"
+    titulo_pt: "Jesus rejeitado em Nazaré"
+  - id: "281"
+    titulo_pt: "Jesus em Cafarnaum"
+  - id: "282"
+    titulo_pt: "Pescadores de homens"
+  - id: "283"
+    titulo_pt: "O endemoninhado"
+  - id: "284"
+    titulo_pt: "A sogra de Pedro e outros curados"
+  - id: "285"
+    titulo_pt: "Primeira jornada de Jesus pela Galileia"
+  - id: "286"
+    titulo_pt: "Cura do leproso"
+  - id: "287"
+    titulo_pt: "Cura do paralítico"
+  - id: "288"
+    titulo_pt: "Jesus chama Mateus"
+  - id: "289"
+    titulo_pt: "A pergunta sobre o jejum"
+  - id: "290"
+    titulo_pt: "Parábola dos odres"
+  - id: "291"
+    titulo_pt: "Cura junto ao tanque de Betesda"
+  - id: "292"
+    titulo_pt: "Espigas no sábado"
+  - id: "293"
+    titulo_pt: "Cura de uma mão ressequida"
+  - id: "294"
+    titulo_pt: "Cura de multidões"
+  - id: "295"
+    titulo_pt: "Escolha dos apóstolos"
+  - id: "296"
+    titulo_pt: "Sermão do Monte"
+  - id: "297"
+    titulo_pt: "Cura do servo do centurião"
+  - id: "298"
+    titulo_pt: "O filho da viúva ressuscitado"
+  - id: "299"
+    titulo_pt: "Mensagem de Jesus sobre João Batista"
+  - id: "300"
+    titulo_pt: "Ai de Corazim e Betsaida"
+  - id: "301"
+    titulo_pt: "Unção por uma mulher pecadora"
+  - id: "302"
+    titulo_pt: "Segunda jornada de Jesus pela Galileia"
+  - id: "303"
+    titulo_pt: "Endemoninhado cego e mudo e o discurso que se segue"
+  - id: "386"
+    titulo_pt: "Parábolas à beira-mar e um milagre"
+  - id: "387"
+    titulo_pt: "Os endemoninhados gadarenos"
+  - id: "388"
+    titulo_pt: "Milagres em Cafarnaum"
+  - id: "389"
+    titulo_pt: "Segunda rejeição em Nazaré"
+  - id: "390"
+    titulo_pt: "Terceira jornada pela Galileia"
+  - id: "391"
+    titulo_pt: "João decapitado"
+  - id: "393"
+    titulo_pt: "Alimentação de cinco mil"
+  - id: "394"
+    titulo_pt: "Jesus anda sobre as águas"
+  - id: "396"
+    titulo_pt: "Cura em Genesaré"
+  - id: "397"
+    titulo_pt: "Sermão do pão da vida"
+  - id: "398"
+    titulo_pt: "Discurso sobre mandamentos e tradição"
+  - id: "399"
+    titulo_pt: "Cura da filha da mulher cananeia"
+  - id: "400"
+    titulo_pt: "Cura de uma multidão junto ao mar da Galileia"
+  - id: "401"
+    titulo_pt: "Alimentação de quatro mil"
+  - id: "402"
+    titulo_pt: "Discurso com fariseus e saduceus"
+  - id: "403"
+    titulo_pt: "Cura de um cego em Betsaida"
+  - id: "404"
+    titulo_pt: "Confissão de Pedro: \"Sobre esta pedra\""
+  - id: "405"
+    titulo_pt: "Anúncio da morte e da ressurreição"
+  - id: "406"
+    titulo_pt: "A Transfiguração"
+  - id: "407"
+    titulo_pt: "Cura de um menino com demônio"
+  - id: "408"
+    titulo_pt: "Segundo anúncio da morte e da ressurreição"
+  - id: "409"
+    titulo_pt: "Moeda do imposto na boca de um peixe"
+  - id: "410"
+    titulo_pt: "Ensinos sobre humildade, tentação e reconciliação"
+  - id: "412"
+    titulo_pt: "Festa dos Tabernáculos"
+  - id: "419"
+    titulo_pt: "A mulher apanhada em adultério"
+  - id: "420"
+    titulo_pt: "Discurso: luz do mundo e \"Eu sou\""
+  - id: "421"
+    titulo_pt: "Samaritanos rejeitam Jesus"
+  - id: "422"
+    titulo_pt: "Setenta enviados"
+  - id: "423"
+    titulo_pt: "Ensino da parábola do bom samaritano"
+  - id: "424"
+    titulo_pt: "Jesus encontra Marta e Maria"
+  - id: "425"
+    titulo_pt: "Ensino do Pai-Nosso"
+  - id: "426"
+    titulo_pt: "Cura de um cego"
+  - id: "427"
+    titulo_pt: "Ensino do bom pastor"
+  - id: "428"
+    titulo_pt: "Ais e parábolas diante dos fariseus"
+  - id: "429"
+    titulo_pt: "Cura de uma mulher com enfermidade de dezoito anos"
+  - id: "430"
+    titulo_pt: "Ensino sobre o grão de mostarda e o fermento"
+  - id: "431"
+    titulo_pt: "Festa da Dedicação"
+  - id: "432"
+    titulo_pt: "Ensino e curas na Pereia a caminho de Jerusalém"
+  - id: "433"
+    titulo_pt: "Lázaro ressuscitado dentre os mortos"
+  - id: "434"
+    titulo_pt: "Os principais sacerdotes conspiram contra Jesus"
+  - id: "435"
+    titulo_pt: "Jesus se retira para Efraim"
+  - id: "436"
+    titulo_pt: "Leprosos curados"
+  - id: "437"
+    titulo_pt: "Discurso sobre o Reino e outras parábolas"
+  - id: "438"
+    titulo_pt: "Jesus ensina na Pereia"
+  - id: "439"
+    titulo_pt: "Cura do cego Bartimeu"
+  - id: "440"
+    titulo_pt: "Conversão de Zaqueu e parábola das minas"
+  - id: "441"
+    titulo_pt: "Maria unge Jesus"
+  - id: "443"
+    titulo_pt: "Semana Santa"
+  - id: "444"
+    titulo_pt: "Entrada triunfal"
+  - id: "445"
+    titulo_pt: "Templo purificado"
+  - id: "446"
+    titulo_pt: "Figueira amaldiçoada"
+  - id: "447"
+    titulo_pt: "Ensino junto à figueira"
+  - id: "448"
+    titulo_pt: "Debates no Templo"
+  - id: "449"
+    titulo_pt: "Discurso do monte das Oliveiras"
+  - id: "450"
+    titulo_pt: "Conspiração do Sinédrio"
+  - id: "451"
+    titulo_pt: "Judas planeja a traição"
+  - id: "452"
+    titulo_pt: "A Última Ceia"
+  - id: "453"
+    titulo_pt: "Discurso no cenáculo"
+  - id: "454"
+    titulo_pt: "Oração e traição no Getsêmani"
+  - id: "455"
+    titulo_pt: "Julgamentos judaicos"
+  - id: "456"
+    titulo_pt: "Julgamentos romanos"
+  - id: "457"
+    titulo_pt: "Morte de Judas"
+  - id: "458"
+    titulo_pt: "Carregando a cruz até o Gólgota"
+  - id: "459"
+    titulo_pt: "Crucificação e sepultamento"
+  - id: "460"
+    titulo_pt: "Ressurreição e ascensão"
