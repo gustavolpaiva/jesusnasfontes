@@ -81,13 +81,15 @@ export function marcadoresSeguros(baseUrl: string, nomeDaVariavelDaChave: string
 function resolverBaseUrl(
   baseUrl: string,
   nomeDaVariavelDaChave: string,
+  chave: string,
   ambiente: Record<string, string | undefined>,
 ): string | null {
   if (!baseUrlPermitida(baseUrl) || !marcadoresSeguros(baseUrl, nomeDaVariavelDaChave)) return null;
   let faltou = false;
   const resolvida = baseUrl.replace(MARCADOR, (_inteiro, nome: string) => {
     const valor = ambiente[nome];
-    if (typeof valor !== "string" || !VALOR_DE_MARCADOR.test(valor)) {
+    // O valor do marcador também nunca pode ser (nem conter) a chave lida: outra variável com o mesmo segredo a poria na URL.
+    if (typeof valor !== "string" || !VALOR_DE_MARCADOR.test(valor) || valor.includes(chave)) {
       faltou = true;
       return "";
     }
@@ -206,7 +208,7 @@ export function criarAdaptadorOpenAi(
       if (typeof chave !== "string" || chave === "" || !CHAVE_SEGURA.test(chave))
         return falha("autenticacao");
 
-      const base = resolverBaseUrl(config.baseUrl, config.nomeDaVariavelDaChave, ambiente);
+      const base = resolverBaseUrl(config.baseUrl, config.nomeDaVariavelDaChave, chave, ambiente);
       if (base === null) return falha("pedido_invalido");
 
       const corpo: Record<string, unknown> = {

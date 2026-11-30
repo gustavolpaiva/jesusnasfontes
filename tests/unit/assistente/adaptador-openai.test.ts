@@ -473,6 +473,22 @@ describe("achados do Codex (rodada 2)", () => {
     expect(marcadoresSeguros("https://x.com/v1", NOME_CHAVE)).toBe(true);
   });
 
+  it("valor do marcador igual à chave (ou que a contém) é recusado sem rede", async () => {
+    for (const valor of ["SEGREDO_FICTICIO_123", "prefixo-SEGREDO_FICTICIO_123-sufixo"]) {
+      const fetchFalso = vi.fn(async () => resposta(CORPO_OK));
+      const r = await criarAdaptadorOpenAi(
+        {
+          ...CONFIG,
+          baseUrl: "https://api.cloudflare.com/{ACCOUNT_ID}/v1",
+          nomeDaVariavelDaChave: "CF_TOKEN",
+        },
+        { fetch: fetchFalso, ambiente: { CF_TOKEN: "token-de-teste", ACCOUNT_ID: valor } },
+      ).gerar(pedido());
+      expect(r, valor).toEqual({ ok: false, erro: { classe: "pedido_invalido" } });
+      expect(fetchFalso).not.toHaveBeenCalled();
+    }
+  });
+
   it("cancelamento do chamador com motivo carregando dado privado não vai ao log", async () => {
     const controle = new AbortController();
     const lento: typeof fetch = (_url, init) =>
