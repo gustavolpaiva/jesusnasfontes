@@ -513,8 +513,11 @@ const PASSO_DICIONARIO = passo("dicionario", async (tx, ctx, resultado) => {
 
 /**
  * Aplica as linhas em lotes de 1.000 pela porta única, soma o resultado e relata o conflito de cada Ligação que a carga recusou
- * tocar (removida ou corrigida pelo Admin). Depois conta as Ligações INFERIDAS do banco, deste tipo e método, que o arquivo ATUAL
- * não traz: nada é apagado, então ficariam à mostra ao lado das corretas sem ninguém ver; viram conflito (código 3).
+ * tocar (removida ou corrigida pelo Admin). Depois trata as Ligações INFERIDAS do banco, deste tipo e método, que o arquivo ATUAL
+ * não traz: nada é apagado e elas viram conflito (código 3), MAS a que ninguém revisou e ainda está à mostra é ESCONDIDA pela mesma
+ * porta (`exibir = false`, nada mais muda): o dado atual, e a medição de precisão que vale para ele, não a sustentam mais (rodada 1
+ * do Codex, ALTA). A `confirmada` pelo Admin, a `corrigida` e a `removida` ficam como ele as deixou. Se a Ligação voltar ao arquivo
+ * numa carga futura, a porta a devolve ao `exibir` que o dado então decidir.
  */
 async function aplicar(
   tx: pg.Client,
@@ -531,15 +534,30 @@ async function aplicar(
     for (const id of r.conflitos) resultado.conflitos.push(`ligacao ${id}`);
   }
   const esperadas = new Set(linhas.map(chaveNatural));
-  const doBanco = await tx.query<{ chave_natural: string }>(
-    "select chave_natural from acervo.mapa_ligacao where tipo = $1 and conjunto_ou_metodo = $2 and origem = 'inferida'",
+  const doBanco = await tx.query<
+    LinhaDeLigacao & { chave_natural: string; estado_revisao: string }
+  >(
+    `select chave_natural, estado_revisao, tipo, a_inicio, a_fim, b_tipo, b_id, b_inicio, b_fim, origem, conjunto_ou_metodo,
+            versao_do_dado, votos, evento_id, exibir
+       from acervo.mapa_ligacao where tipo = $1 and conjunto_ou_metodo = $2 and origem = 'inferida'`,
     [tipo, metodo],
   );
-  const obsoletas = doBanco.rows.filter((l) => !esperadas.has(l.chave_natural)).length;
-  if (obsoletas > 0)
-    resultado.conflitos.push(
-      `${rotulo}: ${obsoletas} ligação(ões) no banco que o arquivo atual não traz (nada foi apagado)`,
-    );
+  const obsoletas = doBanco.rows.filter((l) => !esperadas.has(l.chave_natural));
+  if (obsoletas.length === 0) return;
+  const aEsconder: LinhaDeLigacao[] = obsoletas
+    .filter((l) => l.estado_revisao === "nao_revisada" && l.exibir)
+    .map(({ chave_natural: _chave, estado_revisao: _estado, ...linha }) => ({
+      ...linha,
+      exibir: false,
+    }));
+  for (let i = 0; i < aEsconder.length; i += LOTE) {
+    const r = await aplicarLote(tx, aEsconder.slice(i, i + LOTE));
+    resultado.atualizados += r.atualizados;
+    for (const id of r.conflitos) resultado.conflitos.push(`ligacao ${id}`);
+  }
+  resultado.conflitos.push(
+    `${rotulo}: ${obsoletas.length} ligação(ões) no banco que o arquivo atual não traz (nada foi apagado; ${aEsconder.length} não revisada(s) escondida(s))`,
+  );
 }
 
 const esquemaTemas = z.object({

@@ -616,19 +616,62 @@ describe.skipIf(emNeon())(
       expect((await lerLigacao(alvo.id))?.estado_revisao).toBe("removida");
     });
 
-    it("Tema que o dado novo deixou de trazer NÃO é apagado: vira conflito (código 3) e o resto confirma", async () => {
+    it("Tema que o dado novo deixou de trazer NÃO é apagado: vira conflito (código 3), o resto confirma, e o que ninguém revisou deixa de ficar à mostra", async () => {
       const c = nova();
       await carregar(c);
       const antes = await contar("select count(*) as n from acervo.mapa_ligacao");
+      expect((await acharTema(43005004, "oracao")).exibir).toBe(true);
       const temas = JSON.parse(lerFixture("ia/temas.json"));
       temas.itens = temas.itens.filter((i: { tema: string }) => i.tema !== "oracao");
       mudarTemas(c, `${JSON.stringify(temas, null, 2)}\n`);
       const r = await carregar(c);
       expect(codigoDeSaida(r)).toBe(3);
       expect(r.conflitos.join("\n")).toContain(
-        "ligacoes-temas: 1 ligação(ões) no banco que o arquivo atual não traz (nada foi apagado)",
+        "ligacoes-temas: 1 ligação(ões) no banco que o arquivo atual não traz (nada foi apagado; 1 não revisada(s) escondida(s))",
       );
       expect(await contar("select count(*) as n from acervo.mapa_ligacao")).toBe(antes);
+      // O dado novo não sustenta mais a Ligação: ela segue no banco, mas o Estudante não a lê.
+      expect((await acharTema(43005004, "oracao")).exibir).toBe(false);
+      const doApp = await app.query("select 1 from acervo.mapa_ligacao where b_id = 'oracao'");
+      expect(doApp.rowCount).toBe(0);
+    });
+
+    it("rodada 1 do Codex (ALTA): o Tema retirado do arquivo, com a medição do arquivo novo reprovada, NÃO fica à mostra", async () => {
+      const c = nova();
+      await carregar(c);
+      const temas = JSON.parse(lerFixture("ia/temas.json"));
+      temas.itens = temas.itens.filter(
+        (i: { secao: string; tema: string }) => !(i.secao === "rob-003" && i.tema === "oracao"),
+      );
+      mudarTemas(c, `${JSON.stringify(temas, null, 2)}\n`, { aprovado: false });
+      await carregar(c);
+      expect(await temasVisiveis()).toBe(0);
+      expect(
+        (await app.query("select 1 from acervo.mapa_ligacao where tipo = 'tema'")).rowCount,
+      ).toBe(0);
+    });
+
+    it("o que o Admin decidiu e o arquivo deixou de trazer fica como ele deixou: confirmada à mostra, removida e corrigida intactas", async () => {
+      const c = nova();
+      await carregar(c);
+      const confirmada = await acharTema(40001001, "perdao");
+      await revisar(confirmada.id, "confirmar", confirmada.hash);
+      const removida = await acharTema(40017021, "reino-de-deus");
+      await revisar(removida.id, "remover", removida.hash);
+      const corrigida = await acharTema(43005004, "fe");
+      await revisar(corrigida.id, "corrigir", corrigida.hash, { b_id: "oracao" });
+      const ids = [confirmada.id, removida.id, corrigida.id];
+      const fotos = await Promise.all(ids.map((id) => lerLigacao(id)));
+
+      // Um arquivo SEM nenhum Tema: as três saem do dado, e nenhuma é tocada.
+      const temas = JSON.parse(lerFixture("ia/temas.json"));
+      temas.itens = [];
+      mudarTemas(c, `${JSON.stringify(temas, null, 2)}\n`);
+      const r = await carregar(c);
+      expect(codigoDeSaida(r)).toBe(3);
+      expect(await Promise.all(ids.map((id) => lerLigacao(id)))).toEqual(fotos);
+      // À vista ficam só as duas que o Admin liberou (a confirmada e a corrigida); as nao revisadas foram escondidas.
+      expect(await temasVisiveis()).toBe(2);
     });
   },
 );
