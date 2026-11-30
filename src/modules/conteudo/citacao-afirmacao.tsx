@@ -15,6 +15,7 @@ import {
   nivelMaisDireto,
 } from "@/modules/acervo/citacoes-tipos";
 import { SUFIXO_DO_BOTAO_DE_IA } from "@/modules/acervo/rotulo-revisada-por-ia";
+import { PASSAGEM } from "@/modules/mapa/textos";
 
 // A Citação no Estudo (ACER-06, ACER-10, D-10, D-11, D-12, D-16; UI-SPEC tela 8): o botão do par de selos que abre o
 // trecho no próprio parágrafo. Substitui o chip "Fonte em preparação" SÓ nas Afirmações com Citação aprovada.
@@ -210,6 +211,17 @@ function ItemDaCitacao({
       {item.tipo === "ficha" ? (
         <Link href={item.href} className={CLASSE_DO_LINK} data-slot="citacao-link">
           <span>Ver a ficha de {item.obra}</span>
+          <ArrowRight aria-hidden="true" strokeWidth={1.5} className="size-5 shrink-0" />
+        </Link>
+      ) : null}
+      {/* D-16 e decisão 7 da Fase 2: a Passagem citada leva à tela de ligações dela (MAPA-10). */}
+      {item.tipo === "passagem" && item.endereco ? (
+        <Link
+          href={`/passagem/${item.endereco}`}
+          className={CLASSE_DO_LINK}
+          data-slot="citacao-link-ligacoes"
+        >
+          <span>{PASSAGEM.verLigacoes}</span>
           <ArrowRight aria-hidden="true" strokeWidth={1.5} className="size-5 shrink-0" />
         </Link>
       ) : null}

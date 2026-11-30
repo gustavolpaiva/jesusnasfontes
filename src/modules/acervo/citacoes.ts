@@ -9,6 +9,7 @@ import {
 } from "@/db/schema/acervo-ficha";
 import { aprovacaoAfirmacao, citacao, fonte, fonteParagrafo, fonteSecao } from "@/db/schema/texto";
 import { registrarErro } from "@/lib/registro";
+import { paraEndereco } from "@/modules/mapa/endereco-da-passagem";
 import { decompor, formatarReferencia, LIVROS } from "@/modules/referencias";
 import { lerPassagem } from "@/modules/texto/passagem";
 import type {
@@ -248,6 +249,7 @@ export async function lerCitacoesAprovadas(
         versiculos: null,
         inicio: c.inicio,
         fim: c.fim,
+        endereco: paraEndereco(c.inicio, c.fim),
       };
     }
     if (!montado) continue;

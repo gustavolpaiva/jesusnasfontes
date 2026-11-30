@@ -44,10 +44,12 @@ export type ItemDeCitacao =
       /** "Lucas 2:7", por extenso. */
       referencia: string;
       edicao: string | null;
-      /** `null`: o texto não pôde ser lido (a tela avisa); a Passagem nunca tem link (D-16). */
+      /** `null`: o texto não pôde ser lido (a tela avisa); o painel leva ao `/passagem/{endereco}` (MAPA-10). */
       versiculos: { numero: number; texto: string }[] | null;
       inicio: number;
       fim: number;
+      /** O endereço em `/passagem/{endereco}`, calculado no servidor; ausente ou nulo, sem o link "Ver ligações". */
+      endereco?: string | null;
     };
 
 /**

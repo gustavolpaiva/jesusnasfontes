@@ -11,6 +11,7 @@ import { lerAnotacaoDoEstudo } from "@/modules/caderno/anotacao-nucleo";
 import { CorpoEstudo } from "@/modules/conteudo/corpo-estudo";
 import { type EstudoCompleto, lerEstudoPorSlug } from "@/modules/conteudo/estudo";
 import { exigirSessao } from "@/modules/identidade/sessao";
+import { paraEndereco } from "@/modules/mapa/endereco-da-passagem";
 import { decompor, formatarReferencia, LIVROS, referenciaParaFala } from "@/modules/referencias";
 import { lerPassagem } from "@/modules/texto";
 import { AcoesDoEstudo } from "@/modules/trilhas/acoes-do-estudo";
@@ -65,6 +66,8 @@ async function PassagemDoEstudo({ estudo }: { estudo: EstudoCompleto }) {
           })),
         })),
         mesclados: trecho.mesclados.map((m) => decompor(m.chave).versiculo),
+        // O link "Ver ligações desta Passagem" (MAPA-10): o endereço nasce aqui, o navegador não leva a tabela dos livros.
+        enderecoDasLigacoes: paraEndereco(trecho.inicio, trecho.fim),
       })),
     };
   } catch (erro) {

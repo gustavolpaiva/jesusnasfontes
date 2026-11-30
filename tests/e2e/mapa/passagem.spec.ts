@@ -1,6 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 import { paraEndereco } from "../../../src/modules/mapa/endereco-da-passagem";
 import { PASSAGEM } from "../../../src/modules/mapa/textos";
+import { ESTUDO_DA_CAPITULAR, semearCitacaoDaCapitular } from "../../support/citacao-e2e";
+import { esperarHidratado } from "../../support/hidratacao";
 import { convidarParaTeste, emailDeTeste, entrarPorLink, escrever } from "../../support/login-e2e";
 import { CENARIOS, ELEMENTOS } from "../../support/mapa-semente";
 
@@ -341,5 +343,60 @@ test.describe("mapa passagem", () => {
     await page.goto(`/passagem/${umCor}`);
     await expect(page.getByRole("heading", { level: 1, name: /Coríntios 13:1-13/ })).toBeVisible();
     await expect(page.getByText(PASSAGEM.vazio, { exact: true })).toBeVisible();
+  });
+  // Os links do Estudo e da Citação (decisão 7 da Fase 2): usam o conteúdo real (o Estudo "Como o texto chegou até nós",
+  // com Leitura Mc 16:1-8 e uma Citação de Passagem em Lc 2:7, semeada pela mesma função que a conferência da Citação usa).
+  test.describe("links para as ligações", () => {
+    test.skip(
+      !!process.env.E2E_CONTEUDO_DIR?.includes("conteudo-minimo"),
+      "usa o conteúdo real: rode sem E2E_CONTEUDO_DIR",
+    );
+
+    test("o bloco Leitura do Estudo leva às ligações da Passagem; com dois trechos, um link para cada", async ({
+      page,
+    }) => {
+      await entrar(page);
+      await page.goto(`/estudos/${ESTUDO_DA_CAPITULAR}`);
+      const leitura = page.getByRole("region", { name: "Leitura" });
+      const link = leitura.getByRole("link", { name: PASSAGEM.verLigacoes, exact: true });
+      await expect(link).toHaveAttribute("href", "/passagem/mc-16.1-8");
+      // Ao lado de "Ir para o Estudo", com 44 px e sublinhado.
+      await expect(leitura.getByRole("link", { name: "Ir para o Estudo" })).toBeVisible();
+      const caixa = await link.boundingBox();
+      expect(caixa?.height ?? 0).toBeGreaterThanOrEqual(43.5);
+      expect(await link.evaluate((e) => getComputedStyle(e).textDecorationLine)).toBe("underline");
+      await link.click();
+      await expect(page).toHaveURL(/\/passagem\/mc-16\.1-8$/);
+      await expect(page.getByRole("heading", { level: 1, name: "Marcos 16:1-8" })).toBeVisible();
+
+      // Estudo com dois trechos: um link por trecho, cada um com o nome do trecho.
+      await page.goto("/estudos/a-cruz");
+      const doisTrechos = page
+        .getByRole("region", { name: "Leitura" })
+        .getByRole("link", { name: new RegExp(`^${PASSAGEM.verLigacoes}: `) });
+      await expect(doisTrechos).toHaveCount(2);
+      await expect(doisTrechos.nth(0)).toHaveAttribute("href", "/passagem/lc-23.26-49");
+      await expect(doisTrechos.nth(1)).toHaveAttribute("href", "/passagem/mc-15.33-39");
+    });
+
+    test("o painel da Citação de Passagem leva às ligações dela", async ({ page }) => {
+      await semearCitacaoDaCapitular();
+      await entrar(page);
+      await page.goto(`/estudos/${ESTUDO_DA_CAPITULAR}`);
+      const botao = page.locator('[data-citacao-de="bh05-a1"] [data-slot="citacao-botao"]');
+      await esperarHidratado(botao);
+      await botao.click();
+      const painelDaCitacao = page.locator(
+        '[data-citacao-de="bh05-a1"] [data-slot="citacao-painel"]',
+      );
+      await expect(painelDaCitacao).toBeVisible();
+      const link = painelDaCitacao.getByRole("link", { name: PASSAGEM.verLigacoes });
+      await expect(link).toHaveAttribute("href", "/passagem/lc-2.7");
+      const caixa = await link.boundingBox();
+      expect(caixa?.height ?? 0).toBeGreaterThanOrEqual(43.5);
+      await link.click();
+      await expect(page).toHaveURL(/\/passagem\/lc-2\.7$/);
+      await expect(page.getByRole("heading", { level: 1, name: "Lucas 2:7" })).toBeVisible();
+    });
   });
 });
