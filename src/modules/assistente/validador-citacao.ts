@@ -8,6 +8,8 @@
 // modelo: por isso `AfirmacaoDoModelo` NÃO tem título, URL nem página, de propósito, e o veredito devolve só números de
 // marcador.
 
+import type { VerificadorSemantico } from "./verificador-semantico";
+
 export type Trecho = {
   /** Número do marcador `[n]` que o prompt deu a este trecho. */
   n: number;
@@ -178,5 +180,161 @@ function validarSemProteger(
     if (!paragrafos.some((p) => p.includes(` ${q} `))) return recusa("citacao_forjada");
   }
 
+  return sustentacao(a.texto, usados, recuperados, citacoes, limiar);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// (4) A afirmação é sustentada pelo trecho? Verificação LÉXICA e conservadora: o que ela não consegue ver (sentido,
+// antônimo, causa) fica para a porta semântica da Fase 4, que descarta tudo o que não confirmar.
+// ---------------------------------------------------------------------------------------------------------------
+
+/** O Assistente responde em português; qualquer outro idioma de trecho é "idioma diferente" (falha fechada). */
+const IDIOMA_DA_AFIRMACAO = "pt";
+
+/** Faixa abaixo do limiar de cobertura em que o motivo é `duvida` em vez de `nao_sustenta` (os dois descartam). */
+const MARGEM_DE_DUVIDA = 0.1;
+
+// Lista FECHADA de palavras vazias do português (artigos, preposições, pronomes, auxiliares e conectivos comuns).
+// Inclui as palavras de negação: a negação é conferida à parte (polaridade), não conta como termo de conteúdo.
+const PALAVRAS_VAZIAS: ReadonlySet<string> = new Set(
+  (
+    "uma uns umas que com por para dos das nos nas aos ante apos ate desde entre sob sobre sem " +
+    "como mas mais menos muito muita muitos muitas pouco poucos tambem ainda ja so apenas " +
+    "ele ela eles elas seu sua seus suas meu minha nosso nossa isso isto aquilo esse essa esses essas " +
+    "este esta estes estas aquele aquela quem qual quais quando onde porque pois assim entao " +
+    "foi era eram sao ser sido estava estao tem tinha tinham ter havia haver ficou fez fazer " +
+    "nao nunca jamais nem nenhum nenhuma nenhuns nenhumas ninguem nada tampouco " +
+    "diz disse segundo conforme texto trecho passagem afirma"
+  ).split(" "),
+);
+
+const NEGACAO_PT: ReadonlySet<string> = new Set(
+  "nao nunca jamais nem nenhum nenhuma nenhuns nenhumas ninguem nada tampouco sem".split(" "),
+);
+const NEGACAO_EN: ReadonlySet<string> = new Set(
+  "not no never nor neither none nobody nothing nowhere without cannot cant wont dont doesnt didnt isnt wasnt".split(
+    " ",
+  ),
+);
+
+function palavras(normalizado: string): string[] {
+  return normalizado === "" ? [] : normalizado.split(" ");
+}
+
+function termosDeConteudo(normalizado: string): Set<string> {
+  const termos = new Set<string>();
+  for (const p of palavras(normalizado)) {
+    if (/^\p{L}{3,}$/u.test(p) && !PALAVRAS_VAZIAS.has(p)) termos.add(p);
+  }
+  return termos;
+}
+
+/** Algarismos e anos (sequências de dígitos) do texto normalizado. */
+function ancoras(normalizado: string): Set<string> {
+  const achadas = new Set<string>();
+  for (const m of normalizado.matchAll(/\p{N}+/gu)) achadas.add(m[0]);
+  return achadas;
+}
+
+function temNegacao(normalizado: string, lista: ReadonlySet<string>): boolean {
+  const ps = palavras(normalizado);
+  if (ps.some((p) => lista.has(p))) return true;
+  // contração do inglês ("don't" vira "don t" depois da normalização)
+  return lista === NEGACAO_EN && /(^| )\p{L}*n t( |$)/u.test(normalizado);
+}
+
+function sustentacao(
+  texto: string,
+  usados: readonly number[],
+  recuperados: ReadonlyMap<number, Trecho>,
+  citacoes: readonly string[],
+  limiar: Limiar,
+): Veredito {
+  // O corpo da afirmação é o que o modelo AFIRMA: sem marcador e sem o que está entre «», que é literal e por isso
+  // verdadeiro por construção (deixá-lo contar inflaria a cobertura: "X nunca existiu «frase verdadeira»").
+  const corpo = normalizar(texto.replace(/\[\d{1,30}\]/g, " ").replace(/«[^«»]*»/g, " "));
+  const termos = termosDeConteudo(corpo);
+  // Sem termos de conteúdo (ou poucos: uma palavra só, como o nome próprio do trecho, não afirma nada): dúvida.
+  if (termos.size < limiar.minTermos) return recusa("duvida");
+
+  const trechos = usados.map((n) => recuperados.get(n) as Trecho);
+  const citacoesNorm = citacoes.map(normalizar);
+  const cobertos = new Set<string>();
+  const ancorasPermitidas = new Set<string>();
+  const evidenciaPt: string[] = []; // textos em português que sustentam (parágrafos)
+  const evidenciaEn: string[] = []; // citações literais de parágrafos em outro idioma
+
+  for (const t of trechos) {
+    const paragrafo = ` ${normalizar(t.texto)} `;
+    let coberto: Set<string>;
+    if (t.idioma === IDIOMA_DA_AFIRMACAO) {
+      const vistos = new Set(palavras(paragrafo.trim()));
+      coberto = new Set([...termos].filter((x) => vistos.has(x)));
+      for (const x of ancoras(paragrafo)) ancorasPermitidas.add(x);
+      evidenciaPt.push(paragrafo);
+    } else {
+      // Idioma diferente: cobertura lexical entre línguas não faz sentido. Exige citação literal (já conferida como
+      // subcadeia no passo 3) com `minTokensCitados` palavras ou mais DESTE parágrafo, e usa o resumo em português só
+      // como piso de plausibilidade. Sem resumo não há piso a conferir: dúvida.
+      const dele = citacoesNorm.filter(
+        (q) => palavras(q).length >= limiar.minTokensCitados && paragrafo.includes(` ${q} `),
+      );
+      if (dele.length === 0) return recusa("nao_sustenta");
+      if (t.apoioPt === null || !ehTexto(t.apoioPt) || normalizar(t.apoioPt) === "") {
+        return recusa("duvida");
+      }
+      for (const q of dele) {
+        for (const x of ancoras(q)) ancorasPermitidas.add(x);
+        evidenciaEn.push(q);
+      }
+      const apoio = new Set(palavras(normalizar(t.apoioPt)));
+      coberto = new Set([...termos].filter((x) => apoio.has(x)));
+    }
+    // Cada marcador citado tem de contribuir com algo: marcador pendurado num trecho de outro assunto é atribuição falsa.
+    if (coberto.size === 0) return recusa("nao_sustenta");
+    for (const x of coberto) cobertos.add(x);
+  }
+
+  // Algarismos e anos da afirmação precisam existir na evidência (parágrafo em português ou citação literal).
+  for (const x of ancoras(corpo)) {
+    if (!ancorasPermitidas.has(x)) return recusa("nao_sustenta");
+  }
+
+  const cobertura = cobertos.size / termos.size;
+  if (cobertura < limiar.cobertura) {
+    return recusa(cobertura >= limiar.cobertura - MARGEM_DE_DUVIDA ? "duvida" : "nao_sustenta");
+  }
+
+  // Polaridade: negação na afirmação e não na evidência (ou o contrário) é o jeito mais barato de inverter o sentido.
+  const negaAfirmacao = temNegacao(corpo, NEGACAO_PT);
+  const negaEvidencia =
+    evidenciaPt.some((p) => temNegacao(p, NEGACAO_PT)) ||
+    evidenciaEn.some((q) => temNegacao(q, NEGACAO_EN));
+  if (negaAfirmacao !== negaEvidencia) return recusa("duvida");
+
   return { aceita: true, trechosUsados: usados };
+}
+
+/**
+ * Léxico primeiro, semântico depois. Só chama o verificador quando o filtro léxico aceitou, e só mantém a afirmação
+ * se o verificador confirmar com `true` em TODO trecho usado. `false`, "incerto", erro ou resposta estranha descartam.
+ */
+export async function validarComSemantico(
+  a: AfirmacaoDoModelo,
+  recuperados: ReadonlyMap<number, Trecho>,
+  limiar: Limiar,
+  verificador: VerificadorSemantico,
+): Promise<Veredito> {
+  const lexico = validar(a, recuperados, limiar);
+  if (!lexico.aceita) return lexico;
+  try {
+    for (const n of lexico.trechosUsados) {
+      const resposta: unknown = await verificador.sustenta(a, recuperados.get(n) as Trecho);
+      if (resposta === true) continue;
+      return recusa(resposta === false ? "nao_sustenta" : "duvida");
+    }
+  } catch {
+    return RECUSA_DUVIDA;
+  }
+  return lexico;
 }

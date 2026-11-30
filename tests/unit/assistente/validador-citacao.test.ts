@@ -8,7 +8,7 @@ import {
 } from "@/modules/assistente/validador-citacao";
 
 // Os limiares iniciais são FIXADOS aqui (D-25): mudar um valor exige mudar este teste e passar pela revisão.
-const LIMIAR_INICIAL: Limiar = { cobertura: 0.6, minTokensCitados: 5, minTermos: 3 };
+const LIMIAR_INICIAL: Limiar = { cobertura: 0.75, minTokensCitados: 5, minTermos: 3 };
 
 const trecho = (
   n: number,
@@ -227,7 +227,7 @@ describe("validar: entrada hostil nunca lança, devolve recusa", () => {
   it("limiar quebrado recusa em vez de aceitar", () => {
     for (const l of [
       { cobertura: Number.NaN, minTokensCitados: 5, minTermos: 3 },
-      { cobertura: 0.6, minTokensCitados: Number.NaN, minTermos: 3 },
+      { cobertura: 0.75, minTokensCitados: Number.NaN, minTermos: 3 },
       { cobertura: -1, minTokensCitados: 5, minTermos: 3 },
       { cobertura: 2, minTokensCitados: 5, minTermos: 3 },
     ]) {
