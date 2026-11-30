@@ -43,23 +43,23 @@ const CARIMBOS_PROIBIDOS = ["modified", "createdTime", "dictText", "dictionaryTe
 const RE_ID = /^[a-z0-9_-]+$/;
 /**
  * Contrato do id calibrado na forma REAL dos slugs do commit fixado (204 pessoas + 62 lugares
- * medidos): segmentos separados por sublinhado, cada um com LETRAS (hífen só dentro do segmento,
- * como "country-of-the-gerasenes_1303"); só o ÚLTIMO segmento pode ser número puro, de 1 a 4
- * dígitos (o personID/placeID, máximo medido 7400). Id com data na forma ("jesus_0030-04-04",
- * "jesus_99999", "jesus_-4003") reprova (achado ALTA da rodada 5 da revisão cruzada).
+ * medidos): segmentos separados por sublinhado, cada um só LETRAS (hífen apenas entre letras, como
+ * "country-of-the-gerasenes_1303" — nenhum dígito dentro do segmento, medido nos 266 ids); só o
+ * ÚLTIMO segmento pode ser número puro, de 1 a 4 dígitos (o personID/placeID, máximo medido 7400).
+ * Id com data na forma reprova (achados ALTA das rodadas 5 e 6: "jesus_0030-04-04",
+ * "jesus-0030-04-04_904", "jesus_99999", "jesus_-4003").
  */
-const RE_SEGMENTO_COM_LETRAS = /^[a-z0-9-]*[a-z][a-z0-9-]*$/;
+const RE_SEGMENTO_SO_LETRAS = /^[a-z]+(-[a-z]+)*$/;
 const RE_NUMERO_CURTO = /^\d{1,4}$/;
 
 function conferirId(id: string, contexto: string): void {
   if (!RE_ID.test(id)) return; // a mensagem genérica sai de quem chamou
-  if (!/[a-z]/.test(id))
-    throw new ErroOrigem(`${contexto}: id sem parte textual: ${id}`);
+  if (!/[a-z]/.test(id)) throw new ErroOrigem(`${contexto}: id sem parte textual: ${id}`);
   const segmentos = id.split("_");
   for (const [i, segmento] of segmentos.entries()) {
     const ultimo = i === segmentos.length - 1;
     if (ultimo && RE_NUMERO_CURTO.test(segmento)) continue; // personID/placeID no fim
-    if (!RE_SEGMENTO_COM_LETRAS.test(segmento))
+    if (!RE_SEGMENTO_SO_LETRAS.test(segmento))
       throw new ErroOrigem(`${contexto}: id fora da forma dos slugs: ${id}`);
   }
 }

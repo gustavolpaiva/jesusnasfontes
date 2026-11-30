@@ -438,6 +438,15 @@ describe("revisão cruzada (rodada 1, dois achados ALTA corrigidos)", () => {
     expect(() => derivarTipos(negativo)).toThrow(/forma dos slugs/);
   });
 
+  it("rodada 6: dígito dentro do segmento textual reprova (jesus-0030-04-04_904)", () => {
+    const comDigitoNoSegmento = clone();
+    item(comDigitoNoSegmento.people, 0).fields.slug = "jesus-0030-04-04_904";
+    expect(() => derivarTipos(comDigitoNoSegmento)).toThrow(/forma dos slugs/);
+    const lugarComDigito = clone();
+    item(lugarComDigito.places, 0).fields.slug = "bethany-2026_177";
+    expect(() => derivarTipos(lugarComDigito)).toThrow(/forma dos slugs/);
+  });
+
   it("rodada 5: slugs da forma REAL continuam aceitos (holy_spirit_7400, country-of-the-gerasenes_1303)", () => {
     const t = clone();
     item(t.people, 0).fields.slug = "holy_spirit_7400";
