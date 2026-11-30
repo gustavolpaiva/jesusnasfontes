@@ -1,0 +1,37 @@
+# Fixture mínima do plano 03-21 (Task 1): vocabulário de 8 Temas no formato do arquivo real
+# data/mapa-ia/temas-vocabulario.yaml (plano 03-19/03-20, 98 Temas). O esquema exige 60 a 100 Temas
+# para o ARQUIVO REAL; aqui a fixture tem 8 porque o lote só precisa da lista fechada de ids — o
+# teste lê este YAML e injeta o objeto tipado, sem passar pelo esquema de contagem.
+temas:
+  - id: ensino-de-jesus
+    nome_pt: Ensino de Jesus
+    descricao_pt: Os evangelhos dedicam grande parte ao que Jesus ensinava em praças e sinagogas.
+    grupo: Ensino
+  - id: curas
+    nome_pt: Curas
+    descricao_pt: Os evangelhos relatam muitas curas de doenças, cegueira e paralisia.
+    grupo: Cura e relatos de poder
+  - id: oracao
+    nome_pt: Oração
+    descricao_pt: Os relatos mostram Jesus orando e ensinando os discípulos a orar.
+    grupo: Vida de oração
+  - id: fe
+    nome_pt: Fé
+    descricao_pt: A confiança de quem pede aparece nos relatos ligada às curas e aos sinais.
+    grupo: Ensino
+  - id: perdao
+    nome_pt: Perdão
+    descricao_pt: O texto liga o perdão recebido ao perdão oferecido e manda perdoar sem limite.
+    grupo: Ensino
+  - id: parabolas
+    nome_pt: Parábolas
+    descricao_pt: Relatos de ensino por comparações curtas do dia a dia.
+    grupo: Parábolas
+  - id: reino-de-deus
+    nome_pt: Reino de Deus
+    descricao_pt: O anúncio central da pregação de Jesus sobre o Reino.
+    grupo: Reino de Deus
+  - id: paixao-e-morte
+    nome_pt: Paixão e morte
+    descricao_pt: Os relatos da prisão, do julgamento e da morte de Jesus.
+    grupo: Paixão e morte

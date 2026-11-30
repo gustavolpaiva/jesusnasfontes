@@ -1,0 +1,10 @@
+{
+  "secao_id": "rob-001",
+  "modelo": "modelo-a",
+  "temas": [
+    {
+      "id": "tema-que-nao-existe-no-vocabulario",
+      "justificativa": "Um id que não está na lista fechada reprova a saída inteira."
+    }
+  ]
+}

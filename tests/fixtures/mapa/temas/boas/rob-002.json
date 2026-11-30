@@ -1,0 +1,18 @@
+{
+  "secao_id": "rob-002",
+  "modelo": "modelo-a",
+  "temas": [
+    {
+      "id": "reino-de-deus",
+      "justificativa": "A introdução de João liga o Verbo à vida e à luz que vence a treva."
+    },
+    {
+      "id": "ensino-de-jesus",
+      "justificativa": "O prólogo apresenta em tom de ensino quem é o Verbo feito carne."
+    },
+    {
+      "id": "fe",
+      "justificativa": "O texto fala de crer no nome do Verbo, que dá poder de se tornar filho de Deus."
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "secao_id": "rob-002",
+  "modelo": "modelo-a",
+  "temas": [
+    {
+      "id": "reino-de-deus",
+      "justificativa": "A luz que vence a treva."
+    },
+    {
+      "id": "ensino-de-jesus",
+      "justificativa": "O prólogo ensina quem é o Verbo."
+    },
+    {
+      "id": "fe",
+      "justificativa": "Crer no nome do Verbo."
+    },
+    {
+      "id": "curas",
+      "justificativa": "Nada de cura nesta seção, mas entra aqui para completar sete."
+    },
+    {
+      "id": "oracao",
+      "justificativa": "Nenhuma oração nesta seção, mas entra aqui para completar sete."
+    },
+    {
+      "id": "perdao",
+      "justificativa": "Nenhum perdão nesta seção, mas entra aqui para completar sete."
+    },
+    {
+      "id": "parabolas",
+      "justificativa": "Nenhuma parábola nesta seção, mas entra aqui para completar sete."
+    }
+  ]
+}

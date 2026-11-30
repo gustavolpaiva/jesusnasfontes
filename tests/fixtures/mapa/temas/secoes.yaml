@@ -1,0 +1,36 @@
+# Fixture mínima do plano 03-21 (Task 1): 3 seções no contrato REAL do documento de seções
+# (interpretarYaml de scripts/mapa/conferir-robertson.ts) — origem literal, ids rob-NNN, refs por
+# evangelho em chave BBCCCVVV. A rob-003 traz DOIS intervalos em mc para provar que o briefing
+# percorre todos os intervalos de cada evangelho em que a seção existe.
+origem: Harmonia de Robertson, 1922, transcrita por IA, não revisada por pessoa
+secoes:
+  - id: rob-001
+    ordem: 1
+    titulo_en: "IN THE DEDICATION LUKE EXPLAINS HIS METHOD OF RESEARCH"
+    titulo_pt: "Na dedicação, Lucas explica o seu método de pesquisa"
+    refs:
+      lc:
+        - inicio: 42001001
+          fim: 42001004
+  - id: rob-002
+    ordem: 2
+    titulo_en: "IN HIS INTRODUCTION JOHN PICTURES CHRIST AS THE WORD (LOGOS)"
+    titulo_pt: "Na introdução, João apresenta Cristo como o Verbo (Logos)"
+    refs:
+      jo:
+        - inicio: 43001001
+          fim: 43001018
+      mt:
+        - inicio: 40001001
+          fim: 40001017
+  - id: rob-003
+    ordem: 3
+    titulo_en: "the beginning of the galilean ministry"
+    titulo_pt: "O começo do ministério na Galileia"
+    refs:
+      mc:
+        - inicio: 41001014
+          fim: 41001015
+        - inicio: 41001035
+          fim: 41001039
+omitidas: []

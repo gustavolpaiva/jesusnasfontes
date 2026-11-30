@@ -1,0 +1,14 @@
+{
+  "secao_id": "rob-003",
+  "modelo": "modelo-a",
+  "temas": [
+    {
+      "id": "curas",
+      "justificativa": "A seção reúne curas na Galileia."
+    },
+    {
+      "id": "curas",
+      "justificativa": "O mesmo id duas vezes reprova a saída inteira."
+    }
+  ]
+}

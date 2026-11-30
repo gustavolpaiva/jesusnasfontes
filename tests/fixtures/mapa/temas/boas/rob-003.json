@@ -1,0 +1,30 @@
+{
+  "secao_id": "rob-003",
+  "modelo": "modelo-a",
+  "temas": [
+    {
+      "id": "curas",
+      "justificativa": "A seção reúne curas na Galileia, inclusive de uma sogra febril."
+    },
+    {
+      "id": "fe",
+      "justificativa": "A multidão procura Jesus depois dos primeiros sinais."
+    },
+    {
+      "id": "oracao",
+      "justificativa": "Jesus ora de madrugada em lugar deserto antes de seguir viagem."
+    },
+    {
+      "id": "perdao",
+      "justificativa": "O leproso purificado recebe a ordem de mostrar-se ao sacerdote."
+    },
+    {
+      "id": "parabolas",
+      "justificativa": "O ensino da seção ainda é direto, sem comparações."
+    },
+    {
+      "id": "reino-de-deus",
+      "justificativa": "O anúncio do Reino abre o ministério galileu."
+    }
+  ]
+}

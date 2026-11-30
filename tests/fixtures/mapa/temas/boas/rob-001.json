@@ -1,0 +1,10 @@
+{
+  "secao_id": "rob-001",
+  "modelo": "modelo-a",
+  "temas": [
+    {
+      "id": "oracao",
+      "justificativa": "Lucas dedica o texto a um pedido de confirmação, depois de investigar com cuidado."
+    }
+  ]
+}
