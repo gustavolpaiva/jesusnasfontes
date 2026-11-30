@@ -74,6 +74,7 @@ const SEM_OUTROS = { truncate: false, references: false, trigger: false, maintai
 const ESPERADO: Record<Exclude<Nivel, "colunas">, Record<PrivilegioDaTabela, boolean>> = {
   nenhum: { select: false, insert: false, update: false, delete: false, ...SEM_OUTROS },
   leitura: { select: true, insert: false, update: false, delete: false, ...SEM_OUTROS },
+  escrita: { select: true, insert: true, update: true, delete: false, ...SEM_OUTROS },
   dml: { select: true, insert: true, update: true, delete: true, ...SEM_OUTROS },
 };
 
@@ -120,7 +121,7 @@ async function compararEntrada(consultar: Consulta, e: EntradaDaMatriz): Promise
       "select has_any_column_privilege($1, $2, 'insert,update,references') as tem",
       [papel, nome],
     );
-    if (extra.rows[0]?.tem !== (nivel === "dml")) {
+    if (extra.rows[0]?.tem !== (nivel === "dml" || nivel === "escrita")) {
       diffs.push(
         `${papel} em ${nome}: privilégio de escrita ou referência em coluna fora do nível ${nivel}`,
       );
@@ -188,21 +189,22 @@ describe("matriz de privilégios do Mapa: o harness", () => {
     const lidos = await lerMatriz();
     expect(lidos.map((l) => l.arquivo)).toContain("nos.ts");
     const tabelas = lidos.flatMap((l) => l.entradas.map((e) => e.tabela));
-    // Nenhum plano redeclara a tabela de outro, e todas ficam no esquema do Mapa.
+    // Nenhum plano redeclara a tabela de outro; ficam no esquema `acervo`, com prefixo do Mapa ou do controle de custo do Assistente
+    // (plano 03-56: `assistente_*`, sem esquema novo, D-33).
     expect(new Set(tabelas).size).toBe(tabelas.length);
-    for (const t of tabelas) expect(t, t).toMatch(/^mapa_[a-z_]+$/);
+    for (const t of tabelas) expect(t, t).toMatch(/^(mapa|assistente)_[a-z_]+$/);
     expect(tabelas.length).toBeGreaterThanOrEqual(8);
     console.info(
       `matriz de privilégios: ${tabelas.length} tabela(s) em ${lidos.map((l) => l.arquivo).join(", ")}`,
     );
   });
 
-  it("toda tabela acervo.mapa_* do catálogo está na matriz (tabela nova sem entrada reprova)", async () => {
+  it("toda tabela acervo.mapa_* e acervo.assistente_* do catálogo está na matriz (tabela nova sem entrada reprova)", async () => {
     const noCatalogo = (
       await consultarNoAdmin(
         `select c.relname as nome from pg_class c
           where c.relnamespace = 'acervo'::regnamespace and c.relkind in ('r', 'p')
-            and c.relname like 'mapa\\_%' order by 1`,
+            and (c.relname like 'mapa\\_%' or c.relname like 'assistente\\_%') order by 1`,
       )
     ).rows.map((l) => String(l.nome));
     const naMatriz = (await lerMatriz()).flatMap((l) => l.entradas.map((e) => e.tabela));

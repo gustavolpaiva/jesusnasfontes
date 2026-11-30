@@ -7,9 +7,10 @@
  * - `nenhum`: nenhum privilégio, nem em coluna.
  * - `leitura`: só `select`, na tabela inteira.
  * - `dml`: `select`, `insert`, `update` e `delete` (nunca `truncate`).
+ * - `escrita`: `select`, `insert` e `update`, sem `delete` nem `truncate` (livros que só acumulam, como o do uso do Assistente).
  * - `colunas`: sem privilégio na tabela; só `select` nas colunas de `lidas` (as de `negadas` ficam fechadas).
  */
-export type Nivel = "nenhum" | "leitura" | "dml" | "colunas";
+export type Nivel = "nenhum" | "leitura" | "escrita" | "dml" | "colunas";
 
 export type ColunasDoApp = { lidas: readonly string[]; negadas: readonly string[] };
 

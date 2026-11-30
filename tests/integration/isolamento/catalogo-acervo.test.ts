@@ -95,7 +95,10 @@ function semClassificacao(nomes: readonly string[]): string[] {
   const conhecidas = new Set<string>([...PUBLICAS, ...PROTEGIDAS]);
   // Fase 03 (plano 03-02): as tabelas `mapa_*` são classificadas pela matriz de privilégios por papel
   // (tests/support/matriz-privilegios/*.ts), e tests/integration/mapa/privilegios.test.ts reprova toda `mapa_*` sem entrada lá.
-  return nomes.filter((nome) => !conhecidas.has(nome) && !nome.startsWith("mapa_"));
+  // Plano 03-56: as `assistente_*` (livro de uso e de cota do Assistente) entram na mesma matriz, sem política de linha: o isolamento é por concessão.
+  return nomes.filter(
+    (nome) => !conhecidas.has(nome) && !nome.startsWith("mapa_") && !nome.startsWith("assistente_"),
+  );
 }
 
 function mensagemDeClassificacao(faltam: readonly string[]): string {
