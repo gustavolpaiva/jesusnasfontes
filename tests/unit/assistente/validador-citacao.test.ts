@@ -47,7 +47,7 @@ describe("validar: as três primeiras verificações", () => {
   it("afirmação correta com marcador existente e citação literal é aceita", () => {
     const v = validar(
       afirma(
-        "Pilatos governou a Judeia no reinado de Tibério [1]",
+        "Pôncio Pilatos governou a Judeia durante o reinado de Tibério e mandou crucificar Jesus em Jerusalém [1]",
         [1],
         ["governou a Judeia durante o reinado de Tibério"],
       ),
@@ -154,7 +154,7 @@ describe("validar: as três primeiras verificações", () => {
 
   it("é pura: mesma entrada, mesma saída, e não altera a entrada", () => {
     const a = afirma(
-      "Pilatos governou a Judeia no reinado de Tibério [1]",
+      "Pôncio Pilatos governou a Judeia durante o reinado de Tibério e mandou crucificar Jesus em Jerusalém [1]",
       [1],
       ["governou a Judeia"],
     );
@@ -231,7 +231,16 @@ describe("validar: entrada hostil nunca lança, devolve recusa", () => {
       { cobertura: -1, minTokensCitados: 5, minTermos: 3 },
       { cobertura: 2, minTokensCitados: 5, minTermos: 3 },
     ]) {
-      recusa(validar(afirma("Pilatos governou a Judeia no reinado de Tibério [1]", [1]), rec, l));
+      recusa(
+        validar(
+          afirma(
+            "Pôncio Pilatos governou a Judeia durante o reinado de Tibério e mandou crucificar Jesus em Jerusalém [1]",
+            [1],
+          ),
+          rec,
+          l,
+        ),
+      );
     }
     recusa(validar(afirma("Pilatos [1]", [1]), rec, undefined as unknown as Limiar));
   });

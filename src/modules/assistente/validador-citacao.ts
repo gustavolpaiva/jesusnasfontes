@@ -186,8 +186,7 @@ function validarSemProteger(
   }
 
   // (1) marcador: o declarado e o escrito no texto contam juntos.
-  const doTexto = marcadoresDoTexto(a.texto);
-  const todos = [...(a.marcadores as readonly unknown[]), ...doTexto];
+  const todos = [...(a.marcadores as readonly unknown[]), ...marcadoresDoTexto(a.texto)];
   if (todos.length === 0) return recusa("sem_marcador");
 
   // (2) todo marcador existe e o trecho confere com a própria chave (mapa torto = marcador não confiável).
@@ -211,35 +210,59 @@ function validarSemProteger(
   }
   if (existentes.length > MAX_MARCADORES) return RECUSA_DUVIDA;
 
-  // (3) cada citação literal é subcadeia, em fronteira de palavra, de algum parágrafo CITADO.
-  const citacoes = [...(a.citado as readonly string[]), ...citacoesDoTexto(a.texto)];
-  if (citacoes.length > MAX_CITACOES) return RECUSA_DUVIDA;
-  const paragrafos = existentes.map((n) => ` ${normalizar((recuperados.get(n) as Trecho).texto)} `);
-  const citacoesNorm: string[] = [];
-  for (const c of citacoes) {
-    const q = normalizar(c);
-    if (q === "") return recusa("citacao_forjada");
-    if (!paragrafos.some((p) => p.includes(` ${q} `))) return recusa("citacao_forjada");
-    citacoesNorm.push(q);
-  }
-
-  // (4) cada trecho de afirmação, com os marcadores que o seguem, tem de ser sustentado por aqueles trechos.
+  // As afirmações do texto, cada uma com os marcadores que a SEGUEM. Texto que afirma algo (ou cita «...») depois do
+  // último marcador não tem Citação: sem marcador.
   const segmentos = segmentar(a.texto, existentes);
   if (segmentos === null) return recusa("sem_marcador");
   const usados: number[] = [];
-  for (const seg of segmentos) {
-    const motivo = avaliarSegmento(seg, recuperados, citacoesNorm, limiar);
-    if (motivo !== null) return recusa(motivo);
+  for (const seg of segmentos)
     for (const n of seg.marcadores) if (!usados.includes(n)) usados.push(n);
+
+  // (3) cada citação literal é subcadeia, em fronteira de palavra, de um parágrafo CITADO: a do texto, de um dos
+  // marcadores da própria afirmação; a da lista `citado`, de algum dos marcadores usados. Nunca de um parágrafo
+  // recuperado que ninguém citou, nem de outro marcador.
+  const paragrafoDe = (n: number) => ` ${normalizar((recuperados.get(n) as Trecho).texto)} `;
+  const dosMarcadores = (ns: readonly number[], q: string) =>
+    ns.some((n) => paragrafoDe(n).includes(` ${q} `));
+  const doArray: string[] = [];
+  for (const c of a.citado as readonly string[]) {
+    const q = normalizar(c);
+    if (q === "" || !dosMarcadores(usados, q)) return recusa("citacao_forjada");
+    doArray.push(q);
+  }
+  const citacoesDoSegmento: string[][] = [];
+  for (const seg of segmentos) {
+    const doSeg: string[] = [];
+    for (const c of citacoesDoTexto(seg.texto)) {
+      const q = normalizar(c);
+      if (q === "" || !dosMarcadores(seg.marcadores, q)) return recusa("citacao_forjada");
+      doSeg.push(q);
+    }
+    if (doSeg.length + doArray.length > MAX_CITACOES) return RECUSA_DUVIDA;
+    citacoesDoSegmento.push(doSeg);
+  }
+
+  // (4) cada afirmação tem de ser sustentada pelos trechos dos seus marcadores.
+  for (const [i, seg] of segmentos.entries()) {
+    const motivo = avaliarSegmento(
+      seg,
+      recuperados,
+      [...doArray, ...(citacoesDoSegmento[i] as string[])],
+      limiar,
+    );
+    if (motivo !== null) return recusa(motivo);
   }
   return { aceita: true, trechosUsados: usados };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// (4) A afirmação é sustentada pelo trecho? Verificação LÉXICA e estrita: ela ACEITA só o que se encaixa por inteiro no
-// trecho citado e DESCARTA o resto, inclusive paráfrase boa (falso descarte é medido e declarado; falso aceite, não).
-// O que ela não consegue ver (sinônimo, antônimo, causa, e a RELEVÂNCIA de uma citação em outro idioma para a
-// afirmação) fica para a porta semântica da Fase 4. `validar` sozinho NÃO basta para liberar o Assistente (D-25).
+// (4) A afirmação é sustentada pelo trecho? Verificação LÉXICA e ESTRITA (rodadas 1 e 2 do Codex): para o mesmo
+// idioma, ela só ACEITA a afirmação que é, sentença por sentença, a mesma sentença do trecho citado (sem diferença de
+// caixa, acento, pontuação, artigos nem forma do número) e DESCARTA o resto, inclusive paráfrase boa. Aceitar menos que
+// isso (cobertura de palavras, subsequência, janela) deixa passar a invenção diluída, o qualificador omitido ("quase",
+// "menos de"), a negação deslocada e o número trocado: cada um foi provado por entrada. O falso descarte é medido e
+// declarado; o falso aceite, não. O que ela não vê (sinônimo, antônimo, causa, contexto fora da sentença, a RELEVÂNCIA
+// de uma citação em outro idioma) fica para a porta semântica da Fase 4: `validar` sozinho NÃO libera o Assistente.
 // ---------------------------------------------------------------------------------------------------------------
 
 /** O Assistente responde em português; qualquer outro idioma de trecho é "idioma diferente" (falha fechada). */
@@ -247,26 +270,16 @@ const IDIOMA_DA_AFIRMACAO = "pt";
 
 /**
  * O limiar de cobertura NÃO aceita nada (cobertura parcial deixaria passar a invenção diluída entre palavras
- * verdadeiras: "governou a Judeia e fundou Cartago"). Ele só separa o motivo do descarte: perto do limiar é `duvida`.
+ * verdadeiras). Ele só separa o motivo do descarte: perto do limiar é `duvida`, longe é `nao_sustenta`.
  */
 const MARGEM_DE_DUVIDA = 0.1;
 
 /** Palavras de conteúdo mínimas numa citação em outro idioma (cinco palavras vazias não são citação). */
 const MIN_CONTEUDO_NA_CITACAO = 2;
 
-// Lista FECHADA de palavras vazias do português (artigos, preposições, pronomes, auxiliares e conectivos comuns).
-// Inclui as palavras de negação: a negação é conferida à parte (polaridade), não conta como termo de conteúdo.
-const PALAVRAS_VAZIAS: ReadonlySet<string> = new Set(
-  (
-    "uma uns umas que com por para dos das nos nas aos ante apos ate desde entre sob sobre sem " +
-    "como mas mais menos muito muita muitos muitas pouco poucos tambem ainda ja so apenas " +
-    "ele ela eles elas seu sua seus suas meu minha nosso nossa isso isto aquilo esse essa esses essas " +
-    "este esta estes estas aquele aquela quem qual quais quando onde porque pois assim entao " +
-    "foi era eram sao ser sido estava estao tem tinha tinham ter havia haver ficou fez fazer " +
-    "nao nunca jamais nem nenhum nenhuma nenhuns nenhumas ninguem nada tampouco " +
-    "diz disse segundo conforme texto trecho passagem afirma"
-  ).split(" "),
-);
+// Só os artigos ficam fora da comparação. Todo o resto conta, inclusive "mais", "menos", "quase", "só", "se", "não":
+// palavra pequena também muda o sentido.
+const ARTIGOS: ReadonlySet<string> = new Set("o a os as um uma uns umas".split(" "));
 
 const VAZIAS_EN: ReadonlySet<string> = new Set(
   (
@@ -285,15 +298,17 @@ const NEGACAO_EN: ReadonlySet<string> = new Set(
 );
 
 // Números por extenso (português e inglês) viram o mesmo token dos algarismos: "dez", "ten" e "10" são uma âncora só.
-// Fora de propósito: "um"/"uma" (artigo) e os ordinais (são palavras de conteúdo comuns, conferidas como palavras).
+// Uma sequência de números por extenso ("cento e dez", "twenty two") vira UMA âncora composta, que nunca é igual a um
+// dos seus pedaços. Fora de propósito: "um"/"uma" (artigo) e os ordinais (palavras comuns, conferidas como palavras).
 const NUMEROS: ReadonlyMap<string, number> = new Map(
   (
     "dois:2 duas:2 tres:3 quatro:4 cinco:5 seis:6 sete:7 oito:8 nove:9 dez:10 onze:11 doze:12 treze:13 " +
     "catorze:14 quatorze:14 quinze:15 dezesseis:16 dezessete:17 dezoito:18 dezenove:19 vinte:20 trinta:30 " +
-    "quarenta:40 cinquenta:50 sessenta:60 setenta:70 oitenta:80 noventa:90 cem:100 cento:100 mil:1000 " +
+    "quarenta:40 cinquenta:50 sessenta:60 setenta:70 oitenta:80 noventa:90 cem:100 cento:100 duzentos:200 " +
+    "trezentos:300 quatrocentos:400 quinhentos:500 mil:1000 milhao:1000000 " +
     "one:1 two:2 three:3 four:4 five:5 six:6 seven:7 eight:8 nine:9 ten:10 eleven:11 twelve:12 thirteen:13 " +
     "fourteen:14 fifteen:15 sixteen:16 seventeen:17 eighteen:18 nineteen:19 twenty:20 thirty:30 forty:40 " +
-    "fifty:50 sixty:60 seventy:70 eighty:80 ninety:90 hundred:100 thousand:1000"
+    "fifty:50 sixty:60 seventy:70 eighty:80 ninety:90 hundred:100 thousand:1000 million:1000000"
   )
     .split(" ")
     .map((par) => {
@@ -328,45 +343,57 @@ function palavras(normalizado: string): string[] {
 }
 
 /**
- * Projeção de um texto em fichas comparáveis: palavras de conteúdo (3 letras ou mais, fora da lista de vazias) e
- * ÂNCORAS, que começam com "#": algarismos, números por extenso e numerais romanos (maiúsculos), todos no mesmo valor.
+ * Fichas comparáveis de um texto: as palavras, em minúsculas e sem acento, menos os artigos; e ÂNCORAS, que começam
+ * com "#": qualquer palavra com algarismo (de qualquer escrita), números por extenso e numerais romanos maiúsculos,
+ * todos no mesmo valor.
  */
-function projetar(s: string): string[] {
-  const fichas: string[] = [];
-  for (const cru of preparar(s).split(/[^\p{L}\p{N}]+/u)) {
-    if (cru === "") continue;
+function fichas(s: string): string[] {
+  const saida: string[] = [];
+  const toks = preparar(s)
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((x) => x !== "");
+  for (let i = 0; i < toks.length; i++) {
+    const cru = toks[i] as string;
     if (ROMANO_RE.test(cru)) {
-      fichas.push(`#${valorRomano(cru)}`);
+      saida.push(`#${valorRomano(cru)}`);
       continue;
     }
     const w = cru.toLowerCase();
-    if (/\d/u.test(w)) {
-      fichas.push(`#${/^\d+$/u.test(w) ? w.replace(/^0+(?=\d)/u, "") : w}`);
+    if (/\p{N}/u.test(w)) {
+      saida.push(`#${/^\d+$/u.test(w) ? w.replace(/^0+(?=\d)/u, "") : w}`);
       continue;
     }
-    const numero = NUMEROS.get(w);
-    if (numero !== undefined) {
-      fichas.push(`#${numero}`);
+    if (NUMEROS.has(w)) {
+      const corrida: string[] = [w];
+      let j = i + 1;
+      while (j < toks.length) {
+        const prox = (toks[j] as string).toLowerCase();
+        const depois = (toks[j + 1] ?? "").toLowerCase();
+        if (NUMEROS.has(prox)) {
+          corrida.push(prox);
+          j += 1;
+        } else if ((prox === "e" || prox === "and") && NUMEROS.has(depois)) {
+          corrida.push(depois);
+          j += 2;
+        } else break;
+      }
+      i = j - 1;
+      saida.push(corrida.length === 1 ? `#${NUMEROS.get(w)}` : `#c:${corrida.join("+")}`);
       continue;
     }
-    if (/^\p{L}{3,}$/u.test(w) && !PALAVRAS_VAZIAS.has(w)) fichas.push(w);
+    if (!ARTIGOS.has(w)) saida.push(w);
   }
-  return fichas;
+  return saida;
 }
 
 const ehAncora = (f: string) => f.startsWith("#");
 
-/** `a` aparece em `b` na mesma ordem (não necessariamente seguidas). */
-function subsequencia(a: readonly string[], b: readonly string[]): boolean {
-  let i = 0;
-  for (const f of b) {
-    if (i < a.length && f === a[i]) i++;
-  }
-  return i === a.length;
+function mesmaSequencia(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((x, i) => x === b[i]);
 }
 
 function sentencas(texto: string): string[] {
-  return texto.split(/(?<=[.!?;:…])\s+|[\r\n]+/u).filter((x) => x.trim() !== "");
+  return texto.split(/(?<=[.!?…])\s+|[\r\n]+/u).filter((x) => x.trim() !== "");
 }
 
 function temNegacao(normalizado: string, lista: ReadonlySet<string>): boolean {
@@ -380,8 +407,8 @@ type Segmento = { texto: string; marcadores: number[] };
 
 /**
  * Parte o texto em afirmações, cada uma com os marcadores que a seguem (`... [1][2]`). O que vem depois do último
- * marcador e afirma alguma coisa não tem Citação: `null` (sem marcador). Sem marcador no texto, o texto inteiro é uma
- * afirmação dos marcadores declarados.
+ * marcador e afirma alguma coisa, ou cita «...», não tem Citação: `null` (sem marcador). Sem marcador no texto, o
+ * texto inteiro é uma afirmação dos marcadores declarados.
  */
 function segmentar(texto: string, declarados: readonly number[]): Segmento[] | null {
   const achados = [...texto.matchAll(/\[(\d{1,30})\]/g)];
@@ -405,8 +432,8 @@ function segmentar(texto: string, declarados: readonly number[]): Segmento[] | n
     segmentos.push({ texto: texto.slice(pos, g.inicio), marcadores: g.marcadores });
     pos = g.fim;
   }
-  const resto = texto.slice(pos).replace(/«[^«»]*»/g, " ");
-  if (projetar(resto).length > 0) return null;
+  const resto = texto.slice(pos);
+  if (/«[^«»]*»/.test(resto) || fichas(resto).length > 0) return null;
   return segmentos;
 }
 
@@ -420,7 +447,7 @@ function avaliarSegmento(
   // (deixá-lo contar inflaria a cobertura: "X nunca existiu «frase verdadeira»").
   const corpo = seg.texto.replace(/«[^«»]*»/g, " ");
   const afirmadas = sentencas(corpo)
-    .map((cru) => ({ cru, fichas: projetar(cru) }))
+    .map((cru) => ({ cru, fichas: fichas(cru) }))
     .filter((x) => x.fichas.length > 0);
   if (afirmadas.length > MAX_SENTENCAS) return "duvida";
   const todasAsFichas = afirmadas.flatMap((x) => x.fichas);
@@ -433,12 +460,9 @@ function avaliarSegmento(
   const emPt = trechos.filter((t) => t.idioma === IDIOMA_DA_AFIRMACAO);
   const fora = trechos.filter((t) => t.idioma !== IDIOMA_DA_AFIRMACAO);
 
-  // Evidência em português: sentenças do parágrafo (a afirmação tem de caber INTEIRA numa só, na mesma ordem).
+  // Evidência em português: sentenças do parágrafo. Cada sentença da afirmação tem de SER uma delas.
   const evidencias = emPt.map((t) => ({
-    sentencas: sentencas(t.texto).map((cru) => ({
-      fichas: projetar(cru),
-      nega: temNegacao(normalizar(cru), NEGACAO_PT),
-    })),
+    sentencas: sentencas(t.texto).map((cru) => ({ fichas: fichas(cru) })),
     contribuiu: false,
   }));
   const ancorasDaEvidencia = new Set<string>();
@@ -466,12 +490,12 @@ function avaliarSegmento(
     if (dele.length === 0) return "nao_sustenta";
     if (t.apoioPt === null || !ehTexto(t.apoioPt) || normalizar(t.apoioPt) === "") return "duvida";
     citadasFora.push(...dele);
-    const apoio = new Set(projetar(t.apoioPt).filter((f) => !ehAncora(f)));
+    const apoio = new Set(fichas(t.apoioPt).filter((f) => !ehAncora(f)));
     apoiosPorMarcador.push(apoio);
     for (const f of apoio) termosDoApoio.add(f);
   }
   for (const q of citadasFora)
-    for (const f of projetar(q)) if (ehAncora(f)) ancorasDaEvidencia.add(f);
+    for (const f of fichas(q)) if (ehAncora(f)) ancorasDaEvidencia.add(f);
 
   // Algarismos, números por extenso e romanos da afirmação precisam existir na evidência: troca de número é o jeito
   // mais barato de inventar um fato com palavras verdadeiras.
@@ -486,25 +510,15 @@ function avaliarSegmento(
   let encaixaTudo = true;
   if (emPt.length > 0) {
     for (const s of afirmadas) {
-      const nega = temNegacao(normalizar(s.cru), NEGACAO_PT);
       let encaixou = false;
-      let polaridadeTorta = false;
       for (const ev of evidencias) {
         for (const e of ev.sentencas) {
-          if (!subsequencia(s.fichas, e.fichas)) continue;
-          if (e.nega !== nega) {
-            polaridadeTorta = true;
-            continue;
-          }
+          if (!mesmaSequencia(s.fichas, e.fichas)) continue;
           encaixou = true;
           ev.contribuiu = true;
         }
       }
-      if (!encaixou) {
-        // Polaridade invertida (nega o que o trecho afirma, ou o contrário) é o jeito mais barato de inverter o sentido.
-        if (polaridadeTorta) return "duvida";
-        encaixaTudo = false;
-      }
+      if (!encaixou) encaixaTudo = false;
     }
     if (encaixaTudo && evidencias.some((ev) => !ev.contribuiu)) return "nao_sustenta";
     for (const x of termos) if (termosDaEvidencia.has(x)) cobertos.add(x);
