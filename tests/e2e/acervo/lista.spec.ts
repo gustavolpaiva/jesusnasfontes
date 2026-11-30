@@ -24,7 +24,14 @@ test("o item Acervo da navegação de quatro itens leva à lista, ativo com aria
   await page.goto("/trilhas");
   const faixa = page.getByRole("navigation", { name: "Seções" }).filter({ visible: true });
   const links = faixa.getByRole("link");
-  await expect(links).toHaveText(["Trilhas", "Acervo", "Caderno", "Conta"]);
+  // Até 1023 px a faixa tem quatro itens (Mapa entrou, Conta saiu para o Menu: plano 03-40); a partir de 1024 px o
+  // cabeçalho mostra os cinco.
+  const comConta = (page.viewportSize()?.width ?? 0) >= 1024;
+  await expect(links).toHaveText(
+    comConta
+      ? ["Trilhas", "Acervo", "Mapa", "Caderno", "Conta"]
+      : ["Trilhas", "Acervo", "Mapa", "Caderno"],
+  );
   await faixa.getByRole("link", { name: "Acervo" }).click();
   await expect(page).toHaveURL(/\/acervo$/);
   await expect(page.getByRole("heading", { level: 1, name: "Acervo" })).toBeVisible();

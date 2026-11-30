@@ -397,11 +397,14 @@ test("Admin: o bloco Administração do Menu leva à lista de convites e a faixa
   await entrarComoAdmin(page);
   await page.goto("/trilhas");
   await expect(page.getByRole("heading", { level: 1, name: "Trilhas" })).toBeVisible();
-  // A faixa tem os mesmos quatro itens para todos; Convites saiu dela.
+  // A faixa tem os mesmos quatro itens para todos (Mapa entrou, Conta saiu para o Menu: plano 03-40); Convites saiu dela.
   const faixa = page.getByRole("navigation", { name: "Seções" }).filter({ visible: true });
-  // (Na largura de computador o cabeçalho acrescenta o link "Administração" depois dos quatro.)
+  // (Na largura de computador o cabeçalho acrescenta a Conta e depois o link "Administração".)
   const itens = await faixa.getByRole("link").allInnerTexts();
-  expect(itens.slice(0, 4)).toEqual(["Trilhas", "Acervo", "Caderno", "Conta"]);
+  expect(itens.slice(0, 4)).toEqual(["Trilhas", "Acervo", "Mapa", "Caderno"]);
+  expect(itens.slice(4)).toEqual(
+    (page.viewportSize()?.width ?? 0) >= 1024 ? ["Conta", "Administração"] : [],
+  );
   await expect(faixa.getByRole("link", { name: "Convites" })).toHaveCount(0);
 
   const botao = page.getByRole("button", { name: "Abrir menu" });
