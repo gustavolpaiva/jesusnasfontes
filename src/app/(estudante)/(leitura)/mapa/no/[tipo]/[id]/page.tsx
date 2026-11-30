@@ -6,7 +6,8 @@ import { z } from "zod";
 import { StatusMessage } from "@/components/estado/status-message";
 import { CabecalhoDoNo } from "@/components/mapa/cabecalho-do-no";
 import { ComoLerOsRotulos } from "@/components/mapa/como-ler-os-rotulos";
-import { ListaDoNo } from "@/components/mapa/lista-do-no";
+import { ListaDoNo, nosDoDesenhoDoNo } from "@/components/mapa/lista-do-no";
+import { VisaoDasLigacoes } from "@/components/mapa/visao-das-ligacoes";
 import { Button } from "@/components/ui/button";
 import { comAcervo } from "@/db/com-acervo";
 import { mapaPericope, mapaPericopeTrecho } from "@/db/schema/mapa-nos";
@@ -21,6 +22,8 @@ import {
   type IntervaloDoEntorno,
   TIPOS_DE_NO,
 } from "@/modules/mapa/consultas";
+import { cortarParaDesenho, LIMITE_DO_DESENHO_LARGO } from "@/modules/mapa/entorno";
+import { ID_DO_CENTRO, type NoDaVisao } from "@/modules/mapa/nos-da-visao";
 import { NO } from "@/modules/mapa/textos";
 
 // O entorno de um nó (MAPA-05, MAPA-06; UI-SPEC tela 5): a tela abre em LISTA em qualquer largura
@@ -81,6 +84,42 @@ async function lerEntorno(tipo: string, id: string, ate: number): Promise<Entorn
       intervalos,
     }));
   return { ...corrente, evangelhos };
+}
+
+/** As páginas lidas para o desenho: 10 de 40 intervalos, o bastante para escolher os 40 de maior prioridade. */
+const PAGINAS_DO_DESENHO = 10;
+
+/**
+ * Os intervalos de que o desenho escolhe os seus vizinhos: o entorno COMPLETO (até `PAGINAS_DO_DESENHO`
+ * páginas), não só a página aberta. Já tendo lido tudo, devolve o que a lista leu; senão lê as páginas
+ * que faltam em paralelo. Nó com centenas de Ligações (Jesus) cai no teto, e a lista continua mostrando todas.
+ */
+async function entornoParaODesenho(
+  tipo: string,
+  id: string,
+  lido: EntornoDoNo,
+): Promise<EntornoDoNo> {
+  const jaLidos = lido.evangelhos.reduce((n, g) => n + g.intervalos.length, 0);
+  if (jaLidos >= lido.total) return lido;
+  const ultimoDeslocamento = Math.min(
+    Math.floor((lido.total - 1) / POR_PAGINA) * POR_PAGINA,
+    (PAGINAS_DO_DESENHO - 1) * POR_PAGINA,
+  );
+  const deslocamentos: number[] = [];
+  for (let d = 0; d <= ultimoDeslocamento; d += POR_PAGINA) deslocamentos.push(d);
+  const paginas = await Promise.all(deslocamentos.map((ate) => entornoDoNo({ tipo, id, ate })));
+  const porEvangelho = new Map<number, IntervaloDoEntorno[]>();
+  for (const pagina of paginas) {
+    for (const g of pagina?.evangelhos ?? []) {
+      porEvangelho.set(g.livro, [...(porEvangelho.get(g.livro) ?? []), ...g.intervalos]);
+    }
+  }
+  return {
+    ...lido,
+    evangelhos: [...porEvangelho.entries()]
+      .sort((a, b) => a[0] - b[0])
+      .map(([livro, intervalos]) => ({ livro, total: intervalos.length, intervalos })),
+  };
 }
 
 /** O título da Passagem (a seção de Robertson que coincide, proposto por IA), por `${inicio}:${fim}`. */
@@ -146,11 +185,18 @@ export default async function PaginaDoNo({
 
   let entorno: EntornoDoNo | null;
   let titulos: ReadonlyMap<string, string> = new Map();
+  let vizinhos: NoDaVisao[] = [];
   let nivel: Nivel | null = null;
   try {
     entorno = await lerEntorno(tipo, id, ate);
     if (entorno) {
-      titulos = await titulosDasPassagens(entorno);
+      // O desenho escolhe os vizinhos no entorno inteiro; os títulos cobrem a lista e o desenho.
+      const completo = await entornoParaODesenho(tipo, id, entorno);
+      titulos = await titulosDasPassagens(completo);
+      vizinhos = cortarParaDesenho(
+        nosDoDesenhoDoNo(completo, titulos),
+        LIMITE_DO_DESENHO_LARGO,
+      ).nos;
       if (tipo === "fonte") nivel = await nivelDaFonte(id);
     }
   } catch (erro) {
@@ -184,7 +230,17 @@ export default async function PaginaDoNo({
         </Button>
         <CabecalhoDoNo entorno={entorno} {...(nivel ? { nivelDaFonte: nivel } : {})} />
       </header>
-      <ListaDoNo entorno={entorno} titulos={titulos} caminho={caminho} />
+      {vizinhos.length > 0 ? (
+        <VisaoDasLigacoes
+          centro={{ id: ID_DO_CENTRO, rotulo: entorno.nome, tipo: entorno.tipo }}
+          nos={vizinhos}
+          nivelDoTitulo={2}
+        >
+          <ListaDoNo entorno={entorno} titulos={titulos} caminho={caminho} />
+        </VisaoDasLigacoes>
+      ) : (
+        <ListaDoNo entorno={entorno} titulos={titulos} caminho={caminho} />
+      )}
       {entorno.tipo === "pessoa" || entorno.tipo === "lugar" ? <ComoLerOsRotulos /> : null}
     </article>
   );

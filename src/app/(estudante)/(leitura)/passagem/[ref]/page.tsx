@@ -6,10 +6,12 @@ import {
   ErroDoPainel,
   grupoDoSlug,
   LINHAS_POR_PAGINA,
+  nosDoDesenhoDaPassagem,
   PainelDeLigacoes,
   TETO_DO_DESLOCAMENTO,
   type TrechosDasSecoes,
 } from "@/components/mapa/painel-de-ligacoes";
+import { VisaoDasLigacoes } from "@/components/mapa/visao-das-ligacoes";
 import { Button } from "@/components/ui/button";
 import { comAcervo } from "@/db/com-acervo";
 import { mapaPericopeTrecho } from "@/db/schema/mapa-nos";
@@ -18,11 +20,14 @@ import { referenciaDaPassagem } from "@/modules/acervo/citacoes";
 import { OuvirProvider } from "@/modules/audio/contexto";
 import { exigirSessao } from "@/modules/identidade/sessao";
 import {
+  GRUPOS_DO_PAINEL,
   type GrupoDoPainel,
   ligacoesDaPassagem,
   type PainelDeLigacoes as PainelLido,
 } from "@/modules/mapa/consultas";
 import { deEndereco } from "@/modules/mapa/endereco-da-passagem";
+import { cortarParaDesenho, LIMITE_DO_DESENHO_LARGO } from "@/modules/mapa/entorno";
+import { ID_DO_CENTRO } from "@/modules/mapa/nos-da-visao";
 import { ROTULO_TITULO_PROPOSTO_POR_IA } from "@/modules/mapa/rotulos";
 import { PASSAGEM } from "@/modules/mapa/textos";
 import { PassagemBiblica, PassagemErro } from "@/modules/trilhas/passagem-biblica";
@@ -91,22 +96,54 @@ async function lerPainel(
   return { painel: { total: primeira.total, grupos } as PainelLido, ate: Math.max(0, alvo) };
 }
 
+/**
+ * O painel com cada grupo trazendo as suas 40 primeiras Ligações (a página do grupo na prioridade): o desenho
+ * escolhe os vizinhos entre TODOS os grupos, e os 40 de maior prioridade de todo o painel estão entre os 40 de
+ * maior prioridade de cada grupo. Só consulta o grupo que tem mais do que o painel já trouxe.
+ */
+async function painelParaODesenho(
+  inicio: number,
+  fim: number,
+  base: PainelLido,
+): Promise<PainelLido> {
+  const grupos: Record<string, unknown> = { ...base.grupos };
+  await Promise.all(
+    GRUPOS_DO_PAINEL.map(async (g) => {
+      const atual = base.grupos[g];
+      if (!atual || atual.linhas.length >= Math.min(atual.total, LINHAS_POR_PAGINA)) return;
+      const pagina = await ligacoesDaPassagem({ inicio, fim, grupo: g, ate: 0 });
+      const maior = pagina.grupos[g];
+      if (maior) grupos[g] = maior;
+    }),
+  );
+  return { total: base.total, grupos } as PainelLido;
+}
+
 async function PainelDaPassagem({
   inicio,
   fim,
   endereco,
+  referencia,
   grupo,
   ate,
 }: {
   inicio: number;
   fim: number;
   endereco: string;
+  referencia: string;
   grupo: GrupoDoPainel | undefined;
   ate: number;
 }) {
   try {
     const lido = await lerPainel(inicio, fim, grupo, ate);
-    const secoes = await trechosDasSecoes(lido.painel);
+    // Os vizinhos do desenho: os de maior prioridade entre todos os grupos, cada Ligação uma vez, no máximo 40.
+    const completo = await painelParaODesenho(inicio, fim, lido.painel);
+    const secoes = await trechosDasSecoes(completo);
+    const nos = cortarParaDesenho(
+      nosDoDesenhoDaPassagem(completo, { inicio, fim }, secoes),
+      LIMITE_DO_DESENHO_LARGO,
+    ).nos;
+    const centro = { id: ID_DO_CENTRO, rotulo: referencia, tipo: "passagem" } as const;
     return (
       <PainelDeLigacoes
         painel={lido.painel}
@@ -115,6 +152,15 @@ async function PainelDaPassagem({
         secoes={secoes}
         {...(grupo ? { grupoAberto: grupo } : {})}
         ate={lido.ate}
+        envolver={(corpo) =>
+          nos.length > 0 ? (
+            <VisaoDasLigacoes centro={centro} nos={nos} nivelDoTitulo={3}>
+              {corpo}
+            </VisaoDasLigacoes>
+          ) : (
+            corpo
+          )
+        }
       />
     );
   } catch (erro) {
@@ -184,6 +230,7 @@ export default async function PaginaDaPassagem({
           inicio={inicio}
           fim={fim}
           endereco={endereco.canonico}
+          referencia={referencia}
           grupo={grupo}
           ate={ate}
         />

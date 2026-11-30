@@ -8,6 +8,7 @@ import { referenciaDaPassagem } from "@/modules/acervo/citacoes";
 import type { ChaveDeOrigem } from "@/modules/mapa/chaves-de-origem";
 import type { EntornoDoNo, IntervaloDoEntorno } from "@/modules/mapa/consultas";
 import { paraEndereco } from "@/modules/mapa/endereco-da-passagem";
+import type { NoDaVisao } from "@/modules/mapa/nos-da-visao";
 import { NO } from "@/modules/mapa/textos";
 import { LIVROS } from "@/modules/referencias";
 
@@ -55,6 +56,39 @@ function itemDoIntervalo(i: IntervaloDoEntorno, titulos: ReadonlyMap<string, str
 
 const nomeDoEvangelho = (livro: number) =>
   LIVROS.find((l) => l.numero === livro)?.nome ?? String(livro);
+
+/**
+ * Os vizinhos do desenho do nó (plano 03-44): uma Passagem por intervalo ligado, com o par de origem e o
+ * link da lista, agrupada pelo evangelho. O id carrega o intervalo em largura fixa, então a ordem estável
+ * por id do layout é a ordem canônica do texto; a prioridade do corte é a da origem (extraída primeiro) e,
+ * no empate, a ordem do texto. Recebe o entorno COMPLETO (todas as páginas lidas), não só a página aberta.
+ */
+export function nosDoDesenhoDoNo(
+  entorno: EntornoDoNo,
+  titulos: ReadonlyMap<string, string>,
+): NoDaVisao[] {
+  return entorno.evangelhos.flatMap((g) =>
+    g.intervalos.flatMap((i) => {
+      const item = itemDoIntervalo(i, titulos);
+      const origem = origemDoIntervalo(i);
+      if (!item || !origem) return [];
+      const no: NoDaVisao = {
+        id: `p-${i.inicio}-${i.fim}`,
+        rotulo: item.titulo,
+        setor: "paralela",
+        tipoLegivel: "Passagem",
+        grupo: nomeDoEvangelho(g.livro),
+        origem: i.origem,
+        votos: null,
+        chave: i.inicio,
+        href: item.href,
+        chip: origem,
+      };
+      if (item.meta) no.meta = item.meta;
+      return [no];
+    }),
+  );
+}
 
 const CLASSE_DO_LINK =
   "text-ui inline-flex min-h-11 items-center self-start rounded-sm font-semibold text-ink underline underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";

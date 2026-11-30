@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { item as itemDoFiltro, livre as livreDoFiltro } from "@/components/acervo/filtro-nivel";
 import { EmptyState } from "@/components/estado/empty-state";
 import { StatusMessage } from "@/components/estado/status-message";
@@ -19,6 +20,7 @@ import type {
 } from "@/modules/mapa/consultas";
 import { GRUPOS_DO_PAINEL } from "@/modules/mapa/consultas";
 import { paraEndereco } from "@/modules/mapa/endereco-da-passagem";
+import type { NoDaVisao } from "@/modules/mapa/nos-da-visao";
 import { PASSAGEM } from "@/modules/mapa/textos";
 
 // O painel "Ligações desta Passagem" (UI-SPEC tela 4, MAPA-10, MAPA-04, MAPA-05): servidor puro, sem JavaScript
@@ -133,6 +135,16 @@ function itemDeFonte(l: LinhaDeFonte, indice: number): Item {
   };
 }
 
+/** O tipo em palavras de cada vizinho do desenho (o detalhe do nó selecionado). */
+const NATUREZA_DO_NO = {
+  paralela: "Paralela",
+  referenciaCruzada: "Referência cruzada",
+  pessoa: "Pessoa",
+  lugar: "Lugar",
+  tema: "Tema",
+  fonte: "Fonte",
+} as const;
+
 type GrupoMontado = {
   chave: GrupoDoPainel;
   slug: string;
@@ -174,6 +186,87 @@ function montarGrupos(
     montado("fontes", g.fontes, (l, i) => itemDeFonte(l, i)),
   ];
   return todos.filter((x): x is GrupoMontado => x !== null);
+}
+
+/**
+ * Os vizinhos do desenho da Passagem (plano 03-44): um nó por Ligação visível, com o par de origem, o
+ * destino do link e a prioridade do corte (extraída primeiro, votos, depois a ordem do painel). O id
+ * é do ALVO, então a mesma Passagem em Paralelas e em Referências cruzadas é um nó só (a de maior
+ * prioridade fica, `cortarParaDesenho`). Nada de data: só o carimbo do chip, que já é da lista.
+ */
+export function nosDoDesenhoDaPassagem(
+  painel: PainelLido,
+  atual: { inicio: number; fim: number },
+  secoes: TrechosDasSecoes,
+): NoDaVisao[] {
+  const g = painel.grupos;
+  const saida: NoDaVisao[] = [];
+  let ordem = 0;
+  const juntar = (
+    id: string,
+    item: Item | null,
+    dados: Pick<NoDaVisao, "setor" | "tipoLegivel" | "grupo" | "origem"> & { votos: number | null },
+  ) => {
+    if (!item) return;
+    saida.push({
+      id,
+      rotulo: item.titulo,
+      ...dados,
+      chave: ordem++,
+      href: item.href,
+      ...(item.meta ? { meta: item.meta } : {}),
+      chip: item.origem,
+    });
+  };
+  const passagens = (
+    grupo: GrupoDeLigacoes<LinhaDePassagemLigada> | undefined,
+    setor: "paralela" | "referenciaCruzada",
+    tipoLegivel: string,
+    rotulo: string,
+  ) => {
+    for (const [i, l] of (grupo?.linhas ?? []).entries()) {
+      juntar(
+        l.alvo.tipo === "passagem" ? `p-${l.alvo.inicio}-${l.alvo.fim}` : `s-${l.alvo.id}`,
+        itemDePassagem(l, atual, secoes, i),
+        { setor, tipoLegivel, grupo: rotulo, origem: l.origem, votos: l.votos },
+      );
+    }
+  };
+  passagens(g.paralelas, "paralela", NATUREZA_DO_NO.paralela, PASSAGEM.grupos.paralelas);
+  passagens(
+    g.referenciasCruzadas,
+    "referenciaCruzada",
+    NATUREZA_DO_NO.referenciaCruzada,
+    PASSAGEM.grupos.referenciasCruzadas,
+  );
+  const nomeados = (
+    grupo: GrupoDeLigacoes<LinhaDeNoNomeado> | undefined,
+    setor: "pessoa" | "lugar" | "tema",
+    rotulo: string,
+  ) => {
+    for (const l of grupo?.linhas ?? []) {
+      juntar(`${setor}-${l.id}`, itemDeNo(setor, l), {
+        setor,
+        tipoLegivel: NATUREZA_DO_NO[setor],
+        grupo: rotulo,
+        origem: l.origem,
+        votos: l.votos,
+      });
+    }
+  };
+  nomeados(g.pessoas, "pessoa", PASSAGEM.grupos.pessoas);
+  nomeados(g.lugares, "lugar", PASSAGEM.grupos.lugares);
+  nomeados(g.temas, "tema", PASSAGEM.grupos.temas);
+  for (const [i, l] of (g.fontes?.linhas ?? []).entries()) {
+    juntar(`fonte-${l.fonteSlug}-${l.secaoId ?? ""}`, itemDeFonte(l, i), {
+      setor: "fonte",
+      tipoLegivel: NATUREZA_DO_NO.fonte,
+      grupo: PASSAGEM.grupos.fontes,
+      origem: l.origem,
+      votos: null,
+    });
+  }
+  return saida;
 }
 
 /** A ligação extraída existe? As linhas que a consulta traz primeiro são as extraídas (prioridade). */
@@ -243,6 +336,7 @@ export function PainelDeLigacoes({
   secoes,
   grupoAberto,
   ate = 0,
+  envolver,
 }: {
   painel: PainelLido;
   /** O endereço canônico da Passagem (`mt-14.13-21`). */
@@ -253,6 +347,11 @@ export function PainelDeLigacoes({
   grupoAberto?: GrupoDoPainel;
   /** O deslocamento da última página do grupo expandido (`?ate=`). */
   ate?: number;
+  /**
+   * Plano 03-44: embrulha o corpo do painel (aviso, ir para o grupo, rótulos e grupos) na visão que alterna
+   * lista e desenho; o cabeçalho do painel fica fora, acima dos botões. Sem ela, o painel é só a lista.
+   */
+  envolver?: (corpo: ReactNode) => ReactNode;
 }) {
   const base = `/passagem/${endereco}`;
   const todosOsGrupos = montarGrupos(painel, intervalo, secoes);
@@ -283,20 +382,8 @@ export function PainelDeLigacoes({
     );
   }
 
-  return (
-    <section
-      id="painel-de-ligacoes"
-      aria-labelledby="painel-titulo"
-      data-slot="painel-de-ligacoes"
-      className="flex flex-col gap-6"
-    >
-      <header className="flex flex-col gap-1">
-        <h2 id="painel-titulo" className="text-label text-ink-muted">
-          {PASSAGEM.tituloDoPainel}
-        </h2>
-        <p className="text-meta text-ink-muted">{PASSAGEM.ligacoes(painel.total)}</p>
-      </header>
-
+  const corpo = (
+    <>
       {temExtraida(painel) ? null : (
         <StatusMessage tipo="informacao">
           {PASSAGEM.somenteInferidas.replace(/^Aviso\. /, "")}
@@ -328,6 +415,24 @@ export function PainelDeLigacoes({
           />
         ))}
       </div>
+    </>
+  );
+
+  return (
+    <section
+      id="painel-de-ligacoes"
+      aria-labelledby="painel-titulo"
+      data-slot="painel-de-ligacoes"
+      className="flex flex-col gap-6"
+    >
+      <header className="flex flex-col gap-1">
+        <h2 id="painel-titulo" className="text-label text-ink-muted">
+          {PASSAGEM.tituloDoPainel}
+        </h2>
+        <p className="text-meta text-ink-muted">{PASSAGEM.ligacoes(painel.total)}</p>
+      </header>
+
+      {envolver ? envolver(corpo) : corpo}
     </section>
   );
 }
