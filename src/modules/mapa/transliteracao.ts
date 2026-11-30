@@ -18,7 +18,7 @@
 //    inicial (huios, houtos, haima, heurisko, heis); espírito suave, acentos, dialytika e iota
 //    subscrito (alpha-iota vira "a", eta-iota "e", omega-iota "o") caem. Fora do início, reprova
 //    (não existe no grego real).
-//  - rho com espírito rude vira "rh" (os 17 lemas do dado real são todos iniciais).
+//  - rho com espírito rude vira "rh" (os 27 lemas do dado real com ῥ são todos iniciais; medido na auditoria do plano 03-27).
 //  - maiúsculas de nome próprio minúsculam antes (christos, hierosolyma, herodes, thomas).
 //  - DECISÃO documentada (o plano fixa só o gamma-gamma): gamma diante de kappa, xi e chi MANTÉM
 //    "g" — anagke, salpigx, pharagx, splagchnon, elegcho — como no padrão das concordâncias.
