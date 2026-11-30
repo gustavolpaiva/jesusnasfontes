@@ -349,6 +349,16 @@ test.describe("mapa fila visual", () => {
         sobraDoDialogo <= 0,
         `sobra=${sobraDoDialogo}px`,
       );
+      // Espera a animação de abertura do diálogo e do fundo (fade de 200 ms): capturada no meio, a lista aparecia por baixo de um diálogo
+      // semitransparente (03-48-dialogo-390, lido em 30/11/2026). Só as animações finitas: uma infinita nunca termina.
+      await page.evaluate(() =>
+        Promise.all(
+          document
+            .getAnimations()
+            .filter((a) => a.effect?.getComputedTiming().iterations !== Number.POSITIVE_INFINITY)
+            .map((a) => a.finished.catch(() => undefined)),
+        ),
+      );
       await capturar(page, `dialogo-${largura}`, false);
       await page.keyboard.press("Escape");
       await expect(dialogo).toHaveCount(0);

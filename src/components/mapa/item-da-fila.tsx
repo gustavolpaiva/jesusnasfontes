@@ -9,6 +9,7 @@ import { AcoesDaRevisao } from "@/components/mapa/acoes-da-revisao";
 import type { TemaDoVocabulario } from "@/components/mapa/escolha-de-tema";
 import { OrigemDaLigacao } from "@/components/mapa/origem-da-ligacao";
 import { AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Algarismos } from "@/components/ui/algarismos";
 import { registrarErro } from "@/lib/registro";
 import { dataCurta } from "@/modules/acervo/painel-fichas";
 import { type ChaveDeOrigem, rotuloDaChave } from "@/modules/mapa/chaves-de-origem";
@@ -100,7 +101,18 @@ function Visibilidade({ aparece }: { aparece: boolean }) {
   );
 }
 
-function ChipDoEstado({ item }: { item: ItemLido }) {
+// O chip é um flex (gap-1): cada filho vira um item. `Algarismos` parte "30/11/2026" em "30", "/", "11", "/", "2026" e, soltos, eles
+// ficavam separados pelo `gap` ("30 / 11 / 2026") e, com o `overflow-wrap:anywhere` do chip, quebravam caractere por caractere em 320 px.
+// A frase inteira vai num só item: a data fica contígua e, se a frase não couber, a quebra cai nos espaços (antes da data), nunca no meio dela.
+function TextoDoEstado({ children }: { children: string }) {
+  return (
+    <span data-slot="texto-do-estado" className="min-w-0 [overflow-wrap:normal]">
+      <Algarismos>{children}</Algarismos>
+    </span>
+  );
+}
+
+export function ChipDoEstado({ item }: { item: ItemLido }) {
   const quando = item.revisadoEm ? dataCurta(item.revisadoEm) : null;
   const estiloLongo = "whitespace-normal [overflow-wrap:anywhere] max-w-full";
   if (item.estado === "nao_revisada") {
@@ -115,15 +127,17 @@ function ChipDoEstado({ item }: { item: ItemLido }) {
     return (
       <ChipEstado tom="pendente" className={estiloLongo}>
         <X aria-hidden="true" strokeWidth={2} className="size-3.5 shrink-0" />
-        {FILA.estados.removidaEm(quando ?? "")}
+        <TextoDoEstado>{FILA.estados.removidaEm(quando ?? "")}</TextoDoEstado>
       </ChipEstado>
     );
   }
   return (
     <ChipEstado tom="concluido" className={estiloLongo}>
-      {item.estado === "confirmada"
-        ? FILA.estados.confirmadaEm(quando ?? "")
-        : FILA.estados.corrigidaEm(quando ?? "")}
+      <TextoDoEstado>
+        {item.estado === "confirmada"
+          ? FILA.estados.confirmadaEm(quando ?? "")
+          : FILA.estados.corrigidaEm(quando ?? "")}
+      </TextoDoEstado>
     </ChipEstado>
   );
 }
