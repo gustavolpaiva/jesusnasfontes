@@ -479,6 +479,12 @@ const EN_ONE_COINS = t(
   "en",
   "Pilatos recebeu uma moeda de Roma",
 );
+const EN_LOOKED_AFTER = t(
+  561,
+  "Pilate looked after Caesar in the palace",
+  "en",
+  "Pilatos viveu depois de César",
+);
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -527,6 +533,7 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  EN_LOOKED_AFTER,
   EN_ONE_COINS,
   PT_RETICENCIAS,
   PT_EXCLAMA,
@@ -1592,14 +1599,14 @@ const CASOS: Caso[] = [
     motivo: "nao_sustenta",
   },
   {
-    nome: "rodada11: a mesma relação passa (depois de contra after)",
+    nome: "rodada11: depois de contra after não passa (after é homógrafo: sem equivalência automática)",
     a: afirma(
       "Pilatos governou a Judeia depois de Tibério [231]",
       [231],
       ["Pontius Pilate ruled Judaea after Tiberius"],
     ),
     rec: TODOS,
-    deve: "aceitar",
+    deve: "descartar",
   },
   {
     nome: "rodada11: ou contra or passa",
@@ -2190,6 +2197,31 @@ const CASOS: Caso[] = [
     rec: TODOS,
     deve: "descartar",
     motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada43: looked after (cuidou de) não é depois de",
+    a: afirma(
+      "Pilatos viveu depois de César [561]",
+      [561],
+      ["Pilate looked after Caesar in the palace"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada43: interrogação árabe depois do marcador é pergunta",
+    a: afirma("Jesus nasceu em Belém [452]\u061F", [452]),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "duvida",
+  },
+  {
+    nome: "rodada43: exclamação de largura total depois do marcador não passa",
+    a: afirma("Jesus nasceu em Belém [452]\uFF01", [452]),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "duvida",
   },
 
   // --- entre idiomas ---

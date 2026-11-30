@@ -594,7 +594,7 @@ const MODIFICADORES: ReadonlyMap<string, string> = mapaDe(
 // Palavras de RELAÇÃO que invertem o sentido se trocadas ("antes de Tibério" não é "after Tiberius"). Têm equivalente nos
 // dois idiomas e viram âncora própria: a afirmação só passa se a citação trouxer a mesma relação.
 const RELACOES: ReadonlyMap<string, string> = mapaDe(
-  "before=antes before;after=depois after;during=durante during;since=desde;above=acima above;" +
+  "before=antes;after=depois;during=durante during;since=desde;above=acima above;" +
     "below=abaixo below;inside=dentro inside within;outside=fora outside;against=contra against;" +
     "north=norte north;south=sul south;east=leste east;west=oeste west;because=porque because;" +
     "but=mas porém but however;although=embora although though;therefore=portanto therefore thus hence;" +
@@ -1023,6 +1023,9 @@ function segmentar(texto: string, declarados: readonly number[]): Segmento[] | n
   const ultimoGrupo = grupos[grupos.length - 1] as { fim: number };
   const resto = texto.slice(ultimoGrupo.fim);
   if (/«[^«»]*»/.test(resto) || temPalavra(fichas(resto))) return null;
+  // Qualquer pontuação que sobrou depois do último marcador, fora o ponto e as reticências que fecham a sentença ("؟",
+  // "！", "?!"), muda o que a frase afirma: dúvida.
+  if (resto.replace(/[\s.…]+/gu, "") !== "") return "duvida";
   // Marcador no MEIO de uma sentença ("Pilatos escreveu em Roma [1] «Jesus nasceu em Belém» [2]") não diz a que
   // sentença pertence: a Citação cobriria só um pedaço de uma afirmação maior. Ele tem de fechar uma sentença: vir
   // antes do ponto, ou logo depois de um ponto, ou no fim do texto.
