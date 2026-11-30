@@ -13,6 +13,9 @@ export type EntradaDeFixture = { caminho: string; conteudo: string; origemId: st
 export type RegistroDeFixture = {
   id: string;
   licenca?: string;
+  commit?: string;
+  /** Revisão do crédito (padrão: ausente no arquivo, que vale 1). */
+  revisao?: number;
   /** Sem esta chave o campo some (para provar o crédito incompleto). */
   omitir?: string[];
 };
@@ -39,10 +42,11 @@ export const registroValido = (r: RegistroDeFixture): Record<string, unknown> =>
     licenca,
     url_licenca: "https://exemplo.org/licenca",
     fonte: "https://exemplo.org/origem",
-    commit: `commit-${r.id}`,
+    commit: r.commit ?? `commit-${r.id}`,
     data_versao: "2026-11-30",
     alteracoes: "Alteração de teste.",
     ...(licenca.startsWith("CC BY") ? { credito_literal: "Crédito literal de teste." } : {}),
+    ...(r.revisao === undefined ? {} : { revisao: r.revisao }),
   };
   for (const campo of r.omitir ?? []) delete completo[campo];
   return completo;

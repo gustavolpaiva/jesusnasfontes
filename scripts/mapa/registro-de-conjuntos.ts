@@ -32,6 +32,12 @@ const esquemaEntrada = z.object({
   data_versao: texto,
   alteracoes: texto,
   credito_literal: texto.optional(),
+  /**
+   * A revisão do crédito: sobe 1 SEMPRE que qualquer campo da entrada muda (licença, versão, alteração, crédito literal).
+   * Sem ela o banco não tem como saber qual de dois registros diferentes é o mais novo (um build antigo, de um registro
+   * antigo, restauraria o crédito velho). Ausente vale 1. É o mesmo contrato da revisão da entrada do Acervo.
+   */
+  revisao: z.number().int().min(1).default(1),
 });
 
 export type EntradaDeConjunto = z.infer<typeof esquemaEntrada>;
@@ -93,11 +99,27 @@ export function seloDoConjunto(
   return createHash("sha256").update(linhas.join("")).digest("hex");
 }
 
-export type ResultadoDoConjunto = "inserido" | "atualizado" | "igual";
+/** Chave, em `mapa_carga_registro`, da revisão do crédito de um conjunto: `geracao` guarda a revisão. */
+export const chaveDoCredito = (id: string): string => `credito:${id}`;
+
+/** sha256 de TODOS os campos do crédito (menos a revisão), em ordem estável: o que a revisão tem de acompanhar. */
+export function seloDoCredito(e: EntradaDeConjunto): string {
+  const { revisao: _revisao, ...campos } = e;
+  const ordenado = Object.fromEntries(
+    Object.entries(campos).sort(([a], [b]) => a.localeCompare(b)),
+  );
+  return createHash("sha256").update(JSON.stringify(ordenado)).digest("hex");
+}
+
+export type ResultadoDoConjunto = "inserido" | "atualizado" | "igual" | "pulado";
 
 /**
  * Grava um conjunto em `acervo.conjunto_dados`: insere, ou atualiza só se algum campo mudou. `edicao_exibida` fica nulo
  * (é da Bíblia). Nunca apaga. Roda dentro da transação da carga, sob a trava.
+ *
+ * Nunca para trás: o crédito vem de `datasets.yaml`, que o lock não versiona. A revisão dele fica em `mapa_carga_registro`
+ * (chave `credito:<id>`); um build de um registro MAIS ANTIGO (revisão menor no arquivo que no banco) pula o conjunto sem
+ * escrever (`pulado`), e a MESMA revisão com outro crédito recusa (a revisão tem de subir quando o crédito muda).
  */
 export async function gravarConjunto(
   tx: pg.Client,
@@ -105,6 +127,20 @@ export async function gravarConjunto(
   e: EntradaDeConjunto,
   sha256Lock: string,
 ): Promise<ResultadoDoConjunto> {
+  const chave = chaveDoCredito(id);
+  const seloCredito = seloDoCredito(e);
+  const noBanco = (
+    await tx.query<{ geracao: number; sha256_lock: string }>(
+      "select geracao, sha256_lock from acervo.mapa_carga_registro where conjunto = $1 for update",
+      [chave],
+    )
+  ).rows[0];
+  if (noBanco) {
+    if (noBanco.geracao > e.revisao) return "pulado";
+    if (noBanco.geracao === e.revisao && noBanco.sha256_lock !== seloCredito)
+      throw new ErroCredito(`credito mudou sem a revisao subir: ${id}`);
+  }
+
   const r = await tx.query<{ inserido: boolean }>(
     `insert into acervo.conjunto_dados (id, nome, versao, commit, licenca, url_licenca, sha256_lock, edicao_exibida)
      values ($1, $2, $3, $4, $5, $6, $7, null)
@@ -118,6 +154,17 @@ export async function gravarConjunto(
      returning (xmax = 0) as inserido`,
     [id, e.nome, e.data_versao, e.commit, e.licenca, e.url_licenca, sha256Lock],
   );
+  if (!noBanco || noBanco.geracao < e.revisao) {
+    const gravado = await tx.query(
+      `insert into acervo.mapa_carga_registro (conjunto, geracao, sha256_lock) values ($1, $2, $3)
+       on conflict (conjunto) do update set geracao = excluded.geracao, sha256_lock = excluded.sha256_lock,
+         carregado_em = now()
+       where acervo.mapa_carga_registro.geracao < excluded.geracao`,
+      [chave, e.revisao, seloCredito],
+    );
+    if (gravado.rowCount !== 1)
+      throw new ErroCredito(`credito: o registro de revisao nao aceitou a subida: ${id}`);
+  }
   const linha = r.rows[0];
   if (!linha) return "igual";
   return linha.inserido ? "inserido" : "atualizado";

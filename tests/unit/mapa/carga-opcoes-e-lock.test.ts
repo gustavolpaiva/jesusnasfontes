@@ -29,7 +29,9 @@ import { PASSOS_DE_CARGA } from "../../../scripts/mapa/passos";
 import {
   conferirCreditos,
   ErroCredito,
+  entradaDoConjunto,
   lerRegistroDeConjuntos,
+  seloDoCredito,
 } from "../../../scripts/mapa/registro-de-conjuntos";
 import { type CargaDeFixture, gravarRegistro, montarCarga } from "../../support/mapa-carga";
 
@@ -231,6 +233,42 @@ describe("a conferência vem antes da conexão (T-03-26)", () => {
     });
     const registro = lerRegistroDeConjuntos(c.datasetsYaml);
     expect(() => conferirCreditos(["origem-a", "origem-b", "origem-ia"], registro)).not.toThrow();
+  });
+
+  it.each([0, -1, 1.5, "2"])("a revisão do crédito %j é recusada; ausente vale 1", (revisao) => {
+    const c = nova();
+    gravarRegistro(c.datasetsYaml, [
+      { id: "origem-a", revisao: revisao as number },
+      { id: "origem-b" },
+      { id: "origem-ia" },
+    ]);
+    const registro = lerRegistroDeConjuntos(c.datasetsYaml);
+    expect(() => conferirCreditos(["origem-a"], registro)).toThrow(
+      "credito incompleto: origem-a (revisao)",
+    );
+    expect(entradaDoConjunto("origem-b", registro).revisao).toBe(1);
+  });
+
+  it("o selo do crédito muda com qualquer campo, menos a revisão", () => {
+    const c = nova();
+    const registro = lerRegistroDeConjuntos(c.datasetsYaml);
+    const base = entradaDoConjunto("origem-a", registro);
+    expect(seloDoCredito({ ...base, revisao: 9 })).toBe(seloDoCredito(base));
+    for (const campo of [
+      "nome",
+      "licenca",
+      "url_licenca",
+      "fonte",
+      "commit",
+      "data_versao",
+      "alteracoes",
+    ] as const)
+      expect(seloDoCredito({ ...base, [campo]: `${base[campo]} x` }), campo).not.toBe(
+        seloDoCredito(base),
+      );
+    expect(seloDoCredito({ ...base, autores: [...base.autores, "Outra"] })).not.toBe(
+      seloDoCredito(base),
+    );
   });
 
   it("registro de conjuntos ausente ou ilegível reprova com rótulo, antes da conexão", async () => {

@@ -24,7 +24,12 @@ import {
   criarBancoPreparado,
   removerBancoDeExecucao,
 } from "../../support/banco-local";
-import { type CargaDeFixture, montarCarga, mudarArquivo } from "../../support/mapa-carga";
+import {
+  type CargaDeFixture,
+  gravarRegistro,
+  montarCarga,
+  mudarArquivo,
+} from "../../support/mapa-carga";
 
 // A carga do Mapa (plano 03-16) sob trava e com geração monótona, contra um banco descartável: duas cargas simultâneas
 // serializam pela trava `jnf-carga-mapa`; a geração menor pula com aviso; a mesma geração com o mesmo sha256 não grava
@@ -43,6 +48,9 @@ const nova = (...args: Parameters<typeof montarCarga>): CargaDeFixture => {
   cargas.push(c);
   return c;
 };
+/** Os três conjuntos da fixture padrão, com o mesmo commit e a mesma revisão de crédito. */
+const ids = (extra: { commit: string; revisao?: number }) =>
+  ["origem-a", "origem-b", "origem-ia"].map((id) => ({ id, ...extra }));
 const shaDoArquivo = (caminho: string) =>
   createHash("sha256").update(readFileSync(caminho)).digest("hex");
 
@@ -129,7 +137,15 @@ describe.skipIf(emNeon())("a carga do Mapa sob trava e com geração monótona",
     expect(codigoDeSaida(r)).toBe(0);
 
     const regs = await registro();
-    expect(Object.keys(regs)).toEqual(["derivados", "ia"]);
+    // As duas gerações dos alvos e a revisão do crédito de cada conjunto (chave `credito:<id>`).
+    expect(Object.keys(regs)).toEqual([
+      "credito:origem-a",
+      "credito:origem-b",
+      "credito:origem-ia",
+      "derivados",
+      "ia",
+    ]);
+    expect(regs["credito:origem-a"]?.geracao).toBe(1);
     expect(regs.derivados).toMatchObject({
       geracao: 1,
       sha256_lock: shaDoArquivo(c.lockDerivados),
@@ -197,7 +213,11 @@ describe.skipIf(emNeon())("a carga do Mapa sob trava e com geração monótona",
     const r = await executarCargaMapa(opcoes(antigo), { escrever: (l) => avisos.push(l) });
     expect(r.alvos.derivados).toMatchObject({ acao: "pular", geracaoDoLock: 1, geracaoDoBanco: 2 });
     expect(r.alvos.ia.acao).toBe("igual");
-    expect(r.avisos).toHaveLength(1);
+    // O aviso do alvo e um por conjunto que ele produz (`origem-a` e `origem-b`); o da IA continua igual.
+    expect(r.avisos).toHaveLength(3);
+    expect(
+      r.avisos.filter((a) => a.includes("não foi tocado: o banco já tem o alvo derivados")),
+    ).toHaveLength(2);
     expect(
       avisos.some((l) => l.startsWith("aviso: o banco já tem a geração 2 do alvo derivados")),
     ).toBe(true);
@@ -272,8 +292,80 @@ describe.skipIf(emNeon())("a carga do Mapa sob trava e com geração monótona",
     });
     expect(codigoDeSaida(r)).toBe(3);
     expect(linhas).toContain("conflito: ligacao x: revisada pelo Admin");
-    expect(Object.keys(await registro())).toEqual(["derivados", "ia"]);
+    expect(Object.keys(await registro())).toEqual([
+      "credito:origem-a",
+      "credito:origem-b",
+      "credito:origem-ia",
+      "derivados",
+      "ia",
+    ]);
     expect(Object.keys(await conjuntos())).toHaveLength(3);
+  });
+
+  it("o build antigo com o MESMO lock e o crédito antigo não restaura o crédito (rodada 1, ALTA)", async () => {
+    const c = nova({ registros: ids({ commit: "antigo", revisao: 1 }) });
+    await carregar(c);
+    // O registro de crédito muda (commit novo) e a revisão sobe; os dois locks seguem iguais.
+    gravarRegistro(c.datasetsYaml, ids({ commit: "novo", revisao: 2 }));
+    const novo = await carregar(c);
+    expect(novo.passos).toEqual([{ nome: "conjuntos", inseridos: 0, atualizados: 3 }]);
+    const depois = await conjuntos();
+    expect(depois["origem-a"]?.commit).toBe("novo");
+    expect((await registro())["credito:origem-a"]?.geracao).toBe(2);
+
+    // O build ANTIGO (o mesmo lock, o registro de antes) roda de novo: pula os três, avisa e não restaura nada.
+    gravarRegistro(c.datasetsYaml, ids({ commit: "antigo", revisao: 1 }));
+    const avisos: string[] = [];
+    const antigo = await executarCargaMapa(opcoes(c), { escrever: (l) => avisos.push(l) });
+    expect(antigo.passos).toEqual([{ nome: "conjuntos", inseridos: 0, atualizados: 0 }]);
+    expect(antigo.avisos).toHaveLength(3);
+    expect(avisos.filter((l) => l.includes("revisão do crédito mais nova"))).toHaveLength(3);
+    expect(codigoDeSaida(antigo)).toBe(0);
+    expect(await conjuntos()).toEqual(depois);
+    expect((await registro())["credito:origem-a"]?.geracao).toBe(2);
+  });
+
+  it("a MESMA revisão do crédito com outro conteúdo recusa, sem escrever nada (a revisão tem de subir)", async () => {
+    const c = nova({ registros: ids({ commit: "um", revisao: 1 }) });
+    await carregar(c);
+    const antesReg = await registro();
+    const antesCj = await conjuntos();
+    gravarRegistro(c.datasetsYaml, ids({ commit: "outro", revisao: 1 }));
+    await expect(carregar(c)).rejects.toThrow("credito mudou sem a revisao subir: origem-a");
+    expect(await registro()).toEqual(antesReg);
+    expect(await conjuntos()).toEqual(antesCj);
+  });
+
+  it("conjunto com arquivos nos DOIS alvos: o build antigo, com um alvo pulado, não reescreve a linha compartilhada (rodada 1, ALTA)", async () => {
+    const compartilhado = {
+      derivados: [{ caminho: "um.tsv", conteudo: "antigo\n", origemId: "origem-a" }],
+      ia: [{ caminho: "nomes.yaml", conteudo: "nomes: [um]\n", origemId: "origem-a" }],
+    };
+    // O build novo: derivados na geração 2, crédito novo (revisão 2). Estado esperado: selo com os DOIS alvos.
+    const novo = nova({
+      ...compartilhado,
+      registros: [{ id: "origem-a", commit: "novo", revisao: 2 }],
+    });
+    mudarArquivo(novo, "derivados", "um.tsv", "novo\n", "origem-a");
+    await carregar(novo);
+    const antesReg = await registro();
+    const antesCj = await conjuntos();
+    expect(antesReg.derivados?.geracao).toBe(2);
+    expect(antesCj["origem-a"]?.commit).toBe("novo");
+
+    // O build antigo: derivados na geração 1, ia na mesma, e o MESMO crédito (só o alvo é velho: o selo é o que mudaria).
+    // `derivados` é pulado.
+    const antigo = nova({
+      ...compartilhado,
+      registros: [{ id: "origem-a", commit: "novo", revisao: 2 }],
+    });
+    const r = await carregar(antigo);
+    expect(r.alvos.derivados.acao).toBe("pular");
+    expect(r.alvos.ia.acao).toBe("igual");
+    expect(r.passos).toEqual([{ nome: "conjuntos", inseridos: 0, atualizados: 0 }]);
+    expect(r.avisos.some((a) => a.includes("o conjunto origem-a não foi tocado"))).toBe(true);
+    expect(await conjuntos()).toEqual(antesCj);
+    expect(await registro()).toEqual(antesReg);
   });
 
   it("duas cargas simultâneas serializam pela trava `jnf-carga-mapa`; só uma roda de verdade", async () => {

@@ -269,6 +269,10 @@ async function carregarNaTransacao(
         atualizados: r.atualizados,
       });
       escrever(`passo ${passo.nome}: inseridos=${r.inseridos} atualizados=${r.atualizados}`);
+      for (const aviso of r.avisos ?? []) {
+        resultado.avisos.push(aviso);
+        escrever(aviso);
+      }
       for (const conflito of r.conflitos) {
         resultado.conflitos.push(conflito);
         escrever(`conflito: ${conflito}`);

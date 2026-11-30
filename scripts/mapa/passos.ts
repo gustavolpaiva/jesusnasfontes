@@ -39,7 +39,13 @@ export type ContextoDeCarga = {
   lerArquivo: (alvo: AlvoLock, chave: string) => Buffer;
 };
 
-export type ResultadoDoPasso = { inseridos: number; atualizados: number; conflitos: string[] };
+export type ResultadoDoPasso = {
+  inseridos: number;
+  atualizados: number;
+  conflitos: string[];
+  /** Linhas de aviso (o passo pulou algo que o banco já tem mais novo): a carga as imprime e sai 0. */
+  avisos?: string[];
+};
 
 export type PassoDeCarga = {
   nome: string;
@@ -53,25 +59,45 @@ export type PassoDeCarga = {
 export const PASSO_CONJUNTOS: PassoDeCarga = {
   nome: "conjuntos",
   async rodar(tx, ctx) {
-    const resultado: ResultadoDoPasso = { inseridos: 0, atualizados: 0, conflitos: [] };
-    // O mesmo conjunto pode ter arquivos nos dois alvos: o selo vem dos que estão em alvo que não foi pulado.
+    const resultado: ResultadoDoPasso & { avisos: string[] } = {
+      inseridos: 0,
+      atualizados: 0,
+      conflitos: [],
+      avisos: [],
+    };
+    // Um conjunto pode ter arquivos nos dois alvos. Ele é UMA linha: o selo é o dos arquivos dele em TODOS os alvos, e
+    // se algum desses alvos já está mais novo no banco (`pular`), este build não conhece o conjunto inteiro e o deixa
+    // como está (senão um build antigo reescreveria, com a visão dele, a linha que o build novo completou).
     const porConjunto = new Map<string, Record<string, LockMapa["derivados"][string]>>();
+    const alvosDeCada = new Map<string, AlvoLock[]>();
     for (const alvo of ["derivados", "ia"] as const) {
-      const { acao, lock } = ctx.alvos[alvo];
-      if (acao === "pular") continue;
+      const { lock } = ctx.alvos[alvo];
       for (const id of origensDoLock(lock.derivados)) {
         const dele = porConjunto.get(id) ?? {};
         for (const [chave, e] of Object.entries(lock.derivados))
           if (e.origem_id === id) dele[chave] = e;
         porConjunto.set(id, dele);
+        alvosDeCada.set(id, [...(alvosDeCada.get(id) ?? []), alvo]);
       }
     }
     for (const id of [...porConjunto.keys()].sort()) {
+      const alvos = alvosDeCada.get(id) ?? [];
+      const pulados = alvos.filter((a) => ctx.alvos[a].acao === "pular");
+      if (pulados.length > 0) {
+        resultado.avisos.push(
+          `aviso: o conjunto ${id} não foi tocado: o banco já tem o alvo ${pulados.join(", ")} mais novo que este build.`,
+        );
+        continue;
+      }
       const entrada = entradaDoConjunto(id, ctx.registro);
       const selo = seloDoConjunto(id, porConjunto.get(id) ?? {});
       const r = await gravarConjunto(tx, id, entrada, selo);
       if (r === "inserido") resultado.inseridos++;
       else if (r === "atualizado") resultado.atualizados++;
+      else if (r === "pulado")
+        resultado.avisos.push(
+          `aviso: o conjunto ${id} não foi tocado: o banco já tem uma revisão do crédito mais nova que a deste build.`,
+        );
     }
     return resultado;
   },
