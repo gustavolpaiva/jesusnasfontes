@@ -88,6 +88,7 @@ revoke all on acervo.mapa_grego_ausente from jnf_assistente;
 --   - o aplicativo só lê: select na tabela inteira e nenhuma escrita, nem em coluna, nem REFERENCES, TRIGGER, TRUNCATE ou MAINTAIN;
 --   - a carga tem DML completo e nunca TRUNCATE, REFERENCES (tabela ou coluna), TRIGGER nem MAINTAIN;
 --   - o privilégio MAINTAIN (LOCK TABLE, VACUUM, ANALYZE, REINDEX) só existe do PostgreSQL 17 em diante;
+--   - nenhum dos três é dono do esquema `acervo` (apagaria tudo com `drop schema ... cascade`);
 --   - nenhum dos três é dono da tabela (o dono reconcede a si mesmo qualquer privilégio, mesmo depois de um revoke) nem tem privilégio
 --     `WITH GRANT OPTION` (com ele o aplicativo concederia leitura ao Assistente);
 --   - nenhum dos três papéis da aplicação é membro de papel algum (`SET ROLE` ou herança, inclusive pg_read_all_data e pg_write_all_data).
@@ -111,6 +112,13 @@ begin
     raise exception using errcode = '42501',
       message = format('privilegio fora da matriz: papel %s e membro do papel %s', r.de, r.para);
   end loop;
+
+  -- O dono do esquema `acervo` apaga as cinco tabelas com `drop schema acervo cascade`, seja qual for o dono delas.
+  select n.nspowner::regrole into dono from pg_namespace n where n.oid = 'acervo'::regnamespace;
+  if dono in ('jnf_app'::regrole, 'jnf_carga'::regrole, 'jnf_assistente'::regrole) then
+    raise exception using errcode = '42501',
+      message = format('privilegio fora da matriz: esquema acervo, papel %s e dono do esquema', dono);
+  end if;
 
   for t in
     select cl.oid, cl.relname

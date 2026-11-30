@@ -640,6 +640,30 @@ describe.skipIf(emNeon())("tabelas do grego, das falas e do dicionário (migraç
       await expect(aplicar(blocoDeAutoverificacao())).resolves.toBeUndefined();
     });
 
+    it.each(["jnf_app", "jnf_carga", "jnf_assistente"])(
+      "reprova quando %s é dono do esquema acervo (drop schema cascade apagaria as tabelas)",
+      async (papel) => {
+        // Transação desfeita: a posse do esquema e o bloco ficam só aqui. Controle: o dono do esquema pode apagá-lo, e o bloco o recusa.
+        await admin.query("begin");
+        let erro: { code?: string; message?: string } | null = null;
+        try {
+          await admin.query(`alter schema acervo owner to ${papel}`);
+          erro = await admin.query(blocoDeAutoverificacao()).then(
+            () => null,
+            (e: { code?: string; message?: string }) => e,
+          );
+        } finally {
+          await admin.query("rollback");
+        }
+        expect(erro?.code).toBe("42501");
+        expect(erro?.message ?? "").toMatch(
+          new RegExp(`esquema acervo.*${papel}.*dono do esquema`),
+        );
+        // Nada ficou: o dono volta a ser quem era e o bloco passa.
+        await expect(aplicar(blocoDeAutoverificacao())).resolves.toBeUndefined();
+      },
+    );
+
     it("a autoverificação é escopada às cinco tabelas: uma tabela mapa_* de outro plano com outro desenho não a reprova", async () => {
       await dono.query("create table acervo.mapa_de_outro_plano (id integer primary key)");
       try {
