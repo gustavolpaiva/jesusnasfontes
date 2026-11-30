@@ -19,8 +19,8 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { transliterar } from "../../../src/modules/mapa/transliteracao";
 import { montarReferencia } from "../../../scripts/mapa/gerar-referencia-transliteracao";
+import { transliterar } from "../../../src/modules/mapa/transliteracao";
 
 type Caso = { nome: string; lema: string; rotulo: string };
 
@@ -39,8 +39,16 @@ const TABELA_DO_PLANO: Caso[] = [
   { nome: "angelos", lema: "\u1f04\u03b3\u03b3\u03b5\u03bb\u03bf\u03c2", rotulo: "angelos" },
   { nome: "huios", lema: "\u03c5\u1f31\u03cc\u03c2", rotulo: "huios" },
   { nome: "iesous", lema: "\u1f38\u03b7\u03c3\u03bf\u1fe6\u03c2", rotulo: "iesous" },
-  { nome: "euangelion", lema: "\u03b5\u1f50\u03b1\u03b3\u03b3\u03ad\u03bb\u03b9\u03bf\u03bd", rotulo: "euangelion" },
-  { nome: "anastasis", lema: "\u1f00\u03bd\u03ac\u03c3\u03c4\u03b1\u03c3\u03b9\u03c2", rotulo: "anastasis" },
+  {
+    nome: "euangelion",
+    lema: "\u03b5\u1f50\u03b1\u03b3\u03b3\u03ad\u03bb\u03b9\u03bf\u03bd",
+    rotulo: "euangelion",
+  },
+  {
+    nome: "anastasis",
+    lema: "\u1f00\u03bd\u03ac\u03c3\u03c4\u03b1\u03c3\u03b9\u03c2",
+    rotulo: "anastasis",
+  },
 ];
 
 describe("transliterar — a tabela do plano", () => {
@@ -78,7 +86,9 @@ describe("transliterar — a tabela do plano", () => {
 describe("transliterar — sigma final e medial", () => {
   it("σ do meio e ς do fim viram s: ἀπόστολος → apostolos, λόγος e πίστις da tabela", () => {
     // ἀπόστολος tem σ medial E ς final; πίστις idem.
-    expect(transliterar("\u1f00\u03c0\u03cc\u03c3\u03c4\u03bf\u03bb\u03bf\u03c2")).toBe("apostolos");
+    expect(transliterar("\u1f00\u03c0\u03cc\u03c3\u03c4\u03bf\u03bb\u03bf\u03c2")).toBe(
+      "apostolos",
+    );
     expect(transliterar("\u03c0\u03af\u03c3\u03c4\u03b9\u03c2")).toBe("pistis");
     expect(transliterar("\u03bb\u03cc\u03b3\u03bf\u03c2")).toBe("logos");
   });
@@ -104,7 +114,9 @@ describe("transliterar — espírito rude, ῥ e maiúsculas de nome próprio", 
 
   it("maiúsculas minúsculam antes da transliteração: Χριστός (tabela), Θωμᾶς, Ἱεροσόλυμα, Ἡρῴδης", () => {
     expect(transliterar("\u0398\u03c9\u03bc\u1fb6\u03c2")).toBe("thomas"); // Θωμᾶς
-    expect(transliterar("\u1f39\u03b5\u03c1\u03bf\u03c3\u03cc\u03bb\u03c5\u03bc\u03b1")).toBe("hierosolyma"); // Ἱεροσόλυμα (iota rude)
+    expect(transliterar("\u1f39\u03b5\u03c1\u03bf\u03c3\u03cc\u03bb\u03c5\u03bc\u03b1")).toBe(
+      "hierosolyma",
+    ); // Ἱεροσόλυμα (iota rude)
     expect(transliterar("\u1f29\u03c1\u1ff4\u03b4\u03b7\u03c2")).toBe("herodes"); // Ἡρῴδης (η rude + iota subscrito)
   });
 });
@@ -120,7 +132,9 @@ describe("transliterar — υ: u no início e depois de α/ε/ο; y no resto", (
     expect(transliterar("\u03b1\u1f50\u03c4\u03cc\u03c2")).toBe("autos"); // αὐτός
     expect(transliterar("\u03bf\u1f50\u03c1\u03b1\u03bd\u03cc\u03c2")).toBe("ouranos"); // οὐρανός
     expect(transliterar("\u03c0\u03c1\u03b1\u03b0\u03c2")).toBe("praus"); // πραΰς (dialytika não muda a regra)
-    expect(transliterar("\u03c0\u03c1\u03bf\u03cb\u03c0\u03ac\u03c1\u03c7\u03c9")).toBe("prouparcho"); // προϋπάρχω
+    expect(transliterar("\u03c0\u03c1\u03bf\u03cb\u03c0\u03ac\u03c1\u03c7\u03c9")).toBe(
+      "prouparcho",
+    ); // προϋπάρχω
   });
 
   it("υ no resto vira y: κύριος, τύπος, διϋλίζω, Μωϋσῆς", () => {
@@ -134,7 +148,9 @@ describe("transliterar — υ: u no início e depois de α/ε/ο; y no resto", (
 describe("transliterar — γγ, γκ, γξ, γχ e parênteses de terminação opcional", () => {
   it("γγ vira ng: ἄγγελος e εὐαγγέλιον (tabela), σπόγγος", () => {
     expect(transliterar("\u1f04\u03b3\u03b3\u03b5\u03bb\u03bf\u03c2")).toBe("angelos");
-    expect(transliterar("\u03b5\u1f50\u03b1\u03b3\u03b3\u03ad\u03bb\u03b9\u03bf\u03bd")).toBe("euangelion");
+    expect(transliterar("\u03b5\u1f50\u03b1\u03b3\u03b3\u03ad\u03bb\u03b9\u03bf\u03bd")).toBe(
+      "euangelion",
+    );
     expect(transliterar("\u03c3\u03c0\u03cc\u03b3\u03b3\u03bf\u03c2")).toBe("spongos"); // σπόγγος
   });
 
@@ -142,7 +158,9 @@ describe("transliterar — γγ, γκ, γξ, γχ e parênteses de terminação 
     expect(transliterar("\u1f00\u03bd\u03ac\u03b3\u03ba\u03b7")).toBe("anagke"); // ἀνάγκη
     expect(transliterar("\u03c3\u03ac\u03bb\u03c0\u03b9\u03b3\u03be")).toBe("salpigx"); // σάλπιγξ
     expect(transliterar("\u03c6\u03ac\u03c1\u03b1\u03b3\u03be")).toBe("pharagx"); // φάραγξ
-    expect(transliterar("\u03c3\u03c0\u03bb\u03ac\u03b3\u03c7\u03bd\u03bf\u03bd")).toBe("splagchnon"); // σπλάγχνον
+    expect(transliterar("\u03c3\u03c0\u03bb\u03ac\u03b3\u03c7\u03bd\u03bf\u03bd")).toBe(
+      "splagchnon",
+    ); // σπλάγχνον
     expect(transliterar("\u1f10\u03bb\u03ad\u03b3\u03c7\u03c9")).toBe("elegcho"); // ἐλέγχω
   });
 
@@ -201,14 +219,17 @@ const ARQUIVO_REFERENCIA = path.join(RAIZ, "data", "mapa-ia", "transliteracao-re
 
 const lerLinhas = (caminho: string): string[] => {
   if (!existsSync(caminho)) throw new Error(`arquivo ausente: ${path.relative(RAIZ, caminho)}`);
-  return readFileSync(caminho, "utf8").split("\n").filter((linha) => linha.length > 0);
+  return readFileSync(caminho, "utf8")
+    .split("\n")
+    .filter((linha) => linha.length > 0);
 };
 
 describe("arquivo de referência transliteracao-referencia.tsv (Tarefa 2)", () => {
   it("existe e não é vazio (test -s)", () => {
-    expect(existsSync(ARQUIVO_REFERENCIA), "data/mapa-ia/transliteracao-referencia.tsv ausente").toBe(
-      true,
-    );
+    expect(
+      existsSync(ARQUIVO_REFERENCIA),
+      "data/mapa-ia/transliteracao-referencia.tsv ausente",
+    ).toBe(true);
     expect(readFileSync(ARQUIVO_REFERENCIA, "utf8").length).toBeGreaterThan(0);
   });
 

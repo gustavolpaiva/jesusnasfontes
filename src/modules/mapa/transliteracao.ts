@@ -159,12 +159,8 @@ export function transliterar(lema: string): string {
     const primeira = unidades[0];
     const noInicio =
       i === 0 ||
-      (i === 1 &&
-        primeira !== undefined &&
-        VOGAIS.has(primeira.base) &&
-        VOGAIS.has(unidade.base));
-    if (!noInicio)
-      throw new Error("transliteracao: espirito rude fora do inicio da palavra");
+      (i === 1 && primeira !== undefined && VOGAIS.has(primeira.base) && VOGAIS.has(unidade.base));
+    if (!noInicio) throw new Error("transliteracao: espirito rude fora do inicio da palavra");
     comHInicial = true;
   }
 
@@ -186,14 +182,12 @@ export function transliterar(lema: string): string {
       saida += viraU ? "u" : "y";
     } else {
       const letra = LETRAS[base];
-      if (letra === undefined)
-        throw new Error(`transliteracao: caractere sem regra: ${hex(base)}`);
+      if (letra === undefined) throw new Error(`transliteracao: caractere sem regra: ${hex(base)}`);
       saida += letra;
     }
     primeiraLetra = false;
     letraAnterior = base;
   }
-  if (saida.length === 0)
-    throw new Error("transliteracao: saida vazia (lema sem letras mapeadas)");
+  if (saida.length === 0) throw new Error("transliteracao: saida vazia (lema sem letras mapeadas)");
   return saida;
 }
