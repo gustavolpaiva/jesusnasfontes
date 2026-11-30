@@ -599,6 +599,28 @@ describe("achados do Codex (rodada 2)", () => {
     expect(saidaDeErro.join("\n")).not.toContain(CHAVE);
   });
 
+  it("modelo igual à chave é recusado sem rede; usage numérico igual à chave é descartado", async () => {
+    const fetchFalso = vi.fn(async () => resposta(CORPO_OK));
+    const r1 = await criarAdaptadorOpenAi(
+      { ...CONFIG, modelo: "SENTINELA-chave-FICTICIA-9f3c1b", nomeDaVariavelDaChave: "CF_TOKEN" },
+      { fetch: fetchFalso, ambiente: { ...AMBIENTE, CF_TOKEN: "token-de-teste" } },
+    ).gerar(pedido());
+    expect(r1).toEqual({ ok: false, erro: { classe: "pedido_invalido" } });
+    expect(fetchFalso).not.toHaveBeenCalled();
+    const r2 = await criarAdaptadorOpenAi(
+      { ...CONFIG, nomeDaVariavelDaChave: "CF_TOKEN" },
+      {
+        fetch: async () =>
+          resposta({
+            ...CORPO_OK,
+            usage: { prompt_tokens: 123456789012345, completion_tokens: 1, total_tokens: 2 },
+          }),
+        ambiente: { ...AMBIENTE, CF_TOKEN: "token-de-teste" },
+      },
+    ).gerar(pedido());
+    expect(r2).toEqual({ ok: false, erro: { classe: "resposta_invalida", http: 200 } });
+  });
+
   it("cancelamento do chamador com motivo carregando dado privado não vai ao log", async () => {
     const controle = new AbortController();
     const lento: typeof fetch = (_url, init) =>

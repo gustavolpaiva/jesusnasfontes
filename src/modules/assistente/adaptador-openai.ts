@@ -227,7 +227,7 @@ export function criarAdaptadorOpenAi(
       } catch {
         return falha("pedido_invalido");
       }
-      if (destino.includes(chave)) return falha("pedido_invalido");
+      if (destino.includes(chave) || config.modelo.includes(chave)) return falha("pedido_invalido");
 
       const corpo: Record<string, unknown> = {
         model: config.modelo,
@@ -286,18 +286,17 @@ export function criarAdaptadorOpenAi(
         : undefined;
       const conteudo = (primeira?.message as { content?: unknown } | null | undefined)?.content;
       if (typeof conteudo !== "string") return falha("resposta_invalida", { http: resp.status });
-      // Texto do modelo é dado não confiável: se ecoa a chave, a resposta é descartada sem registrar o conteúdo.
-      if (conteudo.includes(chave)) return falha("resposta_invalida", { http: resp.status });
-
-      return {
-        ok: true,
-        valor: {
-          texto: conteudo,
-          fim: fimDe(primeira?.finish_reason),
-          uso: usoDe((json as { usage?: unknown }).usage, pedido, conteudo),
-          modelo: config.modelo,
-        },
+      const valor: RespostaGerada = {
+        texto: conteudo,
+        fim: fimDe(primeira?.finish_reason),
+        uso: usoDe((json as { usage?: unknown }).usage, pedido, conteudo),
+        modelo: config.modelo,
       };
+      // Texto do modelo é dado não confiável: se QUALQUER parte do retorno serializado contém a chave (eco no conteúdo,
+      // ou número de `usage` igual a ela), a resposta é descartada sem registrar o conteúdo.
+      if (JSON.stringify(valor).includes(chave))
+        return falha("resposta_invalida", { http: resp.status });
+      return { ok: true, valor };
     },
   };
 }
