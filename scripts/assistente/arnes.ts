@@ -759,7 +759,8 @@ function motorLexicalDoProcesso(
   expansao: "desligada" | "ligada",
   glossario: Glossario | null,
   limite: number,
-): { motor: Motor; fechar: () => Promise<void> } {
+  prazoDeFecharMs: number,
+): { motor: Motor; fechar: () => Promise<boolean> } {
   type Aberto = {
     recuperar: ConfiguracaoLexical["recuperar"];
     lerRefs: ConfiguracaoLexical["lerRefs"];
@@ -796,21 +797,28 @@ function motorLexicalDoProcesso(
       recuperar: async (pedido) => (await carregar()).recuperar(pedido),
       lerRefs: async (ids) => (await carregar()).lerRefs(ids),
     }),
-    /** Fecha o que o comando abriu (o pool do Assistente e o do conferidor de ambiente), COM prazo: um `end` que não resolve não segura `main`. */
+    /**
+     * Fecha o que o comando abriu (o pool do Assistente e o do conferidor de ambiente), COM prazo: um `end` que não resolve não segura
+     * `main`. Devolve `false` se qualquer fechamento passou do prazo ou falhou: quem chama NÃO pode contar isso como sucesso (rodada 5).
+     */
     fechar: async () => {
-      if (carregado === null) return;
+      if (carregado === null) return true;
       try {
-        await esperarAte((await carregado).pool.end(), PRAZO_DE_FECHAR_MS);
+        const a = await esperarAte((await carregado).pool.end(), prazoDeFecharMs);
         const { obterPool } = await import("../../src/db/cliente");
-        await esperarAte(obterPool().end(), PRAZO_DE_FECHAR_MS);
+        const b = await esperarAte(obterPool().end(), prazoDeFecharMs);
+        return a && b;
       } catch {
-        // fechar é melhor esforço: o vigia de `rodarComando` cobre o que ficar aberto
+        return false;
       }
     },
   };
 }
 
-export async function main(argumentos: readonly string[]): Promise<number> {
+export async function main(
+  argumentos: readonly string[],
+  opcoes: { prazoDeFecharMs?: number } = {},
+): Promise<number> {
   const a = lerArgumentos(argumentos);
   if (a === null) {
     console.error(USO);
@@ -830,8 +838,14 @@ export async function main(argumentos: readonly string[]): Promise<number> {
       return 1;
     }
   }
-  const { motor, fechar } = motorLexicalDoProcesso(a.expansao, glossario, a.limite);
+  const { motor, fechar } = motorLexicalDoProcesso(
+    a.expansao,
+    glossario,
+    a.limite,
+    opcoes.prazoDeFecharMs ?? PRAZO_DE_FECHAR_MS,
+  );
   let r: SaidaDeExecucao;
+  let fechou = false;
   try {
     r = await executar(motor, {
       perguntas: a.perguntas,
@@ -840,9 +854,16 @@ export async function main(argumentos: readonly string[]): Promise<number> {
       glossarioSha256: glossarioSha,
     });
   } finally {
-    await fechar();
+    fechou = await fechar();
   }
   for (const l of r.linhas) (r.codigo === 0 ? console.log : console.error)(l);
+  // Conexão que não fechou no prazo é trabalho que não terminou: o comando não sai 0 por cima dela (a execução, se gravada, está lá).
+  if (!fechou && r.codigo === 0) {
+    console.error(
+      "FALHA: a execução foi gravada, mas a conexão com o banco não fechou no prazo (detalhe omitido de propósito)",
+    );
+    return 1;
+  }
   return r.codigo;
 }
 

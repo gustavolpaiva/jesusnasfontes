@@ -13,6 +13,7 @@ import {
   esquemaExecucao,
   executar,
   fabricarLerRefs,
+  main,
   RAIZ_DO_PRODUTO,
 } from "../../../scripts/assistente/arnes";
 import { lerExecucao, medirRecall } from "../../../scripts/assistente/medir-recall";
@@ -418,6 +419,44 @@ perguntas:
     const gravadas = readdirSync(a.saida).filter((n) => n.endsWith(".json"));
     expect(gravadas).toHaveLength(1);
   });
+
+  it("`main` de verdade: com o fechamento do pool PENDENTE passando do prazo, o comando devolve 1 e não 0 (rodada 5 do Codex)", async () => {
+    const a = ambiente();
+    const argumentos = ["--perguntas", a.perguntas, "--criterios", a.criterios, "--saida", a.saida];
+    const guardado: Record<string, string | undefined> = {};
+    for (const [k, v] of Object.entries(env)) {
+      guardado[k] = process.env[k];
+      process.env[k] = v;
+    }
+    const fecharOriginal = pg.Pool.prototype.end;
+    const abertos: pg.Pool[] = [];
+    try {
+      // controle positivo: com o fechamento normal o mesmo `main` devolve 0
+      expect(await main(argumentos, { prazoDeFecharMs: 5_000 })).toBe(0);
+      escritas.length = 0;
+
+      // o fechamento que nunca resolve (o pool continua aberto por baixo)
+      pg.Pool.prototype.end = function (this: pg.Pool) {
+        abertos.push(this);
+        return new Promise(() => {}) as never;
+      };
+      const t0 = Date.now();
+      expect(await main(argumentos, { prazoDeFecharMs: 300 })).toBe(1);
+      expect(Date.now() - t0).toBeLessThan(15_000);
+      expect(abertos.length).toBeGreaterThan(0);
+      expect(escritas.join("\n")).toContain("a conexão com o banco não fechou no prazo");
+      // a execução foi gravada de qualquer jeito: o aviso fala disso
+      expect(readdirSync(a.saida).filter((n) => n.endsWith(".json"))).toHaveLength(2);
+    } finally {
+      pg.Pool.prototype.end = fecharOriginal;
+      for (const pool of abertos)
+        await (fecharOriginal as unknown as () => Promise<void>).call(pool).catch(() => {});
+      for (const [k, v] of Object.entries(guardado)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
+  }, 60_000);
 
   it("a expansão ligada sem glossário nem chega a montar o motor", () => {
     expect(() =>
