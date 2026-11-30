@@ -182,6 +182,32 @@ const EN_FRACAO = t(
   "en",
   "Pilatos recebeu 1/3 do tesouro. Pilatos recebeu 3/1 do tesouro",
 );
+const PT_MW = t(201, "A potência registrada era de 10 mW.", "pt");
+const EN_MW = t(202, "The recorded power was 10 mW.", "en", "A potência registrada era de 10 mW");
+const EN_DECADAS = t(
+  203,
+  "Pontius Pilate ruled Judaea for ten decades.",
+  "en",
+  "Pilatos governou a Judeia por duzentas décadas",
+);
+const EN_SECULO2 = t(
+  204,
+  "Pontius Pilate ruled in the first century.",
+  "en",
+  "Pilatos governou no quadragésimo século",
+);
+const EN_MOEDAS = t(
+  205,
+  "Pilate received from Rome 10 and 20 coins.",
+  "en",
+  "Pilatos recebeu de Roma 10-20 moedas. Pilatos recebeu de Roma 10 a 20 moedas. Pilatos recebeu de Roma 10 e 20 moedas",
+);
+const EN_ENTRE = t(
+  206,
+  "Pilate received between 10 and 20 coins.",
+  "en",
+  "Pilatos recebeu entre 10 e 20 moedas",
+);
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -230,6 +256,12 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  PT_MW,
+  EN_MW,
+  EN_DECADAS,
+  EN_SECULO2,
+  EN_MOEDAS,
+  EN_ENTRE,
   EN_DATA,
   EN_FRACAO,
   EN_UNID,
@@ -1021,6 +1053,89 @@ const CASOS: Caso[] = [
       "Pilatos recebeu 3/1 do tesouro [199]",
       [199],
       ["Pilate received 3/1 of the treasury"],
+    ),
+    rec: TODOS,
+    deve: "aceitar",
+  },
+  {
+    nome: "rodada9: MW contra mW no mesmo idioma (caixa de unidade)",
+    a: afirma("A potência registrada era de 10 MW [201]", [201]),
+    rec: TODOS,
+    deve: "descartar",
+  },
+  {
+    nome: "rodada9: MW contra mW entre idiomas",
+    a: afirma("A potência registrada era de 10 MW [202]", [202], ["The recorded power was 10 mW"]),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada9: a mesma unidade entre idiomas passa",
+    a: afirma("A potência registrada era de 10 mW [202]", [202], ["The recorded power was 10 mW"]),
+    rec: TODOS,
+    deve: "aceitar",
+  },
+  {
+    nome: "rodada9: cardinal fora do vocabulário antigo (duzentas décadas)",
+    a: afirma(
+      "Pilatos governou a Judeia por duzentas décadas [203]",
+      [203],
+      ["Pontius Pilate ruled Judaea for ten decades"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada9: ordinal fora do vocabulário antigo (quadragésimo século)",
+    a: afirma(
+      "Pilatos governou no quadragésimo século [204]",
+      [204],
+      ["Pontius Pilate ruled in the first century"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada9: intervalo com hífen contra duas quantidades (10-20 contra 10 and 20)",
+    a: afirma(
+      "Pilatos recebeu de Roma 10-20 moedas [205]",
+      [205],
+      ["Pilate received from Rome 10 and 20 coins"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada9: intervalo com 'a' contra lista com 'and'",
+    a: afirma(
+      "Pilatos recebeu de Roma 10 a 20 moedas [205]",
+      [205],
+      ["Pilate received from Rome 10 and 20 coins"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada9: a lista com 'e' contra 'and' passa",
+    a: afirma(
+      "Pilatos recebeu de Roma 10 e 20 moedas [205]",
+      [205],
+      ["Pilate received from Rome 10 and 20 coins"],
+    ),
+    rec: TODOS,
+    deve: "aceitar",
+  },
+  {
+    nome: "rodada9: entre 10 e 20 contra between 10 and 20 passa",
+    a: afirma(
+      "Pilatos recebeu entre 10 e 20 moedas [206]",
+      [206],
+      ["Pilate received between 10 and 20 coins"],
     ),
     rec: TODOS,
     deve: "aceitar",

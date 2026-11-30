@@ -121,6 +121,17 @@ export function normalizar(s: string): string {
 }
 
 /**
+ * Forma de uma palavra na comparação: minúscula, exceto SIGLA ou SÍMBOLO DE UNIDADE, que mantém a caixa ("MW" é
+ * megawatt e "mW" é miliwatt: mil milhões de vezes de diferença). Maiúscula só na inicial é caixa de frase e cai.
+ */
+function ehSigla(cru: string): boolean {
+  const interna = /\p{Lu}/u.test(cru.slice(1));
+  const toda = cru.length >= 2 && cru === cru.toUpperCase() && /\p{Lu}/u.test(cru);
+  return interna || toda;
+}
+const forma = (cru: string) => (ehSigla(cru) ? cru : cru.toLowerCase());
+
+/**
  * Forma de comparar CITAÇÃO LITERAL: como `normalizar` (caixa, espaço e acento por NFKC, sem artigos descartados), mas
  * COM a pontuação estrutural, porque ela decide quem fez o quê: «Jesus disse: Pilatos morreu.» não é uma citação de
  * "Jesus, disse Pilatos, morreu." Aspas e travessões equivalentes valem uma ficha só. O ponto final solto de uma
@@ -131,7 +142,7 @@ export function literal(s: string): string {
     preparar(s.replace(/[.…\s]+$/u, "")).match(/[\p{L}\p{N}\p{M}]+|[^\p{L}\p{N}\p{M}\s]/gu) ?? [];
   return toks
     .map((x) => {
-      if (/[\p{L}\p{N}\p{M}]/u.test(x)) return x.toLowerCase();
+      if (/[\p{L}\p{N}\p{M}]/u.test(x)) return forma(x);
       if (/^["'“”‘’«»„‟‹›]$/u.test(x)) return '%"';
       if (/^[-–—−‐‑]$/u.test(x)) return "%-";
       return `%${x}`;
@@ -358,7 +369,9 @@ const NUMEROS: ReadonlyMap<string, number> = new Map(
     "zero:0 nil:0 nought:0 um:1 uma:1 dois:2 duas:2 tres:3 quatro:4 cinco:5 seis:6 sete:7 oito:8 nove:9 dez:10 onze:11 doze:12 treze:13 " +
     "catorze:14 quatorze:14 quinze:15 dezesseis:16 dezessete:17 dezoito:18 dezenove:19 vinte:20 trinta:30 " +
     "quarenta:40 cinquenta:50 sessenta:60 setenta:70 oitenta:80 noventa:90 cem:100 cento:100 duzentos:200 " +
-    "trezentos:300 quatrocentos:400 quinhentos:500 seiscentos:600 setecentos:700 oitocentos:800 novecentos:900 " +
+    "duzentas:200 trezentos:300 trezentas:300 quatrocentos:400 quatrocentas:400 quinhentos:500 quinhentas:500 " +
+    "seiscentos:600 seiscentas:600 setecentos:700 setecentas:700 oitocentos:800 oitocentas:800 novecentos:900 " +
+    "novecentas:900 dezasseis:16 dezassete:17 trilhao:1000000000000 trilhoes:1000000000000 trillions:1000000000000 " +
     "mil:1000 milhao:1000000 milhoes:1000000 bilhao:1000000000 bilhoes:1000000000 billion:1000000000 " +
     "trillion:1000000000000 " +
     "one:1 two:2 three:3 four:4 five:5 six:6 seven:7 eight:8 nine:9 ten:10 eleven:11 twelve:12 thirteen:13 " +
@@ -377,6 +390,8 @@ const NUMEROS_SEM_ACENTO: ReadonlyMap<string, number> = new Map([
   ["três", 3],
   ["milhão", 1000000],
   ["milhões", 1000000],
+  ["trilhão", 1000000000000],
+  ["trilhões", 1000000000000],
   ["bilhão", 1000000000],
   ["bilhões", 1000000000],
 ]);
@@ -385,21 +400,31 @@ const valorPorExtenso = (w: string) => NUMEROS.get(w) ?? NUMEROS_SEM_ACENTO.get(
 
 // Ordinais viram âncora própria ("#o2"): "no segundo século" não é "in the first century". "segundo" preposição
 // ("segundo Tácito") também vira âncora, o que só faz descartar mais: falha fechada.
-const ORDINAIS: ReadonlyMap<string, number> = new Map(
-  (
-    "primeiro:1 primeira:1 primeiros:1 primeiras:1 segundo:2 segunda:2 segundos:2 segundas:2 terceiro:3 terceira:3 " +
-    "terceiros:3 terceiras:3 quarto:4 quarta:4 quartos:4 quartas:4 quinto:5 quinta:5 quintos:5 quintas:5 " +
-    "sexto:6 sexta:6 sextos:6 sextas:6 sétimo:7 sétima:7 oitavo:8 oitava:8 nono:9 nona:9 décimo:10 décima:10 " +
-    "vigésimo:20 vigésima:20 trigésimo:30 trigésima:30 centésimo:100 centésima:100 milésimo:1000 milésima:1000 " +
+const ORDINAIS: ReadonlyMap<string, number> = (() => {
+  const m = new Map<string, number>();
+  // português: masculino singular, e daí feminino e plurais ("primeiro", "primeira", "primeiros", "primeiras")
+  for (const par of (
+    "primeiro:1 segundo:2 terceiro:3 quarto:4 quinto:5 sexto:6 sétimo:7 oitavo:8 nono:9 décimo:10 undécimo:11 " +
+    "duodécimo:12 vigésimo:20 trigésimo:30 quadragésimo:40 quinquagésimo:50 sexagésimo:60 septuagésimo:70 " +
+    "setuagésimo:70 octogésimo:80 nonagésimo:90 centésimo:100 milésimo:1000"
+  ).split(" ")) {
+    const [palavra, valor] = par.split(":") as [string, string];
+    const radical = palavra.slice(0, -1);
+    for (const fim of ["o", "a", "os", "as"]) m.set(radical + fim, Number(valor));
+  }
+  for (const par of (
     "first:1 second:2 third:3 fourth:4 fifth:5 sixth:6 seventh:7 eighth:8 ninth:9 tenth:10 eleventh:11 " +
-    "twelfth:12 twentieth:20 thirtieth:30 hundredth:100 thousandth:1000"
-  )
-    .split(" ")
-    .map((par) => {
-      const [palavra, valor] = par.split(":");
-      return [palavra as string, Number(valor)] as const;
-    }),
-);
+    "twelfth:12 thirteenth:13 fourteenth:14 fifteenth:15 sixteenth:16 seventeenth:17 eighteenth:18 " +
+    "nineteenth:19 twentieth:20 thirtieth:30 fortieth:40 fiftieth:50 sixtieth:60 seventieth:70 eightieth:80 " +
+    "ninetieth:90 hundredth:100 thousandth:1000 millionth:1000000"
+  ).split(" ")) {
+    const [palavra, valor] = par.split(":") as [string, string];
+    m.set(palavra, Number(valor));
+  }
+  return m;
+})();
+// Qualquer outra forma em "-ésimo/-ésima" (e plurais) é ordinal: vira âncora pela própria palavra.
+const ORDINAL_DESCONHECIDO = /ésim[oa]s?$/u;
 
 const ROMANO_RE = /^(?=[IVXLCDM])M{0,3}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})$/;
 const VALOR_ROMANO: Readonly<Record<string, number>> = {
@@ -496,6 +521,24 @@ const SUFIXOS: ReadonlySet<string> = new Set(
  * ("Jesus, disse Pilatos, morreu" não é "Jesus disse: Pilatos morreu") e se há afirmação ("...?" é pergunta). Só o ponto
  * final de sentença sai.
  */
+// Conectores entre números: "10 a 20" (intervalo) não é "10 e 20" (lista) nem "10 ou 20" (alternativa).
+const CONECTORES: Readonly<Record<string, string>> = {
+  a: "R",
+  até: "R",
+  ate: "R",
+  to: "R",
+  through: "R",
+  thru: "R",
+  until: "R",
+  e: "L",
+  and: "L",
+  ",": "L",
+  "&": "L",
+  ou: "O",
+  or: "O",
+};
+const TRACO = /^[-–—−‐‑]$/u;
+
 function analisar(s: string): Analise {
   const fichas: string[] = [];
   const termos = new Set<string>();
@@ -508,41 +551,62 @@ function analisar(s: string): Analise {
   const toks =
     preparar(s.replace(/[.…\s]+$/u, "")).match(/[\p{L}\p{N}\p{M}]+|[^\p{L}\p{N}\p{M}\s]/gu) ?? [];
   const minusculo = (k: number) => (toks[k] ?? "").toLowerCase();
-  // Âncora numérica COMPOSTA: o valor com o símbolo que vem antes (sinal, moeda) e os que vêm depois (%, grau...).
-  // "+10", "-10", "10", "10%" e "$10" são cinco âncoras diferentes, nunca uma só: sinal e valor se conferem juntos.
+  let fimDoNumeroAnterior = -1;
+  // Âncora numérica COMPOSTA: o valor com o símbolo que vem antes (sinal, moeda) e os símbolos e unidades que vêm
+  // depois (%, graus, anos). "+10", "-10", "10", "10%" e "10 anos" são âncoras diferentes, nunca uma só. A sequência
+  // leva também o conector entre dois números ("a", "e", "ou", "-") e o "entre": intervalo, lista e alternativa
+  // têm sentidos diferentes.
   const ancorarNumero = (valor: string, antes: number, depois: number) => {
     const anterior = minusculo(antes - 1);
     const moedaAntes = UNIDADES.get(anterior);
     const prefixo = PALAVRAS_DE_SIMBOLO.has(anterior) ? `${anterior}:` : "";
     let sufixo =
       moedaAntes !== undefined && !PALAVRAS_DE_SIMBOLO.has(anterior) ? `:u:${moedaAntes}` : "";
-    for (let k = depois; k < toks.length; k++) {
-      const proximo = minusculo(k);
+    let fim = depois;
+    for (; fim < toks.length; fim++) {
+      const proximo = minusculo(fim);
       const unidade = UNIDADES.get(proximo);
       if (unidade !== undefined) sufixo += `:u:${unidade}`;
       else if (SUFIXOS.has(proximo)) sufixo += `:${proximo}`;
       else break;
     }
+    if (
+      fimDoNumeroAnterior >= 0 &&
+      antes - fimDoNumeroAnterior >= 1 &&
+      antes - fimDoNumeroAnterior <= 2
+    ) {
+      for (let k = fimDoNumeroAnterior; k < antes; k++) {
+        const t = toks[k] as string;
+        const classe = TRACO.test(t) ? "R" : CONECTORES[t.toLowerCase()];
+        if (classe !== undefined) sequencia.push(`%${classe}`);
+      }
+    }
+    if (anterior === "entre" || anterior === "between") sequencia.push("%E");
     ancorar(`#${prefixo}${valor}${sufixo}`);
+    fimDoNumeroAnterior = fim;
   };
   for (let i = 0; i < toks.length; i++) {
     const cru = toks[i] as string;
     if (!/[\p{L}\p{N}\p{M}]/u.test(cru)) {
       if (/^["'“”‘’«»„‟‹›]$/u.test(cru)) fichas.push('%"');
-      else if (/^[-–—−‐‑]$/u.test(cru)) fichas.push("%-");
+      else if (TRACO.test(cru)) fichas.push("%-");
       else fichas.push(`%${cru}`);
       if ((cru === "/" || cru === ":") && /\p{N}/u.test(toks[i - 1] ?? ""))
         sequencia.push(`%${cru}`);
       continue;
     }
     const w = cru.toLowerCase();
-    fichas.push(w);
+    fichas.push(forma(cru));
     if (ROMANO_RE.test(cru)) {
       ancorarNumero(String(valorRomano(cru)), i, i + 1);
       continue;
     }
     if (/\p{N}/u.test(w)) {
-      ancorarNumero(/^\d+$/u.test(w) ? w.replace(/^0+(?=\d)/u, "") : w, i, i + 1);
+      ancorarNumero(/^\d+$/u.test(w) ? w.replace(/^0+(?=\d)/u, "") : forma(cru), i, i + 1);
+      continue;
+    }
+    if (ehSigla(cru)) {
+      ancorar(`#x:${cru}`);
       continue;
     }
     const unidade = UNIDADES.get(w);
@@ -559,9 +623,20 @@ function analisar(s: string): Analise {
       ancorar(`#s:${w}`);
       continue;
     }
-    const ordinal = ORDINAIS.get(w);
-    if (ordinal !== undefined) {
-      ancorar(`#o${ordinal}`);
+    if (ORDINAIS.has(w) || ORDINAL_DESCONHECIDO.test(w)) {
+      // sequência de ordinais ("vigésimo primeiro") é UMA âncora; forma desconhecida vale pela própria palavra
+      const corridaO: string[] = [String(ORDINAIS.get(w) ?? w)];
+      let j = i + 1;
+      while (
+        j < toks.length &&
+        (ORDINAIS.has(minusculo(j)) || ORDINAL_DESCONHECIDO.test(minusculo(j)))
+      ) {
+        corridaO.push(String(ORDINAIS.get(minusculo(j)) ?? minusculo(j)));
+        j += 1;
+      }
+      for (let k = i + 1; k < j; k++) fichas.push(minusculo(k));
+      ancorar(corridaO.length === 1 ? `#o${corridaO[0]}` : `#oc:${corridaO.join("+")}`);
+      i = j - 1;
       continue;
     }
     if (QUANTIDADES.has(w)) {
