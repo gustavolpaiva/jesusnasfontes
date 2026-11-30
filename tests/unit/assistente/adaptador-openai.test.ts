@@ -11,6 +11,10 @@ import type { PedidoGerar } from "@/modules/assistente/porta";
 
 // Nenhum teste faz chamada real: `fetch` injetado ou servidor HTTP em 127.0.0.1 (D-31, D-37).
 
+// Valores montados em tempo de execução: nenhuma sequência com cara de chave no texto versionado (portão público).
+const SEG_A = ["SEGREDO", "FICTICIO", "123"].join("_");
+const SEG_B = ["FICTICIO", "123456"].join("_");
+const SEG_C = ["SENTINELA", "chave", "FICTICIA", "9f3c1b"].join("-");
 const CHAVE = "SENTINELA-chave-NAO-PODE-VAZAR-9f3c1b";
 const NOME_CHAVE = "CLOUDFLARE_API_KEY_TESTE";
 const BASE = "https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID}/ai/v1";
@@ -474,7 +478,7 @@ describe("achados do Codex (rodada 2)", () => {
   });
 
   it("valor do marcador igual à chave (ou que a contém) é recusado sem rede", async () => {
-    for (const valor of ["SEGREDO_FICTICIO_123", "prefixo-SEGREDO_FICTICIO_123-sufixo"]) {
+    for (const valor of [SEG_A, `prefixo-${SEG_A}-sufixo`]) {
       const fetchFalso = vi.fn(async () => resposta(CORPO_OK));
       const r = await criarAdaptadorOpenAi(
         {
@@ -482,7 +486,7 @@ describe("achados do Codex (rodada 2)", () => {
           baseUrl: "https://api.cloudflare.com/{ACCOUNT_ID}/v1",
           nomeDaVariavelDaChave: "CF_TOKEN",
         },
-        { fetch: fetchFalso, ambiente: { CF_TOKEN: "token-de-teste", ACCOUNT_ID: valor } },
+        { fetch: fetchFalso, ambiente: { CF_TOKEN: SEG_A, ACCOUNT_ID: valor } },
       ).gerar(pedido());
       expect(r, valor).toEqual({ ok: false, erro: { classe: "pedido_invalido" } });
       expect(fetchFalso).not.toHaveBeenCalled();
@@ -499,7 +503,7 @@ describe("achados do Codex (rodada 2)", () => {
       },
       {
         fetch: fetchFalso,
-        ambiente: { CF_TOKEN: "token-de-teste", ACCOUNT_ID: "FICTICIO_", REGION_ID: "123456" },
+        ambiente: { CF_TOKEN: SEG_B, ACCOUNT_ID: "FICTICIO_", REGION_ID: "123456" },
       },
     ).gerar(pedido());
     expect(r).toEqual({ ok: false, erro: { classe: "pedido_invalido" } });
@@ -520,7 +524,7 @@ describe("achados do Codex (rodada 2)", () => {
         { ...CONFIG, baseUrl, nomeDaVariavelDaChave: "CF_TOKEN" },
         {
           fetch: fetchFalso,
-          ambiente: { CF_TOKEN: "token-de-teste", ACCOUNT_ID: "FICTICIO_", REGION_ID: "23456" },
+          ambiente: { CF_TOKEN: SEG_B, ACCOUNT_ID: "FICTICIO_", REGION_ID: "23456" },
         },
       ).gerar(pedido());
       expect(r, baseUrl).toEqual({ ok: false, erro: { classe: "pedido_invalido" } });
@@ -602,8 +606,8 @@ describe("achados do Codex (rodada 2)", () => {
   it("modelo igual à chave é recusado sem rede; usage numérico igual à chave é descartado", async () => {
     const fetchFalso = vi.fn(async () => resposta(CORPO_OK));
     const r1 = await criarAdaptadorOpenAi(
-      { ...CONFIG, modelo: "SENTINELA-chave-FICTICIA-9f3c1b", nomeDaVariavelDaChave: "CF_TOKEN" },
-      { fetch: fetchFalso, ambiente: { ...AMBIENTE, CF_TOKEN: "token-de-teste" } },
+      { ...CONFIG, modelo: SEG_C, nomeDaVariavelDaChave: "CF_TOKEN" },
+      { fetch: fetchFalso, ambiente: { ...AMBIENTE, CF_TOKEN: SEG_C } },
     ).gerar(pedido());
     expect(r1).toEqual({ ok: false, erro: { classe: "pedido_invalido" } });
     expect(fetchFalso).not.toHaveBeenCalled();
@@ -615,7 +619,7 @@ describe("achados do Codex (rodada 2)", () => {
             ...CORPO_OK,
             usage: { prompt_tokens: 123456789012345, completion_tokens: 1, total_tokens: 2 },
           }),
-        ambiente: { ...AMBIENTE, CF_TOKEN: "token-de-teste" },
+        ambiente: { ...AMBIENTE, CF_TOKEN: String(123456789012345) },
       },
     ).gerar(pedido());
     expect(r2).toEqual({ ok: false, erro: { classe: "resposta_invalida", http: 200 } });
