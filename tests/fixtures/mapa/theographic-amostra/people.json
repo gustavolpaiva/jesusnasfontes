@@ -1,0 +1,42 @@
+[
+  {
+    "id": "recJesusFixture1",
+    "createdTime": "2018-03-19T00:26:39.000Z",
+    "fields": {
+      "personLookup": "jesus_904",
+      "personID": 904,
+      "name": "Jesus",
+      "isProperName": true,
+      "gender": "Male",
+      "birthYear": "-4003",
+      "deathYear": "0030-04-04",
+      "minYear": -4003,
+      "maxYear": 99999,
+      "verseCount": 1,
+      "dictText": ["Easton canary -4003: texto de dicionário que nunca pode atravessar."],
+      "dictionaryText": "dictionaryText canary 99999 que nunca pode atravessar.",
+      "modified": "2020-09-07T01:31:05.000Z",
+      "timeline": ["recEventoFixture1"],
+      "Easton's Count": 1
+    }
+  },
+  {
+    "id": "recAdamFixture9",
+    "createdTime": "2018-03-20T00:26:39.000Z",
+    "fields": {
+      "personLookup": "adam_9",
+      "personID": 9,
+      "name": "Adam",
+      "isProperName": true,
+      "gender": "Male",
+      "birthYear": "-4003",
+      "deathYear": "-3074",
+      "minYear": -4003,
+      "maxYear": -3074,
+      "verseCount": 1,
+      "dictText": ["Easton canary adam -4003: texto de dicionário que nunca pode atravessar."],
+      "dictionaryText": "dictionaryText canary adam 99999.",
+      "modified": "2020-09-07T01:31:05.000Z"
+    }
+  }
+]

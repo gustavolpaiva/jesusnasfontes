@@ -1,0 +1,44 @@
+[
+  {
+    "id": "recEventoFixture1",
+    "createdTime": "2020-08-27T01:17:11.000Z",
+    "fields": {
+      "title": "Jesus anointed at Bethany",
+      "eventID": 248,
+      "startDate": "0030-04-04",
+      "duration": "7D",
+      "lag": "130Y",
+      "lagType": "FS",
+      "sortKey": 30.41101,
+      "rangeFlag": true,
+      "verseSort": "41011001",
+      "verses": [
+        "recVerseFixture02",
+        "recVerseFixture03",
+        "recVerseFixture04",
+        "recVerseFixture06"
+      ],
+      "participants": ["recJesusFixture1"],
+      "people (from verses)": ["recJesusFixture1"],
+      "modified": "2020-11-25T15:12:15.000Z"
+    }
+  },
+  {
+    "id": "recEventoFixture2",
+    "createdTime": "2020-08-27T01:17:12.000Z",
+    "fields": {
+      "title": "The Ascension",
+      "eventID": 250,
+      "startDate": "-0005",
+      "duration": "40D",
+      "lag": "1D",
+      "lagType": "SS",
+      "sortKey": -4.99999,
+      "rangeFlag": false,
+      "verseSort": "42024050",
+      "verses": ["recVerseFixture05"],
+      "participants": ["recJesusFixture1"],
+      "modified": "2020-11-25T15:12:15.000Z"
+    }
+  }
+]

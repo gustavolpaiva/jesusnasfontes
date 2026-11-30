@@ -1,0 +1,496 @@
+// Teste do derivador do Theographic (plano 03-09, D-07, D-08, MAPA-11, T-03-16): a defesa é a LISTA DE
+// PERMISSÕES — só entram Pessoas, Lugares (coordenada guardada, sem exibição), eventos com a ordem do
+// texto e as relações versículo-Pessoa/Lugar dos quatro evangelhos. A fixture cobre os 14 campos de
+// data (+ `modified`/`createdTime`/`dictText`/`dictionaryText`) com VALORES-CANÁRIO: nenhum pode
+// aparecer em nenhum arquivo derivado. Valores esperados calculados à mão a partir da fixture.
+
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import {
+  CAMPOS_PROIBIDOS,
+  conferirEsperado,
+  derivarDoConjunto,
+  derivarTipos,
+  EsperadoTheographic,
+  EsquemaEvento,
+  EsquemaLugar,
+  EsquemaParalela,
+  EsquemaPessoa,
+  serializarBiome,
+  type TabelasTheographic,
+} from "../../../scripts/mapa/derivar-theographic";
+import { ErroOrigem, lerOrigem } from "../../../scripts/mapa/origens";
+
+const PASTA = path.join(__dirname, "..", "..", "fixtures", "mapa", "theographic-amostra");
+const lerFixture = (nome: string) => JSON.parse(readFileSync(path.join(PASTA, nome), "utf8"));
+
+const TABELAS: TabelasTheographic = {
+  people: lerFixture("people.json"),
+  places: lerFixture("places.json"),
+  events: lerFixture("events.json"),
+  verses: lerFixture("verses.json"),
+  books: lerFixture("books.json"),
+};
+
+/** Contagens da fixture, calculadas à mão: 1 Pessoa, 1 Lugar, 3+3 ligações, 2 eventos, 1 multi-evangelho. */
+const CONTAGENS_FIXTURE = {
+  pessoas: 1,
+  lugares: 1,
+  ligacoes_versiculo_pessoa: 3,
+  ligacoes_versiculo_lugar: 3,
+  eventos: 2,
+  eventos_multi_evangelho: 1,
+};
+
+const resultado = derivarTipos(TABELAS);
+const porCaminho = new Map(resultado.arquivos.map((a) => [a.caminho, a.conteudo]));
+const conteudo = (caminho: string): string => {
+  const c = porCaminho.get(caminho);
+  if (c === undefined) throw new Error(`arquivo derivado ausente: ${caminho}`);
+  return c;
+};
+const ARQUIVOS = [
+  "theographic/pessoas.json",
+  "theographic/lugares.json",
+  "theographic/eventos.json",
+  "theographic/paralelas-eventos.json",
+  "theographic/versiculo-pessoa.tsv",
+  "theographic/versiculo-lugar.tsv",
+];
+
+describe("derivarTipos: lista de permissões por tipo (z.strictObject)", () => {
+  it("pessoas.json traz só id e nome_en, da Pessoa ligada a versículo dos evangelhos", () => {
+    expect(JSON.parse(conteudo("theographic/pessoas.json"))).toEqual([
+      { id: "jesus_904", nome_en: "Jesus" },
+    ]);
+    // adam_9 só é ligado por Gen.1.1 (livro 01): fica fora.
+    expect(conteudo("theographic/pessoas.json")).not.toContain("adam");
+    expect(conteudo("theographic/pessoas.json")).not.toContain("Adam");
+  });
+
+  it("lugares.json traz id, nome_en e a coordenada como atributo (string, sem exibição)", () => {
+    expect(JSON.parse(conteudo("theographic/lugares.json"))).toEqual([
+      { id: "bethany_177", nome_en: "Bethany", latitude: "31.7685", longitude: "35.2594" },
+    ]);
+    // a coordenada do Recogito (recogitoLat) não entra: só a melhor (latitude/longitude)
+    expect(conteudo("theographic/lugares.json")).not.toContain("31.7685000000000");
+  });
+
+  it("eventos.json traz id, titulo_en, ordem e os versículos SÓ dos evangelhos, em ordem", () => {
+    expect(JSON.parse(conteudo("theographic/eventos.json"))).toEqual([
+      {
+        id: "248",
+        titulo_en: "Jesus anointed at Bethany",
+        ordem: 1,
+        versiculos: [41011001, 41011002, 41011005, 43011001],
+      },
+      { id: "250", titulo_en: "The Ascension", ordem: 2, versiculos: [42024050] },
+    ]);
+  });
+
+  it("ordem vem do eventID, NUNCA de data: evento com startDate anterior fica depois", () => {
+    // o evento 248 tem startDate "0030-04-04" (posterior) e ordem 1; o 250 tem "-0005" (anterior) e ordem 2.
+    // Se alguém ordenasse por data, o 250 viria primeiro — o teste abaixo prende a ordem no eventID.
+    const eventos = JSON.parse(conteudo("theographic/eventos.json")) as {
+      id: string;
+      ordem: number;
+    }[];
+    expect(eventos.find((e) => e.id === "248")?.ordem).toBe(1);
+    expect(eventos.find((e) => e.id === "250")?.ordem).toBe(2);
+  });
+
+  it("paralelas-eventos.json: só o evento multi-evangelho, com os intervalos contíguos por evangelho", () => {
+    expect(JSON.parse(conteudo("theographic/paralelas-eventos.json"))).toEqual([
+      {
+        id: "248",
+        intervalos: [
+          { livro: 41, inicio: 41011001, fim: 41011002 },
+          { livro: 41, inicio: 41011005, fim: 41011005 },
+          { livro: 43, inicio: 43011001, fim: 43011001 },
+        ],
+      },
+    ]);
+  });
+
+  it("versiculo-pessoa.tsv: cabeçalho, só ligações dos evangelhos, ordenadas por versículo e pessoa", () => {
+    expect(conteudo("theographic/versiculo-pessoa.tsv")).toBe(
+      "versiculo_id\tpessoa_id\n40001001\tjesus_904\n41011002\tjesus_904\n43011001\tjesus_904\n",
+    );
+  });
+
+  it("versiculo-lugar.tsv: cabeçalho, só ligações dos evangelhos, ordenadas", () => {
+    expect(conteudo("theographic/versiculo-lugar.tsv")).toBe(
+      "versiculo_id\tlugar_id\n41011001\tbethany_177\n41011005\tbethany_177\n43011001\tbethany_177\n",
+    );
+  });
+
+  it("as contagens da fixture batem (1, 1, 3, 3, 2, 1)", () => {
+    expect(resultado.contagens).toEqual(CONTAGENS_FIXTURE);
+  });
+});
+
+describe("valores-canário: nenhum campo de data atravessa a derivação (T-03-16)", () => {
+  const CANARIOS = [
+    "-4003",
+    "0030-04-04",
+    "99999",
+    "-1094",
+    "-0005",
+    "0030",
+    "7D",
+    "40D",
+    "130Y",
+    "1D",
+    "30.41101",
+    "FS",
+    "SS",
+    "Easton",
+    "dictionaryText canary",
+    "2018-03-19T00:26:39.000Z",
+    "2018-03-20T00:26:39.000Z",
+    "2017-09-19T23:40:41.000Z",
+    "2020-08-27T01:17:11.000Z",
+    "2020-11-25T15:12:15.000Z",
+    "2020-09-07T01:31:05.000Z",
+    "2021-05-06T20:48:10.000Z",
+    "2021-01-08T15:07:18.000Z",
+    "2026-10-23T04:46:49.000Z",
+    "recJesusFixture1",
+    "recAdamFixture9",
+    "recBetaniaFixt177",
+    "recEventoFixture1",
+    "recBookFixture40",
+    "recVerseFixture02",
+    "canary",
+  ];
+
+  it.each(ARQUIVOS)("nenhum canário aparece em %s", (caminho) => {
+    const texto = conteudo(caminho);
+    for (const canario of CANARIOS) expect(texto).not.toContain(canario);
+  });
+
+  it("nenhum nome de campo proibido aparece em nenhum derivado (o grep do plano, dentro do teste)", () => {
+    const NOMES = [
+      "birthYear",
+      "deathYear",
+      "startDate",
+      "sortKey",
+      "yearNum",
+      "minYear",
+      "maxYear",
+      "duration",
+      "lagType",
+      "rangeFlag",
+      "verseSort",
+      "yearWritten",
+      "startYear",
+      "endYear",
+      "createdTime",
+      "modified",
+      "dictText",
+      "dictionaryText",
+      '"lag"',
+      "participants",
+      "verseText",
+      "mdText",
+      "kjvName",
+      "personLookup",
+      "placeLookup",
+      "osisRef",
+      "verseID",
+      "bookOrder",
+      "osisName",
+      "displayTitle",
+    ];
+    for (const caminho of ARQUIVOS) {
+      for (const nome of NOMES) expect(conteudo(caminho)).not.toContain(nome);
+    }
+  });
+
+  it("os 14 campos de data + carimbos são contados como DESCARTADOS (para a medição)", () => {
+    // da fixture, à mão: birthYear em 2 pessoas; startYear em 1 lugar; yearNum nas 7 linhas de verses;
+    // startDate/duration/lag/lagType/sortKey/rangeFlag nos 2 eventos; yearWritten nos 5 livros.
+    expect(resultado.descartados["people.birthYear"]).toBe(2);
+    expect(resultado.descartados["places.startYear"]).toBe(1);
+    expect(resultado.descartados["verses.yearNum"]).toBe(7);
+    expect(resultado.descartados["events.startDate"]).toBe(2);
+    expect(resultado.descartados["events.rangeFlag"]).toBe(2);
+    expect(resultado.descartados["books.yearWritten"]).toBe(5);
+    expect(resultado.descartados["people.modified"]).toBe(2);
+    expect(resultado.descartados["people.createdTime"]).toBe(2);
+    expect(resultado.descartados["people.dictText"]).toBe(2);
+    expect(CAMPOS_PROIBIDOS).toHaveLength(14);
+    for (const campo of CAMPOS_PROIBIDOS)
+      expect(resultado.descartados[campo]).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe("z.strictObject por tipo: campo desconhecido reprova (MAPA-11, D-08)", () => {
+  it("Pessoa com campo a mais reprova", () => {
+    expect(() =>
+      EsquemaPessoa.parse({ id: "jesus_904", nome_en: "Jesus", birthYear: "-4003" }),
+    ).toThrow();
+    expect(() => EsquemaPessoa.parse({ id: "jesus_904", nome_en: "Jesus", sortKey: 1 })).toThrow();
+  });
+
+  it("Lugar com campo a mais reprova (nem latitude extra, nem startYear)", () => {
+    expect(() =>
+      EsquemaLugar.parse({
+        id: "b",
+        nome_en: "Bethany",
+        latitude: "1",
+        longitude: "2",
+        startYear: -1094,
+      }),
+    ).toThrow();
+  });
+
+  it("Evento com campo a mais reprova (startDate não atravessa nem como desconhecido)", () => {
+    expect(() =>
+      EsquemaEvento.parse({
+        id: "248",
+        titulo_en: "x",
+        ordem: 1,
+        versiculos: [41011001],
+        startDate: "0030-04-04",
+      }),
+    ).toThrow();
+  });
+
+  it("Paralela com campo a mais reprova", () => {
+    expect(() =>
+      EsquemaParalela.parse({
+        id: "248",
+        intervalos: [{ livro: 41, inicio: 1, fim: 2, duration: "7D" }],
+      }),
+    ).toThrow();
+  });
+
+  it("id fora do padrão ^[a-z0-9_-]+$ reprova; coordenada fora do padrão numérico reprova", () => {
+    expect(() => EsquemaPessoa.parse({ id: "Jesus Cristo!", nome_en: "Jesus" })).toThrow();
+    expect(() =>
+      EsquemaLugar.parse({ id: "b", nome_en: "B", latitude: "não é número", longitude: "2" }),
+    ).toThrow();
+  });
+});
+
+describe("reprovações da leitura do bruto (falha alto, nunca ignora)", () => {
+  const clone = () => structuredClone(TABELAS);
+  const item = <T>(arr: T[], i: number): T => {
+    const x = arr[i];
+    if (x === undefined) throw new Error(`fixture sem item ${i}`);
+    return x;
+  };
+
+  it("pessoa sem slug E sem personLookup reprova", () => {
+    const t = clone();
+    item(t.people, 0).fields.slug = undefined;
+    item(t.people, 0).fields.personLookup = undefined;
+    expect(() => derivarTipos(t)).toThrow(ErroOrigem);
+  });
+
+  it("id de pessoa repetido reprova", () => {
+    const t = clone();
+    const repetido = structuredClone(item(t.people, 1));
+    repetido.id = "recOutroId";
+    repetido.fields.slug = "jesus_904";
+    t.people.push(repetido);
+    expect(() => derivarTipos(t)).toThrow(/repetido/);
+  });
+
+  it("versículo que aponta pessoa inexistente reprova (ligação quebrada não é ignorada)", () => {
+    const t = clone();
+    item(t.verses, 0).fields.people = ["recNaoExiste"];
+    expect(() => derivarTipos(t)).toThrow(/recNaoExiste/);
+  });
+
+  it("lugar ligado aos evangelhos sem coordenada reprova (o atributo é obrigatório na saída)", () => {
+    const t = clone();
+    item(t.places, 0).fields.latitude = undefined;
+    item(t.places, 0).fields.longitude = undefined;
+    expect(() => derivarTipos(t)).toThrow(/latitude/);
+  });
+
+  it("lugar SEM coordenada que não é ligado aos evangelhos não reprova (não entra, não valida)", () => {
+    const t = clone();
+    const fora = structuredClone(item(t.places, 0));
+    fora.id = "recLugarFora";
+    fora.fields.slug = "eden_434";
+    fora.fields.latitude = undefined;
+    fora.fields.longitude = undefined;
+    t.places.push(fora); // nenhuma ligação aponta para ele
+    expect(derivarTipos(t).contagens).toEqual(CONTAGENS_FIXTURE);
+  });
+
+  it("evento sem eventID reprova; evento sem título reprova", () => {
+    const semId = clone();
+    item(semId.events, 0).fields.eventID = undefined;
+    expect(() => derivarTipos(semId)).toThrow(/eventID/);
+    const semTitulo = clone();
+    item(semTitulo.events, 0).fields.title = undefined;
+    expect(() => derivarTipos(semTitulo)).toThrow(/title/);
+  });
+
+  it("eventID repetido entre eventos dos evangelhos reprova", () => {
+    const t = clone();
+    item(t.events, 1).fields.eventID = 248;
+    expect(() => derivarTipos(t)).toThrow(/repetido/);
+  });
+
+  it("versículo sem verseID ou com verseID fora do formato reprova", () => {
+    const sem = clone();
+    item(sem.verses, 0).fields.verseID = undefined;
+    expect(() => derivarTipos(sem)).toThrow(/verseID/);
+    const curto = clone();
+    item(curto.verses, 0).fields.verseID = "4101";
+    expect(() => derivarTipos(curto)).toThrow(/verseID/);
+  });
+
+  it("evangelho com bookOrder trocado reprova (o filtro 40-43 é conferido contra books.json)", () => {
+    const t = clone();
+    item(t.books, 1).fields.bookOrder = 39; // Mark
+    expect(() => derivarTipos(t)).toThrow(/Mark/);
+  });
+});
+
+describe("conferirEsperado: a derivação falha se as contagens divergirem do YAML", () => {
+  it("contagens iguais passam", () => {
+    expect(() => conferirEsperado(CONTAGENS_FIXTURE, CONTAGENS_FIXTURE)).not.toThrow();
+  });
+
+  it("contagem divergente reprova nomeando o campo e os dois números", () => {
+    expect(() =>
+      conferirEsperado(CONTAGENS_FIXTURE, { ...CONTAGENS_FIXTURE, pessoas: 204 }),
+    ).toThrow(/pessoas.*204.*1|pessoas.*1.*204/);
+    expect(() =>
+      conferirEsperado(CONTAGENS_FIXTURE, { ...CONTAGENS_FIXTURE, eventos_multi_evangelho: 65 }),
+    ).toThrow(/eventos_multi_evangelho/);
+  });
+
+  it("EsperadoTheographic rejeita bloco esperado com campo desconhecido ou faltando", () => {
+    expect(() => EsperadoTheographic.parse({ ...CONTAGENS_FIXTURE, sortKey: 1 })).toThrow();
+    expect(() =>
+      EsperadoTheographic.parse({
+        pessoas: 1,
+        lugares: 1,
+        ligacoes_versiculo_pessoa: 3,
+        ligacoes_versiculo_lugar: 3,
+        eventos: 2,
+      }),
+    ).toThrow();
+  });
+});
+
+describe("derivarDoConjunto (contrato do despachante: o esperado vem do YAML da origem)", () => {
+  const sha = (prefixo: string) => `${prefixo.padEnd(64, "0")}`;
+  const brutos = (tabelas: TabelasTheographic) =>
+    (
+      [
+        ["verses.json", "ve", tabelas.verses],
+        ["people.json", "pe", tabelas.people],
+        ["places.json", "pl", tabelas.places],
+        ["events.json", "ev", tabelas.events],
+        ["books.json", "bo", tabelas.books],
+      ] as const
+    ).map(([nome, prefixo, valor]) => ({
+      nome,
+      sha256: sha(prefixo),
+      conteudo: new TextEncoder().encode(JSON.stringify(valor)),
+    }));
+
+  it("deriva os seis arquivos, confere o esperado e grava a proveniência por arquivo", () => {
+    const r = derivarDoConjunto(brutos(TABELAS), { esperado: CONTAGENS_FIXTURE });
+    expect(r.alvo).toBe("derivados");
+    expect(r.arquivos).toHaveLength(6);
+    const por = new Map(r.arquivos.map((a) => [a.caminho, a.bruto_sha256]));
+    expect(por.get("theographic/pessoas.json")).toBe(sha("pe"));
+    expect(por.get("theographic/lugares.json")).toBe(sha("pl"));
+    expect(por.get("theographic/eventos.json")).toBe(sha("ev"));
+    expect(por.get("theographic/paralelas-eventos.json")).toBe(sha("ev"));
+    expect(por.get("theographic/versiculo-pessoa.tsv")).toBe(sha("ve"));
+    expect(por.get("theographic/versiculo-lugar.tsv")).toBe(sha("ve"));
+  });
+
+  it("SEM esperado injetado, lê o YAML real (204 pessoas) e reprova a fixture (1 pessoa)", () => {
+    // a fixture tem 1 pessoa; o YAML da origem real espera 204: a conferência é ligada por padrão
+    expect(() => derivarDoConjunto(brutos(TABELAS))).toThrow(/pessoas/);
+  });
+
+  it("bruto que não decodifica como utf-8 reprova; tabela faltando reprova", () => {
+    const invalido = brutos(TABELAS).map((b) =>
+      b.nome === "verses.json" ? { ...b, conteudo: new Uint8Array([0xff, 0xfe, 0x00]) } : b,
+    );
+    expect(() => derivarDoConjunto(invalido, { esperado: CONTAGENS_FIXTURE })).toThrow(/utf-8/);
+    const quatro = brutos(TABELAS).slice(0, 4); // sem books.json
+    expect(() => derivarDoConjunto(quatro, { esperado: CONTAGENS_FIXTURE })).toThrow(/books/);
+  });
+});
+
+describe("registro da origem real (data/mapa-origens/theographic.yaml)", () => {
+  it("esperado do YAML é o medido no commit fixado, com as seis chaves", () => {
+    const origem = lerOrigem("theographic");
+    expect(origem.esperado).toEqual({
+      pessoas: 204,
+      lugares: 62,
+      ligacoes_versiculo_pessoa: 2397,
+      ligacoes_versiculo_lugar: 353,
+      eventos: 123,
+      eventos_multi_evangelho: 65,
+    });
+  });
+
+  it("créditos a montante: cinco origens, nenhuma delas Easton (T-03-17)", () => {
+    const origem = lerOrigem("theographic");
+    expect(origem.creditos_a_montante).toHaveLength(5);
+    for (const credito of origem.creditos_a_montante ?? [])
+      expect(credito.nome.toLowerCase()).not.toContain("easton");
+    expect(origem.creditos_a_montante?.map((c) => c.licenca)).toContain("CC BY 4.0");
+  });
+
+  it("licença lida na origem com o trecho literal do readme no commit fixado", () => {
+    const origem = lerOrigem("theographic");
+    expect(origem.licenca.nome).toBe("CC BY-SA 4.0");
+    expect(origem.licenca.trecho_lido).toBe(
+      "This work is free to use and copy under a Creative Commons Attribution-ShareAlike 4.0 International License.",
+    );
+  });
+});
+
+describe("determinismo e forma (duas execuções, bytes iguais)", () => {
+  it("derivarTipos duas vezes devolve exatamente os mesmos bytes", () => {
+    const segunda = derivarTipos(TABELAS);
+    expect(segunda.arquivos).toEqual(resultado.arquivos);
+    for (const a of resultado.arquivos) expect(a.conteudo.endsWith("\n")).toBe(true);
+  });
+
+  it("JSON de objetos a 2 espaços; array de primitivos colapsa quando cabe (formato que o biome confere)", () => {
+    // os três arquivos de objetos puros batem com a serialização expandida do Acervo
+    for (const caminho of [
+      "theographic/pessoas.json",
+      "theographic/lugares.json",
+      "theographic/paralelas-eventos.json",
+    ]) {
+      const texto = conteudo(caminho);
+      expect(texto).toBe(`${JSON.stringify(JSON.parse(texto), null, 2)}\n`);
+    }
+    // evento de um versículo só: o array de primitivos fica numa linha
+    expect(conteudo("theographic/eventos.json")).toContain('"versiculos": [42024050]');
+  });
+
+  it("nenhuma linha de JSON derivado passa de 100 colunas", () => {
+    for (const caminho of ARQUIVOS.filter((c) => c.endsWith(".json"))) {
+      for (const linha of conteudo(caminho).split("\n"))
+        expect(linha.length).toBeLessThanOrEqual(100);
+    }
+  });
+
+  it("array de primitivos que não cabe quebra com preenchimento guloso", () => {
+    const versiculos = Array.from({ length: 30 }, (_, i) => 41011001 + i);
+    const texto = serializarBiome([{ id: "248", titulo_en: "x", ordem: 1, versiculos }], 0);
+    for (const linha of texto.split("\n")) expect(linha.length).toBeLessThanOrEqual(100);
+    expect(texto).toContain("41011001, 41011002");
+    // quebrou de verdade: difere da serialização ingênua um-por-linha
+    expect(texto).not.toBe(JSON.stringify([{ id: "248", titulo_en: "x", ordem: 1, versiculos }]));
+  });
+});

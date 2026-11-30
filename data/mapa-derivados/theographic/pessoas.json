@@ -1,0 +1,818 @@
+[
+  {
+    "id": "aaron_1",
+    "nome_en": "Aaron"
+  },
+  {
+    "id": "abel_13",
+    "nome_en": "Abel"
+  },
+  {
+    "id": "abiathar_20",
+    "nome_en": "Abiathar"
+  },
+  {
+    "id": "abijah_36",
+    "nome_en": "Abijah"
+  },
+  {
+    "id": "abijah_38",
+    "nome_en": "Abijah"
+  },
+  {
+    "id": "abiud_56",
+    "nome_en": "Abiud"
+  },
+  {
+    "id": "abraham_58",
+    "nome_en": "Abraham"
+  },
+  {
+    "id": "achim_65",
+    "nome_en": "Achim"
+  },
+  {
+    "id": "adam_78",
+    "nome_en": "Adam"
+  },
+  {
+    "id": "addi_81",
+    "nome_en": "Addi"
+  },
+  {
+    "id": "ahaz_118",
+    "nome_en": "Ahaz"
+  },
+  {
+    "id": "alexander_186",
+    "nome_en": "Alexander"
+  },
+  {
+    "id": "alphaeus_192",
+    "nome_en": "Alphaeus"
+  },
+  {
+    "id": "alphaeus_193",
+    "nome_en": "Alphaeus"
+  },
+  {
+    "id": "amminadab_228",
+    "nome_en": "Amminadab"
+  },
+  {
+    "id": "amon_236",
+    "nome_en": "Amon"
+  },
+  {
+    "id": "amos_239",
+    "nome_en": "Amos"
+  },
+  {
+    "id": "andrew_264",
+    "nome_en": "Andrew"
+  },
+  {
+    "id": "anna_268",
+    "nome_en": "Anna"
+  },
+  {
+    "id": "annas_269",
+    "nome_en": "Annas"
+  },
+  {
+    "id": "archelaus_291",
+    "nome_en": "Archelaus"
+  },
+  {
+    "id": "arphaxad_312",
+    "nome_en": "Arphaxad"
+  },
+  {
+    "id": "asa_318",
+    "nome_en": "Asa"
+  },
+  {
+    "id": "asher_337",
+    "nome_en": "Asher"
+  },
+  {
+    "id": "augustus_366",
+    "nome_en": "Augustus"
+  },
+  {
+    "id": "azor_559",
+    "nome_en": "Azor"
+  },
+  {
+    "id": "barabbas_399",
+    "nome_en": "Barabbas"
+  },
+  {
+    "id": "bartholomew_405",
+    "nome_en": "Bartholomew"
+  },
+  {
+    "id": "bartimaeus_406",
+    "nome_en": "Bartimaeus"
+  },
+  {
+    "id": "boaz_519",
+    "nome_en": "Boaz"
+  },
+  {
+    "id": "caiaphas_532",
+    "nome_en": "Caiaphas"
+  },
+  {
+    "id": "cainan_534",
+    "nome_en": "Cainan"
+  },
+  {
+    "id": "cainan_535",
+    "nome_en": "Cainan"
+  },
+  {
+    "id": "canaan_914",
+    "nome_en": "Canaan"
+  },
+  {
+    "id": "chuza_945",
+    "nome_en": "Chuza"
+  },
+  {
+    "id": "cleophas_950",
+    "nome_en": "Cleophas"
+  },
+  {
+    "id": "cosam_957",
+    "nome_en": "Cosam"
+  },
+  {
+    "id": "cyrenius_967",
+    "nome_en": "Cyrenius"
+  },
+  {
+    "id": "daniel_975",
+    "nome_en": "Daniel"
+  },
+  {
+    "id": "daughter_of_herodias_983",
+    "nome_en": "Daughter of Herodias"
+  },
+  {
+    "id": "david_994",
+    "nome_en": "David"
+  },
+  {
+    "id": "eber_1030",
+    "nome_en": "Eber"
+  },
+  {
+    "id": "eleazar_1069",
+    "nome_en": "Eleazar"
+  },
+  {
+    "id": "eliakim_1087",
+    "nome_en": "Eliakim"
+  },
+  {
+    "id": "eliakim_1088",
+    "nome_en": "Eliakim"
+  },
+  {
+    "id": "eliezer_1123",
+    "nome_en": "Eliezer"
+  },
+  {
+    "id": "elijah_1131",
+    "nome_en": "Elijah"
+  },
+  {
+    "id": "elisabeth_1152",
+    "nome_en": "Elisabeth"
+  },
+  {
+    "id": "elisha_1153",
+    "nome_en": "Elisha"
+  },
+  {
+    "id": "eliud_1164",
+    "nome_en": "Eliud"
+  },
+  {
+    "id": "elmodam_1175",
+    "nome_en": "Elmodam"
+  },
+  {
+    "id": "enoch_1192",
+    "nome_en": "Enoch"
+  },
+  {
+    "id": "enos_1193",
+    "nome_en": "Enos"
+  },
+  {
+    "id": "ephraim_1206",
+    "nome_en": "Ephraim"
+  },
+  {
+    "id": "er_1211",
+    "nome_en": "Er"
+  },
+  {
+    "id": "esli_1221",
+    "nome_en": "Esli"
+  },
+  {
+    "id": "gabriel_1261",
+    "nome_en": "Gabriel"
+  },
+  {
+    "id": "god_1324",
+    "nome_en": "God"
+  },
+  {
+    "id": "heber_1469",
+    "nome_en": "Heber"
+  },
+  {
+    "id": "heli_1484",
+    "nome_en": "Heli"
+  },
+  {
+    "id": "herod_1504",
+    "nome_en": "Herod"
+  },
+  {
+    "id": "herod_1505",
+    "nome_en": "Herod Antipas"
+  },
+  {
+    "id": "herodias_1507",
+    "nome_en": "Herodias"
+  },
+  {
+    "id": "hezekiah_1512",
+    "nome_en": "Hezekiah"
+  },
+  {
+    "id": "hezron_1520",
+    "nome_en": "Hezron"
+  },
+  {
+    "id": "holy_spirit_7400",
+    "nome_en": "Holy Spirit"
+  },
+  {
+    "id": "isaac_616",
+    "nome_en": "Isaac"
+  },
+  {
+    "id": "isaiah_617",
+    "nome_en": "Isaiah"
+  },
+  {
+    "id": "israel_682",
+    "nome_en": "Israel"
+  },
+  {
+    "id": "jacob_683",
+    "nome_en": "Jacob"
+  },
+  {
+    "id": "jairus_711",
+    "nome_en": "Jairus"
+  },
+  {
+    "id": "james_717",
+    "nome_en": "James"
+  },
+  {
+    "id": "james_718",
+    "nome_en": "James"
+  },
+  {
+    "id": "james_719",
+    "nome_en": "James"
+  },
+  {
+    "id": "janna_724",
+    "nome_en": "Janna"
+  },
+  {
+    "id": "jared_730",
+    "nome_en": "Jared"
+  },
+  {
+    "id": "jehoiachin_791",
+    "nome_en": "Jehoiachin"
+  },
+  {
+    "id": "jehoiada_793",
+    "nome_en": "Jehoiada"
+  },
+  {
+    "id": "jehoram_803",
+    "nome_en": "Jehoram"
+  },
+  {
+    "id": "jehoshaphat_808",
+    "nome_en": "Jehoshaphat"
+  },
+  {
+    "id": "jeremiah_853",
+    "nome_en": "Jeremiah"
+  },
+  {
+    "id": "jesse_903",
+    "nome_en": "Jesse"
+  },
+  {
+    "id": "jesus_905",
+    "nome_en": "Jesus"
+  },
+  {
+    "id": "joanna_1628",
+    "nome_en": "Joanna"
+  },
+  {
+    "id": "joanna_1629",
+    "nome_en": "Joanna"
+  },
+  {
+    "id": "john_1676",
+    "nome_en": "John"
+  },
+  {
+    "id": "john_1677",
+    "nome_en": "John"
+  },
+  {
+    "id": "jonah_1689",
+    "nome_en": "Jonah"
+  },
+  {
+    "id": "jonan_1690",
+    "nome_en": "Jonan"
+  },
+  {
+    "id": "jonas_1687",
+    "nome_en": "Jonas"
+  },
+  {
+    "id": "jorim_1707",
+    "nome_en": "Jorim"
+  },
+  {
+    "id": "jose_1709",
+    "nome_en": "Jose"
+  },
+  {
+    "id": "joseph_1710",
+    "nome_en": "Joseph"
+  },
+  {
+    "id": "joseph_1715",
+    "nome_en": "Joseph"
+  },
+  {
+    "id": "joseph_1716",
+    "nome_en": "Joseph"
+  },
+  {
+    "id": "joseph_1717",
+    "nome_en": "Joseph"
+  },
+  {
+    "id": "joseph_1718",
+    "nome_en": "Joseph"
+  },
+  {
+    "id": "joseph_1719",
+    "nome_en": "Joseph"
+  },
+  {
+    "id": "joses_1721",
+    "nome_en": "Joses"
+  },
+  {
+    "id": "josiah_1730",
+    "nome_en": "Josiah"
+  },
+  {
+    "id": "josiah_1731",
+    "nome_en": "Josiah"
+  },
+  {
+    "id": "jotham_1735",
+    "nome_en": "Jotham"
+  },
+  {
+    "id": "juda_1749",
+    "nome_en": "Juda"
+  },
+  {
+    "id": "juda_1750",
+    "nome_en": "Juda"
+  },
+  {
+    "id": "judas_1760",
+    "nome_en": "Judas"
+  },
+  {
+    "id": "jude_1756",
+    "nome_en": "Jude"
+  },
+  {
+    "id": "lamech_1809",
+    "nome_en": "Lamech"
+  },
+  {
+    "id": "lazarus_1811",
+    "nome_en": "Lazarus"
+  },
+  {
+    "id": "lazarus_1812",
+    "nome_en": "Lazarus"
+  },
+  {
+    "id": "lebbaeus_1815",
+    "nome_en": "Lebbaeus"
+  },
+  {
+    "id": "levi_1821",
+    "nome_en": "Levi"
+  },
+  {
+    "id": "levi_1822",
+    "nome_en": "Levi"
+  },
+  {
+    "id": "lot_1830",
+    "nome_en": "Lot"
+  },
+  {
+    "id": "lysanias_1838",
+    "nome_en": "Lysanias"
+  },
+  {
+    "id": "maath_1871",
+    "nome_en": "Maath"
+  },
+  {
+    "id": "mahalaleel_1885",
+    "nome_en": "Mahalaleel"
+  },
+  {
+    "id": "malchus_1916",
+    "nome_en": "Malchus"
+  },
+  {
+    "id": "manasseh_1930",
+    "nome_en": "Manasseh"
+  },
+  {
+    "id": "martha_1937",
+    "nome_en": "Martha"
+  },
+  {
+    "id": "mary_1938",
+    "nome_en": "Mary"
+  },
+  {
+    "id": "mary_1939",
+    "nome_en": "Mary"
+  },
+  {
+    "id": "mary_1940",
+    "nome_en": "Mary"
+  },
+  {
+    "id": "mary_1943",
+    "nome_en": "Mary"
+  },
+  {
+    "id": "mattatha_1961",
+    "nome_en": "Mattatha"
+  },
+  {
+    "id": "mattathias_1963",
+    "nome_en": "Mattathias"
+  },
+  {
+    "id": "mattathias_1964",
+    "nome_en": "Mattathias"
+  },
+  {
+    "id": "matthan_1968",
+    "nome_en": "Matthan"
+  },
+  {
+    "id": "matthat_1969",
+    "nome_en": "Matthat"
+  },
+  {
+    "id": "matthat_1970",
+    "nome_en": "Matthat"
+  },
+  {
+    "id": "matthew_1971",
+    "nome_en": "Matthew"
+  },
+  {
+    "id": "melchi_1987",
+    "nome_en": "Melchi"
+  },
+  {
+    "id": "melchi_1988",
+    "nome_en": "Melchi"
+  },
+  {
+    "id": "melea_1992",
+    "nome_en": "Melea"
+  },
+  {
+    "id": "menan_1997",
+    "nome_en": "Menan"
+  },
+  {
+    "id": "methuselah_2042",
+    "nome_en": "Methuselah"
+  },
+  {
+    "id": "moses_2108",
+    "nome_en": "Moses"
+  },
+  {
+    "id": "mother_of_the_wife_of_simon_2111",
+    "nome_en": "Mother of the Wife of Simon"
+  },
+  {
+    "id": "mother_of_zebedees_children_2112",
+    "nome_en": "Mother of Zebedees children"
+  },
+  {
+    "id": "naaman_2122",
+    "nome_en": "Naaman"
+  },
+  {
+    "id": "nagge_2132",
+    "nome_en": "Nagge"
+  },
+  {
+    "id": "nahor_2142",
+    "nome_en": "Nahor"
+  },
+  {
+    "id": "nahshon_2144",
+    "nome_en": "Nahshon"
+  },
+  {
+    "id": "naphtali_2149",
+    "nome_en": "Naphtali"
+  },
+  {
+    "id": "nathan_2152",
+    "nome_en": "Nathan"
+  },
+  {
+    "id": "nathanael_2158",
+    "nome_en": "Nathanael"
+  },
+  {
+    "id": "naum_2160",
+    "nome_en": "Naum"
+  },
+  {
+    "id": "neri_2185",
+    "nome_en": "Neri"
+  },
+  {
+    "id": "nicodemus_2204",
+    "nome_en": "Nicodemus"
+  },
+  {
+    "id": "noah_2210",
+    "nome_en": "Noah"
+  },
+  {
+    "id": "obed_2228",
+    "nome_en": "Obed"
+  },
+  {
+    "id": "peleg_2308",
+    "nome_en": "Peleg"
+  },
+  {
+    "id": "peter_2745",
+    "nome_en": "Simon"
+  },
+  {
+    "id": "phanuel_2327",
+    "nome_en": "Phanuel"
+  },
+  {
+    "id": "pharez_2338",
+    "nome_en": "Pharez"
+  },
+  {
+    "id": "philip_2344",
+    "nome_en": "Philip"
+  },
+  {
+    "id": "philip_2345",
+    "nome_en": "Philip"
+  },
+  {
+    "id": "philip_2346",
+    "nome_en": "Philip"
+  },
+  {
+    "id": "pilate_2365",
+    "nome_en": "Pontius"
+  },
+  {
+    "id": "rachab_2385",
+    "nome_en": "Rachab"
+  },
+  {
+    "id": "rachel_2386",
+    "nome_en": "Rachel"
+  },
+  {
+    "id": "ram_2391",
+    "nome_en": "Ram"
+  },
+  {
+    "id": "rehoboam_2412",
+    "nome_en": "Rehoboam"
+  },
+  {
+    "id": "reu_2428",
+    "nome_en": "Reu"
+  },
+  {
+    "id": "rhesa_2438",
+    "nome_en": "Rhesa"
+  },
+  {
+    "id": "rufus_2448",
+    "nome_en": "Rufus"
+  },
+  {
+    "id": "ruth_2450",
+    "nome_en": "Ruth"
+  },
+  {
+    "id": "sadoc_2454",
+    "nome_en": "Sadoc"
+  },
+  {
+    "id": "salah_2455",
+    "nome_en": "Salah"
+  },
+  {
+    "id": "salathiel_2457",
+    "nome_en": "Salathiel"
+  },
+  {
+    "id": "salmon_2463",
+    "nome_en": "Salmon"
+  },
+  {
+    "id": "salome_2464",
+    "nome_en": "Salome"
+  },
+  {
+    "id": "satan_2476",
+    "nome_en": "Satan"
+  },
+  {
+    "id": "semei_2488",
+    "nome_en": "Semei"
+  },
+  {
+    "id": "serug_2503",
+    "nome_en": "Serug"
+  },
+  {
+    "id": "seth_2504",
+    "nome_en": "Seth"
+  },
+  {
+    "id": "shealtiel_2456",
+    "nome_en": "Shealtiel"
+  },
+  {
+    "id": "shem_2613",
+    "nome_en": "Shem"
+  },
+  {
+    "id": "simeon_2742",
+    "nome_en": "Simeon"
+  },
+  {
+    "id": "simeon_2743",
+    "nome_en": "Simeon"
+  },
+  {
+    "id": "simon_2746",
+    "nome_en": "Simon"
+  },
+  {
+    "id": "simon_2747",
+    "nome_en": "Simon"
+  },
+  {
+    "id": "simon_2748",
+    "nome_en": "Simon"
+  },
+  {
+    "id": "simon_2749",
+    "nome_en": "Simon"
+  },
+  {
+    "id": "simon_2750",
+    "nome_en": "Simon"
+  },
+  {
+    "id": "simon_2751",
+    "nome_en": "Simon"
+  },
+  {
+    "id": "solomon_2762",
+    "nome_en": "Solomon"
+  },
+  {
+    "id": "susanna_2804",
+    "nome_en": "Susanna"
+  },
+  {
+    "id": "tamar_2821",
+    "nome_en": "Tamar"
+  },
+  {
+    "id": "terah_2841",
+    "nome_en": "Terah"
+  },
+  {
+    "id": "theophilus_2849",
+    "nome_en": "Theophilus"
+  },
+  {
+    "id": "thomas_2851",
+    "nome_en": "Thomas"
+  },
+  {
+    "id": "tiberius_2852",
+    "nome_en": "Tiberius"
+  },
+  {
+    "id": "timaeus_2858",
+    "nome_en": "Timaeus"
+  },
+  {
+    "id": "uriah_2898",
+    "nome_en": "Uriah"
+  },
+  {
+    "id": "uzziah_375",
+    "nome_en": "Uzziah"
+  },
+  {
+    "id": "wife_of_simon_2943",
+    "nome_en": "Wife of Simon"
+  },
+  {
+    "id": "zacchaeus_2961",
+    "nome_en": "Zacchaeus"
+  },
+  {
+    "id": "zacharias_2971",
+    "nome_en": "Zacharias"
+  },
+  {
+    "id": "zacharias_3011",
+    "nome_en": "Zacharias"
+  },
+  {
+    "id": "zebedee_2998",
+    "nome_en": "Zebedee"
+  },
+  {
+    "id": "zebulun_3002",
+    "nome_en": "Zebulun"
+  },
+  {
+    "id": "zerah_2984",
+    "nome_en": "Zerah"
+  },
+  {
+    "id": "zerubbabel_3054",
+    "nome_en": "Zerubbabel"
+  },
+  {
+    "id": "zorobabel_3106",
+    "nome_en": "Zorobabel"
+  }
+]

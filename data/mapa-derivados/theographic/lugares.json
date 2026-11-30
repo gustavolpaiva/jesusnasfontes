@@ -1,0 +1,374 @@
+[
+  {
+    "id": "abilene_12",
+    "nome_en": "Abilene",
+    "latitude": "33.5873",
+    "longitude": "36.09171"
+  },
+  {
+    "id": "aenon_33",
+    "nome_en": "Aenon",
+    "latitude": "32.388639",
+    "longitude": "35.531839"
+  },
+  {
+    "id": "akeldama_43",
+    "nome_en": "Akeldama",
+    "latitude": "31.768410",
+    "longitude": "35.232880"
+  },
+  {
+    "id": "arimathea_90",
+    "nome_en": "Arimathea",
+    "latitude": "31.885136",
+    "longitude": "35.216417"
+  },
+  {
+    "id": "babylon_151",
+    "nome_en": "Babylon",
+    "latitude": "32.537297",
+    "longitude": "44.424978"
+  },
+  {
+    "id": "bethany_186",
+    "nome_en": "Bethany",
+    "latitude": "31.773151",
+    "longitude": "35.259589"
+  },
+  {
+    "id": "bethany_187",
+    "nome_en": "Bethany",
+    "latitude": "31.838763",
+    "longitude": "35.547689"
+  },
+  {
+    "id": "bethesda_205",
+    "nome_en": "Bethesda",
+    "latitude": "31.781389",
+    "longitude": "35.235833"
+  },
+  {
+    "id": "bethlehem_218",
+    "nome_en": "Bethlehem",
+    "latitude": "31.706999",
+    "longitude": "35.203153"
+  },
+  {
+    "id": "bethphage_229",
+    "nome_en": "Bethphage",
+    "latitude": "31.777619",
+    "longitude": "35.250839"
+  },
+  {
+    "id": "bethsaida_231",
+    "nome_en": "Bethsaida",
+    "latitude": "32.90784828",
+    "longitude": "35.62697296"
+  },
+  {
+    "id": "brook_kidron_688",
+    "nome_en": "brook Kidron",
+    "latitude": "31.772134",
+    "longitude": "35.236596"
+  },
+  {
+    "id": "caesarea_philippi_267",
+    "nome_en": "Caesarea Philippi",
+    "latitude": "33.247526",
+    "longitude": "35.693461"
+  },
+  {
+    "id": "cana_271",
+    "nome_en": "Cana",
+    "latitude": "32.822200",
+    "longitude": "35.302690"
+  },
+  {
+    "id": "capernaum_274",
+    "nome_en": "Capernaum",
+    "latitude": "32.880887",
+    "longitude": "35.575891"
+  },
+  {
+    "id": "chorazin_299",
+    "nome_en": "Chorazin",
+    "latitude": "32.911391",
+    "longitude": "35.56409"
+  },
+  {
+    "id": "country-of-the-gerasenes_1303",
+    "nome_en": "Gadarenes",
+    "latitude": "32.824024",
+    "longitude": "35.649291"
+  },
+  {
+    "id": "cyrene_317",
+    "nome_en": "Cyrene",
+    "latitude": "32.820027",
+    "longitude": "21.856539"
+  },
+  {
+    "id": "dalmanutha_320",
+    "nome_en": "Dalmanutha",
+    "latitude": "32.827069",
+    "longitude": "35.513552"
+  },
+  {
+    "id": "decapolis_328",
+    "nome_en": "Decapolis",
+    "latitude": "32.38068",
+    "longitude": "35.73224"
+  },
+  {
+    "id": "egypt_362",
+    "nome_en": "Egypt",
+    "latitude": "30.108086",
+    "longitude": "31.338220"
+  },
+  {
+    "id": "emmaus_382",
+    "nome_en": "Emmaus",
+    "latitude": "31.792890",
+    "longitude": "35.164190"
+  },
+  {
+    "id": "ephraim_401",
+    "nome_en": "Ephraim",
+    "latitude": "31.954665",
+    "longitude": "35.299196"
+  },
+  {
+    "id": "gabbatha_430",
+    "nome_en": "Gabbatha",
+    "latitude": "31.776083",
+    "longitude": "35.228036"
+  },
+  {
+    "id": "galilee_433",
+    "nome_en": "Galilee",
+    "latitude": "32.760000",
+    "longitude": "35.527000"
+  },
+  {
+    "id": "gennesaret_458",
+    "nome_en": "Gennesaret",
+    "latitude": "32.8593586",
+    "longitude": "35.50993742"
+  },
+  {
+    "id": "gethsemane_462",
+    "nome_en": "Gethsemane",
+    "latitude": "31.779419",
+    "longitude": "35.239425"
+  },
+  {
+    "id": "golgotha_487",
+    "nome_en": "Golgotha",
+    "latitude": "31.778444",
+    "longitude": "35.229750"
+  },
+  {
+    "id": "gomorrah_489",
+    "nome_en": "Gomorrah",
+    "latitude": "31.208490",
+    "longitude": "35.449223"
+  },
+  {
+    "id": "idumea_592",
+    "nome_en": "Idumea",
+    "latitude": "31.525087",
+    "longitude": "35.102220"
+  },
+  {
+    "id": "ituraea_604",
+    "nome_en": "Ituraea",
+    "latitude": "33.41615982399708",
+    "longitude": "35.85725617635589"
+  },
+  {
+    "id": "jericho_634",
+    "nome_en": "Jericho",
+    "latitude": "31.871017",
+    "longitude": "35.444142"
+  },
+  {
+    "id": "jerusalem_636",
+    "nome_en": "Jerusalem",
+    "latitude": "31.777189",
+    "longitude": "35.234978"
+  },
+  {
+    "id": "jordan_653",
+    "nome_en": "Jordan",
+    "latitude": "32.309099",
+    "longitude": "35.5599"
+  },
+  {
+    "id": "judea_657",
+    "nome_en": "Judea",
+    "latitude": "32.331417",
+    "longitude": "35.228586"
+  },
+  {
+    "id": "magadan_753",
+    "nome_en": "Magadan",
+    "latitude": "32.827069",
+    "longitude": "35.513552"
+  },
+  {
+    "id": "mount_of_olives_861",
+    "nome_en": "mount of Olives",
+    "latitude": "31.77809503",
+    "longitude": "35.24719761"
+  },
+  {
+    "id": "nain_872",
+    "nome_en": "Nain",
+    "latitude": "32.63083337",
+    "longitude": "35.34782689"
+  },
+  {
+    "id": "naphtali_1284",
+    "nome_en": "Naphtali",
+    "latitude": "33.018333",
+    "longitude": "35.569167"
+  },
+  {
+    "id": "nazareth_878",
+    "nome_en": "Nazareth",
+    "latitude": "32.701029",
+    "longitude": "35.300148"
+  },
+  {
+    "id": "nineveh_899",
+    "nome_en": "Nineveh",
+    "latitude": "36.360762",
+    "longitude": "43.159937"
+  },
+  {
+    "id": "pavement_1155",
+    "nome_en": "Pavement",
+    "latitude": "31.776083",
+    "longitude": "35.228036"
+  },
+  {
+    "id": "place_1153",
+    "nome_en": "Place",
+    "latitude": "31.778444",
+    "longitude": "35.229750"
+  },
+  {
+    "id": "place_954",
+    "nome_en": "Place",
+    "latitude": "31.778444",
+    "longitude": "35.229750"
+  },
+  {
+    "id": "salim_1019",
+    "nome_en": "Salim",
+    "latitude": "32.399151",
+    "longitude": "35.52708"
+  },
+  {
+    "id": "samaria_1022",
+    "nome_en": "Samaria",
+    "latitude": "32.276445",
+    "longitude": "35.190081"
+  },
+  {
+    "id": "sea_of_galilee_1032",
+    "nome_en": "sea of Galilee",
+    "latitude": "32.813805",
+    "longitude": "35.590564"
+  },
+  {
+    "id": "sea_of_tiberias_1034",
+    "nome_en": "sea of Tiberias",
+    "latitude": "32.813805",
+    "longitude": "35.590564"
+  },
+  {
+    "id": "sheep_gate_1070",
+    "nome_en": "sheep gate",
+    "latitude": "31.777444",
+    "longitude": "35.234935"
+  },
+  {
+    "id": "sidon_1093",
+    "nome_en": "Sidon",
+    "latitude": "33.561947",
+    "longitude": "35.37279"
+  },
+  {
+    "id": "siloam_1096",
+    "nome_en": "Siloam",
+    "latitude": "31.770556",
+    "longitude": "35.235000"
+  },
+  {
+    "id": "skull_1154",
+    "nome_en": "Skull",
+    "latitude": "31.778444",
+    "longitude": "35.229750"
+  },
+  {
+    "id": "sodom_1107",
+    "nome_en": "Sodom",
+    "latitude": "31.208490",
+    "longitude": "35.449223"
+  },
+  {
+    "id": "south_1110",
+    "nome_en": "South",
+    "latitude": "31.213287",
+    "longitude": "34.956029"
+  },
+  {
+    "id": "sychar_1119",
+    "nome_en": "Sychar",
+    "latitude": "32.217760",
+    "longitude": "35.288970"
+  },
+  {
+    "id": "syria_1122",
+    "nome_en": "Syria",
+    "latitude": "33.519299",
+    "longitude": "36.31344999999999"
+  },
+  {
+    "id": "tiberias_1161",
+    "nome_en": "Tiberias",
+    "latitude": "32.773611",
+    "longitude": "35.544167"
+  },
+  {
+    "id": "trachonitis_1181",
+    "nome_en": "Trachonitis",
+    "latitude": "33.021409",
+    "longitude": "36.475741"
+  },
+  {
+    "id": "tyre_1184",
+    "nome_en": "Tyre",
+    "latitude": "33.269335",
+    "longitude": "35.201829"
+  },
+  {
+    "id": "zarephath_1242",
+    "nome_en": "Zarephath",
+    "latitude": "33.463062",
+    "longitude": "35.294952"
+  },
+  {
+    "id": "zebulun_1289",
+    "nome_en": "Zebulun",
+    "latitude": "32.714861",
+    "longitude": "35.239568"
+  },
+  {
+    "id": "zion_1263",
+    "nome_en": "Zion",
+    "latitude": "31.777444",
+    "longitude": "35.234935"
+  }
+]

@@ -1,0 +1,116 @@
+[
+  {
+    "id": "recVerseFixture01",
+    "createdTime": "2018-05-13T17:36:24.000Z",
+    "fields": {
+      "osisRef": "Matt.1.1",
+      "verseNum": "1",
+      "verseID": "40001001",
+      "verseText": "The book of the generation of Jesus Christ (canary -4003).",
+      "mdText": "The book of the generation of Jesus Christ (canary -4003).",
+      "book": ["recBookFixture40"],
+      "people": ["recJesusFixture1"],
+      "peopleCount": 1,
+      "placesCount": 0,
+      "yearNum": -4003,
+      "modified": "2021-01-08T15:07:18.000Z",
+      "event": ["recEventoFixture1"]
+    }
+  },
+  {
+    "id": "recVerseFixture02",
+    "createdTime": "2018-05-13T17:36:25.000Z",
+    "fields": {
+      "osisRef": "Mark.11.1",
+      "verseNum": "1",
+      "verseID": "41011001",
+      "verseText": "And when they came nigh to Jerusalem (canary 99999).",
+      "book": ["recBookFixture41"],
+      "places": ["recBetaniaFixt177"],
+      "peopleCount": 0,
+      "placesCount": 1,
+      "yearNum": 99999,
+      "modified": "2021-01-08T15:07:18.000Z"
+    }
+  },
+  {
+    "id": "recVerseFixture03",
+    "createdTime": "2018-05-13T17:36:26.000Z",
+    "fields": {
+      "osisRef": "Mark.11.2",
+      "verseNum": "2",
+      "verseID": "41011002",
+      "verseText": "And saith unto them, Go your way (canary 0030-04-04).",
+      "book": ["recBookFixture41"],
+      "people": ["recJesusFixture1"],
+      "peopleCount": 1,
+      "placesCount": 0,
+      "yearNum": -4003,
+      "modified": "2021-01-08T15:07:18.000Z"
+    }
+  },
+  {
+    "id": "recVerseFixture04",
+    "createdTime": "2018-05-13T17:36:27.000Z",
+    "fields": {
+      "osisRef": "Mark.11.5",
+      "verseNum": "5",
+      "verseID": "41011005",
+      "verseText": "And they that stood by said (canary 0030-04-04).",
+      "book": ["recBookFixture41"],
+      "places": ["recBetaniaFixt177"],
+      "peopleCount": 0,
+      "placesCount": 1,
+      "yearNum": 99999,
+      "modified": "2021-01-08T15:07:18.000Z"
+    }
+  },
+  {
+    "id": "recVerseFixture05",
+    "createdTime": "2018-05-13T17:36:28.000Z",
+    "fields": {
+      "osisRef": "Luke.24.50",
+      "verseNum": "50",
+      "verseID": "42024050",
+      "verseText": "And he led them out as far as to Bethany (canary 99999).",
+      "book": ["recBookFixture42"],
+      "peopleCount": 0,
+      "placesCount": 0,
+      "yearNum": 99999,
+      "modified": "2021-01-08T15:07:18.000Z"
+    }
+  },
+  {
+    "id": "recVerseFixture06",
+    "createdTime": "2018-05-13T17:36:29.000Z",
+    "fields": {
+      "osisRef": "John.11.1",
+      "verseNum": "1",
+      "verseID": "43011001",
+      "verseText": "Now a certain man was sick, named Lazarus, of Bethany (canary -4003).",
+      "book": ["recBookFixture43"],
+      "people": ["recJesusFixture1"],
+      "places": ["recBetaniaFixt177"],
+      "peopleCount": 1,
+      "placesCount": 1,
+      "yearNum": -4003,
+      "modified": "2021-01-08T15:07:18.000Z"
+    }
+  },
+  {
+    "id": "recVerseFixture07",
+    "createdTime": "2018-05-13T17:36:30.000Z",
+    "fields": {
+      "osisRef": "Gen.1.1",
+      "verseNum": "1",
+      "verseID": "01001001",
+      "verseText": "In the beginning God created the heaven and the earth (canary -4003).",
+      "book": ["recBookFixture01"],
+      "people": ["recAdamFixture9"],
+      "peopleCount": 1,
+      "placesCount": 0,
+      "yearNum": -4003,
+      "modified": "2021-01-08T15:07:18.000Z"
+    }
+  }
+]

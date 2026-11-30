@@ -1,0 +1,25 @@
+[
+  {
+    "id": "recBetaniaFixt177",
+    "createdTime": "2017-09-19T23:40:41.000Z",
+    "fields": {
+      "placeLookup": "bethany_177",
+      "placeID": 177,
+      "kjvName": "Bethany",
+      "esvName": "Bethany",
+      "latitude": "31.7685",
+      "longitude": "35.2594",
+      "openBibleLat": "31.7685",
+      "openBibleLong": "35.2594",
+      "recogitoLat": "31.7685000000000",
+      "recogitoLon": "35.2594000000000",
+      "featureType": "City",
+      "startYear": -1094,
+      "endYear": 99999,
+      "verseCount": 3,
+      "dictText": ["Easton canary lugar -1094: texto de dicionário que nunca pode atravessar."],
+      "dictionaryText": "dictionaryText canary lugar 99999.",
+      "modified": "2021-05-06T20:48:10.000Z"
+    }
+  }
+]

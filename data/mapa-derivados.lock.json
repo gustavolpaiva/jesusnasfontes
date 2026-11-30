@@ -1,13 +1,49 @@
 {
   "orcamento_arquivo_bytes": 2097152,
   "orcamento_total_bytes": 6291456,
-  "geracao": 1,
+  "geracao": 3,
   "derivados": {
     "mapa-derivados/openbible-referencias.tsv": {
       "sha256": "507b7aa39eb3d22bb60bcda781416bc4138e24941b6b5c2774a5c697c6af30e1",
       "bytes": 1383031,
       "origem_id": "openbible-referencias",
       "bruto_sha256": "650cafbdfe06458e78c67f33ce57cd11162de867f5842240846863e96bcd62f2"
+    },
+    "mapa-derivados/theographic/eventos.json": {
+      "sha256": "ef79f0cd8f2fbea4a683a87eaeb010e8808ec9d1145e0068b8b4297e1bac48e4",
+      "bytes": 65504,
+      "origem_id": "theographic",
+      "bruto_sha256": "dfc50b7486fceb2979e576ba8654aa16ceb7484415775319e9bdd284ef4033ba"
+    },
+    "mapa-derivados/theographic/lugares.json": {
+      "sha256": "27cc7aca1f92b7628d0d213d43eab2668d2108a1a2658f46a38bfe9ff9599567",
+      "bytes": 7465,
+      "origem_id": "theographic",
+      "bruto_sha256": "bd49b5e416a7bfaaedeb8ecc8004e04a1c4cec417e4e790cd3d42d949bc0de84"
+    },
+    "mapa-derivados/theographic/paralelas-eventos.json": {
+      "sha256": "035cec727eea872a6733a8484eefa4ba447cb92891d34d6dda0908a4aed9923e",
+      "bytes": 24918,
+      "origem_id": "theographic",
+      "bruto_sha256": "dfc50b7486fceb2979e576ba8654aa16ceb7484415775319e9bdd284ef4033ba"
+    },
+    "mapa-derivados/theographic/pessoas.json": {
+      "sha256": "983ebb7f2018f66ce8f5fcf49240af81d005cdebee7061b420e9d483973bb3dc",
+      "bytes": 11920,
+      "origem_id": "theographic",
+      "bruto_sha256": "3b250b9effb71a5b99ee0aa73dd650fc5e441242c509a4cd781dee55b0507448"
+    },
+    "mapa-derivados/theographic/versiculo-lugar.tsv": {
+      "sha256": "05f3791ba8053078cf4e0681ab996da70ad665c4834a36ceb161736e7e98fa35",
+      "bytes": 7812,
+      "origem_id": "theographic",
+      "bruto_sha256": "5cc1282fa32a96c2f06f10e68dceb7c4696971a1254e25a8b7eed69745c36542"
+    },
+    "mapa-derivados/theographic/versiculo-pessoa.tsv": {
+      "sha256": "6b6d4fd41cbf32eee030827800c7df0b6ee6ea2fdd67bb8e7702dbc285e2b40a",
+      "bytes": 46895,
+      "origem_id": "theographic",
+      "bruto_sha256": "5cc1282fa32a96c2f06f10e68dceb7c4696971a1254e25a8b7eed69745c36542"
     }
   }
 }
