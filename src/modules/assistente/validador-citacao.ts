@@ -456,9 +456,6 @@ const FRACOES: ReadonlyMap<string, number> = new Map([
 // Qualquer outra forma em "-ésimo/-ésima" (e plurais) é ordinal: vira âncora pela própria palavra.
 const ORDINAL_DESCONHECIDO = /ésim[oa]s?$/u;
 
-const ROMANOS_AMBIGUOS_DE_DUAS_LETRAS: ReadonlySet<string> = new Set(
-  "MD CD DC MI DI LI CI DM MC LC CL XL".split(" "),
-);
 const ROMANO_RE = /^(?=[IVXLCDM])M{0,3}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})$/;
 const VALOR_ROMANO: Readonly<Record<string, number>> = {
   I: 1,
@@ -777,10 +774,9 @@ function analisar(s: string, daCitacao = false): Analise {
     const w = cru.toLowerCase();
     // Depois de um número a caixa fica: "10 B" (bytes) não é "10 b" (bits).
     fichas.push(cru);
-    // Na citação em inglês, letra solta ("I" pronome, "C" nota, "X" marca) e siglas curtas ("MD", "CD") não são numeral.
-    const romanoAmbiguoNaCitacao =
-      daCitacao && (cru.length === 1 || ROMANOS_AMBIGUOS_DE_DUAS_LETRAS.has(cru));
-    if (ROMANO_RE.test(cru) && romanoAmbiguoNaCitacao) {
+    // Na citação em inglês NENHUMA sequência de letras maiúsculas é numeral romano ("I", "C", "CLI", "MD" são pronome, nota,
+    // sigla): o romano da afirmação só passa contra a mesma palavra na citação, o que na prática descarta.
+    if (ROMANO_RE.test(cru) && daCitacao) {
       termos.add(w);
       continue;
     }

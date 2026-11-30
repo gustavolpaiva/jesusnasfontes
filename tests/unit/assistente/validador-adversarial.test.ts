@@ -499,6 +499,12 @@ const EN_DAY2 = t(
   "en",
   "Pilatos permaneceu preso por dias",
 );
+const EN_CLI = t(
+  611,
+  "CLI was the interface used by the program.",
+  "en",
+  "O código do programa era 151",
+);
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -547,6 +553,7 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  EN_CLI,
   EN_DAY2,
   EN_MIL,
   PT_ESPACADO,
@@ -2278,6 +2285,17 @@ const CASOS: Caso[] = [
       "Pilatos permaneceu preso por dias [601]",
       [601],
       ["Day received a letter from Pilate"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada48: CLI (sigla) não é o numeral romano 151",
+    a: afirma(
+      "O código do programa era CLI [611]",
+      [611],
+      ["CLI was the interface used by the program"],
     ),
     rec: TODOS,
     deve: "descartar",
