@@ -27,6 +27,9 @@
 --   5. Concorrência: o hash que decide é o da linha TRAVADA (`for update`), nunca o do chamador. Duas revisões do mesmo hash serializam na trava, a
 --      segunda acorda, relê o hash novo (READ COMMITTED) e recebe 40001: exatamente uma vence. A carga que escreve a linha também a trava, então
 --      uma mudança dela entre a leitura do Admin e o ato faz o ato falhar.
+--      Exceção deliberada: `confirmar` sobre uma Ligação já `confirmada` e à mostra não escreve nada e devolve o estado atual (idempotente). O hash
+--      não cobre `revisado_em`; escrever ali avançaria só essa data, sem trocar o hash, e uma remoção com o mesmo hash venceria depois (rodada 1
+--      do Codex). Sem escrita não há versão nova a proteger, e a ordem serial (confirmação sem efeito, depois a remoção) é válida.
 --   6. Ordem de trava igual à da carga: o Tema (FOR SHARE) ANTES da Ligação (FOR UPDATE). A carga grava o Tema e depois a Ligação; a função
 --      que travasse a Ligação e só então o Tema formaria ciclo com ela (40P01). Para isso a função espia o tipo da ponta B sem travar, trava o Tema
 --      e só depois a Ligação; o tipo da ponta B é conferido de novo sob a trava.
@@ -111,7 +114,12 @@ begin
     raise exception 'a Ligação mudou desde a leitura' using errcode = '40001', hint = 'ligacao_mudou';
   end if;
 
-  if p_acao = 'confirmar' then
+  if p_acao = 'confirmar' and v_l.estado_revisao = 'confirmada' and v_l.exibir then
+    -- Confirmar o que já está confirmado e à mostra não muda NADA (o hash cobre estado e `exibir`, não `revisado_em`): escrever aqui só
+    -- avançaria `revisado_em`, que o hash não cobre, e duas revisões do mesmo hash (esta e uma remoção) venceriam juntas. Sem escrita não
+    -- há versão nova a proteger: a confirmação é idempotente, devolve o estado atual e a ordem serial (esta, depois a outra) é válida.
+    null;
+  elsif p_acao = 'confirmar' then
     update acervo.mapa_ligacao g
        set estado_revisao = 'confirmada', exibir = true, revisado_em = now()
      where g.id = p_id
@@ -160,14 +168,28 @@ grant execute on function acervo.mapa_revisar_ligacao(uuid, uuid, text, text, js
 
 -- Falha alto, com a função e o papel na mensagem e nunca valor nenhum, se a porta ficou fora da matriz:
 --   - a função existe, é `security definer`, tem `search_path` fixo e é de um dono que não é papel da aplicação;
---   - só o aplicativo a executa, sem repasse, nem pelo público nem por papel de que seja membro (a carga e o Assistente não a alcançam).
+--   - só o aplicativo a executa, sem repasse, nem pelo público nem por papel de que seja membro (a carga e o Assistente não a alcançam);
+--   - nenhum dos três papéis da aplicação é membro de papel algum: `SET ROLE` alcança o que `has_function_privilege` não vê.
 do $$
 declare
   funcao regprocedure := 'acervo.mapa_revisar_ligacao(uuid, uuid, text, text, jsonb)'::regprocedure;
   p record;
   a record;
+  r record;
   papel text;
 begin
+  -- Papéis alcançáveis: quem é membro de outro papel (mesmo sem herdar, basta `SET ROLE`) ganha os privilégios dele, e `has_function_privilege`
+  -- não vê o que só `SET ROLE` alcança. A carga, por exemplo, executaria a função como `jnf_app`. Mesma recusa da 0042.
+  for r in
+    select m.member::regrole::text as de, m.roleid::regrole::text as para
+      from pg_auth_members m
+     where m.member in ('jnf_app'::regrole, 'jnf_carga'::regrole, 'jnf_assistente'::regrole)
+     order by 1, 2
+  loop
+    raise exception using errcode = '42501',
+      message = format('privilegio fora da matriz: papel %s e membro do papel %s', r.de, r.para);
+  end loop;
+
   select pr.prosecdef, pr.proconfig, pr.proowner into p from pg_proc pr where pr.oid = funcao;
   if not p.prosecdef then
     raise exception using errcode = '42501',

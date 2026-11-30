@@ -773,6 +773,57 @@ describe.skipIf(emNeon())("função de revisão da Ligação do Mapa (migração
       expect((await ler(l.id)).estado_revisao).toBe("nao_revisada");
     });
 
+    it("duas revisões do mesmo hash sobre linha JÁ confirmada: confirmar de novo não escreve, e a remoção vence uma vez só", async () => {
+      // Achado ALTA da rodada 1 do Codex: o hash não cobre `revisado_em`; se a segunda confirmação escrevesse, só a data avançaria e uma remoção
+      // com o MESMO hash também venceria. A confirmação sobre o que já está confirmado é idempotente (nenhuma escrita).
+      const l = await semear(tema());
+      const inicial = await revisar(appA, sessaoA, l.id, "confirmar", l.hash);
+      const h = inicial.conteudo_hash;
+      const antes = await ler(l.id);
+      const pidB = (await appB.query<{ pid: number }>("select pg_backend_pid() as pid")).rows[0]
+        ?.pid as number;
+      await appA.query("begin");
+      let pendente: Promise<unknown> | undefined;
+      try {
+        const repetida = await revisar(appA, sessaoA, l.id, "confirmar", h);
+        expect(repetida.estado_revisao).toBe("confirmada");
+        expect(repetida.conteudo_hash).toBe(h);
+        pendente = falha(() => revisar(appB, sessaoB, l.id, "remover", h));
+        // A não escreveu: B não espera lock de linha de ESCRITA... mas a trava `for update` de A ainda segura a linha até o commit.
+        await esperarBloqueio(pidB);
+        await appA.query("commit");
+        // Ordem serial válida: a confirmação sem efeito, depois a remoção. Nenhuma das duas escreveu contra versão velha.
+        expect(await pendente).toBeUndefined();
+      } finally {
+        await appA.query("rollback").catch(() => {});
+        await pendente;
+      }
+      const depois = await ler(l.id);
+      expect(depois.estado_revisao).toBe("removida");
+      // A confirmação repetida NÃO avançou `revisado_em` por conta própria: a data de `confirmada` ficou até a remoção a trocar.
+      expect((antes.revisado_em as Date).getTime()).toBeLessThanOrEqual(
+        (depois.revisado_em as Date).getTime(),
+      );
+    });
+
+    it("confirmar o que já está confirmado e à mostra não escreve: `revisado_em` e hash ficam", async () => {
+      const l = await semear(tema());
+      const r1 = await revisar(app, sessaoDoAdmin(), l.id, "confirmar", l.hash);
+      const antes = await ler(l.id);
+      const r2 = await revisar(app, sessaoDoAdmin(), l.id, "confirmar", r1.conteudo_hash);
+      const depois = await ler(l.id);
+      expect(r2.estado_revisao).toBe("confirmada");
+      expect(r2.conteudo_hash).toBe(r1.conteudo_hash);
+      expect((depois.revisado_em as Date).getTime()).toBe((antes.revisado_em as Date).getTime());
+      expect(depois.conteudo_hash).toBe(antes.conteudo_hash);
+      // Confirmada mas ESCONDIDA (a carga pôs `exibir = false`): aí confirmar escreve, porque `exibir` entra no hash.
+      await carga.query("update acervo.mapa_ligacao set exibir = false where id = $1", [l.id]);
+      const escondida = (await ler(l.id)).conteudo_hash as string;
+      const r3 = await revisar(app, sessaoDoAdmin(), l.id, "confirmar", escondida);
+      expect((await ler(l.id)).exibir).toBe(true);
+      expect(r3.conteudo_hash).not.toBe(escondida);
+    });
+
     it("corrigir para um Tema enquanto a carga atualiza esse Tema e depois a Ligação não trava em ciclo", async () => {
       // Ordem de trava: Tema antes da Ligação, a mesma da carga. A função segura o Tema (FOR SHARE) e espera a Ligação; a carga, que já
       // tinha o Tema, espera... nada: o FOR SHARE vem ANTES do FOR UPDATE da Ligação, então não há ciclo (sem 40P01).
@@ -914,6 +965,27 @@ describe.skipIf(emNeon())("função de revisão da Ligação do Mapa (migração
         await expect(aplicar(blocoDeAutoverificacao())).resolves.toBeUndefined();
       },
     );
+
+    it.each([
+      ["a carga é membro de jnf_app, só por SET ROLE", "jnf_carga", "with inherit false, set true"],
+      ["o Assistente é membro de jnf_app", "jnf_assistente", "with inherit true, set true"],
+    ])("a autoverificação reprova quando %s (42501)", async (_nome, papel, opcoes) => {
+      // Achado MÉDIA da rodada 1 do Codex: `has_function_privilege` não vê o que só `SET ROLE` alcança.
+      await admin.query(`grant jnf_app to ${papel} ${opcoes}`);
+      try {
+        const erro = await aplicar(blocoDeAutoverificacao()).then(
+          () => undefined,
+          (e: unknown) => e as { code?: string; message: string },
+        );
+        expect(erro?.code).toBe("42501");
+        expect(erro?.message).toMatch(
+          /^privilegio fora da matriz: papel jnf_\w+ e membro do papel jnf_app$/,
+        );
+      } finally {
+        await admin.query(`revoke jnf_app from ${papel}`);
+      }
+      await expect(aplicar(blocoDeAutoverificacao())).resolves.toBeUndefined();
+    });
 
     it("a autoverificação reprova se a função está ausente (nada foi verificado)", async () => {
       const bloco = blocoDeAutoverificacao().replace(
