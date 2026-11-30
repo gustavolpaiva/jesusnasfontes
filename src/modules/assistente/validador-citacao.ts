@@ -531,7 +531,9 @@ const MODIFICADORES_AMBIGUOS_EN: ReadonlySet<string> = new Set(
 // Palavras inglesas de unidade que também são verbo, adjetivo ou outra coisa ("pounds" bate, "minute" é miúdo, "talent"
 // é dom, "degree" é diploma): só valem como unidade logo DEPOIS de um número.
 const UNIDADES_AMBIGUAS_EN: ReadonlySet<string> = new Set(
-  "pound pounds minute minutes talent talents coin coins degree degrees second seconds".split(" "),
+  "pound pounds minute minutes talent talents coin coins degree degrees second seconds meter meters metre metres".split(
+    " ",
+  ),
 );
 const MESES_E_DIAS: ReadonlyMap<string, string> = mapaDe(
   "m1=janeiro january;m2=fevereiro february;m3=março march;m4=abril april;m5=maio may;m6=junho june;" +
@@ -567,13 +569,13 @@ const MODIFICADORES: ReadonlyMap<string, string> = mapaDe(
 // Palavras de RELAÇÃO que invertem o sentido se trocadas ("antes de Tibério" não é "after Tiberius"). Têm equivalente nos
 // dois idiomas e viram âncora própria: a afirmação só passa se a citação trouxer a mesma relação.
 const RELACOES: ReadonlyMap<string, string> = mapaDe(
-  "before=antes before;after=depois after;during=durante during;since=desde since;above=acima above;" +
+  "before=antes before;after=depois after;during=durante during;since=desde;above=acima above;" +
     "below=abaixo below;inside=dentro inside within;outside=fora outside;against=contra against;" +
     "north=norte north;south=sul south;east=leste east;west=oeste west;because=porque because;" +
     "but=mas porém but however;although=embora although though;therefore=portanto therefore thus hence;" +
-    "and=e and;or=ou or;unless=exceto unless except;without=sem without;until=até until;" +
-    "always=sempre always;daily=diariamente daily;often=frequentemente often;rarely=raramente rarely;" +
-    "yearly=anualmente annually yearly;again=novamente again;first=primeiramente firstly;yesterday=ontem yesterday;tomorrow=amanhã tomorrow",
+    "and=e and;or=ou or;unless=exceto unless;without=sem without;until=até until;" +
+    "always=sempre always;daily=diariamente;often=frequentemente often;rarely=raramente rarely;" +
+    "yearly=anualmente annually;again=novamente again;first=primeiramente firstly;yesterday=ontem yesterday;tomorrow=amanhã tomorrow",
 );
 
 // Palavras gramaticais que não são "a coisa contada" nem modificador: ficam fora da amarração do número.
@@ -772,7 +774,28 @@ function analisar(s: string): Analise {
       ancorar(`#f${fracao}`);
       continue;
     }
-    if (ORDINAIS.has(w) || ORDINAL_DESCONHECIDO.test(w)) {
+    // "second" também é verbo ("they second the motion"): só vale como ordinal entre artigo/preposição e substantivo.
+    const segundoVerbo =
+      (w === "second" || w === "seconds") &&
+      !(
+        [
+          "the",
+          "a",
+          "an",
+          "in",
+          "on",
+          "of",
+          "at",
+          "to",
+          "by",
+          "this",
+          "that",
+          "his",
+          "her",
+          "their",
+        ].includes(minusculo(i - 1)) && !FUNCIONAIS.has(minusculo(i + 1))
+      );
+    if (!segundoVerbo && (ORDINAIS.has(w) || ORDINAL_DESCONHECIDO.test(w))) {
       // sequência de ordinais ("vigésimo primeiro") é UMA âncora; forma desconhecida vale pela própria palavra
       const corridaO: string[] = [String(ORDINAIS.get(w) ?? w)];
       let j = i + 1;

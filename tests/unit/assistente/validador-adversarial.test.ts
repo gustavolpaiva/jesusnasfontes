@@ -320,6 +320,30 @@ const EN_LIBRAS = t(
   "en",
   "Pilatos pagou dez libras aos soldados",
 );
+const EN_METERS = t(
+  291,
+  "Pilate meters grain carefully for Rome.",
+  "en",
+  "Pilatos media o terreno em metros",
+);
+const EN_SINCE = t(
+  292,
+  "Pilate ruled since the emperor trusted him.",
+  "en",
+  "Pilatos governou desde a revolta",
+);
+const EN_SECOND_VERBO = t(
+  293,
+  "The senators second the motion proposed by Pilate.",
+  "en",
+  "Pilatos foi o segundo governador romano",
+);
+const EN_SEGUNDO_SECULO = t(
+  294,
+  "Pilate ruled during the second century.",
+  "en",
+  "Pilatos governou durante o segundo século",
+);
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -368,6 +392,10 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  EN_METERS,
+  EN_SINCE,
+  EN_SECOND_VERBO,
+  EN_SEGUNDO_SECULO,
   EN_POUNDS,
   EN_MINUTE,
   EN_LIBRAS,
@@ -1556,6 +1584,49 @@ const CASOS: Caso[] = [
       "Pilatos pagou dez libras aos soldados [283]",
       [283],
       ["Pilate paid ten pounds to the soldiers"],
+    ),
+    rec: TODOS,
+    deve: "aceitar",
+  },
+  {
+    nome: "rodada17: meters verbo não é metros",
+    a: afirma(
+      "Pilatos media o terreno em metros [291]",
+      [291],
+      ["Pilate meters grain carefully for Rome"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada17: since causal não é desde",
+    a: afirma(
+      "Pilatos governou desde a revolta [292]",
+      [292],
+      ["Pilate ruled since the emperor trusted him"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada17: second verbo não é segundo ordinal",
+    a: afirma(
+      "Pilatos foi o segundo governador romano [293]",
+      [293],
+      ["The senators second the motion proposed by Pilate"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada17: the second century é o segundo século",
+    a: afirma(
+      "Pilatos governou durante o segundo século [294]",
+      [294],
+      ["Pilate ruled during the second century"],
     ),
     rec: TODOS,
     deve: "aceitar",
