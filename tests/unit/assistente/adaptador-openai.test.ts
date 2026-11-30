@@ -489,6 +489,23 @@ describe("achados do Codex (rodada 2)", () => {
     }
   });
 
+  it("marcadores adjacentes que juntam a chave na URL final são recusados sem rede", async () => {
+    const fetchFalso = vi.fn(async () => resposta(CORPO_OK));
+    const r = await criarAdaptadorOpenAi(
+      {
+        ...CONFIG,
+        baseUrl: "https://api.cloudflare.com/{ACCOUNT_ID}{REGION_ID}/v1",
+        nomeDaVariavelDaChave: "CF_TOKEN",
+      },
+      {
+        fetch: fetchFalso,
+        ambiente: { CF_TOKEN: "token-de-teste", ACCOUNT_ID: "FICTICIO_", REGION_ID: "123456" },
+      },
+    ).gerar(pedido());
+    expect(r).toEqual({ ok: false, erro: { classe: "pedido_invalido" } });
+    expect(fetchFalso).not.toHaveBeenCalled();
+  });
+
   it("cancelamento do chamador com motivo carregando dado privado não vai ao log", async () => {
     const controle = new AbortController();
     const lento: typeof fetch = (_url, init) =>

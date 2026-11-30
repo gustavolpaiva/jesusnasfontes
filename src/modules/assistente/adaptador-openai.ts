@@ -95,7 +95,9 @@ function resolverBaseUrl(
     }
     return valor;
   });
-  return faltou ? null : resolvida.replace(/\/+$/, "");
+  // A URL FINAL também não pode conter a chave: dois marcadores adjacentes podem juntar o segredo a partir de pedaços.
+  if (faltou || resolvida.includes(chave)) return null;
+  return resolvida.replace(/\/+$/, "");
 }
 
 function pedidoBemFormado(p: PedidoGerar): boolean {
