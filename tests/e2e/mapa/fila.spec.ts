@@ -224,8 +224,11 @@ test.describe("mapa fila: leitura", () => {
     await expect(
       conteudo.getByText(/^Método: dois modelos concordaram · versão do dado /),
     ).toBeVisible();
-    // Não há botão de ação neste plano (os três verbos são do plano 47).
-    await expect(conteudo.getByRole("button")).toHaveCount(0);
+    // Os três verbos (plano 47): confirmar e corrigir secundários, remover destrutivo; a prova de cada ato é do plano 48.
+    await expect(conteudo.getByRole("button")).toHaveCount(3);
+    await expect(conteudo.getByRole("button", { name: FILA.acoes.confirmar })).toBeVisible();
+    await expect(conteudo.getByRole("button", { name: FILA.acoes.corrigir })).toBeVisible();
+    await expect(conteudo.getByRole("button", { name: FILA.acoes.remover })).toBeVisible();
     expect(await semRolagemHorizontal(page)).toBe(true);
   });
 

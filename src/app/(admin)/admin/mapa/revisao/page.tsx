@@ -2,6 +2,7 @@ import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { EmptyState } from "@/components/estado/empty-state";
 import { StatusMessage } from "@/components/estado/status-message";
+import { AvisoDaFila } from "@/components/mapa/acoes-da-revisao";
 import { enderecoDaFila, FiltrosDaFila } from "@/components/mapa/filtros-da-fila";
 import { ItemDaFila } from "@/components/mapa/item-da-fila";
 import { Accordion } from "@/components/ui/accordion";
@@ -21,7 +22,7 @@ import {
 } from "@/modules/mapa/consultas-revisao";
 import { FILA } from "@/modules/mapa/textos";
 
-// A fila de revisão do Mapa (MAPA-09, D-05, D-06; UI-SPEC tela 7), só LEITURA: os três verbos chegam no plano 47. A fila NÃO é portão
+// A fila de revisão do Mapa (MAPA-09, D-05, D-06; UI-SPEC tela 7), os três verbos são do plano 47 (`AcoesDaRevisao` no item). A fila NÃO é portão
 // de publicação: o lede diz isso, e que só os Temas esperam o limiar de precisão (D-15). Só Admin com segundo fator: quem não é Admin
 // recebe a mesma 404 de qualquer endereço que não existe (`exigirAdmin`), e o Admin sem segundo fator vai à tela do segundo fator,
 // como em toda a administração. A lista, as contagens e o indicador vêm de UMA leitura em instantâneo.
@@ -83,6 +84,9 @@ export default async function PaginaDaFila({
           </div>
         ) : null}
       </div>
+      {/* A mensagem de sucesso das ações (plano 47) mora FORA da lista: confirmar a última pendente esvazia a lista na revalidação e
+          a confirmação não pode sumir com o item. */}
+      <AvisoDaFila />
       {painel === null ? (
         <StatusMessage
           tipo="erro"

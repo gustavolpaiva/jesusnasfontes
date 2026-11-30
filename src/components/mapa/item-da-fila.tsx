@@ -1,8 +1,15 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { X } from "lucide-react";
 import Link from "next/link";
+import { parse as lerYaml } from "yaml";
+import { z } from "zod";
 import { ChipEstado } from "@/components/acervo/chip-estado";
+import { AcoesDaRevisao } from "@/components/mapa/acoes-da-revisao";
+import type { TemaDoVocabulario } from "@/components/mapa/escolha-de-tema";
 import { OrigemDaLigacao } from "@/components/mapa/origem-da-ligacao";
 import { AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { registrarErro } from "@/lib/registro";
 import { dataCurta } from "@/modules/acervo/painel-fichas";
 import { type ChaveDeOrigem, rotuloDaChave } from "@/modules/mapa/chaves-de-origem";
 import {
@@ -15,8 +22,8 @@ import { paraEndereco } from "@/modules/mapa/endereco-da-passagem";
 import { rotuloDeOrigem } from "@/modules/mapa/rotulos";
 import { FILA } from "@/modules/mapa/textos";
 
-// Um item da fila de revisão (UI-SPEC tela 7; MAPA-09). Só LEITURA neste plano: os três verbos (confirmar, corrigir, remover) chegam
-// com o plano 47, dentro do conteúdo aberto. O gatilho (56 px, até três linhas) traz a descrição da ligação, o tipo e a visibilidade,
+// Um item da fila de revisão (UI-SPEC tela 7; MAPA-09). Os três verbos (confirmar, corrigir, remover) são do plano 47 e entram no
+// fim do conteúdo aberto (`AcoesDaRevisao`), menos na Ligação removida, que é terminal. O gatilho (56 px, até três linhas) traz a descrição da ligação, o tipo e a visibilidade,
 // e o chip de estado à direita; o conteúdo aberto traz a Passagem de origem com o texto, a ligação proposta e de onde ela veio.
 // Texto de Passagem, nome e título de Tema ou de seção são dado não confiável: sempre texto do React, nunca HTML do banco.
 // A visibilidade e o estado se leem por texto E forma (contorno sólido ou tracejado, ícone), nunca só por cor.
@@ -28,6 +35,52 @@ const TIPO_POR_EXTENSO = { tema: "Tema", paralela: "Paralela" } as const;
 const ROTULO_DO_TIPO = "Tipo";
 const ROTULO_DO_METODO = "Método";
 const ROTULO_DA_VERSAO = "versão do dado";
+
+// O vocabulário fechado de Temas da correção (planos 21 e 22): lido do arquivo na renderização do item, nunca buscado pelo navegador
+// (D-33: nenhuma consulta nova). Só `id` e `nome_pt` vão ao cliente. Se o arquivo não puder ser lido, a correção de Tema mostra "Nenhum
+// Tema encontrado" e o erro é registrado: a fila inteira não cai por causa dele. O resultado só é guardado quando a leitura deu certo.
+const CAMINHO_DO_VOCABULARIO = path.join(
+  process.cwd(),
+  "data",
+  "mapa-ia",
+  "temas-vocabulario.yaml",
+);
+const esquemaDoVocabulario = z.object({
+  temas: z.array(z.object({ id: z.string().min(1).max(40), nome_pt: z.string().min(1) })),
+});
+let vocabularioEmMemoria: TemaDoVocabulario[] | null = null;
+
+function lerVocabularioDeTemas(): TemaDoVocabulario[] {
+  if (vocabularioEmMemoria) return vocabularioEmMemoria;
+  try {
+    const lido = esquemaDoVocabulario.parse(lerYaml(readFileSync(CAMINHO_DO_VOCABULARIO, "utf8")));
+    vocabularioEmMemoria = lido.temas.map((t) => ({ id: t.id, nome: t.nome_pt }));
+    return vocabularioEmMemoria;
+  } catch (erro) {
+    registrarErro("admin-mapa-vocabulario-de-temas", erro);
+    return [];
+  }
+}
+
+function semAcentoEmMinuscula(texto: string): string {
+  return texto.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+}
+
+/** Os ids dos dois Temas que os modelos propuseram (a discordância traz os NOMES); o que não está no vocabulário fica de fora. */
+function propostosDosModelos(
+  vocabulario: readonly TemaDoVocabulario[],
+  discordancia: ItemLido["discordancia"],
+): string[] {
+  if (!discordancia) return [];
+  const ids: string[] = [];
+  for (const nome of [discordancia.modeloA, discordancia.modeloB]) {
+    const achado = vocabulario.find(
+      (t) => semAcentoEmMinuscula(t.nome) === semAcentoEmMinuscula(nome),
+    );
+    if (achado && !ids.includes(achado.id)) ids.push(achado.id);
+  }
+  return ids;
+}
 
 function descricaoDoAlvo(alvo: AlvoDaLigacao): string {
   if (alvo.tipo === "tema") return `Tema: ${alvo.nome}`;
@@ -123,6 +176,9 @@ export function ItemDaFila({ item }: { item: ItemLido }) {
   const referenciaDoAlvo =
     alvo.tipo === "passagem" ? alvo.referencia : alvo.tipo === "secao" ? alvo.referencia : null;
   const propostaDaPassagem = [referenciaDoAlvo, titulo].filter(Boolean).join(" · ");
+  // A Ligação removida é terminal (D-06): sem ações. A de Passagem paralela não usa o vocabulário de Temas.
+  const revisavel = item.estado !== "removida";
+  const vocabulario = revisavel && item.tipo === "tema" ? lerVocabularioDeTemas() : [];
 
   return (
     <AccordionItem
@@ -193,6 +249,18 @@ export function ItemDaFila({ item }: { item: ItemLido }) {
               </p>
             ) : null}
           </section>
+          {revisavel ? (
+            <section className="flex flex-col gap-2" aria-label="Ações da revisão">
+              <AcoesDaRevisao
+                id={item.id}
+                hash={item.hash}
+                tipo={item.tipo}
+                vocabulario={vocabulario}
+                propostos={propostosDosModelos(vocabulario, item.discordancia)}
+                temaAtual={alvo.tipo === "tema" ? alvo.id : undefined}
+              />
+            </section>
+          ) : null}
         </div>
       </AccordionContent>
     </AccordionItem>

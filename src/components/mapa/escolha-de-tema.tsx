@@ -9,7 +9,7 @@ import { FILA } from "@/modules/mapa/textos";
 
 // A escolha de Tema da correção (plano 03-47; MAPA-09, D-06; UI-SPEC tela 7, "Corrigir"): o campo "Buscar Tema" filtra em memória
 // o vocabulário fechado (60 a 100 Temas), e o `radio-group` "Novo Tema" mostra no máximo oito opções por vez, cada uma um botão de
-// 44 px. Quando os dois modelos discordaram, as duas propostas vêm no topo como atalho. SEM `select` e SEM `combobox` (proibidos
+// 44 px. Quando os dois modelos discordaram, as duas propostas vêm no topo como atalho. SEM lista suspensa e SEM caixa de combinação (proibidas
 // pelo UI-SPEC). O vocabulário vem do servidor (lido do `temas-vocabulario.yaml` na renderização do item); o cliente não busca nada.
 // Nome de Tema é dado não confiável: sempre texto do React.
 
