@@ -92,23 +92,26 @@ const RE_VERSE_ID = /^\d{8}$/;
  * e `derivarDoConjunto` reconfere o sha256 de cada bruto contra o registro.
  */
 const MESES =
-  "January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec";
+  "January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec|Nisan|Iyar|Sivan|Tammuz|Elul|Tishrei|Tishri|Cheshvan|Marcheshvan|Kislev|Tevet|Shevat|Adar";
 const NUMEROS =
   "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand";
 const ORDINAIS =
   "first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|nineteenth|twentieth|thirtieth";
+/** Algarismo com sufixo ordinal opcional: "4", "4th". */
+const ALGARISMO_ORDINAL = "\\d{1,2}(st|nd|rd|th)?";
 /**
  * Padrões de PALAVRA: valem para texto livre e para o id, SEMPRE sobre o texto com separadores
- * normalizados (espaço, vírgula, ponto-e-vírgula, sublinhado e hífen viram espaço — o ponto fica,
- * para as eras pontuadas). Mês exige borda dos dois lados: "Augustus" e "Marker" não casam.
+ * normalizados (espaço, vírgula, dois-pontos, ponto-e-vírgula, sublinhado, hífen, traço e barra
+ * viram espaço — o ponto fica, para as eras pontuadas). Mês exige borda dos dois lados ("Augustus"
+ * e "Marker" não casam); o artigo "the" é opcional dos dois lados; o número pode ser algarismo,
+ * algarismo ordinal ou escrito por extenso. Meses hebraicos incluídos (cronologia bíblica usa
+ * "Nisan 14", "14 de Adar").
  */
 const PADROES_DE_DATA_PALAVRA = [
   /\b(BCE|BC|CE|AD)\b/i,
   /\bB\.C(\.E)?\.?|\bA\.D\.?|\bC\.E\.?|\bA\.C\.?/i,
-  new RegExp(`\\b(${MESES})\\b[.\\s]*\\d`, "i"),
-  new RegExp(`\\b\\d{1,4}\\s+(${MESES})\\b`, "i"),
-  new RegExp(`\\b(${MESES})\\b[.\\s]*(the\\s+)?(${NUMEROS}|${ORDINAIS})\\b`, "i"),
-  new RegExp(`\\b(the\\s+)?(${ORDINAIS}|\\d{1,2}(st|nd|rd|th))\\s+(of\\s+)?(${MESES})\\b`, "i"),
+  new RegExp(`\\b(${MESES})\\b[.\\s]*(the\\s+)?(${ALGARISMO_ORDINAL}|${NUMEROS}|${ORDINAIS})\\b`, "i"),
+  new RegExp(`\\b(the\\s+)?(${ALGARISMO_ORDINAL}|${ORDINAIS})\\s+(of\\s+)?(${MESES})\\b`, "i"),
 ];
 /** Estes valem só para o texto livre, no BRUTO (o id tem número legítimo no fim): corrida de 3 ou
  * mais dígitos e trinca numérica com separador coerente, com espaço tolerado ao redor ("4/4/30",

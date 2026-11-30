@@ -496,6 +496,21 @@ describe("revisão cruzada (rodada 1, dois achados ALTA corrigidos)", () => {
     expect(() => derivarTipos(trincaEspacada)).toThrow(/padrão de data/);
   });
 
+  it("rodada 11: artigo antes do algarismo e mês hebraico também reprovam", () => {
+    const comArtigo = clone();
+    item(comArtigo.events, 0).fields.title = "Jesus (April the 4th, 30)";
+    expect(() => derivarTipos(comArtigo)).toThrow(/padrão de data/);
+    const artigoAntes = clone();
+    item(artigoAntes.events, 0).fields.title = "Jesus (the 30 April)";
+    expect(() => derivarTipos(artigoAntes)).toThrow(/padrão de data/);
+    const mesHebraico = clone();
+    item(mesHebraico.events, 0).fields.title = "Jesus (Nisan 14)";
+    expect(() => derivarTipos(mesHebraico)).toThrow(/padrão de data/);
+    const hebraicoAntes = clone();
+    item(hebraicoAntes.events, 0).fields.title = "Jesus (14 Nisan)";
+    expect(() => derivarTipos(hebraicoAntes)).toThrow(/padrão de data/);
+  });
+
   it("rodada 5: slugs da forma REAL continuam aceitos (holy_spirit_7400, country-of-the-gerasenes_1303)", () => {
     const t = clone();
     item(t.people, 0).fields.slug = "holy_spirit_7400";
