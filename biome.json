@@ -9,6 +9,7 @@
       "!**/coverage",
       "!**/data/raw",
       "!**/data/acervo-ia",
+      "!**/data/mapa-ia",
       "!**/.review",
       "!**/.cursor",
       "!**/.gsd",
