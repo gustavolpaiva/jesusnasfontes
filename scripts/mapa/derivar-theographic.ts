@@ -121,6 +121,10 @@ const PADROES_DE_DATA_PALAVRA = [
     `\\b(the\\s+)?(${ALGARISMO_ORDINAL}|${NUMEROS}|${ORDINAIS})(\\s+${CONECTIVOS})*\\s+(${MESES})\\b`,
     "i",
   ),
+  new RegExp(
+    `\\b(years?|anos?)\\b(\\s+(of|de|do|da))?\\s*(the\\s+)?(\\d{1,4}(st|nd|rd|th)?|${NUMEROS}|${ORDINAIS})\\b`,
+    "i",
+  ),
 ];
 /** Estes valem só para o texto livre, no BRUTO (o id tem número legítimo no fim): corrida de 3 ou
  * mais dígitos e trinca numérica com separador coerente, com espaço tolerado ao redor ("4/4/30",

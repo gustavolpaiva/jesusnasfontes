@@ -563,6 +563,23 @@ describe("revisão cruzada (rodada 1, dois achados ALTA corrigidos)", () => {
     expect(() => derivarTipos(eraPt)).toThrow(/padrão de data/);
   });
 
+  it("rodada 16: ano explícito por extenso também reprova (in the year thirty, ano trinta)", () => {
+    const anoEn = clone();
+    item(anoEn.events, 0).fields.title = "Jesus (in the year thirty)";
+    expect(() => derivarTipos(anoEn)).toThrow(/padrão de data/);
+    const anoPt = clone();
+    item(anoPt.events, 0).fields.title = "Jesus (ano trinta)";
+    expect(() => derivarTipos(anoPt)).toThrow(/padrão de data/);
+    const anoDe = clone();
+    item(anoDe.events, 0).fields.title = "Jesus (no ano de 30)";
+    expect(() => derivarTipos(anoDe)).toThrow(/padrão de data/);
+    // títulos REAIS do commit fixado com números continuam aceitos (duração e contagem, não data)
+    const reais = clone();
+    item(reais.events, 0).fields.title = "Jesus' 1st Tour of Galilee";
+    item(reais.events, 1).fields.title = "70 Sent Out";
+    expect(derivarTipos(reais).contagens).toEqual(CONTAGENS_FIXTURE);
+  });
+
   it("rodada 5: slugs da forma REAL continuam aceitos (holy_spirit_7400, country-of-the-gerasenes_1303)", () => {
     const t = clone();
     item(t.people, 0).fields.slug = "holy_spirit_7400";
