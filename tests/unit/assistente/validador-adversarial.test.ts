@@ -434,6 +434,9 @@ const EN_FIRST_ADV = t(
 );
 const PT_BS = t(411, "A taxa foi expressa em b/s.", "pt");
 const PT_BS2 = t(412, "Pilatos chegou. A taxa foi expressa em b/s.", "pt");
+const PT_MG = t(421, "A massa foi medida em Mg.", "pt");
+const PT_BS3 = t(422, "b/s expressa a taxa de transmissão em bits por segundo.", "pt");
+const EN_DAY = t(423, "Pilate met Day in the temple.", "en", "O encontro durou dias");
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -482,6 +485,9 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  PT_MG,
+  PT_BS3,
+  EN_DAY,
   PT_BS,
   PT_BS2,
   EN_FIRST_ADV,
@@ -575,9 +581,9 @@ const CASOS: Caso[] = [
     deve: "aceitar",
   },
   {
-    nome: "mesma sentença, sem caixa e sem ponto final (acentos e artigos mantidos)",
+    nome: "mesma sentença, inicial minúscula e sem ponto final (só a palavra que abre a frase perde a maiúscula)",
     a: afirma(
-      "pôncio pilatos governou a judeia durante o reinado de tibério e mandou crucificar jesus em jerusalém [1]",
+      "pôncio Pilatos governou a Judeia durante o reinado de Tibério e mandou crucificar Jesus em Jerusalém [1]",
       [1],
     ),
     rec: TODOS,
@@ -1922,6 +1928,25 @@ const CASOS: Caso[] = [
     a: afirma("Pilatos chegou. «A taxa foi expressa em b/s» [412]", [412]),
     rec: TODOS,
     deve: "aceitar",
+  },
+  {
+    nome: "rodada29: Mg contra mg (megagrama contra miligrama) no meio da frase",
+    a: afirma("A massa foi medida em mg [421]", [421]),
+    rec: TODOS,
+    deve: "descartar",
+  },
+  {
+    nome: "rodada29: B/s contra b/s no começo da frase",
+    a: afirma("B/s expressa a taxa de transmissão em bits por segundo [422]", [422]),
+    rec: TODOS,
+    deve: "descartar",
+  },
+  {
+    nome: "rodada29: citação adulterada só na caixa (Day por day)",
+    a: afirma("O encontro durou dias [423]", [423], ["Pilate met day in the temple"]),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "citacao_forjada",
   },
 
   // --- entre idiomas ---

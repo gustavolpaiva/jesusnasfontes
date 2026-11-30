@@ -127,19 +127,30 @@ const TRACO = /^[-‐‑‒–—]$/u;
 const BENIGNA = /^[,.;:!?()[\]{}"'“”‘’«»„‟‹›\-‐‑‒–—/\\]$/u;
 
 /**
- * Forma de uma palavra na comparação: minúscula, exceto SIGLA ou SÍMBOLO DE UNIDADE, que mantém a caixa ("MW" é
- * megawatt e "mW" é miliwatt: mil milhões de vezes de diferença). Maiúscula só na inicial é caixa de frase e cai.
+ * Forma de uma palavra na comparação. A CAIXA conta ("Day" é nome, "day" é dia; "Mg" é megagrama, "mg" é miligrama; "B"
+ * é byte, "b" é bit; "May" é pessoa, "may" é verbo). Só a palavra que abre a frase perde a maiúscula, e só quando é
+ * palavra comum escrita com inicial maiúscula e o resto minúsculo (3 letras ou mais, ou uma das palavrinhas de
+ * função): "Pilatos governou" começa a frase, "Mg expressa" e "B/s expressa" não.
  */
+const PALAVRINHAS_INICIAIS: ReadonlySet<string> = new Set(
+  (
+    "a o e é à as os um se ou em no na ao do da de eu me te lhe nós " +
+    "in on at it is as an if of to he we or do so my by be no up"
+  ).split(" "),
+);
 function ehSigla(cru: string): boolean {
   const interna = /\p{Lu}/u.test(cru.slice(1));
   const toda = cru.length >= 2 && cru === cru.toUpperCase() && /\p{Lu}/u.test(cru);
   return interna || toda;
 }
-const forma = (cru: string) => (ehSigla(cru) ? cru : cru.toLowerCase());
 const ehFimDeFrase = (t: string | undefined) => t !== undefined && /^[.!?…]$/u.test(t);
-/** Símbolo de unidade de uma letra ("B" byte, "b" bit) mantém a caixa, exceto no começo da frase ("A taxa"). */
-const formaNoLugar = (cru: string, inicioDeFrase: boolean) =>
-  cru.length === 1 && !inicioDeFrase ? cru : forma(cru);
+const formaNoLugar = (cru: string, inicioDeFrase: boolean): string => {
+  if (!inicioDeFrase || ehSigla(cru)) return cru;
+  const minuscula = cru.toLowerCase();
+  const capitalizada = cru !== minuscula && cru.slice(1) === cru.slice(1).toLowerCase();
+  if (!capitalizada) return cru;
+  return cru.length >= 3 || PALAVRINHAS_INICIAIS.has(minuscula) ? minuscula : cru;
+};
 
 /**
  * Forma de comparar CITAÇÃO LITERAL: como `normalizar` (caixa, espaço e acento por NFKC, sem artigos descartados), mas
@@ -154,9 +165,7 @@ export function literal(s: string): string {
     .map((x, i) => {
       // Depois de um número a caixa fica ("10 B" bytes, "10 b" bits).
       if (/[\p{L}\p{N}\p{M}]/u.test(x)) {
-        return /\p{N}/u.test(toks[i - 1] ?? "")
-          ? x
-          : formaNoLugar(x, i === 0 || ehFimDeFrase(toks[i - 1]));
+        return formaNoLugar(x, i === 0 || ehFimDeFrase(toks[i - 1]));
       }
       if (/^["“”«»„‟]$/u.test(x)) return '%"';
       if (/^['‘’‚‛‹›]$/u.test(x)) return "%'";
@@ -776,15 +785,13 @@ function analisar(s: string, daCitacao = false): Analise {
     }
     const w = cru.toLowerCase();
     // Depois de um número a caixa fica: "10 B" (bytes) não é "10 b" (bits).
-    fichas.push(
-      i === fimDoNumeroAnterior ? cru : formaNoLugar(cru, i === 0 || ehFimDeFrase(toks[i - 1])),
-    );
+    fichas.push(formaNoLugar(cru, i === 0 || ehFimDeFrase(toks[i - 1])));
     if (ROMANO_RE.test(cru)) {
       ancorarNumero(String(valorRomano(cru)), i, i + 1);
       continue;
     }
     if (/\p{N}/u.test(w)) {
-      ancorarNumero(/^\d+$/u.test(w) ? w.replace(/^0+(?=\d)/u, "") : forma(cru), i, i + 1);
+      ancorarNumero(/^\d+$/u.test(w) ? w.replace(/^0+(?=\d)/u, "") : cru, i, i + 1);
       continue;
     }
     // Na citação em inglês, palavra com inicial maiúscula fora do começo da frase é nome próprio ("Day", "Major",
@@ -1038,7 +1045,11 @@ function visao(texto: string): Visao | null {
     .filter((x) => temPalavra(x.fichas));
   if (analises.length > MAX_SENTENCAS) return null;
   // Pergunta não afirma nada; palavra de referência ("ele", "isso", "hoje") perde o referente fora do trecho.
-  if (analises.some((x) => x.fichas.includes("%?") || x.fichas.some((f) => DEIXIS.has(f)))) {
+  if (
+    analises.some(
+      (x) => x.fichas.includes("%?") || x.fichas.some((f) => DEIXIS.has(f.toLowerCase())),
+    )
+  ) {
     return null;
   }
   return {
@@ -1098,7 +1109,8 @@ function avaliarSegmento(
       const ws = c.lit.split(" ").filter((w) => w !== "" && !ehPontuacao(w));
       return (
         ws.length >= limiar.minTokensCitados &&
-        ws.filter((w) => w.length >= 3 && !VAZIAS_EN.has(w)).length >= MIN_CONTEUDO_NA_CITACAO &&
+        ws.filter((w) => w.length >= 3 && !VAZIAS_EN.has(w.toLowerCase())).length >=
+          MIN_CONTEUDO_NA_CITACAO &&
         paragrafo.includes(` ${c.lit} `)
       );
     });
