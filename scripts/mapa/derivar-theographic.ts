@@ -45,6 +45,21 @@ const RE_ID = /^[a-z0-9_-]+$/;
 const RE_COORDENADA = /^-?\d+(\.\d+)?$/;
 const RE_VERSE_ID = /^\d{8}$/;
 
+/**
+ * MAPA-11 no texto LIVRE (achado ALTA da revisão cruzada, rodada 1): `z.strictObject` restringe CHAVES,
+ * mas o valor é texto de terceiro — a data também viaja como CONTEÚDO ("Jesus (0030-04-04)", "Josiah
+ * (-4003)", "Bethany (AD 30)"). A derivação reprova em vez de publicar. Padrões que delatam ano/data:
+ * corrida de 3 ou mais dígitos (ano astronômico, data ISO) e era (BC/AD e variantes). Medido no commit
+ * fixado: nenhum `name` (204), `kjvName` (62) ou `title` (123) casa — reprovação é achado, não falso
+ * positivo (a pesquisa mediu o mesmo critério nos títulos).
+ */
+const RE_DATA_EM_TEXTO = /\d{3,}|\b(BC|AD|B\.C\.|A\.D\.)\b/i;
+
+function conferirTextoSemData(texto: string, contexto: string): void {
+  if (RE_DATA_EM_TEXTO.test(texto))
+    throw new ErroOrigem(`theographic: texto com padrão de data em ${contexto}: ${texto}`);
+}
+
 export type RegistroTheographic = {
   id: string;
   createdTime?: unknown;
@@ -198,7 +213,13 @@ function indexar(
 ): { porRec: Map<string, Entrada>; porId: Map<string, Entrada> } {
   const porRec = new Map<string, Entrada>();
   const porId = new Map<string, Entrada>();
+  const idsDeRegistro = new Set<string>();
   for (const registro of registros) {
+    // id de REGISTRO repetido sobrescreveria o índice em silêncio e moveria ligações (achado ALTA
+    // da revisão cruzada, rodada 1): reprova antes de preencher qualquer mapa.
+    if (idsDeRegistro.has(registro.id))
+      throw new ErroOrigem(`${tabela}: id de registro repetido: ${registro.id}`);
+    idsDeRegistro.add(registro.id);
     const bruto = registro.fields[campoSlug] ?? registro.fields[campoLookup];
     if (typeof bruto !== "string" || bruto.length === 0)
       throw new ErroOrigem(`${tabela}/${registro.id}: sem ${campoSlug} nem ${campoLookup}`);
@@ -212,15 +233,22 @@ function indexar(
   return { porRec, porId };
 }
 
-/** Indexa os versículos pelo id do registro, validando o formato do verseID. */
+/** Indexa os versículos pelo id do registro, validando o formato e a unicidade do verseID. */
 function indexarVersiculos(registros: readonly RegistroTheographic[]): Map<string, string> {
   const porRec = new Map<string, string>();
+  const idsDeRegistro = new Set<string>();
+  const verseIDs = new Set<string>();
   for (const registro of registros) {
+    if (idsDeRegistro.has(registro.id))
+      throw new ErroOrigem(`verses: id de registro repetido: ${registro.id}`);
+    idsDeRegistro.add(registro.id);
     const verseID = registro.fields.verseID;
     if (typeof verseID !== "string" || !RE_VERSE_ID.test(verseID))
       throw new ErroOrigem(
         `verses/${registro.id}: verseID ausente ou fora do formato BBCCCVVV: ${String(verseID)}`,
       );
+    if (verseIDs.has(verseID)) throw new ErroOrigem(`verses: verseID repetido: ${verseID}`);
+    verseIDs.add(verseID);
     porRec.set(registro.id, verseID);
   }
   return porRec;
@@ -420,6 +448,7 @@ export function derivarTipos(tabelas: TabelasTheographic): ResultadoTipos {
     const nome = entrada?.registro.fields.name;
     if (!entrada || typeof nome !== "string" || nome.length === 0)
       throw new ErroOrigem(`people: campo name ausente ou vazio para ${id}`);
+    conferirTextoSemData(nome, `people/${id}.name`);
     const pessoa = { id, nome_en: nome };
     const r = EsquemaPessoa.safeParse(pessoa);
     if (!r.success)
@@ -439,6 +468,7 @@ export function derivarTipos(tabelas: TabelasTheographic): ResultadoTipos {
     const longitude = entrada?.registro.fields.longitude;
     if (!entrada || typeof nome !== "string" || nome.length === 0)
       throw new ErroOrigem(`places: campo kjvName ausente ou vazio para ${id}`);
+    conferirTextoSemData(nome, `places/${id}.kjvName`);
     if (typeof latitude !== "string" || !RE_COORDENADA.test(latitude))
       throw new ErroOrigem(`places/${id}: latitude ausente ou fora do padrão: ${String(latitude)}`);
     if (typeof longitude !== "string" || !RE_COORDENADA.test(longitude))
@@ -475,6 +505,7 @@ export function derivarTipos(tabelas: TabelasTheographic): ResultadoTipos {
     const titulo = evento.fields.title;
     if (typeof titulo !== "string" || titulo.length === 0)
       throw new ErroOrigem(`events/${evento.id}: title ausente ou vazio`);
+    conferirTextoSemData(titulo, `events/${evento.id}.title`);
     const id = String(eventID);
     if (eventIDsvistos.has(id)) throw new ErroOrigem(`events: eventID repetido: ${id}`);
     eventIDsvistos.add(id);

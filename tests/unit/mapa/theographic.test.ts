@@ -50,6 +50,11 @@ const conteudo = (caminho: string): string => {
   if (c === undefined) throw new Error(`arquivo derivado ausente: ${caminho}`);
   return c;
 };
+const item = <T>(arr: T[], i: number): T => {
+  const x = arr[i];
+  if (x === undefined) throw new Error(`fixture sem item ${i}`);
+  return x;
+};
 const ARQUIVOS = [
   "theographic/pessoas.json",
   "theographic/lugares.json",
@@ -277,11 +282,6 @@ describe("z.strictObject por tipo: campo desconhecido reprova (MAPA-11, D-08)", 
 
 describe("reprovações da leitura do bruto (falha alto, nunca ignora)", () => {
   const clone = () => structuredClone(TABELAS);
-  const item = <T>(arr: T[], i: number): T => {
-    const x = arr[i];
-    if (x === undefined) throw new Error(`fixture sem item ${i}`);
-    return x;
-  };
 
   it("pessoa sem slug E sem personLookup reprova", () => {
     const t = clone();
@@ -351,6 +351,50 @@ describe("reprovações da leitura do bruto (falha alto, nunca ignora)", () => {
     const t = clone();
     item(t.books, 1).fields.bookOrder = 39; // Mark
     expect(() => derivarTipos(t)).toThrow(/Mark/);
+  });
+});
+
+describe("revisão cruzada (rodada 1, dois achados ALTA corrigidos)", () => {
+  const clone = () => structuredClone(TABELAS);
+
+  it("data como TEXTO LIVRE não atravessa: título com data reprova (strictObject restringe chaves, não conteúdo)", () => {
+    const t = clone();
+    item(t.events, 0).fields.title = "Jesus (0030-04-04)";
+    expect(() => derivarTipos(t)).toThrow(/padrão de data/);
+  });
+
+  it("nome de pessoa com ano negativo reprova; kjvName com era reprova", () => {
+    const t = clone();
+    item(t.people, 0).fields.name = "Josiah (-4003)";
+    expect(() => derivarTipos(t)).toThrow(/padrão de data/);
+    const t2 = clone();
+    item(t2.places, 0).fields.kjvName = "Bethany (AD 30)";
+    expect(() => derivarTipos(t2)).toThrow(/padrão de data/);
+  });
+
+  it("id de registro de versículo repetido reprova: a ligação não muda de versículo em silêncio", () => {
+    const t = clone();
+    const duplicado = structuredClone(item(t.verses, 0));
+    duplicado.fields.verseID = "40001002"; // mesmo id de registro, outro verseID
+    t.verses.push(duplicado);
+    expect(() => derivarTipos(t)).toThrow(/repetido/);
+  });
+
+  it("verseID repetido em registros distintos reprova", () => {
+    const t = clone();
+    const outro = structuredClone(item(t.verses, 1));
+    outro.id = "recOutroVersiculo";
+    outro.fields.verseID = "40001001"; // mesmo verseID do primeiro registro
+    t.verses.push(outro);
+    expect(() => derivarTipos(t)).toThrow(/repetido/);
+  });
+
+  it("id de registro de pessoa repetido reprova: o índice não sobrescreve em silêncio", () => {
+    const t = clone();
+    const duplicado = structuredClone(item(t.people, 1));
+    duplicado.fields.slug = "outro_99"; // mesmo id de registro, outro slug
+    t.people.push(duplicado);
+    expect(() => derivarTipos(t)).toThrow(/repetido/);
   });
 });
 
