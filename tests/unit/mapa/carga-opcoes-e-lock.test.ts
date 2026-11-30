@@ -1,0 +1,370 @@
+import {
+  appendFileSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import type pg from "pg";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { PASSO_DO_MAPA, PASSOS } from "../../../scripts/db/build-producao";
+import { codigoDeSaida, executarCargaMapa, lerOpcoes } from "../../../scripts/mapa/carregar";
+import { PASSOS_DE_CARGA } from "../../../scripts/mapa/passos";
+import {
+  conferirCreditos,
+  ErroCredito,
+  lerRegistroDeConjuntos,
+} from "../../../scripts/mapa/registro-de-conjuntos";
+import { type CargaDeFixture, gravarRegistro, montarCarga } from "../../support/mapa-carga";
+
+// O esqueleto do carregador do Mapa (plano 03-16): a conferência dos dois locks e dos créditos acontece ANTES de qualquer
+// conexão (provada por espiã na fábrica do cliente), a transação abre sob a trava própria, e o módulo não alcança rede.
+
+const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+const cargas: CargaDeFixture[] = [];
+const nova = (...args: Parameters<typeof montarCarga>): CargaDeFixture => {
+  const c = montarCarga(...args);
+  cargas.push(c);
+  return c;
+};
+afterEach(() => {
+  for (const c of cargas.splice(0)) c.limpar();
+});
+
+const opcoesDe = (c: CargaDeFixture) => ({
+  pastaDerivados: c.pastaDerivados,
+  pastaIa: c.pastaIa,
+  lockDerivados: c.lockDerivados,
+  lockIa: c.lockIa,
+  datasetsYaml: c.datasetsYaml,
+});
+
+/** Um cliente de mentira: grava o SQL e devolve linhas vazias. */
+function clienteFalso(): { cliente: pg.Client; sql: string[]; encerrado: () => boolean } {
+  const sql: string[] = [];
+  let fim = false;
+  const cliente = {
+    query: async (texto: string) => {
+      sql.push(texto);
+      return { rows: [], rowCount: 0 };
+    },
+    end: async () => {
+      fim = true;
+    },
+  } as unknown as pg.Client;
+  return { cliente, sql, encerrado: () => fim };
+}
+
+describe("opções do mapa:carregar", () => {
+  it("sem opção nenhuma usa os dois alvos e o registro versionados: é o que o build faz", () => {
+    const o = lerOpcoes([]);
+    expect(o.pastaDerivados).toBe(path.join(RAIZ, "data", "mapa-derivados"));
+    expect(o.lockDerivados).toBe(path.join(RAIZ, "data", "mapa-derivados.lock.json"));
+    expect(o.pastaIa).toBe(path.join(RAIZ, "data", "mapa-ia"));
+    expect(o.lockIa).toBe(path.join(RAIZ, "data", "mapa-ia.lock.json"));
+    expect(o.datasetsYaml).toBe(path.join(RAIZ, "data", "datasets.yaml"));
+    // O passo do build não passa argumento algum ao carregador.
+    expect(PASSO_DO_MAPA.argumentos).toEqual([]);
+  });
+
+  it("aceita as cinco opções de caminho e recusa opção desconhecida ou sem valor", () => {
+    const o = lerOpcoes([
+      "--derivados",
+      "a",
+      "--ia",
+      "b",
+      "--lock-derivados",
+      "c.json",
+      "--lock-ia",
+      "d.json",
+      "--datasets",
+      "e.yaml",
+    ]);
+    expect(o.pastaDerivados).toBe(path.resolve("a"));
+    expect(o.lockIa).toBe(path.resolve("d.json"));
+    expect(o.datasetsYaml).toBe(path.resolve("e.yaml"));
+    // Nada de `--remover`, `--teto` ou outra opção que mude o que o build apaga ou escreve.
+    for (const ruim of [["--remover", "x"], ["--teto", "5"], ["--derivados"], ["solta"]])
+      expect(() => lerOpcoes(ruim), ruim.join(" ")).toThrow(/Uso/);
+  });
+});
+
+describe("a conferência vem antes da conexão (T-03-26)", () => {
+  it("controle positivo: com tudo conferido a fábrica é chamada, e a transação abre sob a trava própria", async () => {
+    const c = nova();
+    const falso = clienteFalso();
+    const abrir = vi.fn(async () => falso.cliente);
+    // O banco falso não tem marcador de ambiente: a carga recusa e DESFAZ, mas já abriu a transação e a trava.
+    await expect(
+      executarCargaMapa({ ...opcoesDe(c), cliente: abrir }, { escrever: () => {} }),
+    ).rejects.toThrow(/marcador de ambiente ausente/);
+    expect(abrir).toHaveBeenCalledTimes(1);
+    expect(falso.sql).toEqual([
+      "begin",
+      "set local lock_timeout = '120s'",
+      "select pg_advisory_xact_lock(hashtext('jnf-carga-mapa'))",
+      "set local lock_timeout = 0",
+      "select nome from acervo.ambiente",
+      "rollback",
+    ]);
+    expect(falso.encerrado()).toBe(true);
+  });
+
+  const casos: {
+    nome: string;
+    preparar: (c: CargaDeFixture) => void;
+    erro: RegExp;
+  }[] = [
+    {
+      nome: "um byte a mais num derivado",
+      preparar: (c) => appendFileSync(path.join(c.pastaDerivados, "um.tsv"), "x"),
+      erro: /derivados: .*mapa-derivados\/um\.tsv: tamanho diferente do lock/,
+    },
+    {
+      nome: "outro conteúdo com o mesmo tamanho num derivado",
+      preparar: (c) => writeFileSync(path.join(c.pastaDerivados, "um.tsv"), "a\tb\n9\t2\n"),
+      erro: /derivados: .*mapa-derivados\/um\.tsv: sha256 diferente do lock/,
+    },
+    {
+      nome: "um arquivo de IA fora do lock",
+      preparar: (c) => writeFileSync(path.join(c.pastaIa, "solto.yaml"), "x: 1\n"),
+      erro: /ia: .*mapa-ia\/solto\.yaml: fora do lock/,
+    },
+    {
+      nome: "um derivado do lock que sumiu",
+      preparar: (c) => rmSync(path.join(c.pastaDerivados, "um.tsv")),
+      erro: /derivados: .*mapa-derivados\/um\.tsv: está no lock, mas o arquivo não existe/,
+    },
+    {
+      nome: "o lock de IA ausente",
+      preparar: (c) => rmSync(c.lockIa),
+      erro: /ia: lock do alvo ia ausente ou ilegível/,
+    },
+    {
+      nome: "o lock dos derivados fora do formato",
+      preparar: (c) => writeFileSync(c.lockDerivados, "{}"),
+      erro: /derivados: lock do alvo derivados fora do formato/,
+    },
+  ];
+  it.each(casos)(
+    "$nome: sai com erro de rótulo e NÃO cria o cliente do banco",
+    async ({ preparar, erro }) => {
+      const c = nova();
+      preparar(c);
+      const abrir = vi.fn(async () => clienteFalso().cliente);
+      await expect(
+        executarCargaMapa({ ...opcoesDe(c), cliente: abrir }, { escrever: () => {} }),
+      ).rejects.toThrow(erro);
+      expect(abrir).not.toHaveBeenCalled();
+    },
+  );
+
+  it("crédito ausente: o erro é só o rótulo e o id, e o cliente não é criado", async () => {
+    const c = nova();
+    gravarRegistro(c.datasetsYaml, [{ id: "origem-a" }, { id: "origem-ia" }]);
+    const abrir = vi.fn(async () => clienteFalso().cliente);
+    const erro = await executarCargaMapa(
+      { ...opcoesDe(c), cliente: abrir },
+      { escrever: () => {} },
+    ).catch((e) => e);
+    expect(erro).toBeInstanceOf(ErroCredito);
+    expect((erro as Error).message).toBe("credito ausente: origem-b");
+    expect(abrir).not.toHaveBeenCalled();
+  });
+
+  it("crédito ausente de um conjunto que só o lock de IA cita também reprova", async () => {
+    const c = nova();
+    gravarRegistro(c.datasetsYaml, [{ id: "origem-a" }, { id: "origem-b" }]);
+    const abrir = vi.fn(async () => clienteFalso().cliente);
+    await expect(
+      executarCargaMapa({ ...opcoesDe(c), cliente: abrir }, { escrever: () => {} }),
+    ).rejects.toThrow("credito ausente: origem-ia");
+    expect(abrir).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["nome", "nome"],
+    ["licenca", "licenca"],
+    ["url_licenca", "url_licenca"],
+    ["alteracoes", "alteracoes"],
+    ["credito_literal", "credito_literal"],
+  ])(
+    "crédito incompleto (falta %s): reprova com o id e o campo, sem criar o cliente",
+    async (campo) => {
+      const c = nova();
+      gravarRegistro(c.datasetsYaml, [
+        { id: "origem-a", omitir: [campo] },
+        { id: "origem-b" },
+        { id: "origem-ia" },
+      ]);
+      const abrir = vi.fn(async () => clienteFalso().cliente);
+      await expect(
+        executarCargaMapa({ ...opcoesDe(c), cliente: abrir }, { escrever: () => {} }),
+      ).rejects.toThrow(`credito incompleto: origem-a (${campo})`);
+      expect(abrir).not.toHaveBeenCalled();
+    },
+  );
+
+  it("sem crédito literal é aceito quando a licença não é CC BY (domínio público)", () => {
+    const c = nova({
+      registros: [
+        { id: "origem-a", licenca: "Domínio público", omitir: ["credito_literal"] },
+        { id: "origem-b" },
+        { id: "origem-ia" },
+      ],
+    });
+    const registro = lerRegistroDeConjuntos(c.datasetsYaml);
+    expect(() => conferirCreditos(["origem-a", "origem-b", "origem-ia"], registro)).not.toThrow();
+  });
+
+  it("registro de conjuntos ausente ou ilegível reprova com rótulo, antes da conexão", async () => {
+    const c = nova();
+    rmSync(c.datasetsYaml);
+    const abrir = vi.fn(async () => clienteFalso().cliente);
+    await expect(
+      executarCargaMapa({ ...opcoesDe(c), cliente: abrir }, { escrever: () => {} }),
+    ).rejects.toThrow(/registro de conjuntos ausente ou ilegível: datasets\.yaml/);
+    expect(abrir).not.toHaveBeenCalled();
+  });
+
+  it("lock que muda entre a conferência e a conexão reprova (a decisão é do que foi conferido)", async () => {
+    const c = nova();
+    const original = readFileSync(c.lockDerivados, "utf8");
+    const abrir = vi.fn(async () => {
+      // Simula a troca do arquivo depois de conferido e antes de a transação abrir.
+      writeFileSync(c.lockDerivados, original.replace('"geracao": 1', '"geracao": 2'));
+      return clienteFalso().cliente;
+    });
+    // A troca acontece na fábrica: o carregador relê o selo logo depois e recusa, sem abrir a transação.
+    await expect(
+      executarCargaMapa({ ...opcoesDe(c), cliente: abrir }, { escrever: () => {} }),
+    ).rejects.toThrow(/mudou depois de conferido/);
+  });
+});
+
+describe("registro de passos e ordem no build", () => {
+  it("hoje só o passo `conjuntos`; os planos 17, 18 e 29 acrescentam os seus", () => {
+    expect(PASSOS_DE_CARGA.map((p) => p.nome)).toEqual(["conjuntos"]);
+  });
+
+  it("o Mapa vem depois do Acervo e das fichas por IA e antes do Admin inicial", () => {
+    const nomes = PASSOS.map((p) => p.nome);
+    expect(nomes.indexOf("Mapa")).toBe(nomes.indexOf("Fichas e Graus revisados por IA") + 1);
+    expect(nomes.indexOf("Admin inicial")).toBe(nomes.indexOf("Mapa") + 1);
+    expect(PASSO_DO_MAPA.script).toBe("scripts/mapa/carregar.ts");
+    expect(PASSOS.filter((p) => p === PASSO_DO_MAPA)).toHaveLength(1);
+  });
+});
+
+describe("código de saída", () => {
+  const base = { alvos: {}, passos: [], avisos: [] } as const;
+  it("0 sem conflito e 3 com conflito (a transação confirmou o resto)", () => {
+    expect(codigoDeSaida({ ...base, conflitos: [] } as never)).toBe(0);
+    expect(codigoDeSaida({ ...base, conflitos: ["x"] } as never)).toBe(3);
+  });
+});
+
+// ───────────────────────── nenhuma rede no fecho do carregador ─────────────────────────
+
+const EXTENSOES = [".ts", ".tsx", "/index.ts", "/index.tsx"];
+
+function resolver(de: string, alvo: string): string | null {
+  let base: string;
+  if (alvo.startsWith("@/")) base = path.join(RAIZ, "src", alvo.slice(2));
+  else if (alvo.startsWith(".")) base = path.resolve(path.dirname(de), alvo);
+  else return null; // pacote ou módulo do Node
+  for (const ext of ["", ...EXTENSOES]) {
+    const candidato = `${base}${ext}`;
+    if (/\.(ts|tsx)$/.test(candidato) && existsSync(candidato)) return candidato;
+  }
+  return null;
+}
+
+/** Todos os arquivos próprios alcançáveis por `import`, `export from` e `import()` a partir da entrada. */
+function alcancaveis(entrada: string): string[] {
+  const vistos = new Set<string>();
+  const fila = [entrada];
+  const re =
+    /(?:import|export)\s[^"']*?from\s*["']([^"']+)["']|import\s*["']([^"']+)["']|import\(\s*["']([^"']+)["']\s*\)/g;
+  while (fila.length > 0) {
+    const atual = fila.pop() as string;
+    if (vistos.has(atual)) continue;
+    vistos.add(atual);
+    for (const m of readFileSync(atual, "utf8").matchAll(re)) {
+      const alvo = m[1] ?? m[2] ?? m[3];
+      const arquivo = alvo ? resolver(atual, alvo) : null;
+      if (arquivo) fila.push(arquivo);
+    }
+  }
+  return [...vistos];
+}
+
+const IMPORTA_REDE = /(?:from\s*|import\s*\(?\s*|require\(\s*)["'](?:node:)?https?["']/;
+const CHAMA_FETCH = /(?<![\w.$])fetch\s*\(/;
+
+/** Os arquivos do fecho que importam http/https ou chamam fetch (comentários não contam). */
+function comRede(arquivos: readonly string[]): string[] {
+  return arquivos.filter((a) => {
+    const semComentarios = readFileSync(a, "utf8")
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/(^|[^:])\/\/.*$/gm, "$1");
+    return IMPORTA_REDE.test(semComentarios) || CHAMA_FETCH.test(semComentarios);
+  });
+}
+
+describe("nenhuma rede no fecho do carregador (FUND-03, D-18)", () => {
+  const entrada = path.join(RAIZ, "scripts", "mapa", "carregar.ts");
+
+  it("o fecho anda de fato pelos módulos e nenhum importa node:http, node:https nem chama fetch", () => {
+    const fecho = alcancaveis(entrada);
+    expect(fecho.length).toBeGreaterThan(5);
+    expect(fecho.map((f) => path.relative(RAIZ, f))).toEqual(
+      expect.arrayContaining([
+        "scripts/mapa/lock.ts",
+        "scripts/mapa/passos.ts",
+        "scripts/mapa/registro-de-conjuntos.ts",
+        "src/db/url.ts",
+      ]),
+    );
+    expect(comRede(fecho).map((f) => path.relative(RAIZ, f))).toEqual([]);
+  });
+
+  it("não alcança o baixador nem os derivadores (nada se baixa nem se deriva no build)", () => {
+    const fecho = alcancaveis(entrada).map((f) => path.relative(RAIZ, f));
+    const proibidos = fecho.filter((f) =>
+      /(^|\/)(baixar|derivar[^/]*|cli-lock)\.ts$|acervo-(baixar|derivar)/.test(f),
+    );
+    expect(proibidos).toEqual([]);
+  });
+
+  it.each([
+    ["node:https", 'import https from "node:https";\nexport const y = typeof https;\n'],
+    ["node:http", 'import { request } from "node:http";\nexport const y = typeof request;\n'],
+    ["fetch", 'export const y = () => fetch("https://exemplo.invalid/");\n'],
+  ])(
+    "o controle negativo: a análise enxerga %s escondido atrás de duas importações",
+    (_nome, corpo) => {
+      const raiz = mkdtempSync(path.join(tmpdir(), "jnf-importacoes-mapa-"));
+      try {
+        writeFileSync(path.join(raiz, "rede.ts"), corpo);
+        writeFileSync(
+          path.join(raiz, "meio.ts"),
+          'import { y } from "./rede";\nexport const z = y;\n',
+        );
+        writeFileSync(
+          path.join(raiz, "entrada.ts"),
+          'import { z } from "./meio";\nexport const w = z;\n',
+        );
+        const fecho = alcancaveis(path.join(raiz, "entrada.ts"));
+        expect(fecho).toHaveLength(3);
+        expect(comRede(fecho).map((f) => path.basename(f))).toEqual(["rede.ts"]);
+      } finally {
+        rmSync(raiz, { recursive: true, force: true });
+      }
+    },
+  );
+});
