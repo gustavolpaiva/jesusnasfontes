@@ -622,6 +622,39 @@ describe("conferirInstalado: lock lido como YAML (achados ALTA da revisão cruza
     );
   });
 
+  it("ALTA r3-1: outro documento no fim do arquivo (o que o pnpm lê) não escapa da conferência", () => {
+    const adulterado = `${baseLock()}---
+lockfileVersion: '9.0'
+
+importers:
+
+  .:
+    optionalDependencies:
+      sigma:
+        specifier: 4.0.6
+        version: 4.0.6
+
+packages:
+
+  sigma@4.0.6:
+    resolution: {integrity: sha512-AAAA}
+`;
+    expect(regrasDe(adulterado)).toContain("pnpm-lock.yaml:lock-forma-inesperada");
+    const [env, projeto] = baseLock()
+      .split(/^---$/m)
+      .filter((d) => d.trim() !== "");
+    const invertido = `---${projeto}---${env}`;
+    expect(regrasDe(invertido)).toContain("pnpm-lock.yaml:lock-forma-inesperada");
+  });
+
+  it("ALTA r3-2: chave de merge (<<) é expandida antes da validação, como o pnpm faz", () => {
+    const lock = baseLock().replace(
+      "  fflate@0.8.3: {}",
+      "  fflate@0.8.3:\n    <<: {dependencies: {esbuild: 0.28.2}}",
+    );
+    expect(regrasDe(lock)).toContain("esbuild@0.28.2:transitivo-nao-revisado");
+  });
+
   it("o lock e o package.json reais do produto conferem", () => {
     const raiz = new URL("../../../", import.meta.url);
     const lock = readFileSync(new URL("pnpm-lock.yaml", raiz), "utf8");

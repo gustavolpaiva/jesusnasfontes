@@ -253,35 +253,35 @@ function conferirResolucao(
   }
 }
 
-// O documento do projeto é o que traz `importers["."]` com `dependencies` ou `devDependencies`; o primeiro
-// documento do arquivo é o do próprio pnpm e não conta.
+// O documento do projeto é o ÚLTIMO do arquivo (é o que o pnpm lê); os anteriores são o do próprio pnpm e não
+// podem declarar dependências do projeto. Chaves de merge (`<<`) são expandidas antes de validar, como faz o
+// leitor do pnpm; chave repetida e alias em excesso são erro de leitura.
 function documentoDoProjeto(lock: string): Record<string, unknown> | "ilegivel" | "forma" {
   let docs: ReturnType<typeof parseAllDocuments>;
   try {
-    docs = parseAllDocuments(lock);
+    docs = parseAllDocuments(lock, { merge: true });
   } catch {
     return "ilegivel";
   }
-  if (docs.some((d) => d.errors.length > 0)) return "ilegivel";
-  const candidatos: Record<string, unknown>[] = [];
+  if (docs.length === 0 || docs.some((d) => d.errors.length > 0)) return "ilegivel";
+  const js: Record<string, unknown>[] = [];
   for (const d of docs) {
-    let js: unknown;
+    let v: unknown;
     try {
-      js = d.toJS();
+      v = d.toJS();
     } catch {
       return "ilegivel";
     }
-    const raiz = ehObjeto(js) && ehObjeto(js.importers) ? js.importers["."] : undefined;
-    if (
-      ehObjeto(js) &&
-      ehObjeto(raiz) &&
-      (ehObjeto(raiz.dependencies) || ehObjeto(raiz.devDependencies))
-    ) {
-      candidatos.push(js);
-    }
+    if (!ehObjeto(v) || !ehObjeto(v.importers) || !ehObjeto(v.importers["."])) return "forma";
+    js.push(v);
   }
-  const unico = candidatos.length === 1 ? candidatos[0] : undefined;
-  return unico ?? "forma";
+  const declaraDependencias = (doc: Record<string, unknown>): boolean => {
+    const raiz = (doc.importers as Record<string, unknown>)["."] as Record<string, unknown>;
+    return SECOES_DE_DECLARACAO.some((campo) => raiz[campo] !== undefined);
+  };
+  const ultimo = js[js.length - 1] as Record<string, unknown>;
+  if (js.slice(0, -1).some(declaraDependencias) || !declaraDependencias(ultimo)) return "forma";
+  return ultimo;
 }
 
 export function conferirInstalado(packageJson: string, lock: string): Falha[] {
