@@ -233,6 +233,36 @@ const EN_MAIS_OK = t(
   "en",
   "Pilatos governou a Judeia por mais de dez anos",
 );
+const EN_MENOS = t(
+  221,
+  "Pontius Pilate ruled Judaea for less than ten years.",
+  "en",
+  "Pilatos governou a Judeia por pelo menos dez anos. Pilatos governou a Judeia por menos de dez anos",
+);
+const EN_ATLEAST = t(
+  222,
+  "Pontius Pilate ruled Judaea for at least ten years.",
+  "en",
+  "Pilatos governou a Judeia por pelo menos dez anos",
+);
+const EN_ORLESS = t(
+  223,
+  "Pontius Pilate ruled Judaea for ten years or less.",
+  "en",
+  "Pilatos governou a Judeia por dez anos ou mais. Pilatos governou a Judeia por dez anos ou menos",
+);
+const EN_DEPOIS = t(
+  231,
+  "Pontius Pilate ruled Judaea after Tiberius.",
+  "en",
+  "Pilatos governou a Judeia antes de Tibério. Pilatos governou a Judeia depois de Tibério",
+);
+const EN_OU = t(
+  232,
+  "Pilate or Herod ruled Judaea.",
+  "en",
+  "Pilatos e Herodes governaram a Judeia. Pilatos ou Herodes governaram a Judeia",
+);
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -281,6 +311,11 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  EN_DEPOIS,
+  EN_OU,
+  EN_MENOS,
+  EN_ATLEAST,
+  EN_ORLESS,
   PT_BITS,
   EN_MASSA,
   EN_TERCO,
@@ -1218,6 +1253,99 @@ const CASOS: Caso[] = [
     ),
     rec: TODOS,
     deve: "aceitar",
+  },
+  {
+    nome: "rodada11: pelo menos dez contra less than ten (limite inferior contra superior)",
+    a: afirma(
+      "Pilatos governou a Judeia por pelo menos dez anos [221]",
+      [221],
+      ["Pontius Pilate ruled Judaea for less than ten years"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada11: menos de dez contra less than ten passa",
+    a: afirma(
+      "Pilatos governou a Judeia por menos de dez anos [221]",
+      [221],
+      ["Pontius Pilate ruled Judaea for less than ten years"],
+    ),
+    rec: TODOS,
+    deve: "aceitar",
+  },
+  {
+    nome: "rodada11: pelo menos dez contra at least ten passa",
+    a: afirma(
+      "Pilatos governou a Judeia por pelo menos dez anos [222]",
+      [222],
+      ["Pontius Pilate ruled Judaea for at least ten years"],
+    ),
+    rec: TODOS,
+    deve: "aceitar",
+  },
+  {
+    nome: "rodada11: dez anos ou mais contra ten years or less",
+    a: afirma(
+      "Pilatos governou a Judeia por dez anos ou mais [223]",
+      [223],
+      ["Pontius Pilate ruled Judaea for ten years or less"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada11: dez anos ou menos contra ten years or less passa",
+    a: afirma(
+      "Pilatos governou a Judeia por dez anos ou menos [223]",
+      [223],
+      ["Pontius Pilate ruled Judaea for ten years or less"],
+    ),
+    rec: TODOS,
+    deve: "aceitar",
+  },
+  {
+    nome: "rodada11: relação invertida (antes de contra after)",
+    a: afirma(
+      "Pilatos governou a Judeia antes de Tibério [231]",
+      [231],
+      ["Pontius Pilate ruled Judaea after Tiberius"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada11: a mesma relação passa (depois de contra after)",
+    a: afirma(
+      "Pilatos governou a Judeia depois de Tibério [231]",
+      [231],
+      ["Pontius Pilate ruled Judaea after Tiberius"],
+    ),
+    rec: TODOS,
+    deve: "aceitar",
+  },
+  {
+    nome: "rodada11: ou contra or passa",
+    a: afirma(
+      "Pilatos ou Herodes governaram a Judeia [232]",
+      [232],
+      ["Pilate or Herod ruled Judaea"],
+    ),
+    rec: TODOS,
+    deve: "aceitar",
+  },
+  {
+    nome: "rodada11: e contra or (coordenação trocada)",
+    a: afirma(
+      "Pilatos e Herodes governaram a Judeia [232]",
+      [232],
+      ["Pilate or Herod ruled Judaea"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
   },
 
   // --- entre idiomas ---

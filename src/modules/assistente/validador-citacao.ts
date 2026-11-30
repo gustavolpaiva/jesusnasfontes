@@ -539,6 +539,17 @@ const MODIFICADORES: ReadonlyMap<string, string> = mapaDe(
     "only=apenas somente only just;least=mínimo least;most=máximo most",
 );
 
+// Palavras de RELAÇÃO que invertem o sentido se trocadas ("antes de Tibério" não é "after Tiberius"). Têm equivalente nos
+// dois idiomas e viram âncora própria: a afirmação só passa se a citação trouxer a mesma relação.
+const RELACOES: ReadonlyMap<string, string> = mapaDe(
+  "before=antes before;after=depois after;during=durante during;since=desde since;above=acima above;" +
+    "below=abaixo below;inside=dentro inside within;outside=fora outside;against=contra against;" +
+    "north=norte north;south=sul south;east=leste east;west=oeste west;because=porque because;" +
+    "but=mas porém but however;although=embora although though;therefore=portanto therefore thus hence;" +
+    "and=e and;or=ou or;unless=exceto unless except;without=sem without;until=até until;" +
+    "first=primeiramente firstly;yesterday=ontem yesterday;tomorrow=amanhã tomorrow",
+);
+
 // Palavras gramaticais que não são "a coisa contada" nem modificador: ficam fora da amarração do número.
 const FUNCIONAIS: ReadonlySet<string> = new Set(
   (
@@ -594,6 +605,7 @@ function analisar(s: string): Analise {
     FUNCIONAIS.has(w) ||
     w in CONECTORES ||
     MODIFICADORES.has(w) ||
+    RELACOES.has(w) ||
     ORDINAL_DESCONHECIDO.test(w);
   const ancorarNumero = (valor: string, antes: number, depois: number) => {
     const anterior = minusculo(antes - 1);
@@ -601,12 +613,13 @@ function analisar(s: string): Analise {
     const prefixo = PALAVRAS_DE_SIMBOLO.has(anterior) ? `${anterior}:` : "";
     let sufixo =
       moedaAntes !== undefined && !PALAVRAS_DE_SIMBOLO.has(anterior) ? `:u:${moedaAntes}` : "";
-    // modificadores logo antes ("mais de", "quase", "pelo menos"): até três palavras para trás, pulando as gramaticais
-    const modificadores: string[] = [];
+    // modificadores ao redor do número ("mais de", "quase", "pelo menos" antes; "ou mais", "or less" depois): até três
+    // palavras para cada lado, pulando as gramaticais. "pelo menos" é `least`, não `less`.
+    const modificadoresAntes: string[] = [];
     for (let k = antes - 1; k >= 0 && k >= antes - 3; k--) {
       const t = minusculo(k);
-      const m = MODIFICADORES.get(t);
-      if (m !== undefined) modificadores.push(m);
+      const m = t === "menos" && minusculo(k - 1) === "pelo" ? "least" : MODIFICADORES.get(t);
+      if (m !== undefined) modificadoresAntes.push(m);
       else if (!FUNCIONAIS.has(t)) break;
     }
     let fim = depois;
@@ -616,6 +629,13 @@ function analisar(s: string): Analise {
       if (unidade !== undefined) sufixo += `:u:${unidade}`;
       else if (SUFIXOS.has(proximo)) sufixo += `:${proximo}`;
       else break;
+    }
+    const modificadoresDepois: string[] = [];
+    for (let k = fim; k < toks.length && k < fim + 3; k++) {
+      const t = minusculo(k);
+      const m = MODIFICADORES.get(t);
+      if (m !== undefined) modificadoresDepois.push(m);
+      else if (!FUNCIONAIS.has(t)) break;
     }
     // A coisa contada ou a unidade que o vocabulário não conhece ("10 B", "10 quilogramas", "um terço") fica na âncora
     // pela PRÓPRIA palavra, com a caixa: entre idiomas só passa se a citação trouxer a mesma palavra.
@@ -639,8 +659,10 @@ function analisar(s: string): Analise {
       }
     }
     if (anterior === "entre" || anterior === "between") sequencia.push("%E");
+    const lista = (ms: string[]) => [...new Set(ms)].sort().join("+");
     const mods =
-      modificadores.length > 0 ? `m:${[...new Set(modificadores)].sort().join("+")}:` : "";
+      (modificadoresAntes.length > 0 ? `mb:${lista(modificadoresAntes)}:` : "") +
+      (modificadoresDepois.length > 0 ? `ma:${lista(modificadoresDepois)}:` : "");
     ancorar(`#${mods}${prefixo}${valor}${sufixo}`);
     fimDoNumeroAnterior = fim;
   };
@@ -672,6 +694,17 @@ function analisar(s: string): Analise {
     const unidade = UNIDADES.get(w);
     if (unidade !== undefined) {
       ancorar(`#u:${unidade}`);
+      continue;
+    }
+    const relacao = RELACOES.get(w);
+    if (relacao !== undefined) {
+      ancorar(`#r:${relacao}`);
+      continue;
+    }
+    const modificador =
+      w === "menos" && minusculo(i - 1) === "pelo" ? "least" : MODIFICADORES.get(w);
+    if (modificador !== undefined) {
+      ancorar(`#m:${modificador}`);
       continue;
     }
     const mes = MESES_E_DIAS.get(w);
