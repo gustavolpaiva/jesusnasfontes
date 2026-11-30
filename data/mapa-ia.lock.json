@@ -1,0 +1,2646 @@
+{
+  "orcamento_arquivo_bytes": 1048576,
+  "orcamento_total_bytes": 1048576,
+  "geracao": 1,
+  "derivados": {
+    "mapa-ia/criterios-temas.yaml": {
+      "sha256": "ee69d50748318e4da6803f2dae787b78cbfb43b116a8005b6e99d8dc8a9206ba",
+      "bytes": 3236,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "ee69d50748318e4da6803f2dae787b78cbfb43b116a8005b6e99d8dc8a9206ba",
+      "sem_bruto": true
+    },
+    "mapa-ia/dicionario-pt-lema.yaml": {
+      "sha256": "ded4de83ef78a5ae4cfb57351d7fbfd4e3a485f3b84fd044bcbff9527241edbc",
+      "bytes": 40161,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "ded4de83ef78a5ae4cfb57351d7fbfd4e3a485f3b84fd044bcbff9527241edbc",
+      "sem_bruto": true
+    },
+    "mapa-ia/glossario-pt-en.yaml": {
+      "sha256": "d96d35b716c5e7463ca4146bc1873d356c323acb8250be07b814fd238ff9fd8c",
+      "bytes": 13385,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "d96d35b716c5e7463ca4146bc1873d356c323acb8250be07b814fd238ff9fd8c",
+      "sem_bruto": true
+    },
+    "mapa-ia/nomes-pt.yaml": {
+      "sha256": "3357afed4c1a8a62c418bb0ef25b9f0416e5cbf22f652bbf973e13da0d37636c",
+      "bytes": 27732,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "3357afed4c1a8a62c418bb0ef25b9f0416e5cbf22f652bbf973e13da0d37636c",
+      "sem_bruto": true
+    },
+    "mapa-ia/precisao-temas.json": {
+      "sha256": "c7a24a6f2577c6c5f227e6f8b446e40417a629d32e3b30c61b9b10f480cef029",
+      "bytes": 722,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "c7a24a6f2577c6c5f227e6f8b446e40417a629d32e3b30c61b9b10f480cef029",
+      "sem_bruto": true
+    },
+    "mapa-ia/robertson-secoes.yaml": {
+      "sha256": "343c73a622a62aed142cb3c95048b8c41fcdd60b7d329620315eb8b6fb55ce1e",
+      "bytes": 70381,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "343c73a622a62aed142cb3c95048b8c41fcdd60b7d329620315eb8b6fb55ce1e",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-001.json": {
+      "sha256": "466f723a1c4c07cc0175d952544918b11feafc0b1d5029235e74e0cdbb0d2255",
+      "bytes": 421,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "466f723a1c4c07cc0175d952544918b11feafc0b1d5029235e74e0cdbb0d2255",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-002.json": {
+      "sha256": "bd49a39d08de77614d983d1e7b0b5ba084dc8e1f59d3b11486d00d0df6cb31d0",
+      "bytes": 589,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "bd49a39d08de77614d983d1e7b0b5ba084dc8e1f59d3b11486d00d0df6cb31d0",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-003.json": {
+      "sha256": "d297afcea8a624e6b8b47fc185628b772a99da7afcd4e44b20899fafb12a0858",
+      "bytes": 632,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "d297afcea8a624e6b8b47fc185628b772a99da7afcd4e44b20899fafb12a0858",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-004.json": {
+      "sha256": "db7866e99330c6ea37d3dabc9b52625d236913c03577ca9ef787c30a6b85bb7d",
+      "bytes": 788,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "db7866e99330c6ea37d3dabc9b52625d236913c03577ca9ef787c30a6b85bb7d",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-005.json": {
+      "sha256": "a8e20b3a616f17d9c8f97a463bbbd721923c7eed5c7cc07e13e5c4c1d9db3d49",
+      "bytes": 977,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "a8e20b3a616f17d9c8f97a463bbbd721923c7eed5c7cc07e13e5c4c1d9db3d49",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-006.json": {
+      "sha256": "921be666858be0faa785e7447e8eea0ae5ee246e4bce32081fe8d69ffccdf5a7",
+      "bytes": 555,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "921be666858be0faa785e7447e8eea0ae5ee246e4bce32081fe8d69ffccdf5a7",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-007.json": {
+      "sha256": "4f44f57d4913218826718a62ce166fd869d2b0f4c55a7701e691d33f51c755a7",
+      "bytes": 567,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "4f44f57d4913218826718a62ce166fd869d2b0f4c55a7701e691d33f51c755a7",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-008.json": {
+      "sha256": "7f5392a5c36c16249f7143d194396105176c26870a9c3e9979a18195b096792a",
+      "bytes": 521,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "7f5392a5c36c16249f7143d194396105176c26870a9c3e9979a18195b096792a",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-009.json": {
+      "sha256": "ac7da84bbaa070ed3f465ec9644310a4d436492b125f3c4d5877f224c2a55e26",
+      "bytes": 720,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "ac7da84bbaa070ed3f465ec9644310a4d436492b125f3c4d5877f224c2a55e26",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-010.json": {
+      "sha256": "46940064e7ccc9479ac30cad970cfa55eb59f05e73ce464dc786e4fdac37e1ce",
+      "bytes": 577,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "46940064e7ccc9479ac30cad970cfa55eb59f05e73ce464dc786e4fdac37e1ce",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-011.json": {
+      "sha256": "eb212fc80c44891f496c0daeb68a8d45916ebd0395607d1355cf7d77b5683116",
+      "bytes": 709,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "eb212fc80c44891f496c0daeb68a8d45916ebd0395607d1355cf7d77b5683116",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-012.json": {
+      "sha256": "b429fb2c5ca274ae2a376c8faef6535bdb2d5d8ff5608051b5f0583cf4c1f05d",
+      "bytes": 370,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "b429fb2c5ca274ae2a376c8faef6535bdb2d5d8ff5608051b5f0583cf4c1f05d",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-013.json": {
+      "sha256": "b7982a59579cb333cbb5a6a0777fd257374d8e78e49b4d405cd6014d62dd7f35",
+      "bytes": 743,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "b7982a59579cb333cbb5a6a0777fd257374d8e78e49b4d405cd6014d62dd7f35",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-014.json": {
+      "sha256": "d3c46ba168300813ee8c6aa084d69e60c5c427600ed617050643f7982f159657",
+      "bytes": 760,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "d3c46ba168300813ee8c6aa084d69e60c5c427600ed617050643f7982f159657",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-015.json": {
+      "sha256": "fd2b3b72943650745f19041c46db35115ae41c9ebd08a08f4fd0531ae2d51005",
+      "bytes": 725,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "fd2b3b72943650745f19041c46db35115ae41c9ebd08a08f4fd0531ae2d51005",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-016.json": {
+      "sha256": "0d37971e174366b7123bd87da062b0b1e51f7ccfc6a50db4894b37f7d959878a",
+      "bytes": 673,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "0d37971e174366b7123bd87da062b0b1e51f7ccfc6a50db4894b37f7d959878a",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-017.json": {
+      "sha256": "9cc74dfa0cb6d12d94e6f3ffd3b694ae4c6b834724e2f1411790c5ddbe404d2e",
+      "bytes": 350,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "9cc74dfa0cb6d12d94e6f3ffd3b694ae4c6b834724e2f1411790c5ddbe404d2e",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-018.json": {
+      "sha256": "6ba0cdfa6767cbc5bf28a1dd3a60e4ee6ba24587c73e1db37205c2c42f2c9e37",
+      "bytes": 562,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "6ba0cdfa6767cbc5bf28a1dd3a60e4ee6ba24587c73e1db37205c2c42f2c9e37",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-019.json": {
+      "sha256": "212d1d4226bc30ea12eb686a9953f31225a32e3a4648a7d481ba0af14935d690",
+      "bytes": 362,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "212d1d4226bc30ea12eb686a9953f31225a32e3a4648a7d481ba0af14935d690",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-020.json": {
+      "sha256": "d27421e76600efbd4b29ba90bf0b9b25ff5a3213dd360c0adc6732745b5f7bbc",
+      "bytes": 408,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "d27421e76600efbd4b29ba90bf0b9b25ff5a3213dd360c0adc6732745b5f7bbc",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-021.json": {
+      "sha256": "dcb582ca4549d9606d601e7eab3f57dd8fd6e86fa8f8a2a8f07d9b14453486a9",
+      "bytes": 656,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "dcb582ca4549d9606d601e7eab3f57dd8fd6e86fa8f8a2a8f07d9b14453486a9",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-022.json": {
+      "sha256": "30a8520def9e18ff4685000ab298ec525156729630d8c7d40853e0d4dfab00fb",
+      "bytes": 652,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "30a8520def9e18ff4685000ab298ec525156729630d8c7d40853e0d4dfab00fb",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-023.json": {
+      "sha256": "02aa4d4831a90e41741bf02210577b2bd480167b8e3d6ad6bbef736a283b29a6",
+      "bytes": 644,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "02aa4d4831a90e41741bf02210577b2bd480167b8e3d6ad6bbef736a283b29a6",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-024.json": {
+      "sha256": "20df505b87a1b223bc131d1f443331c898960645a1e17b58bb90a2cdfcdb6476",
+      "bytes": 470,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "20df505b87a1b223bc131d1f443331c898960645a1e17b58bb90a2cdfcdb6476",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-025.json": {
+      "sha256": "71b77b8bfa6713e4f9fe4af7515e8d075ec47e9a56f026b82376e3fb9ee074f5",
+      "bytes": 497,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "71b77b8bfa6713e4f9fe4af7515e8d075ec47e9a56f026b82376e3fb9ee074f5",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-026.json": {
+      "sha256": "65e9311e83b875e65da8836b7268fdf6cf0d11b879cef85bd07a0d775d2e3743",
+      "bytes": 480,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "65e9311e83b875e65da8836b7268fdf6cf0d11b879cef85bd07a0d775d2e3743",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-027.json": {
+      "sha256": "6fba74e8e94f791af5ceca513957466497b039e81cbc5ef9a807af2860d8501e",
+      "bytes": 489,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "6fba74e8e94f791af5ceca513957466497b039e81cbc5ef9a807af2860d8501e",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-028.json": {
+      "sha256": "8acabbffc709c8d27aa80f0bcfba91a18e868e95fd4e0851fc031b2dcd8cf077",
+      "bytes": 503,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "8acabbffc709c8d27aa80f0bcfba91a18e868e95fd4e0851fc031b2dcd8cf077",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-029.json": {
+      "sha256": "0c55a2043ff6f28dddc064617f8286b1f0b19ff8c7efbd8b6b701e7d6d4ad13c",
+      "bytes": 457,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "0c55a2043ff6f28dddc064617f8286b1f0b19ff8c7efbd8b6b701e7d6d4ad13c",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-030.json": {
+      "sha256": "d1c155efa577109bfae23e06b87bedbbb1a957250dea20d86a7e17ae058db3c8",
+      "bytes": 287,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "d1c155efa577109bfae23e06b87bedbbb1a957250dea20d86a7e17ae058db3c8",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-031.json": {
+      "sha256": "6134eaa26d7466b41a3f99f273d78c9b0bcf21d4f3978beed616d5536fbf39ea",
+      "bytes": 505,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "6134eaa26d7466b41a3f99f273d78c9b0bcf21d4f3978beed616d5536fbf39ea",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-032.json": {
+      "sha256": "85b6fb0bdb00b89553d755fdfe754b13d1c0a3758b4fa8ed8230a0b56af85a0f",
+      "bytes": 609,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "85b6fb0bdb00b89553d755fdfe754b13d1c0a3758b4fa8ed8230a0b56af85a0f",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-033.json": {
+      "sha256": "81dfe28a320de87dc70790fefe183c46245c9b075062dd1abf5b29ddf318d463",
+      "bytes": 591,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "81dfe28a320de87dc70790fefe183c46245c9b075062dd1abf5b29ddf318d463",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-034.json": {
+      "sha256": "2c9bbeb20eec62500752ec573af1843927ad517e760bafdb1713e236eb9d55ec",
+      "bytes": 498,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "2c9bbeb20eec62500752ec573af1843927ad517e760bafdb1713e236eb9d55ec",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-035.json": {
+      "sha256": "ffe6b6475f24e7368883764d74aa941c2aec58967475e9ec6dc2a348d8c620b1",
+      "bytes": 622,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "ffe6b6475f24e7368883764d74aa941c2aec58967475e9ec6dc2a348d8c620b1",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-036.json": {
+      "sha256": "555d129d34eeee26928d18753903778c84cc80e993ae137fb65bd3f1723d4c92",
+      "bytes": 312,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "555d129d34eeee26928d18753903778c84cc80e993ae137fb65bd3f1723d4c92",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-037.json": {
+      "sha256": "9194349f53343d71528e369a7a712ff787c03fdcfc0541062574496e61215564",
+      "bytes": 580,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "9194349f53343d71528e369a7a712ff787c03fdcfc0541062574496e61215564",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-038.json": {
+      "sha256": "73b1e1476a71f6100c1de26b6890fedc16d96d0fb06f61c891d1b1b5b803ef31",
+      "bytes": 301,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "73b1e1476a71f6100c1de26b6890fedc16d96d0fb06f61c891d1b1b5b803ef31",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-039.json": {
+      "sha256": "bae8453aa4d7e02ba8d611de9d166883d6f4b52c121e800b5288a9040c342c5b",
+      "bytes": 512,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "bae8453aa4d7e02ba8d611de9d166883d6f4b52c121e800b5288a9040c342c5b",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-040.json": {
+      "sha256": "cf368589eaf84e33931bde8f216427b69190ca74ae70ffc264c21a85653c83fe",
+      "bytes": 350,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "cf368589eaf84e33931bde8f216427b69190ca74ae70ffc264c21a85653c83fe",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-041.json": {
+      "sha256": "8d8c0bfe39abeb9afbec401186ccfb65983442a1727042bc699bda2604931a20",
+      "bytes": 682,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "8d8c0bfe39abeb9afbec401186ccfb65983442a1727042bc699bda2604931a20",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-042.json": {
+      "sha256": "85627173a6deacaf937b7590db11f21c2bc6c9f50fabb1fc076c2a98bb3aaeac",
+      "bytes": 554,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "85627173a6deacaf937b7590db11f21c2bc6c9f50fabb1fc076c2a98bb3aaeac",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-043.json": {
+      "sha256": "e820391c5d20120aba2f9c8f862456a5e13283c2f47ceb75f508d01cbdc398c0",
+      "bytes": 672,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "e820391c5d20120aba2f9c8f862456a5e13283c2f47ceb75f508d01cbdc398c0",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-044.json": {
+      "sha256": "77f7e73cadc06a21692f2ce93ffcf217a015cc371fecd2358d69836e374fbe0d",
+      "bytes": 869,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "77f7e73cadc06a21692f2ce93ffcf217a015cc371fecd2358d69836e374fbe0d",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-045.json": {
+      "sha256": "609d9e6a886c3359d3f4c0e91ddaad482919afb7b917ca2fe15342907e022f7f",
+      "bytes": 818,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "609d9e6a886c3359d3f4c0e91ddaad482919afb7b917ca2fe15342907e022f7f",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-046.json": {
+      "sha256": "545c9b94c1d017ca82eb97883ec094f1da2d257a3a1f18ae541ec40f0ad8fa89",
+      "bytes": 822,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "545c9b94c1d017ca82eb97883ec094f1da2d257a3a1f18ae541ec40f0ad8fa89",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-047.json": {
+      "sha256": "ffcd3b4380db51774701eab6f88057af3dce9b49a9e5a3a5ba3e34f0d3cc26ad",
+      "bytes": 887,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "ffcd3b4380db51774701eab6f88057af3dce9b49a9e5a3a5ba3e34f0d3cc26ad",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-048.json": {
+      "sha256": "4ac98dcaa9b657a14ec90755221802c50faa821772d704a5abdb303713b1c9b0",
+      "bytes": 646,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "4ac98dcaa9b657a14ec90755221802c50faa821772d704a5abdb303713b1c9b0",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-049.json": {
+      "sha256": "28681106bddccdcc4b8f4bdec41d55fb1936d32a4ba149056758d41b6b1e3510",
+      "bytes": 835,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "28681106bddccdcc4b8f4bdec41d55fb1936d32a4ba149056758d41b6b1e3510",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-050.json": {
+      "sha256": "4d54c0fc96bebee10f526b33258f82a8821b5ddaed217eec7678fa729d32338b",
+      "bytes": 726,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "4d54c0fc96bebee10f526b33258f82a8821b5ddaed217eec7678fa729d32338b",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-051.json": {
+      "sha256": "695e457ab0cab482d00c41af9224069c0ab271f6a9cbe01d7d5262a60ba6b890",
+      "bytes": 668,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "695e457ab0cab482d00c41af9224069c0ab271f6a9cbe01d7d5262a60ba6b890",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-052.json": {
+      "sha256": "b9719fb8ba5a7c5209fef4dbc92eea2d02dcbdb8f513c1c7133d54a5e61641d2",
+      "bytes": 676,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "b9719fb8ba5a7c5209fef4dbc92eea2d02dcbdb8f513c1c7133d54a5e61641d2",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-053.json": {
+      "sha256": "c2ca157bb255c0b4f407c85e50704cc033cc367a3db8ea80b85796577071b880",
+      "bytes": 518,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "c2ca157bb255c0b4f407c85e50704cc033cc367a3db8ea80b85796577071b880",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-054.json": {
+      "sha256": "323e8b0b6a723007c98241780243a9222bfe08d88e72c3fd969ce68bf85710d8",
+      "bytes": 998,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "323e8b0b6a723007c98241780243a9222bfe08d88e72c3fd969ce68bf85710d8",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-055.json": {
+      "sha256": "33c07fcfd79011110fe2ec12dd6dfffbecc7e68810e79451fccfe545ffa6c6f6",
+      "bytes": 820,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "33c07fcfd79011110fe2ec12dd6dfffbecc7e68810e79451fccfe545ffa6c6f6",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-056.json": {
+      "sha256": "a538b06c82da5b015dac47f448c188f5346d4ab368628078e97fac3fb361bf7d",
+      "bytes": 529,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "a538b06c82da5b015dac47f448c188f5346d4ab368628078e97fac3fb361bf7d",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-057.json": {
+      "sha256": "036c95368f8d71a8c12f2c9a411702d4c2097ac556acd7ca4bf2a0e849937171",
+      "bytes": 689,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "036c95368f8d71a8c12f2c9a411702d4c2097ac556acd7ca4bf2a0e849937171",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-058.json": {
+      "sha256": "93cd11726a76c4adf2709c26bc729ddfb5e166f1026335e55e4a8a793b1476c0",
+      "bytes": 864,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "93cd11726a76c4adf2709c26bc729ddfb5e166f1026335e55e4a8a793b1476c0",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-059.json": {
+      "sha256": "0951cf75f58d86296a77bd00a4c4dd661f694f595e778d8c04477fef6d4b5e98",
+      "bytes": 767,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "0951cf75f58d86296a77bd00a4c4dd661f694f595e778d8c04477fef6d4b5e98",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-060.json": {
+      "sha256": "174ada0c61dc728d89b04a2058e3bbcbd103a703e57cbc960d794e8e3978b83f",
+      "bytes": 810,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "174ada0c61dc728d89b04a2058e3bbcbd103a703e57cbc960d794e8e3978b83f",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-061.json": {
+      "sha256": "4d1093bca43c493f39d8c2265b4296bd26372a01127b849cfb77257622365255",
+      "bytes": 968,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "4d1093bca43c493f39d8c2265b4296bd26372a01127b849cfb77257622365255",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-062.json": {
+      "sha256": "84cbd7d66cab34fb1f174474725a3d5336ce30bf39f802767140ba86050868a2",
+      "bytes": 895,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "84cbd7d66cab34fb1f174474725a3d5336ce30bf39f802767140ba86050868a2",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-063.json": {
+      "sha256": "cae32b31a383a51982f3e11994217a768a626cfcc544778147555adead9f3879",
+      "bytes": 387,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "cae32b31a383a51982f3e11994217a768a626cfcc544778147555adead9f3879",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-064.json": {
+      "sha256": "4b82d0a2e0adcc92aaf3eede770edc7343558c491da80dddb6d13cd69e6d7775",
+      "bytes": 653,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "4b82d0a2e0adcc92aaf3eede770edc7343558c491da80dddb6d13cd69e6d7775",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-065.json": {
+      "sha256": "2ec89d45893098f2d817355aac2ae6c632ddb050b8be9b897e6b0e72499fea55",
+      "bytes": 495,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "2ec89d45893098f2d817355aac2ae6c632ddb050b8be9b897e6b0e72499fea55",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-066.json": {
+      "sha256": "c27e9229d63736b50b5dc8700fd364cea4cbcfb4243e72e15995a81298bf17fa",
+      "bytes": 548,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "c27e9229d63736b50b5dc8700fd364cea4cbcfb4243e72e15995a81298bf17fa",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-067.json": {
+      "sha256": "7e5d40c282bce1b0ddcd6b213a830b6dad16c902d0495f53dc7ccdaa7c3bdcdc",
+      "bytes": 484,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "7e5d40c282bce1b0ddcd6b213a830b6dad16c902d0495f53dc7ccdaa7c3bdcdc",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-068.json": {
+      "sha256": "56c6843ad7da02f03921bd72387431f03565eeb30ff6cae50d879d89ddcb6da9",
+      "bytes": 635,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "56c6843ad7da02f03921bd72387431f03565eeb30ff6cae50d879d89ddcb6da9",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-069.json": {
+      "sha256": "69d3093a8479510ff90fa32145db02235464f723d1bd939ad50a3a6cf067abe5",
+      "bytes": 521,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "69d3093a8479510ff90fa32145db02235464f723d1bd939ad50a3a6cf067abe5",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-070.json": {
+      "sha256": "682b880d00c2fca967ec18735d53337a46731a2a48408a24d437e8481e5de24a",
+      "bytes": 970,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "682b880d00c2fca967ec18735d53337a46731a2a48408a24d437e8481e5de24a",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-071.json": {
+      "sha256": "5d2e182e94d734b9ed5b83d94643b57c1a00632c11effa31771c7b2c196d96a8",
+      "bytes": 690,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "5d2e182e94d734b9ed5b83d94643b57c1a00632c11effa31771c7b2c196d96a8",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-072.json": {
+      "sha256": "598e67a041eaf501d8f8c9000b347774764c2f755a66718f19f92f9f91a4e7ae",
+      "bytes": 640,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "598e67a041eaf501d8f8c9000b347774764c2f755a66718f19f92f9f91a4e7ae",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-073.json": {
+      "sha256": "34451e9d52993a00ec948363198a339aef137a8384e8b1d2b4c52c5ab14a713b",
+      "bytes": 524,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "34451e9d52993a00ec948363198a339aef137a8384e8b1d2b4c52c5ab14a713b",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-074.json": {
+      "sha256": "a8e524f94cd782fab1a820d93f513a8957610af4292e890c5832df4a659a01e8",
+      "bytes": 634,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "a8e524f94cd782fab1a820d93f513a8957610af4292e890c5832df4a659a01e8",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-075.json": {
+      "sha256": "81e8dc73cd52d1b96b78feb9ce5f84d9dde5a5f92ab5d25ca9343f44e0f21560",
+      "bytes": 220,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "81e8dc73cd52d1b96b78feb9ce5f84d9dde5a5f92ab5d25ca9343f44e0f21560",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-076.json": {
+      "sha256": "c60826a61e2fd3eacb4fca7b8d6d847e9d75fcb43f9b72271c9dd10116c97490",
+      "bytes": 870,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "c60826a61e2fd3eacb4fca7b8d6d847e9d75fcb43f9b72271c9dd10116c97490",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-077.json": {
+      "sha256": "00286c830c52cb5883bf454e8acfc7ef6d0dab706b0dd4623e0b580fdfa665bf",
+      "bytes": 825,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "00286c830c52cb5883bf454e8acfc7ef6d0dab706b0dd4623e0b580fdfa665bf",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-078.json": {
+      "sha256": "87753c4bb69d35236a8f5c3d934a87a233be16651b5095ffd4e53b58faac1276",
+      "bytes": 522,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "87753c4bb69d35236a8f5c3d934a87a233be16651b5095ffd4e53b58faac1276",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-079.json": {
+      "sha256": "f0bb16b31fc7222bf2001a5e40e9e6e519d0c1e157eb120f098b03aa8010bae8",
+      "bytes": 366,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "f0bb16b31fc7222bf2001a5e40e9e6e519d0c1e157eb120f098b03aa8010bae8",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-080.json": {
+      "sha256": "fdec18c112fbd0b4766206678a14d27e071becddda4dd280b2f77561fe2db1ca",
+      "bytes": 509,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "fdec18c112fbd0b4766206678a14d27e071becddda4dd280b2f77561fe2db1ca",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-081.json": {
+      "sha256": "9730923b7336ce321b2fce7a3b352addeffbdbd6df66d920705f86b81aec75f7",
+      "bytes": 559,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "9730923b7336ce321b2fce7a3b352addeffbdbd6df66d920705f86b81aec75f7",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-082.json": {
+      "sha256": "c3630e181bc864126322b913f202a0a50422d42514449019d46b687ef057c5cd",
+      "bytes": 565,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "c3630e181bc864126322b913f202a0a50422d42514449019d46b687ef057c5cd",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-083.json": {
+      "sha256": "0d9e9fa954db54f8ca7a0751f2ebf9228a5f91d140c21ce71b7adecdc598bf14",
+      "bytes": 519,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "0d9e9fa954db54f8ca7a0751f2ebf9228a5f91d140c21ce71b7adecdc598bf14",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-084.json": {
+      "sha256": "a73598a3e8aa14fa6a3810fc65782dcd5c35a7f3c08666189c05b1aa0a89e93c",
+      "bytes": 538,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "a73598a3e8aa14fa6a3810fc65782dcd5c35a7f3c08666189c05b1aa0a89e93c",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-085.json": {
+      "sha256": "01b1fd99f09346a287c0963a3d88dda5f07fddfa84c4864c8c3c58740735b3a1",
+      "bytes": 517,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "01b1fd99f09346a287c0963a3d88dda5f07fddfa84c4864c8c3c58740735b3a1",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-086.json": {
+      "sha256": "fdb89885ae5d373eb1e489248e4c304755dcb8da41552fa247d4efb588145288",
+      "bytes": 724,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "fdb89885ae5d373eb1e489248e4c304755dcb8da41552fa247d4efb588145288",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-087.json": {
+      "sha256": "6aae60317013ee1e70ec794a8e0ba15222af4473720fa2eec649f7a931ba115e",
+      "bytes": 524,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "6aae60317013ee1e70ec794a8e0ba15222af4473720fa2eec649f7a931ba115e",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-088.json": {
+      "sha256": "f4a4933478c22b1ad94aa87688a2623b750e3d69c0c0f94640cb07205b783499",
+      "bytes": 493,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "f4a4933478c22b1ad94aa87688a2623b750e3d69c0c0f94640cb07205b783499",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-089.json": {
+      "sha256": "39ea3e3be0fe0575c4e3983055fa0bcd25f751a1914dacd0130522ecb809e589",
+      "bytes": 550,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "39ea3e3be0fe0575c4e3983055fa0bcd25f751a1914dacd0130522ecb809e589",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-090.json": {
+      "sha256": "39c8f3de69c4c95b030614601db3209d59d88d096dd8bac23a381f1f4c9e810f",
+      "bytes": 651,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "39c8f3de69c4c95b030614601db3209d59d88d096dd8bac23a381f1f4c9e810f",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-091.json": {
+      "sha256": "988986daadf743581acd667a6f8dfb86aa24a830692f493fbae85aef60304952",
+      "bytes": 761,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "988986daadf743581acd667a6f8dfb86aa24a830692f493fbae85aef60304952",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-092.json": {
+      "sha256": "eb94d81145f60c579164a078c7cae17d42b70bceb7e226dae2aa8a0fd2c243bb",
+      "bytes": 722,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "eb94d81145f60c579164a078c7cae17d42b70bceb7e226dae2aa8a0fd2c243bb",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-093.json": {
+      "sha256": "61a5d8a905d38e4e063ee69b80af383c59460d1fa20bcf719eb1ecb5a35259c1",
+      "bytes": 529,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "61a5d8a905d38e4e063ee69b80af383c59460d1fa20bcf719eb1ecb5a35259c1",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-094.json": {
+      "sha256": "45df99680b00649ce8e6eb1d1e9460bd901c6d1f6f17aec5a8d6926721238215",
+      "bytes": 531,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "45df99680b00649ce8e6eb1d1e9460bd901c6d1f6f17aec5a8d6926721238215",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-095.json": {
+      "sha256": "1cfa198e91a82b59f7d02e246c0adf2a041146a9f314f418dd4cbfea66d2bf23",
+      "bytes": 553,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "1cfa198e91a82b59f7d02e246c0adf2a041146a9f314f418dd4cbfea66d2bf23",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-096.json": {
+      "sha256": "ffcf4e408e6766c21be6eb31ed3d8c48f73c6cddade4fb7090f935e4f2b0d787",
+      "bytes": 749,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "ffcf4e408e6766c21be6eb31ed3d8c48f73c6cddade4fb7090f935e4f2b0d787",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-097.json": {
+      "sha256": "db05385ffa03d74f5d407927778a11f09f14e00eaa6c72dd7d50a111ff66b540",
+      "bytes": 572,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "db05385ffa03d74f5d407927778a11f09f14e00eaa6c72dd7d50a111ff66b540",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-098.json": {
+      "sha256": "d14aacb174ecc946f0cc1c21596a7d9f7e2033ca51638837cbac885236161cbb",
+      "bytes": 412,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "d14aacb174ecc946f0cc1c21596a7d9f7e2033ca51638837cbac885236161cbb",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-099.json": {
+      "sha256": "e78637559ff5e46c22cba997217716f46dc02c5736ac102cb99ca13a9a9c321d",
+      "bytes": 583,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "e78637559ff5e46c22cba997217716f46dc02c5736ac102cb99ca13a9a9c321d",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-100.json": {
+      "sha256": "88c0bbc9027d2fbccba280df5ddada1e0cc8b83b738c44917bd94837ce63b5f4",
+      "bytes": 845,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "88c0bbc9027d2fbccba280df5ddada1e0cc8b83b738c44917bd94837ce63b5f4",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-101.json": {
+      "sha256": "6f7d8a02b6fee866fc2c025474d5bf7b1ad6daa62c8f25db35635e7ac92fa621",
+      "bytes": 796,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "6f7d8a02b6fee866fc2c025474d5bf7b1ad6daa62c8f25db35635e7ac92fa621",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-102.json": {
+      "sha256": "eafa4e2ee749859ac9173a6f06341172d8d5e480ab57a989a81ebf23b80a45ff",
+      "bytes": 701,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "eafa4e2ee749859ac9173a6f06341172d8d5e480ab57a989a81ebf23b80a45ff",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-103.json": {
+      "sha256": "54deef519aa00e9893509b614e75388f9d65f740f691b54768003cfb5c86eb95",
+      "bytes": 699,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "54deef519aa00e9893509b614e75388f9d65f740f691b54768003cfb5c86eb95",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-104.json": {
+      "sha256": "fe9e7a06d12e01ec81a97e89b810e1a39b5c786a7df1956b02eb5cdea6a77876",
+      "bytes": 587,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "fe9e7a06d12e01ec81a97e89b810e1a39b5c786a7df1956b02eb5cdea6a77876",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-105.json": {
+      "sha256": "7d11d900579b55ff096aacb94647fb0143bc4d7b7a4b2602e5b372a77d2f4c97",
+      "bytes": 493,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "7d11d900579b55ff096aacb94647fb0143bc4d7b7a4b2602e5b372a77d2f4c97",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-106.json": {
+      "sha256": "11d8ab33eff43870662d58102e5ebdc31589cc43bc98b7ecbc8078dc3029c387",
+      "bytes": 580,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "11d8ab33eff43870662d58102e5ebdc31589cc43bc98b7ecbc8078dc3029c387",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-107.json": {
+      "sha256": "72f32a57d1fca3930102cc039126c0cd1cdf39dfba6f9366b9f1f49f92e51ba3",
+      "bytes": 611,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "72f32a57d1fca3930102cc039126c0cd1cdf39dfba6f9366b9f1f49f92e51ba3",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-108.json": {
+      "sha256": "dac17245d9c4b31c4f951ff947fb600878054a27a2ea620810ca2800931a6848",
+      "bytes": 865,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "dac17245d9c4b31c4f951ff947fb600878054a27a2ea620810ca2800931a6848",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-109.json": {
+      "sha256": "fadeae16779e9238fbc283cfc31cc00b5892923f346df2e54e027321647e50ac",
+      "bytes": 460,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "fadeae16779e9238fbc283cfc31cc00b5892923f346df2e54e027321647e50ac",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-110.json": {
+      "sha256": "a9659d7cde98ba80e3eddc82a22e6b2f37b41826460a4d073c6105dddea8c40f",
+      "bytes": 570,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "a9659d7cde98ba80e3eddc82a22e6b2f37b41826460a4d073c6105dddea8c40f",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-111.json": {
+      "sha256": "ecc4f3d35ed7f612492fa8fd199f4a81630a2aeab0add153946f1c9daefb033a",
+      "bytes": 673,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "ecc4f3d35ed7f612492fa8fd199f4a81630a2aeab0add153946f1c9daefb033a",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-112.json": {
+      "sha256": "f69759dba0c27a960596fd5861d48d83e55be1861a697d09636b9bbf9b650498",
+      "bytes": 305,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "f69759dba0c27a960596fd5861d48d83e55be1861a697d09636b9bbf9b650498",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-113.json": {
+      "sha256": "bd99bc8b44868adc2c111dbd44692d87301768b99f7f6f59ee5ba016767f1230",
+      "bytes": 741,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "bd99bc8b44868adc2c111dbd44692d87301768b99f7f6f59ee5ba016767f1230",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-114.json": {
+      "sha256": "d1cdaabb88a5cdf55a1b7d19706be02d1e2268f230423b217f9f9c5f6bb84e16",
+      "bytes": 818,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "d1cdaabb88a5cdf55a1b7d19706be02d1e2268f230423b217f9f9c5f6bb84e16",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-115.json": {
+      "sha256": "25ec1529d85b85277c333b73de70b5e59b7310c328ac7372aa2e01d3d1aa1351",
+      "bytes": 572,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "25ec1529d85b85277c333b73de70b5e59b7310c328ac7372aa2e01d3d1aa1351",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-116.json": {
+      "sha256": "5ba897f895e8c5b23585992d852da037464d694c00daed6c54374d64bc01971a",
+      "bytes": 855,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "5ba897f895e8c5b23585992d852da037464d694c00daed6c54374d64bc01971a",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-117.json": {
+      "sha256": "9585578c73ff580e75e2f6c99b1fa11517915afd8c5a4d47a7ae545cc1fa73c5",
+      "bytes": 842,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "9585578c73ff580e75e2f6c99b1fa11517915afd8c5a4d47a7ae545cc1fa73c5",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-118.json": {
+      "sha256": "f1756a50dea59bcc92212170908625587d145368a6835c556a2866316d6b179d",
+      "bytes": 691,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "f1756a50dea59bcc92212170908625587d145368a6835c556a2866316d6b179d",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-119.json": {
+      "sha256": "3573a266901fe3796b92895fb320d75b237fb5055a2dd503c03b4720dc0150a4",
+      "bytes": 545,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "3573a266901fe3796b92895fb320d75b237fb5055a2dd503c03b4720dc0150a4",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-120.json": {
+      "sha256": "81a9db0e55277970193004e58d5bc6d98e5fc294aed7af76530bd57acad76b76",
+      "bytes": 785,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "81a9db0e55277970193004e58d5bc6d98e5fc294aed7af76530bd57acad76b76",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-121.json": {
+      "sha256": "3e62e0c74fd02cb9c528ee795a4384599d62c169e9f8b1f877bbef4564b126f8",
+      "bytes": 901,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "3e62e0c74fd02cb9c528ee795a4384599d62c169e9f8b1f877bbef4564b126f8",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-122.json": {
+      "sha256": "048cedd1802da8cb1adb27457ed74985c25d6637701fdaa13b01b8f6377e5ab9",
+      "bytes": 744,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "048cedd1802da8cb1adb27457ed74985c25d6637701fdaa13b01b8f6377e5ab9",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-123.json": {
+      "sha256": "5046163e00ce3ed6b847059fe9aefd998b0d562a34dc6fdd1bf370ae5fc78d27",
+      "bytes": 536,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "5046163e00ce3ed6b847059fe9aefd998b0d562a34dc6fdd1bf370ae5fc78d27",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-124.json": {
+      "sha256": "58fc81822421d0f8b54533c42268cb27de58960770696d0344b2732137a3912b",
+      "bytes": 1030,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "58fc81822421d0f8b54533c42268cb27de58960770696d0344b2732137a3912b",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-125.json": {
+      "sha256": "588d35f5498dc30522ec99dc4320ea7df5c9ca316295c12642554096549a9a20",
+      "bytes": 583,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "588d35f5498dc30522ec99dc4320ea7df5c9ca316295c12642554096549a9a20",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-126.json": {
+      "sha256": "378a6c2ef70a43d24e4443992fdac99b0fd40f849ed60acd77281e4c9a0a88f2",
+      "bytes": 661,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "378a6c2ef70a43d24e4443992fdac99b0fd40f849ed60acd77281e4c9a0a88f2",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-127.json": {
+      "sha256": "48a0e24cc69ba52a847757c73b783ddc2a40c190e347f6076ea42b7c17e1d143",
+      "bytes": 1007,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "48a0e24cc69ba52a847757c73b783ddc2a40c190e347f6076ea42b7c17e1d143",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-128.json": {
+      "sha256": "a8835a1e164f9a0f4914ef4cd4b79debeed277b99482511a0c1d40fce578613b",
+      "bytes": 553,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "a8835a1e164f9a0f4914ef4cd4b79debeed277b99482511a0c1d40fce578613b",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-129.json": {
+      "sha256": "9d0979adf21e93f349d703bff3c4a8aaf525d6b2393c7ae5d4282f9e9a30ab1f",
+      "bytes": 1043,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "9d0979adf21e93f349d703bff3c4a8aaf525d6b2393c7ae5d4282f9e9a30ab1f",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-130.json": {
+      "sha256": "68607e4f0e7b8883fbfa6678f397f7a3761cdee5d4f024a6bf6cb7bc032c1eb5",
+      "bytes": 870,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "68607e4f0e7b8883fbfa6678f397f7a3761cdee5d4f024a6bf6cb7bc032c1eb5",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-131.json": {
+      "sha256": "a98396a32a58b120dcbda6c247f82d326d9e9a30d4ce7bdbd746894c0883c80d",
+      "bytes": 971,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "a98396a32a58b120dcbda6c247f82d326d9e9a30d4ce7bdbd746894c0883c80d",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-132.json": {
+      "sha256": "bcbb3c2ac0cafd75c4cf8e57eb5edcaeb17b64adbf9d5c7b44d56f882a8522af",
+      "bytes": 618,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "bcbb3c2ac0cafd75c4cf8e57eb5edcaeb17b64adbf9d5c7b44d56f882a8522af",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-133.json": {
+      "sha256": "b39a6f17a8abdeaa8ea626547abd9ddcc2d808f0c00457c1e5705f36cc83650d",
+      "bytes": 1022,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "b39a6f17a8abdeaa8ea626547abd9ddcc2d808f0c00457c1e5705f36cc83650d",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-134.json": {
+      "sha256": "0e1733308c981faa7fe3914d1d6e69e1add562ec65049e3d8b30509047d8c972",
+      "bytes": 807,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "0e1733308c981faa7fe3914d1d6e69e1add562ec65049e3d8b30509047d8c972",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-135.json": {
+      "sha256": "78d79f00399b5dab8773c90505acac2c4f4edc923bcdc4fd33e30b8064676b29",
+      "bytes": 675,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "78d79f00399b5dab8773c90505acac2c4f4edc923bcdc4fd33e30b8064676b29",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-136.json": {
+      "sha256": "e4aa43d79f55e6c8f51cef28c38c61462b83265f34dda402f251ea1be9463472",
+      "bytes": 692,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "e4aa43d79f55e6c8f51cef28c38c61462b83265f34dda402f251ea1be9463472",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-137.json": {
+      "sha256": "587a424a7a7d7aca9579d8707784117430e171f232fd92a110f3dd07746ac1f4",
+      "bytes": 574,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "587a424a7a7d7aca9579d8707784117430e171f232fd92a110f3dd07746ac1f4",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-138.json": {
+      "sha256": "93ea67cc0ce55d6d56b8b6eb42cb4a9a733ffe05f976b3affc4abeac204ff6ea",
+      "bytes": 885,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "93ea67cc0ce55d6d56b8b6eb42cb4a9a733ffe05f976b3affc4abeac204ff6ea",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-139.json": {
+      "sha256": "377a92c7101486912ad839943d34d59421beca08c56f9e1af6a09af050c982c8",
+      "bytes": 366,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "377a92c7101486912ad839943d34d59421beca08c56f9e1af6a09af050c982c8",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-140.json": {
+      "sha256": "126998abaae185317af346f15480c7f8d652fd06dbc25e2d2b407f5d0aa9f094",
+      "bytes": 841,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "126998abaae185317af346f15480c7f8d652fd06dbc25e2d2b407f5d0aa9f094",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-141.json": {
+      "sha256": "31350d1b3bdf27b4513e2e0855cee28edd66e19fe5ebe3941546ee22b673111b",
+      "bytes": 403,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "31350d1b3bdf27b4513e2e0855cee28edd66e19fe5ebe3941546ee22b673111b",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-142.json": {
+      "sha256": "285c715d5fc34f12af59714db4e18d3b1acb3d04320646b64f77498a376274c9",
+      "bytes": 704,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "285c715d5fc34f12af59714db4e18d3b1acb3d04320646b64f77498a376274c9",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-143.json": {
+      "sha256": "b3e3545fffbe9dc8714b69d81bffe9241702aeb53ab61cdee9879fe69c52384c",
+      "bytes": 376,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "b3e3545fffbe9dc8714b69d81bffe9241702aeb53ab61cdee9879fe69c52384c",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-144.json": {
+      "sha256": "f76a1bb8926c2fa0def596f4ac08f7965158b777bdc3eb376bafaac0e970c826",
+      "bytes": 524,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "f76a1bb8926c2fa0def596f4ac08f7965158b777bdc3eb376bafaac0e970c826",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-145.json": {
+      "sha256": "01a57b89a3895dd200b8ecd3ae779772f3aebb6044c6e438b1926ff68768c767",
+      "bytes": 693,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "01a57b89a3895dd200b8ecd3ae779772f3aebb6044c6e438b1926ff68768c767",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-146.json": {
+      "sha256": "89ad62a3a261180c149f4d34e3fdd4bfc8be2473e436324a7ac958705d1344a3",
+      "bytes": 524,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "89ad62a3a261180c149f4d34e3fdd4bfc8be2473e436324a7ac958705d1344a3",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-147.json": {
+      "sha256": "1bcd402ca80f1c5c966a5bd784f71dfd7dea7bfb96efc729ba71488ee06f3784",
+      "bytes": 501,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "1bcd402ca80f1c5c966a5bd784f71dfd7dea7bfb96efc729ba71488ee06f3784",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-148.json": {
+      "sha256": "16b78e837f12c6223b36476eb9083a8bc02a34224269018d73d6bf576b5346e4",
+      "bytes": 703,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "16b78e837f12c6223b36476eb9083a8bc02a34224269018d73d6bf576b5346e4",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-149.json": {
+      "sha256": "067b3194d469d833b10c30af538241ff1d1c1d3aa664ce7c014764caa922c7bc",
+      "bytes": 634,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "067b3194d469d833b10c30af538241ff1d1c1d3aa664ce7c014764caa922c7bc",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-150.json": {
+      "sha256": "6b69ae54037061ebb1e3b0518230b1b63d6b96272d10f5fc4866d1a4436618ab",
+      "bytes": 808,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "6b69ae54037061ebb1e3b0518230b1b63d6b96272d10f5fc4866d1a4436618ab",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-151.json": {
+      "sha256": "febb80a213a7aa4f323b29bffc274e0ac59ec9eff8ffbd2cb076d8df8329d414",
+      "bytes": 812,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "febb80a213a7aa4f323b29bffc274e0ac59ec9eff8ffbd2cb076d8df8329d414",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-152.json": {
+      "sha256": "3f513fc64571aff0eb9f6eff9704412b14431cdcd860a7380889fae763ea04da",
+      "bytes": 672,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "3f513fc64571aff0eb9f6eff9704412b14431cdcd860a7380889fae763ea04da",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-153.json": {
+      "sha256": "f1e947da5880d8a8ff31e73a1a43f47d1dfc01a576ab58cb0d8cbbcdb9c6e1bf",
+      "bytes": 702,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "f1e947da5880d8a8ff31e73a1a43f47d1dfc01a576ab58cb0d8cbbcdb9c6e1bf",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-154.json": {
+      "sha256": "04c46b236f16df5258fd8fcc4d1b103130c2c914a6c7cf62f23fa5786cae1f97",
+      "bytes": 545,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "04c46b236f16df5258fd8fcc4d1b103130c2c914a6c7cf62f23fa5786cae1f97",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-155.json": {
+      "sha256": "95736f4d46e95e212d48d3a6e8538f45622a3ee1a511ad3d86063723d7421c2c",
+      "bytes": 534,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "95736f4d46e95e212d48d3a6e8538f45622a3ee1a511ad3d86063723d7421c2c",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-156.json": {
+      "sha256": "763289fe96058503b7f33ec703e0aa460f0ebbd3f568286128ef3ea3239b669b",
+      "bytes": 729,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "763289fe96058503b7f33ec703e0aa460f0ebbd3f568286128ef3ea3239b669b",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-157.json": {
+      "sha256": "b8659b578f50771c457d47f88ab9543f7af3698fbf8d431cc72d4203c7bbcf76",
+      "bytes": 539,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "b8659b578f50771c457d47f88ab9543f7af3698fbf8d431cc72d4203c7bbcf76",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-158.json": {
+      "sha256": "3cef19bfe4a78a1609b066e47b05fb903993b6bdcda71e017380fa1d97ea8501",
+      "bytes": 549,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "3cef19bfe4a78a1609b066e47b05fb903993b6bdcda71e017380fa1d97ea8501",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-159.json": {
+      "sha256": "063a1e97d20ec57dd1807e800e2efa30005fde66b7bbc414d19866c7c907a67f",
+      "bytes": 498,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "063a1e97d20ec57dd1807e800e2efa30005fde66b7bbc414d19866c7c907a67f",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-160.json": {
+      "sha256": "b925f15731ddcfdf207718b406b2739644478c69e66d91bff125738db417456d",
+      "bytes": 866,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "b925f15731ddcfdf207718b406b2739644478c69e66d91bff125738db417456d",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-161.json": {
+      "sha256": "23ebc6979362e2c71b20aa018e2c05caaa532b1a2a209a83a13dbc9ca06809fb",
+      "bytes": 678,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "23ebc6979362e2c71b20aa018e2c05caaa532b1a2a209a83a13dbc9ca06809fb",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-162.json": {
+      "sha256": "48a88534c70179babaf95dc44d2ccd2fc7cf8b1af14e38e442782764d133e874",
+      "bytes": 817,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "48a88534c70179babaf95dc44d2ccd2fc7cf8b1af14e38e442782764d133e874",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-163.json": {
+      "sha256": "8fc805182618628e44087a00cabb2900461ce16b928885027b10c61ccef42756",
+      "bytes": 641,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "8fc805182618628e44087a00cabb2900461ce16b928885027b10c61ccef42756",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-164.json": {
+      "sha256": "5d0127c8c5267a4fb63bf7f7825da9e650814aa9cea0e4d84697bf5f3e0cb335",
+      "bytes": 534,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "5d0127c8c5267a4fb63bf7f7825da9e650814aa9cea0e4d84697bf5f3e0cb335",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-165.json": {
+      "sha256": "557147a254fd9be497bc199d5f19d420141a80b90ad151835496e65eeea11899",
+      "bytes": 905,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "557147a254fd9be497bc199d5f19d420141a80b90ad151835496e65eeea11899",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-166.json": {
+      "sha256": "ead3baf6958057864c2c19dbeca235934b853829336068f109df8d2885f4fce8",
+      "bytes": 626,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "ead3baf6958057864c2c19dbeca235934b853829336068f109df8d2885f4fce8",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-167.json": {
+      "sha256": "2be173a6222f4d8c3dcebc5c3689ae22ca2be970e12291d855d7c9512fa933d8",
+      "bytes": 632,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "2be173a6222f4d8c3dcebc5c3689ae22ca2be970e12291d855d7c9512fa933d8",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-168.json": {
+      "sha256": "13b55b5b20c43b245c4b6e59314faddb57ad365ac903cebd33d4e1cb9fc3f1a2",
+      "bytes": 742,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "13b55b5b20c43b245c4b6e59314faddb57ad365ac903cebd33d4e1cb9fc3f1a2",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-169.json": {
+      "sha256": "a7341215bf82aeab43d819e1587b3e61e3d9b77e209c00cfe11de9174b4b1891",
+      "bytes": 729,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "a7341215bf82aeab43d819e1587b3e61e3d9b77e209c00cfe11de9174b4b1891",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-170.json": {
+      "sha256": "a579a4f31dc2ed692a4128736981902128ae2f36cc415b32e6880ba120006c86",
+      "bytes": 364,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "a579a4f31dc2ed692a4128736981902128ae2f36cc415b32e6880ba120006c86",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-171.json": {
+      "sha256": "d234a197f429e697db02be2a1bbb16eac371d8acaff83f442053af0c2299673e",
+      "bytes": 443,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "d234a197f429e697db02be2a1bbb16eac371d8acaff83f442053af0c2299673e",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-172.json": {
+      "sha256": "b891953e9ac61de62e39139d90dec87d9f3da0032bd2ff53ba9651d428978c7b",
+      "bytes": 764,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "b891953e9ac61de62e39139d90dec87d9f3da0032bd2ff53ba9651d428978c7b",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-173.json": {
+      "sha256": "428ab12024d0aba6a17e03e523251094a0a66b5161634bc14b7d8161b73270f8",
+      "bytes": 685,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "428ab12024d0aba6a17e03e523251094a0a66b5161634bc14b7d8161b73270f8",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-174.json": {
+      "sha256": "4dca47a3ed0ca3802e0d70fed8d2bf347c8921077ddb9f1af58348ce3222deb8",
+      "bytes": 762,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "4dca47a3ed0ca3802e0d70fed8d2bf347c8921077ddb9f1af58348ce3222deb8",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-175.json": {
+      "sha256": "ebc4c07400273a6c75725007a55ceb7f0c7548584f10cb11aabff95a4957d6b7",
+      "bytes": 461,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "ebc4c07400273a6c75725007a55ceb7f0c7548584f10cb11aabff95a4957d6b7",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-176.json": {
+      "sha256": "14646b724f04e61ed45eb02e64c3f7de7829161b595ee7fa65c5bee28aeda8a6",
+      "bytes": 450,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "14646b724f04e61ed45eb02e64c3f7de7829161b595ee7fa65c5bee28aeda8a6",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-177.json": {
+      "sha256": "ef6b58e758058cad9cdf91d823db15f2a2550405efff37bc8e30f8c5f9170aa4",
+      "bytes": 702,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "ef6b58e758058cad9cdf91d823db15f2a2550405efff37bc8e30f8c5f9170aa4",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-178.json": {
+      "sha256": "0061f849dd7dbdb4a668f0fc6ec2d43948b5f6a63474dd02b7f06c1b5a575141",
+      "bytes": 414,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "0061f849dd7dbdb4a668f0fc6ec2d43948b5f6a63474dd02b7f06c1b5a575141",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-179.json": {
+      "sha256": "fced5ecb81c6477d934e23f37de9c9e59ec249a2023a798aa90c71e924f39ca1",
+      "bytes": 803,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "fced5ecb81c6477d934e23f37de9c9e59ec249a2023a798aa90c71e924f39ca1",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-180.json": {
+      "sha256": "312b3d62cd1199699faecebd6df13430b83004a6e8c4ea2ee3cabdd500a6c19b",
+      "bytes": 703,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "312b3d62cd1199699faecebd6df13430b83004a6e8c4ea2ee3cabdd500a6c19b",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-181.json": {
+      "sha256": "fdcfbd3073a6bb2b594dcc5ef496bb7f4ae9ef0d492a7da8a58f22db56d57fa7",
+      "bytes": 993,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "fdcfbd3073a6bb2b594dcc5ef496bb7f4ae9ef0d492a7da8a58f22db56d57fa7",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-182.json": {
+      "sha256": "ed624677a1d791960f6fc32fe7f48aef7fba38dd1dd7eda0f27b3892b0420116",
+      "bytes": 917,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "ed624677a1d791960f6fc32fe7f48aef7fba38dd1dd7eda0f27b3892b0420116",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-184.json": {
+      "sha256": "ca9546ac7da43ba8990568690cc80ddf5d8f363e0e372151bf9cc9c0f79b0838",
+      "bytes": 1082,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "ca9546ac7da43ba8990568690cc80ddf5d8f363e0e372151bf9cc9c0f79b0838",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/glm/rob-185.json": {
+      "sha256": "439b105477e65b0ded33a5d4b272b5fba228ca706a7415283646e3f73286118e",
+      "bytes": 899,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "439b105477e65b0ded33a5d4b272b5fba228ca706a7415283646e3f73286118e",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-001.json": {
+      "sha256": "e934aefc80f9d4d0c595a3bc0b9d35b34e43a171f5e75d60ea5db24d1bbf7f4f",
+      "bytes": 369,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "e934aefc80f9d4d0c595a3bc0b9d35b34e43a171f5e75d60ea5db24d1bbf7f4f",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-002.json": {
+      "sha256": "834d024d3a94dad81655f1a3fe6570950542793b21deea4532c050e6248467b0",
+      "bytes": 465,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "834d024d3a94dad81655f1a3fe6570950542793b21deea4532c050e6248467b0",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-003.json": {
+      "sha256": "b283647c1ba3d283c9ad0df375a28bad8ddfb1741ab11d483769781de11e2969",
+      "bytes": 322,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "b283647c1ba3d283c9ad0df375a28bad8ddfb1741ab11d483769781de11e2969",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-004.json": {
+      "sha256": "3ff33a1fb18d8131dd93c3b4c3cf7ede06b542ff99a45babfc441776a4a56c2c",
+      "bytes": 655,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "3ff33a1fb18d8131dd93c3b4c3cf7ede06b542ff99a45babfc441776a4a56c2c",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-005.json": {
+      "sha256": "c35bd99380c98765b6e6176bd07ff9fd751a17ea69b5921061edc65a61ec2e55",
+      "bytes": 618,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "c35bd99380c98765b6e6176bd07ff9fd751a17ea69b5921061edc65a61ec2e55",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-006.json": {
+      "sha256": "5a2612813ed6d74bc81d8aa179f8ea743d4f5a7b48c5d81d1f5f136ce118069b",
+      "bytes": 445,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "5a2612813ed6d74bc81d8aa179f8ea743d4f5a7b48c5d81d1f5f136ce118069b",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-007.json": {
+      "sha256": "2a97b8b6a6e3182a24cb9baca917506ef9b3890794a441aa47a777f542266b36",
+      "bytes": 461,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "2a97b8b6a6e3182a24cb9baca917506ef9b3890794a441aa47a777f542266b36",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-008.json": {
+      "sha256": "91399248123d8d233fd877923d5393bac693fd518a7ca458e6243b4ae4b6e20a",
+      "bytes": 569,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "91399248123d8d233fd877923d5393bac693fd518a7ca458e6243b4ae4b6e20a",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-009.json": {
+      "sha256": "a3ced8eece790b6a0323746d822e1530162eb90ccfda63519997348f58791263",
+      "bytes": 663,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "a3ced8eece790b6a0323746d822e1530162eb90ccfda63519997348f58791263",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-010.json": {
+      "sha256": "65ac279d66e67faae58d96b67e428b5fa84e44535f44367e077f8dfb5b70441c",
+      "bytes": 434,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "65ac279d66e67faae58d96b67e428b5fa84e44535f44367e077f8dfb5b70441c",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-011.json": {
+      "sha256": "bd9778353a1ce40fd0c7dcd8c7a348587a0e8ff4dac735d97e6cee06cfb4a32e",
+      "bytes": 461,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "bd9778353a1ce40fd0c7dcd8c7a348587a0e8ff4dac735d97e6cee06cfb4a32e",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-012.json": {
+      "sha256": "dbfaf3af2867f0c2d2a40ab7c23b1409bb34f621c87cb763364f270b01b7ca59",
+      "bytes": 297,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "dbfaf3af2867f0c2d2a40ab7c23b1409bb34f621c87cb763364f270b01b7ca59",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-013.json": {
+      "sha256": "2c11b5cec7d76be127d58219d8cbedca042a75331b6a902b9daa3bcc212e7a04",
+      "bytes": 805,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "2c11b5cec7d76be127d58219d8cbedca042a75331b6a902b9daa3bcc212e7a04",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-014.json": {
+      "sha256": "ee674c6b1c13aad63c20b14babfc8afdb2b6b1029a1b764d24b573171bc6e931",
+      "bytes": 679,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "ee674c6b1c13aad63c20b14babfc8afdb2b6b1029a1b764d24b573171bc6e931",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-015.json": {
+      "sha256": "fc521837b7f79b0a0299faa11401d5d00a7582c04e9421501ed812a38655d355",
+      "bytes": 670,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "fc521837b7f79b0a0299faa11401d5d00a7582c04e9421501ed812a38655d355",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-016.json": {
+      "sha256": "060f80af48384a1c004a70bf1652c070a8120c1c252079565ce639c37fa46ca1",
+      "bytes": 555,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "060f80af48384a1c004a70bf1652c070a8120c1c252079565ce639c37fa46ca1",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-017.json": {
+      "sha256": "42d5e2ccde534a5b0ac66651d19f617dac515560bb3341e67e814b4cb35e1954",
+      "bytes": 188,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "42d5e2ccde534a5b0ac66651d19f617dac515560bb3341e67e814b4cb35e1954",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-018.json": {
+      "sha256": "7f63c3863b314168400b23df8e9db390847c80fc820ae00e714ca7950023a28a",
+      "bytes": 443,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "7f63c3863b314168400b23df8e9db390847c80fc820ae00e714ca7950023a28a",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-019.json": {
+      "sha256": "790bdeee17a93906d49a3cd12203b74a15dfdee20b98804c0e51fb4126ac176d",
+      "bytes": 413,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "790bdeee17a93906d49a3cd12203b74a15dfdee20b98804c0e51fb4126ac176d",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-020.json": {
+      "sha256": "b95f6d613cd44791360f9a30124065b7de57e9a25d72fd95d2a4120a32a7d630",
+      "bytes": 312,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "b95f6d613cd44791360f9a30124065b7de57e9a25d72fd95d2a4120a32a7d630",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-021.json": {
+      "sha256": "a04edace0088482a92efcf3deb24f2ad6e90148e5cdaa07c05d26728bb8c043c",
+      "bytes": 611,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "a04edace0088482a92efcf3deb24f2ad6e90148e5cdaa07c05d26728bb8c043c",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-022.json": {
+      "sha256": "edc36d6b2d4448687a9092bbb73ebe56fb17aafe465d57d63dad44bd40511f47",
+      "bytes": 660,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "edc36d6b2d4448687a9092bbb73ebe56fb17aafe465d57d63dad44bd40511f47",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-023.json": {
+      "sha256": "d6320b2af82a13498dc7be62cadf8a72e1982d6774aaa859fa95dc3c30180d61",
+      "bytes": 609,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "d6320b2af82a13498dc7be62cadf8a72e1982d6774aaa859fa95dc3c30180d61",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-024.json": {
+      "sha256": "0ea9037dadf901763e42cf5429e261f30d0f92462c6b8c63607a23fd8ab915c6",
+      "bytes": 556,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "0ea9037dadf901763e42cf5429e261f30d0f92462c6b8c63607a23fd8ab915c6",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-025.json": {
+      "sha256": "96b237e447a27f1de73d4f9283db798d71c5834407af02bc5d2d334b5505a353",
+      "bytes": 562,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "96b237e447a27f1de73d4f9283db798d71c5834407af02bc5d2d334b5505a353",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-026.json": {
+      "sha256": "c911b4ee1a71499125600719a6085bd1341542f0745dd1b3fbc4fb5df348e016",
+      "bytes": 589,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "c911b4ee1a71499125600719a6085bd1341542f0745dd1b3fbc4fb5df348e016",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-027.json": {
+      "sha256": "113209e1dfada5ebfe2620534e54a78bcf8521a48cf23ea3e194afe869d996c0",
+      "bytes": 513,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "113209e1dfada5ebfe2620534e54a78bcf8521a48cf23ea3e194afe869d996c0",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-028.json": {
+      "sha256": "99f922edb6978411493af54edee3db0e463262cb42777a84e7c765e1e5444329",
+      "bytes": 476,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "99f922edb6978411493af54edee3db0e463262cb42777a84e7c765e1e5444329",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-029.json": {
+      "sha256": "911dc7a3b39b2b2bb5e1a1d7add999b5b5cc22eb580f34fce6bad9442008231f",
+      "bytes": 404,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "911dc7a3b39b2b2bb5e1a1d7add999b5b5cc22eb580f34fce6bad9442008231f",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-030.json": {
+      "sha256": "eacc1e183b2e09734c2ebb91748a57af047bc53e67d1887ab8974d0eb9529166",
+      "bytes": 290,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "eacc1e183b2e09734c2ebb91748a57af047bc53e67d1887ab8974d0eb9529166",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-031.json": {
+      "sha256": "f568637772b5d202d376e2782895c1dc8d70e3a21e66a69d3bb694d2de195d33",
+      "bytes": 651,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "f568637772b5d202d376e2782895c1dc8d70e3a21e66a69d3bb694d2de195d33",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-032.json": {
+      "sha256": "9f95b3ec181b9778ceb054050c99d56aa80c58983d2f59406ca2a67845f561d6",
+      "bytes": 686,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "9f95b3ec181b9778ceb054050c99d56aa80c58983d2f59406ca2a67845f561d6",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-033.json": {
+      "sha256": "e5fac3374d84e3fb696ba875efac252c339b5a04479c8f955b298cccac5daf6c",
+      "bytes": 589,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "e5fac3374d84e3fb696ba875efac252c339b5a04479c8f955b298cccac5daf6c",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-034.json": {
+      "sha256": "f632bf066b0910659804cfdf86d1bac91474c18d2c70bdd2ca285bba88810f2b",
+      "bytes": 358,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "f632bf066b0910659804cfdf86d1bac91474c18d2c70bdd2ca285bba88810f2b",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-035.json": {
+      "sha256": "bf8e0c62ec3baf849761c00fc29dbe6b7b99260d49d210bd1f96bf137dd32c4f",
+      "bytes": 721,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "bf8e0c62ec3baf849761c00fc29dbe6b7b99260d49d210bd1f96bf137dd32c4f",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-036.json": {
+      "sha256": "e89cda358caab3bc30c97b1870332c288bdfefa23fab9a5aaef8cea45dc1129c",
+      "bytes": 330,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "e89cda358caab3bc30c97b1870332c288bdfefa23fab9a5aaef8cea45dc1129c",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-037.json": {
+      "sha256": "48d8e7407df3d78aede27978d0d226502c5c2b38befe347388042efefefadddd",
+      "bytes": 455,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "48d8e7407df3d78aede27978d0d226502c5c2b38befe347388042efefefadddd",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-038.json": {
+      "sha256": "0e2d488e2027436bb4f812c13d2d29b7de48542ebd37fbd9c40dd56b723ecba3",
+      "bytes": 311,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "0e2d488e2027436bb4f812c13d2d29b7de48542ebd37fbd9c40dd56b723ecba3",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-039.json": {
+      "sha256": "fe465e0858cd48da7d48dc829a6aa627f36169a54cd94a898aad180881ac1129",
+      "bytes": 745,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "fe465e0858cd48da7d48dc829a6aa627f36169a54cd94a898aad180881ac1129",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-040.json": {
+      "sha256": "cb248eced02efb581838e3fef355b34fb648047556b0f36083560d356f4dfe41",
+      "bytes": 340,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "cb248eced02efb581838e3fef355b34fb648047556b0f36083560d356f4dfe41",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-041.json": {
+      "sha256": "4ba8f43c1d8b590a301494f6fe5da9dce6409815ae04548b2b61480f3ea87052",
+      "bytes": 643,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "4ba8f43c1d8b590a301494f6fe5da9dce6409815ae04548b2b61480f3ea87052",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-042.json": {
+      "sha256": "8d74c99d0d8ddd986ca5f713e658cfc20976ae020ddfd5a788570f5ea4570392",
+      "bytes": 474,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "8d74c99d0d8ddd986ca5f713e658cfc20976ae020ddfd5a788570f5ea4570392",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-043.json": {
+      "sha256": "bfb1582c759859c5fdfa77a9d8f9c123192e569e89c660d2b70bae95aedf5e6e",
+      "bytes": 329,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "bfb1582c759859c5fdfa77a9d8f9c123192e569e89c660d2b70bae95aedf5e6e",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-044.json": {
+      "sha256": "1fb48a4dd8a3e7d2979c944328ba380f858a4b9d8ab50d807d28b6dea31a2405",
+      "bytes": 738,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "1fb48a4dd8a3e7d2979c944328ba380f858a4b9d8ab50d807d28b6dea31a2405",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-045.json": {
+      "sha256": "2a4850c6f845a5bfdc8cc05d18f90ea4fbb6edc76c5e40c9e6cacc49d7f9adf2",
+      "bytes": 444,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "2a4850c6f845a5bfdc8cc05d18f90ea4fbb6edc76c5e40c9e6cacc49d7f9adf2",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-046.json": {
+      "sha256": "1a64c4cb05ee1812bbfd5da63ffd245b20d72f05206c2a5875a362d44a8618c7",
+      "bytes": 583,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "1a64c4cb05ee1812bbfd5da63ffd245b20d72f05206c2a5875a362d44a8618c7",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-047.json": {
+      "sha256": "f9eeb2d373927c36e619014f871ab1d05acbdc3da954ca75493180303bfdf8e8",
+      "bytes": 600,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "f9eeb2d373927c36e619014f871ab1d05acbdc3da954ca75493180303bfdf8e8",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-048.json": {
+      "sha256": "3591f8fcfa18d56ee7499d907ae29f030a91a8088d56d97ab816072498a0cbf0",
+      "bytes": 502,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "3591f8fcfa18d56ee7499d907ae29f030a91a8088d56d97ab816072498a0cbf0",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-049.json": {
+      "sha256": "0d2314f612b975463c9dffb8f0aef09e5aa0bff41f5f24121846359db72f9b37",
+      "bytes": 606,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "0d2314f612b975463c9dffb8f0aef09e5aa0bff41f5f24121846359db72f9b37",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-050.json": {
+      "sha256": "5f8669e3ca015a5a47b09e10b6564065433cf2fc12eeea0816f5a8d11f79082a",
+      "bytes": 360,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "5f8669e3ca015a5a47b09e10b6564065433cf2fc12eeea0816f5a8d11f79082a",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-051.json": {
+      "sha256": "47d18bc9fcbeacc38ec8acbe85ae7ae20eb71ffaf24c3ad2f046863003889700",
+      "bytes": 459,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "47d18bc9fcbeacc38ec8acbe85ae7ae20eb71ffaf24c3ad2f046863003889700",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-052.json": {
+      "sha256": "1ba638b4cbde1f27439edc1cd110e685b369d5c56fcef30d0b662edffd8dc3f7",
+      "bytes": 491,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "1ba638b4cbde1f27439edc1cd110e685b369d5c56fcef30d0b662edffd8dc3f7",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-053.json": {
+      "sha256": "b34197d7357946992ef62a4f9609505c81a559b7588aa9c346b23d5a64f51b93",
+      "bytes": 343,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "b34197d7357946992ef62a4f9609505c81a559b7588aa9c346b23d5a64f51b93",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-054.json": {
+      "sha256": "162ee3aaccb4324be2dc6b8c15fb3dadf48b6bda0949aedc88b3d82de5489468",
+      "bytes": 633,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "162ee3aaccb4324be2dc6b8c15fb3dadf48b6bda0949aedc88b3d82de5489468",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-055.json": {
+      "sha256": "e8b3e25ed5c44a1ca9f11b2455d9bba659be3d101ca9b49315f7c5726dbca061",
+      "bytes": 502,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "e8b3e25ed5c44a1ca9f11b2455d9bba659be3d101ca9b49315f7c5726dbca061",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-056.json": {
+      "sha256": "8976eef61b450ec40e4b8900f5807e90dbbc967241d0919a165397ea83a96845",
+      "bytes": 370,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "8976eef61b450ec40e4b8900f5807e90dbbc967241d0919a165397ea83a96845",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-057.json": {
+      "sha256": "909769b12aecc4521ff78402c646d0a262d3dca3953505f69fe1a8115b9b4265",
+      "bytes": 652,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "909769b12aecc4521ff78402c646d0a262d3dca3953505f69fe1a8115b9b4265",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-058.json": {
+      "sha256": "ca9d70813607d5b84cebed1701a8d2b3d06778b34846eb329c8dd08211fe748e",
+      "bytes": 632,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "ca9d70813607d5b84cebed1701a8d2b3d06778b34846eb329c8dd08211fe748e",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-059.json": {
+      "sha256": "b5fa47a1c6ef7970ae2010f45a7a3a2b531a2b5f182cb2257d390673bf2ba3a8",
+      "bytes": 684,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "b5fa47a1c6ef7970ae2010f45a7a3a2b531a2b5f182cb2257d390673bf2ba3a8",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-060.json": {
+      "sha256": "24fba100cf19121c3c4f7a5aed01a46fb60e672bd4f3bd710b59f64658fc8f24",
+      "bytes": 479,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "24fba100cf19121c3c4f7a5aed01a46fb60e672bd4f3bd710b59f64658fc8f24",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-061.json": {
+      "sha256": "c99ebe245194e3d6537cb7f505fe432b10aedff841714c8bb99ac6ba543147c4",
+      "bytes": 1031,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "c99ebe245194e3d6537cb7f505fe432b10aedff841714c8bb99ac6ba543147c4",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-062.json": {
+      "sha256": "89f5d9f7b78df854acaf5a4fc63c002dec0d5dcb6f84c653e6945b93df69f4b0",
+      "bytes": 989,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "89f5d9f7b78df854acaf5a4fc63c002dec0d5dcb6f84c653e6945b93df69f4b0",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-063.json": {
+      "sha256": "e696536feae15318c2abd754d861f6c111a765489f99f2be72674a1455f42bce",
+      "bytes": 359,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "e696536feae15318c2abd754d861f6c111a765489f99f2be72674a1455f42bce",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-064.json": {
+      "sha256": "41acc922312274cd5b5cfdcf256ded15c49782c28acf140617e3398cdd7a592e",
+      "bytes": 712,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "41acc922312274cd5b5cfdcf256ded15c49782c28acf140617e3398cdd7a592e",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-065.json": {
+      "sha256": "99d299bec623893707fc54f8a27cf19760e222946e62c6848c99d2f8e2878c81",
+      "bytes": 606,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "99d299bec623893707fc54f8a27cf19760e222946e62c6848c99d2f8e2878c81",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-066.json": {
+      "sha256": "32ec4447931d8e320539230e340b2a87e35f2a736f144ddc6ae095db089380bc",
+      "bytes": 676,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "32ec4447931d8e320539230e340b2a87e35f2a736f144ddc6ae095db089380bc",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-067.json": {
+      "sha256": "13bdf998585d47e7241f308246c7a903d7541fbf34cc61ee2c74036cc4487ce0",
+      "bytes": 472,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "13bdf998585d47e7241f308246c7a903d7541fbf34cc61ee2c74036cc4487ce0",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-068.json": {
+      "sha256": "622f3ec8036c2a8752d3eb5b104ccbded4db90e885de745bc4fcfdc0899659cf",
+      "bytes": 591,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "622f3ec8036c2a8752d3eb5b104ccbded4db90e885de745bc4fcfdc0899659cf",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-069.json": {
+      "sha256": "fbc0a83d757a5fbf0170dacfa33b576152cbb1de552f487721910825f7a39ded",
+      "bytes": 472,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "fbc0a83d757a5fbf0170dacfa33b576152cbb1de552f487721910825f7a39ded",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-070.json": {
+      "sha256": "70be6d4a75d2249633b1873d6d6fc4d30c3e5fc8e406425664f6114632718356",
+      "bytes": 717,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "70be6d4a75d2249633b1873d6d6fc4d30c3e5fc8e406425664f6114632718356",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-071.json": {
+      "sha256": "f83b7cc7f934e8102d05360c1bf13fa0b5ac12c876b078aef0847751d4fab205",
+      "bytes": 686,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "f83b7cc7f934e8102d05360c1bf13fa0b5ac12c876b078aef0847751d4fab205",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-072.json": {
+      "sha256": "33818d158a6e9e4458521e8f48d99e928b1370d825cf19bc4448e1edde26061d",
+      "bytes": 493,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "33818d158a6e9e4458521e8f48d99e928b1370d825cf19bc4448e1edde26061d",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-073.json": {
+      "sha256": "599f622e367f559d54ce22f577de68292b7ceee1cf4a77c518d985a5818d9366",
+      "bytes": 501,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "599f622e367f559d54ce22f577de68292b7ceee1cf4a77c518d985a5818d9366",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-074.json": {
+      "sha256": "b33ff1b05b2e1cd0385591db66dbf0cc337b36918a0802bd2fdab58d2d93810d",
+      "bytes": 762,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "b33ff1b05b2e1cd0385591db66dbf0cc337b36918a0802bd2fdab58d2d93810d",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-075.json": {
+      "sha256": "0d69c1e77175160fa35fe3c834fa6c8d0bef3ff7fd030ba7c161a808bfe01934",
+      "bytes": 344,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "0d69c1e77175160fa35fe3c834fa6c8d0bef3ff7fd030ba7c161a808bfe01934",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-076.json": {
+      "sha256": "45dc38e8ba207cb5dcfba27b8c16797327bc0cd5f8785eb2ec964dfd9e6ca55f",
+      "bytes": 960,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "45dc38e8ba207cb5dcfba27b8c16797327bc0cd5f8785eb2ec964dfd9e6ca55f",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-077.json": {
+      "sha256": "30da590fd2d2318368ce4f1ee4e30df4fc518a119b6bee97bc1bc777f1d51dda",
+      "bytes": 834,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "30da590fd2d2318368ce4f1ee4e30df4fc518a119b6bee97bc1bc777f1d51dda",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-078.json": {
+      "sha256": "be46e0dd50c3617defa727c97aa54bf24c42b2bb75db4eecf84ef2180ae12d9c",
+      "bytes": 524,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "be46e0dd50c3617defa727c97aa54bf24c42b2bb75db4eecf84ef2180ae12d9c",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-079.json": {
+      "sha256": "87b1b83db757d3a6de8c53f61219ccd033c8f6cff729a74fccee94c3f5099a79",
+      "bytes": 522,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "87b1b83db757d3a6de8c53f61219ccd033c8f6cff729a74fccee94c3f5099a79",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-080.json": {
+      "sha256": "e9b5d57fa5dc2c086c14516e7ee91c6893ae6c1dd1cb64a8040ae2d8ec2ee351",
+      "bytes": 649,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "e9b5d57fa5dc2c086c14516e7ee91c6893ae6c1dd1cb64a8040ae2d8ec2ee351",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-081.json": {
+      "sha256": "9a13ed278e878c231bd2a7ac24ff7306cedf5d8a228989c911ae3c5c02cfa2d2",
+      "bytes": 526,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "9a13ed278e878c231bd2a7ac24ff7306cedf5d8a228989c911ae3c5c02cfa2d2",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-082.json": {
+      "sha256": "cc5292ed80d1f97513983152f7dbdd3167af3dd0e695081e31320e8e3238b4f4",
+      "bytes": 521,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "cc5292ed80d1f97513983152f7dbdd3167af3dd0e695081e31320e8e3238b4f4",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-083.json": {
+      "sha256": "920294f2e5c7abe68671f5858ab3c129a518db48cf00272b38c645bde3a999ea",
+      "bytes": 397,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "920294f2e5c7abe68671f5858ab3c129a518db48cf00272b38c645bde3a999ea",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-084.json": {
+      "sha256": "6d149ddec2d959021d119584a0c6e629feb113597f05fefbc5af8008036b5875",
+      "bytes": 492,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "6d149ddec2d959021d119584a0c6e629feb113597f05fefbc5af8008036b5875",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-085.json": {
+      "sha256": "e0f7983f4ec5e1aa84e2a79e381909312ce5e4d8da31bfe61fa43781d95f3274",
+      "bytes": 538,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "e0f7983f4ec5e1aa84e2a79e381909312ce5e4d8da31bfe61fa43781d95f3274",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-086.json": {
+      "sha256": "4fed6c5e8d16930938b3c6f636c1a6c4dab346f50ff5281667b1127ffc80a905",
+      "bytes": 691,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "4fed6c5e8d16930938b3c6f636c1a6c4dab346f50ff5281667b1127ffc80a905",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-087.json": {
+      "sha256": "e961e124c09514bfb62919ff5cfcbc2d614b61ad268a67fb2d0f5ca7229d3b9a",
+      "bytes": 554,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "e961e124c09514bfb62919ff5cfcbc2d614b61ad268a67fb2d0f5ca7229d3b9a",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-088.json": {
+      "sha256": "57968d1862aeebeb2224ea457575d3e53a832e5acf7b570c6e15f0efdd888538",
+      "bytes": 383,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "57968d1862aeebeb2224ea457575d3e53a832e5acf7b570c6e15f0efdd888538",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-089.json": {
+      "sha256": "bd7b41df99dd2c30439fde3812065553258e12681af3962a3231ea571d0ef968",
+      "bytes": 570,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "bd7b41df99dd2c30439fde3812065553258e12681af3962a3231ea571d0ef968",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-090.json": {
+      "sha256": "380b9727a7c322622826ad0e9d6ffd0d220369d166fda155e045bc10fc6d7e02",
+      "bytes": 699,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "380b9727a7c322622826ad0e9d6ffd0d220369d166fda155e045bc10fc6d7e02",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-091.json": {
+      "sha256": "2c3b060897b2ab8c9ba4153ca3791afde9052e917d18d2ceda2cbbcaf5436848",
+      "bytes": 666,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "2c3b060897b2ab8c9ba4153ca3791afde9052e917d18d2ceda2cbbcaf5436848",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-092.json": {
+      "sha256": "10fbeec1a9076e6da6921b2995e5ac5ec3e7637bd8edf242fd74e5503e888297",
+      "bytes": 832,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "10fbeec1a9076e6da6921b2995e5ac5ec3e7637bd8edf242fd74e5503e888297",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-093.json": {
+      "sha256": "84fee172236b2afb7470261af7dd3a614eeb0392a4edf58d17063138946f7361",
+      "bytes": 552,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "84fee172236b2afb7470261af7dd3a614eeb0392a4edf58d17063138946f7361",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-094.json": {
+      "sha256": "2f2242798c2e6485e73ed1dd5552b39f0843408ac83f3c9e660eab407c0ee7d3",
+      "bytes": 518,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "2f2242798c2e6485e73ed1dd5552b39f0843408ac83f3c9e660eab407c0ee7d3",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-095.json": {
+      "sha256": "72b6200a50e42f9953044db1659601ee1311ac255b9ae7b42831c0bb0710c29f",
+      "bytes": 361,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "72b6200a50e42f9953044db1659601ee1311ac255b9ae7b42831c0bb0710c29f",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-096.json": {
+      "sha256": "2af7b572cadd6fdc0076f3456463064f9a20d6cac557af010192aa7458c26d39",
+      "bytes": 696,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "2af7b572cadd6fdc0076f3456463064f9a20d6cac557af010192aa7458c26d39",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-097.json": {
+      "sha256": "7cf4663dd0829d02f72e4159ff03ceec7607b1e6f519bd0d102974ca8726bbbf",
+      "bytes": 529,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "7cf4663dd0829d02f72e4159ff03ceec7607b1e6f519bd0d102974ca8726bbbf",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-098.json": {
+      "sha256": "51686e8de55a21c2012c8efe3e79fba7f953d38b4875cd7ddd17bff8143b7a1f",
+      "bytes": 537,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "51686e8de55a21c2012c8efe3e79fba7f953d38b4875cd7ddd17bff8143b7a1f",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-099.json": {
+      "sha256": "0a669fcf9d0c1e973aaaed3540cac3d1ce0c3c2a211b07cc6aea9ff7bc8d0509",
+      "bytes": 570,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "0a669fcf9d0c1e973aaaed3540cac3d1ce0c3c2a211b07cc6aea9ff7bc8d0509",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-100.json": {
+      "sha256": "e479d6001e929e7cc4835f39d7f3e3e74840027f4c7cb7be40737b0956bce8d7",
+      "bytes": 994,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "e479d6001e929e7cc4835f39d7f3e3e74840027f4c7cb7be40737b0956bce8d7",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-101.json": {
+      "sha256": "3720ca13f4eea43fec122104a9de76e366635b743c3252b97fff7eda2261436a",
+      "bytes": 683,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "3720ca13f4eea43fec122104a9de76e366635b743c3252b97fff7eda2261436a",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-102.json": {
+      "sha256": "d614f4f288eb052b9b6effd7fd3f63a94f365af9f84c486e6e94417ca0775421",
+      "bytes": 768,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "d614f4f288eb052b9b6effd7fd3f63a94f365af9f84c486e6e94417ca0775421",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-103.json": {
+      "sha256": "db86634e232c6cd78e9ed246b85022ab5e0c5cda7350f2468bd5ba21c1221b1c",
+      "bytes": 795,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "db86634e232c6cd78e9ed246b85022ab5e0c5cda7350f2468bd5ba21c1221b1c",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-104.json": {
+      "sha256": "868731631467259bd9856bc50da0f0ccb39e013586b047260872144ad59c4347",
+      "bytes": 560,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "868731631467259bd9856bc50da0f0ccb39e013586b047260872144ad59c4347",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-105.json": {
+      "sha256": "24e489692037d8d96c1342ab9f22c9d8bb84d05238eee9138e43936ea163b8a4",
+      "bytes": 496,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "24e489692037d8d96c1342ab9f22c9d8bb84d05238eee9138e43936ea163b8a4",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-106.json": {
+      "sha256": "ef7a0284279e656bea74027fbc9071ded0818ceac8fb8641b4ad0c3993b1a138",
+      "bytes": 684,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "ef7a0284279e656bea74027fbc9071ded0818ceac8fb8641b4ad0c3993b1a138",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-107.json": {
+      "sha256": "6d37f2ac42513f04a23327c4ac6b360038cfe1c98ff5819c8d5a3d8b2efdf3f4",
+      "bytes": 703,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "6d37f2ac42513f04a23327c4ac6b360038cfe1c98ff5819c8d5a3d8b2efdf3f4",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-108.json": {
+      "sha256": "eae8a1114770200cc7a7a4197b92b6aba553f95b2f264e4634d595bf67ecef12",
+      "bytes": 787,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "eae8a1114770200cc7a7a4197b92b6aba553f95b2f264e4634d595bf67ecef12",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-109.json": {
+      "sha256": "bc76eacda6fab9b35bb18bcf08da02f784892f5bfbb3302646de73b4970f7aa5",
+      "bytes": 531,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "bc76eacda6fab9b35bb18bcf08da02f784892f5bfbb3302646de73b4970f7aa5",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-110.json": {
+      "sha256": "26d877517ebb666acc847dbc67544f9fd29b3aed592e43157262bfcf272baa3c",
+      "bytes": 619,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "26d877517ebb666acc847dbc67544f9fd29b3aed592e43157262bfcf272baa3c",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-111.json": {
+      "sha256": "a4085e38cb548b5fdc1e687c1a83e11f4a210b268b32802960b682b22d9ca43c",
+      "bytes": 663,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "a4085e38cb548b5fdc1e687c1a83e11f4a210b268b32802960b682b22d9ca43c",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-112.json": {
+      "sha256": "d689989161522ec9b3e5d9a5013ef469f6de7442a77a771142484313d30f6133",
+      "bytes": 362,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "d689989161522ec9b3e5d9a5013ef469f6de7442a77a771142484313d30f6133",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-113.json": {
+      "sha256": "f04e56ba0bbba3ed0eed8c820ef8b64c4afb24db1af9930c830fc31df95833f4",
+      "bytes": 683,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "f04e56ba0bbba3ed0eed8c820ef8b64c4afb24db1af9930c830fc31df95833f4",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-114.json": {
+      "sha256": "326e6b8a8f18655a4dd1d3d0632ecb1ad9f9a1e05a88d863e74715670eebb7c8",
+      "bytes": 939,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "326e6b8a8f18655a4dd1d3d0632ecb1ad9f9a1e05a88d863e74715670eebb7c8",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-115.json": {
+      "sha256": "b1c088b6ed10e42a492343e1f2c5a9e85df37ad75c04ecc2dbf207dd8ced657e",
+      "bytes": 486,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "b1c088b6ed10e42a492343e1f2c5a9e85df37ad75c04ecc2dbf207dd8ced657e",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-116.json": {
+      "sha256": "b8101e91b6870d34d8968496f939559f95229bfeeca3c8a5f4aa7c629437d928",
+      "bytes": 849,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "b8101e91b6870d34d8968496f939559f95229bfeeca3c8a5f4aa7c629437d928",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-117.json": {
+      "sha256": "a68a77cd09161783295cc620151f029aa3efb8c24113fac968653725c517b073",
+      "bytes": 652,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "a68a77cd09161783295cc620151f029aa3efb8c24113fac968653725c517b073",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-118.json": {
+      "sha256": "7c5112d4a3fb7603ed7a4f114076147230277122a36b574986adc05df728adf5",
+      "bytes": 666,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "7c5112d4a3fb7603ed7a4f114076147230277122a36b574986adc05df728adf5",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-119.json": {
+      "sha256": "3190ba4d35c443245e374d56c2a6a51cf89594d40a7a7364bfc48685eb8a8470",
+      "bytes": 493,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "3190ba4d35c443245e374d56c2a6a51cf89594d40a7a7364bfc48685eb8a8470",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-120.json": {
+      "sha256": "dfa68ffc41c1a00e70628d5645181f4d5eb5d86498ffe2b818dc4a0965999b2f",
+      "bytes": 884,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "dfa68ffc41c1a00e70628d5645181f4d5eb5d86498ffe2b818dc4a0965999b2f",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-121.json": {
+      "sha256": "93b9fafcdd85dd975bef50b502f87a7eddf2736ca4b7c07053d1963ff3eb821b",
+      "bytes": 849,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "93b9fafcdd85dd975bef50b502f87a7eddf2736ca4b7c07053d1963ff3eb821b",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-122.json": {
+      "sha256": "cb1f391e39cba6e42d3d8af97188fdf17293b0b584121cf1834b324d88f4f051",
+      "bytes": 610,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "cb1f391e39cba6e42d3d8af97188fdf17293b0b584121cf1834b324d88f4f051",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-123.json": {
+      "sha256": "b26b8e968f9b931e81ec078f9039099663ef41666908affbb8262521ee136efd",
+      "bytes": 544,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "b26b8e968f9b931e81ec078f9039099663ef41666908affbb8262521ee136efd",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-124.json": {
+      "sha256": "c56c0532ec3672a161260a5bebcbce6a1a88d6915ea7ee6712b275a305afc79b",
+      "bytes": 888,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "c56c0532ec3672a161260a5bebcbce6a1a88d6915ea7ee6712b275a305afc79b",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-125.json": {
+      "sha256": "061eb5143550e2ac0378bc8567cd6a399c9734d4db9740c99ac4b9585a85eda8",
+      "bytes": 565,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "061eb5143550e2ac0378bc8567cd6a399c9734d4db9740c99ac4b9585a85eda8",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-126.json": {
+      "sha256": "c1191cd2065fe7ccc49303804f775956c07ffbe2c3fdb34c70370a5260f899dc",
+      "bytes": 379,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "c1191cd2065fe7ccc49303804f775956c07ffbe2c3fdb34c70370a5260f899dc",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-127.json": {
+      "sha256": "7b6af60cb426a70cd50f49bb2925b95e4a60d9afde435dbf9584fd449023c44d",
+      "bytes": 729,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "7b6af60cb426a70cd50f49bb2925b95e4a60d9afde435dbf9584fd449023c44d",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-128.json": {
+      "sha256": "201e885eab0429151099ee24412763439d1483cde4be8472aa1c16c51a7b888f",
+      "bytes": 564,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "201e885eab0429151099ee24412763439d1483cde4be8472aa1c16c51a7b888f",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-129.json": {
+      "sha256": "9090672e642890086cefde49122a84e0a121aec86c40297c2991627bd142dcb9",
+      "bytes": 729,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "9090672e642890086cefde49122a84e0a121aec86c40297c2991627bd142dcb9",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-130.json": {
+      "sha256": "c62e563d75a0feac4bbd44e601a34e1d0f035caeeeb4fe0800a4cea93d18e774",
+      "bytes": 583,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "c62e563d75a0feac4bbd44e601a34e1d0f035caeeeb4fe0800a4cea93d18e774",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-131.json": {
+      "sha256": "07dfceb0d0da3c1c6243b74878c1fb0cbd6d0d65ce22d6ab60631b84b5ef37df",
+      "bytes": 734,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "07dfceb0d0da3c1c6243b74878c1fb0cbd6d0d65ce22d6ab60631b84b5ef37df",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-132.json": {
+      "sha256": "5f5d3d0a016c94f56e1312627fd1f4f2e7c8c5a313c72d3053779d4c8ff2d0fc",
+      "bytes": 672,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "5f5d3d0a016c94f56e1312627fd1f4f2e7c8c5a313c72d3053779d4c8ff2d0fc",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-133.json": {
+      "sha256": "468c1a7a5e1c7e7c7984457bac5e58a9c2972d9653104c893d4bde8f6237c132",
+      "bytes": 608,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "468c1a7a5e1c7e7c7984457bac5e58a9c2972d9653104c893d4bde8f6237c132",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-134.json": {
+      "sha256": "9303fbdf0ad4b7723d4a76b3676c3be58987e485ee74744f0a3fea33924cc5ba",
+      "bytes": 723,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "9303fbdf0ad4b7723d4a76b3676c3be58987e485ee74744f0a3fea33924cc5ba",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-135.json": {
+      "sha256": "0ad2dc786555551ec34a0ebda75e0bb8680d946fc64cbc73cfc73b15277b4f99",
+      "bytes": 700,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "0ad2dc786555551ec34a0ebda75e0bb8680d946fc64cbc73cfc73b15277b4f99",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-136.json": {
+      "sha256": "940590f335aded64ae7521ba377398546a57fc0f54e64c0d1af48913a0e61f64",
+      "bytes": 692,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "940590f335aded64ae7521ba377398546a57fc0f54e64c0d1af48913a0e61f64",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-137.json": {
+      "sha256": "d2168a6b36c5fc6260ba179ed7e146aeede6008973d0f8d30b07b989a25b6ee5",
+      "bytes": 558,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "d2168a6b36c5fc6260ba179ed7e146aeede6008973d0f8d30b07b989a25b6ee5",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-138.json": {
+      "sha256": "73127c55affb5df56046219b98116542140b14cdeb1b0f39fe7be018bd54e1b8",
+      "bytes": 758,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "73127c55affb5df56046219b98116542140b14cdeb1b0f39fe7be018bd54e1b8",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-139.json": {
+      "sha256": "1a7bb9c1d6ab030df072a38f8d22fdd5f2fdb2df84adf79e895cfe12911c7c7b",
+      "bytes": 397,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "1a7bb9c1d6ab030df072a38f8d22fdd5f2fdb2df84adf79e895cfe12911c7c7b",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-140.json": {
+      "sha256": "e44aef8e383c409ef00d4583071be7a0fc2d9efaff43a909a5d1cfb0c3017a4f",
+      "bytes": 720,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "e44aef8e383c409ef00d4583071be7a0fc2d9efaff43a909a5d1cfb0c3017a4f",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-141.json": {
+      "sha256": "0654211af1ccf7cae9120f8468697cf747f87c6edd6a50f88973819b786f1907",
+      "bytes": 406,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "0654211af1ccf7cae9120f8468697cf747f87c6edd6a50f88973819b786f1907",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-142.json": {
+      "sha256": "41bee4b6e82b01ac6804069cf8fbc2c36c1f6e56eb270f1335a8581066384b36",
+      "bytes": 693,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "41bee4b6e82b01ac6804069cf8fbc2c36c1f6e56eb270f1335a8581066384b36",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-143.json": {
+      "sha256": "c30c19a3617bf67cdd361fb815455dfba6009140749c7397d887110fb438cca0",
+      "bytes": 406,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "c30c19a3617bf67cdd361fb815455dfba6009140749c7397d887110fb438cca0",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-144.json": {
+      "sha256": "af5eb02cf5135ec040a822727ed94af2abdcec76d947783f58205ffee8ac7bf3",
+      "bytes": 364,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "af5eb02cf5135ec040a822727ed94af2abdcec76d947783f58205ffee8ac7bf3",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-145.json": {
+      "sha256": "c3193eb643519023a4837e269652a5d3640fce434fb93d9ec43c68701ccf07ff",
+      "bytes": 681,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "c3193eb643519023a4837e269652a5d3640fce434fb93d9ec43c68701ccf07ff",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-146.json": {
+      "sha256": "702ff54071eed939b14edb0eb24e742c075dabd527a4033f84e074a66ba92876",
+      "bytes": 532,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "702ff54071eed939b14edb0eb24e742c075dabd527a4033f84e074a66ba92876",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-147.json": {
+      "sha256": "a03a43d7d8b81abbee59de347daafdc6f210c2acc5b32ea634cf976927c6ab9b",
+      "bytes": 373,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "a03a43d7d8b81abbee59de347daafdc6f210c2acc5b32ea634cf976927c6ab9b",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-148.json": {
+      "sha256": "41cb25c843ea37d23dc866a501bca807569f52685117e16e7c25a10b196d577a",
+      "bytes": 663,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "41cb25c843ea37d23dc866a501bca807569f52685117e16e7c25a10b196d577a",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-149.json": {
+      "sha256": "0ce4d1e4cf55cfca48a89b7a04beae37dd8aada12aa213bc6857e0d90f569123",
+      "bytes": 521,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "0ce4d1e4cf55cfca48a89b7a04beae37dd8aada12aa213bc6857e0d90f569123",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-150.json": {
+      "sha256": "abf5f2b8e0f2dba1e6c7b75e46415d743df1eefd9e70f762a69a73f2ffd4e0a9",
+      "bytes": 668,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "abf5f2b8e0f2dba1e6c7b75e46415d743df1eefd9e70f762a69a73f2ffd4e0a9",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-151.json": {
+      "sha256": "2d2e7173099ddbdc95fcbecd52e25dcdc4635b98e174323958285707a20efb33",
+      "bytes": 681,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "2d2e7173099ddbdc95fcbecd52e25dcdc4635b98e174323958285707a20efb33",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-152.json": {
+      "sha256": "c681480f4cdf483cfc836f921a003c5c42956ff997f4c6c901f79b12fbd1108f",
+      "bytes": 551,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "c681480f4cdf483cfc836f921a003c5c42956ff997f4c6c901f79b12fbd1108f",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-153.json": {
+      "sha256": "12152e626e50c4a30a4d1d0e3553102cb322de1e7e8cab08a59033fdea2b16e1",
+      "bytes": 553,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "12152e626e50c4a30a4d1d0e3553102cb322de1e7e8cab08a59033fdea2b16e1",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-154.json": {
+      "sha256": "e4c3c6e6f876803ac28a17b3953600345597b2a3b67a9426448755032dab5c3f",
+      "bytes": 599,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "e4c3c6e6f876803ac28a17b3953600345597b2a3b67a9426448755032dab5c3f",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-155.json": {
+      "sha256": "18405172801fba0cbda21c153ab3c5d709596fb952ad98cfcd6fa5c2b9bc070a",
+      "bytes": 416,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "18405172801fba0cbda21c153ab3c5d709596fb952ad98cfcd6fa5c2b9bc070a",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-156.json": {
+      "sha256": "2b08af4b778757bfaf49b338efaf0f6f1b6b6f7c51aaed4545ecffb9356d44fa",
+      "bytes": 549,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "2b08af4b778757bfaf49b338efaf0f6f1b6b6f7c51aaed4545ecffb9356d44fa",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-157.json": {
+      "sha256": "b87f8640d3eb9de4ca09e992c5c2fbcbe48da9474d6bc25d39295e23bcce885a",
+      "bytes": 382,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "b87f8640d3eb9de4ca09e992c5c2fbcbe48da9474d6bc25d39295e23bcce885a",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-158.json": {
+      "sha256": "86b292893d042e73c94034cbe1e602fd5fc67a262adb08409d63f0b9fa13a43d",
+      "bytes": 413,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "86b292893d042e73c94034cbe1e602fd5fc67a262adb08409d63f0b9fa13a43d",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-159.json": {
+      "sha256": "cbb4b6d94bbbb41209042b6a5dab6605be3ee5cee90138f8cb5bfcf959ec8f6f",
+      "bytes": 503,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "cbb4b6d94bbbb41209042b6a5dab6605be3ee5cee90138f8cb5bfcf959ec8f6f",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-160.json": {
+      "sha256": "91571dbd2fa2e19e770f893131f1cc3febd3cb51bb5469ea7959a460da17502d",
+      "bytes": 723,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "91571dbd2fa2e19e770f893131f1cc3febd3cb51bb5469ea7959a460da17502d",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-161.json": {
+      "sha256": "4019058ccc577def574763e48d33da4ae01763105e67f8a7e1dd432ef91fca82",
+      "bytes": 513,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "4019058ccc577def574763e48d33da4ae01763105e67f8a7e1dd432ef91fca82",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-162.json": {
+      "sha256": "02fa581590f1269db53fd9a34212df5a06e31f231ebda0fe03141f55f0cc2fbc",
+      "bytes": 541,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "02fa581590f1269db53fd9a34212df5a06e31f231ebda0fe03141f55f0cc2fbc",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-163.json": {
+      "sha256": "e4833cf269d05361141ac9ecdfb5d6cd3dc40594eae49655028bb6600ce0ddd8",
+      "bytes": 360,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "e4833cf269d05361141ac9ecdfb5d6cd3dc40594eae49655028bb6600ce0ddd8",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-164.json": {
+      "sha256": "27ebc12baa7defdd5a7077afdd9a3f8ac3d06ac20453fc9ffd5e25647e969d61",
+      "bytes": 513,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "27ebc12baa7defdd5a7077afdd9a3f8ac3d06ac20453fc9ffd5e25647e969d61",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-165.json": {
+      "sha256": "fb69b98bab413809824951a9a7c1c76cdc3aec107d371c2bb90bd8463d20f94d",
+      "bytes": 691,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "fb69b98bab413809824951a9a7c1c76cdc3aec107d371c2bb90bd8463d20f94d",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-166.json": {
+      "sha256": "d30a73f7ac7082b5a17ba196836daea6942760f1bed09be3b8590760aa6a2b1c",
+      "bytes": 424,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "d30a73f7ac7082b5a17ba196836daea6942760f1bed09be3b8590760aa6a2b1c",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-167.json": {
+      "sha256": "dea17b8b94f9b36cfc6871155a9a8e8e129f3663f6173a2d4660cace518feee6",
+      "bytes": 724,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "dea17b8b94f9b36cfc6871155a9a8e8e129f3663f6173a2d4660cace518feee6",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-168.json": {
+      "sha256": "291ac169eafa26e2617a953d05f83e4e124855cf88236b365d65759445da6ac0",
+      "bytes": 466,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "291ac169eafa26e2617a953d05f83e4e124855cf88236b365d65759445da6ac0",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-169.json": {
+      "sha256": "287e26e1533335734afcee0f005c9613427aeb1c6bb4dec9df43d0c1d6c75993",
+      "bytes": 585,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "287e26e1533335734afcee0f005c9613427aeb1c6bb4dec9df43d0c1d6c75993",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-170.json": {
+      "sha256": "b63f1df1f35edf9ce287c43c08ca2b3aef2ee67d9bfa03094f011dfac1207982",
+      "bytes": 330,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "b63f1df1f35edf9ce287c43c08ca2b3aef2ee67d9bfa03094f011dfac1207982",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-171.json": {
+      "sha256": "e37f168c984dfae533a6cd8917e8d4567c2314dc772cce0be1163f3cc6005ef0",
+      "bytes": 455,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "e37f168c984dfae533a6cd8917e8d4567c2314dc772cce0be1163f3cc6005ef0",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-172.json": {
+      "sha256": "fc84e400b42de276386ad2391517a6e344f6230c55395f87bd55e9f632d0b71f",
+      "bytes": 604,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "fc84e400b42de276386ad2391517a6e344f6230c55395f87bd55e9f632d0b71f",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-173.json": {
+      "sha256": "d587f781cea36627f3d07eeb48b7364bdbd9eca134d4a8d6b2758a36443a14cb",
+      "bytes": 574,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "d587f781cea36627f3d07eeb48b7364bdbd9eca134d4a8d6b2758a36443a14cb",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-174.json": {
+      "sha256": "b5765026126c900c5eaf0ca56785e1530664aec5c0c80abd7508f0b595b768e5",
+      "bytes": 707,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "b5765026126c900c5eaf0ca56785e1530664aec5c0c80abd7508f0b595b768e5",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-175.json": {
+      "sha256": "b977e9a5320518f8a76f03432e40f51a3b9f4bb3d661d802fe9e81aa0c4abb67",
+      "bytes": 453,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "b977e9a5320518f8a76f03432e40f51a3b9f4bb3d661d802fe9e81aa0c4abb67",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-176.json": {
+      "sha256": "1a72896d1b60e91842d9702b036cde48814d08f7030003f2c0fe2a01b00ca2e8",
+      "bytes": 490,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "1a72896d1b60e91842d9702b036cde48814d08f7030003f2c0fe2a01b00ca2e8",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-177.json": {
+      "sha256": "1e5afb9db31fa25fe3498bd0e0f1be86666d56ba4d958ccf5de567d1ab6593fa",
+      "bytes": 602,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "1e5afb9db31fa25fe3498bd0e0f1be86666d56ba4d958ccf5de567d1ab6593fa",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-178.json": {
+      "sha256": "fbfbb971bdcdfd0f07216ecee20647b0a43bc317773cdffda290cdf47bb38219",
+      "bytes": 337,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "fbfbb971bdcdfd0f07216ecee20647b0a43bc317773cdffda290cdf47bb38219",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-179.json": {
+      "sha256": "06de669aa237bf0e4f625c4ce9c1c0b7cbc32f77e145a81683bdb8e56762a7c8",
+      "bytes": 662,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "06de669aa237bf0e4f625c4ce9c1c0b7cbc32f77e145a81683bdb8e56762a7c8",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-180.json": {
+      "sha256": "c6cc803cdc3027ff7e595d48b257bd05c512c335b5daf65c32e418b24b7af5f6",
+      "bytes": 699,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "c6cc803cdc3027ff7e595d48b257bd05c512c335b5daf65c32e418b24b7af5f6",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-181.json": {
+      "sha256": "3b85e199b0cc69c1e8672f4bb31986a848bf14039910bd286964177e3c0fc6f5",
+      "bytes": 822,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "3b85e199b0cc69c1e8672f4bb31986a848bf14039910bd286964177e3c0fc6f5",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-182.json": {
+      "sha256": "5cbbe1063c6ad6d9938315a0ce5a39cb463fa74b54aec508d665bcb8c0065bca",
+      "bytes": 767,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "5cbbe1063c6ad6d9938315a0ce5a39cb463fa74b54aec508d665bcb8c0065bca",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-184.json": {
+      "sha256": "81e3afccdcfa7cb963ed16891ce4bc185b5a919ed9bb22e9ef03cf086c21a2d0",
+      "bytes": 785,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "81e3afccdcfa7cb963ed16891ce4bc185b5a919ed9bb22e9ef03cf086c21a2d0",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-bruto/kimi/rob-185.json": {
+      "sha256": "3d401cc1410981ffa44c2e3d659403cf6b54d2067783ac3a885ea2b09776d3ee",
+      "bytes": 619,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "3d401cc1410981ffa44c2e3d659403cf6b54d2067783ac3a885ea2b09776d3ee",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas-vocabulario.yaml": {
+      "sha256": "0e4f915d188360a13a6786bc84b5693bbced80b889490e8c7ce601d51cdbff6a",
+      "bytes": 19030,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "0e4f915d188360a13a6786bc84b5693bbced80b889490e8c7ce601d51cdbff6a",
+      "sem_bruto": true
+    },
+    "mapa-ia/temas.json": {
+      "sha256": "18f31072313067b27ce09bdd1519c55abd3be11587012533fc1748fcbc778fb6",
+      "bytes": 134554,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "18f31072313067b27ce09bdd1519c55abd3be11587012533fc1748fcbc778fb6",
+      "sem_bruto": true
+    },
+    "mapa-ia/transliteracao-referencia.tsv": {
+      "sha256": "5498d85b4d783b5359002d636cc52d8f8daed6319bbe723ef6053269c655911f",
+      "bytes": 70733,
+      "origem_id": "textos-ia-mapa",
+      "bruto_sha256": "5498d85b4d783b5359002d636cc52d8f8daed6319bbe723ef6053269c655911f",
+      "sem_bruto": true
+    }
+  }
+}
