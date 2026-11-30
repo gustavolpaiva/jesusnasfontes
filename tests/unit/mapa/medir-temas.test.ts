@@ -663,7 +663,7 @@ describe("reexecutarRodada1 (a rodada 2 não aceita exclusões nem reprovação 
     readFileSync(path.join(RAIZ, "data", "mapa-ia", "criterios-temas.yaml"), "utf8"),
   );
   const COMMIT = "e".repeat(40);
-  const RODAPE = "\nVEREDITO: APROVADO\n\n<!-- o orquestrador-xvendor-achados: 0 -->\n";
+  const RODAPE = "\nVEREDITO: APROVADO\n\n<!-- executor-xvendor-achados: 0 -->\n";
   const itens = Array.from({ length: 150 }, (_, i) => ({
     secao: `rob-${String(i + 1).padStart(3, "0")}`,
     tema: (VOCABULARIO.temas[i % VOCABULARIO.temas.length] as { id: string }).id,
@@ -767,7 +767,7 @@ describe("reexecutarRodada1 (a rodada 2 não aceita exclusões nem reprovação 
 
 describe("exigirRelatorioDoRevisor", () => {
   const completo =
-    "| T001 | SIM | m |\n\nVEREDITO: APROVADO\n\n<!-- o orquestrador-xvendor-achados: 0 -->\n";
+    "| T001 | SIM | m |\n\nVEREDITO: APROVADO\n\n<!-- executor-xvendor-achados: 0 -->\n";
 
   it("aceita o relatório com a forma do executor do revisor", () => {
     expect(exigirRelatorioDoRevisor(completo)).toBe(completo);
@@ -779,11 +779,11 @@ describe("exigirRelatorioDoRevisor", () => {
       /INDETERMINADO/,
     );
     expect(() =>
-      exigirRelatorioDoRevisor("| T001 | SIM | m |\n<!-- o orquestrador-xvendor-achados: 0 -->\n"),
+      exigirRelatorioDoRevisor("| T001 | SIM | m |\n<!-- executor-xvendor-achados: 0 -->\n"),
     ).toThrow(/INDETERMINADO/);
     expect(() =>
       exigirRelatorioDoRevisor(
-        "O revisor disse VEREDITO: APROVADO no meio\n<!-- o orquestrador-xvendor-achados: 0 -->\n",
+        "O revisor disse VEREDITO: APROVADO no meio\n<!-- executor-xvendor-achados: 0 -->\n",
       ),
     ).toThrow(/INDETERMINADO/);
   });

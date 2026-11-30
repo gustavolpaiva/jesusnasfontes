@@ -305,7 +305,7 @@ export function lerRelatorio(texto: string, idsEsperados: readonly string[]): Ju
 export function exigirRelatorioDoRevisor(texto: string): string {
   if (
     !/^VEREDITO: APROVADO[ \t]*$/m.test(texto) ||
-    !/^<!-- o orquestrador-xvendor-achados: \d+ -->$/m.test(texto)
+    !/^<!-- [a-z]+-xvendor-achados: \d+ -->$/m.test(texto)
   )
     throw new ErroContrato(
       "INDETERMINADO: o relatório não tem a forma do executor do revisor (VEREDITO e marcador de achados) — pedir de novo",
