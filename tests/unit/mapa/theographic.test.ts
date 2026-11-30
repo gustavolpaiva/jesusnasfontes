@@ -387,6 +387,21 @@ describe("revisão cruzada (rodada 1, dois achados ALTA corrigidos)", () => {
     expect(() => derivarTipos(mesAbreviado)).toThrow(/padrão de data/);
   });
 
+  it("rodada 3: maio e trinca numérica com separador também reprovam (May 4, 04/04/30, 30 Apr)", () => {
+    const maio = clone();
+    item(maio.events, 0).fields.title = "Jesus (May 4, 30)";
+    expect(() => derivarTipos(maio)).toThrow(/padrão de data/);
+    const trinca = clone();
+    item(trinca.events, 0).fields.title = "Jesus (04/04/30)";
+    expect(() => derivarTipos(trinca)).toThrow(/padrão de data/);
+    const trincaPontos = clone();
+    item(trincaPontos.events, 0).fields.title = "Jesus (4.4.30)";
+    expect(() => derivarTipos(trincaPontos)).toThrow(/padrão de data/);
+    const anoAntes = clone();
+    item(anoAntes.events, 0).fields.title = "Jesus (30 Apr)";
+    expect(() => derivarTipos(anoAntes)).toThrow(/padrão de data/);
+  });
+
   it("texto limpo não é rejeitado: 'Adam' e 'Mark' não casam era nem mês", () => {
     const t = clone();
     item(t.people, 1).fields.name = "Adam";
