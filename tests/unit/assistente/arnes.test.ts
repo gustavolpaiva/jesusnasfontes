@@ -27,6 +27,7 @@ import { parse as lerYamlComum } from "yaml";
 import {
   blindarSaidaDoProcesso,
   carregarPerguntas,
+  encerrar,
   esquemaExecucao,
   executar,
   lerArgumentos,
@@ -1054,6 +1055,44 @@ describe("blindarSaidaDoProcesso: o canal automático do processo não cita cont
     expect(escrito.join("\n")).not.toContain(SENTINELA);
     expect(saidas).toEqual([1, 1]);
     expect(process.listeners("warning").length).toBe(antes);
+  });
+});
+
+describe("encerrar: a rejeição sem `await` não é escondida por uma saída imediata (rodada 2 do Codex)", () => {
+  // O motor "responde" e deixa uma rejeição solta: só chega a `unhandledRejection` quando a fila esvazia.
+  const subprocesso = (saida: string) =>
+    spawnSync(
+      process.execPath,
+      [
+        "--import",
+        "tsx",
+        "--input-type=module",
+        "-e",
+        `import { blindarSaidaDoProcesso, encerrar } from "./scripts/assistente/arnes.ts";
+         const sair = (c) => process.exit(c);
+         blindarSaidaDoProcesso(sair);
+         Promise.resolve().then(() => { void Promise.reject(new Error("${SENTINELA}")); return 0; }).then((c) => ${saida});`,
+      ],
+      { cwd: RAIZ_DO_PRODUTO, encoding: "utf8", timeout: 60_000 },
+    );
+
+  it("controle positivo: sair na hora esconde a falha (status 0, stderr vazio)", () => {
+    const r = subprocesso("sair(c)");
+    expect(r.status).toBe(0);
+    expect(r.stderr).toBe("");
+  });
+
+  it("`encerrar` deixa a rejeição chegar: sai 1, com o texto fixo e sem a mensagem", () => {
+    const r = subprocesso("encerrar(c, sair)");
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("FALHA: erro não tratado do arnês");
+    expect(r.stderr).not.toContain(SENTINELA);
+  });
+
+  it("sem rejeição, devolve o código dado depois de esperar a fila", async () => {
+    const saidas: number[] = [];
+    await encerrar(2, (c) => void saidas.push(c));
+    expect(saidas).toEqual([2]);
   });
 });
 

@@ -814,13 +814,25 @@ export function blindarSaidaDoProcesso(sair: (codigo: number) => void): () => vo
   };
 }
 
+/**
+ * Sai do processo DEPOIS de o Node entregar o que ainda está na fila: uma rejeição sem `await` (de um motor ou de uma biblioteca) só
+ * chega a `unhandledRejection` quando a fila de microtarefas esvazia, e `process.exit` na hora a esconderia, saindo 0 sobre uma falha
+ * (rodada 2 do Codex). Duas passagens de `setImmediate` bastam para essa entrega; se ela vier, `blindarSaidaDoProcesso` já saiu com 1.
+ */
+export async function encerrar(codigo: number, sair: (codigo: number) => void): Promise<void> {
+  await new Promise((resolver) => setImmediate(resolver));
+  await new Promise((resolver) => setImmediate(resolver));
+  sair(codigo);
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  blindarSaidaDoProcesso((codigo) => process.exit(codigo));
+  const sair = (codigo: number) => process.exit(codigo);
+  blindarSaidaDoProcesso(sair);
   main(process.argv.slice(2)).then(
-    (codigo) => process.exit(codigo),
+    (codigo) => encerrar(codigo, sair),
     () => {
       console.error("FALHA: erro inesperado do arnês (detalhe omitido de propósito)");
-      process.exit(1);
+      sair(1);
     },
   );
 }
