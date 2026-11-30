@@ -69,7 +69,7 @@ const botaoDe = (page: Page, afirmacao: string) =>
 const painelDe = (page: Page, afirmacao: string) =>
   citacaoDe(page, afirmacao).locator('[data-slot="citacao-painel"]');
 
-test("Citação de Passagem: o botão com o par de selos no lugar do chip, de 44 px, e o painel abre ali mesmo, sem link (D-10, D-16)", async ({
+test("Citação de Passagem: o botão com o par de selos no lugar do chip, de 44 px, e o painel abre ali mesmo, com o link das ligações da Passagem (D-10, D-16, MAPA-10)", async ({
   page,
 }) => {
   const console_ = vigiarConsole(page);
@@ -119,8 +119,12 @@ test("Citação de Passagem: o botão com o par de selos no lugar do chip, de 44
   await expect(painel).toContainText(
     "Grau de certeza: Consenso. Quase todos os pesquisadores aceitam, crentes ou não.",
   );
-  // Passagem não tem página própria ainda: nenhum link no painel.
-  await expect(painel.locator("a")).toHaveCount(0);
+  // A decisão 7 da Fase 2 se cumpriu no plano 03-41: o único link do painel leva às ligações da Passagem.
+  await expect(painel.locator("a")).toHaveCount(1);
+  await expect(painel.getByRole("link", { name: "Ver ligações desta Passagem" })).toHaveAttribute(
+    "href",
+    "/passagem/lc-2.7",
+  );
   // O foco não vai para o painel (o teste de teclado prova que ele FICA no botão; o WebKit não foca botão no clique).
   await expect(painel.locator(":focus")).toHaveCount(0);
 

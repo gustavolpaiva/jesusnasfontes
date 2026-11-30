@@ -308,8 +308,8 @@ for (const passo of ["1", "5"] as const) {
         };
       });
       registrar(
-        "(g) Passagem sem link e com o texto da Bíblia Livre",
-        passagem.links === 0 && passagem.texto.trim().length > 10,
+        "(g) Passagem só com o link das ligações e com o texto da Bíblia Livre",
+        passagem.links === 1 && passagem.texto.trim().length > 10,
         `links=${passagem.links} texto=${passagem.texto.trim().slice(0, 40)}`,
       );
 
