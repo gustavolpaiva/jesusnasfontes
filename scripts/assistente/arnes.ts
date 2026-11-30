@@ -734,6 +734,27 @@ export function lerArgumentos(argumentos: readonly string[]): ArgumentosDoArnes 
 }
 
 /** O motor real da base lexical: o banco só é aberto na primeira pergunta (uma falha de formato ou de critério nunca chega a ele). */
+const PRAZO_DE_FECHAR_MS = 10_000;
+
+/** Espera `promessa` até `ms`. Devolve `true` se ela terminou (resolvendo OU rejeitando) e `false` se o prazo passou; nunca rejeita. */
+export async function esperarAte(promessa: Promise<unknown>, ms: number): Promise<boolean> {
+  let relogio: NodeJS.Timeout | undefined;
+  const prazo = new Promise<boolean>((resolver) => {
+    relogio = setTimeout(() => resolver(false), ms);
+  });
+  try {
+    return await Promise.race([
+      promessa.then(
+        () => true,
+        () => true,
+      ),
+      prazo,
+    ]);
+  } finally {
+    clearTimeout(relogio);
+  }
+}
+
 function motorLexicalDoProcesso(
   expansao: "desligada" | "ligada",
   glossario: Glossario | null,
@@ -775,15 +796,15 @@ function motorLexicalDoProcesso(
       recuperar: async (pedido) => (await carregar()).recuperar(pedido),
       lerRefs: async (ids) => (await carregar()).lerRefs(ids),
     }),
-    /** Fecha o que o comando abriu (o pool do Assistente e o do conferidor de ambiente). Sem motor carregado, não faz nada. */
+    /** Fecha o que o comando abriu (o pool do Assistente e o do conferidor de ambiente), COM prazo: um `end` que não resolve não segura `main`. */
     fechar: async () => {
       if (carregado === null) return;
       try {
-        await (await carregado).pool.end();
+        await esperarAte((await carregado).pool.end(), PRAZO_DE_FECHAR_MS);
         const { obterPool } = await import("../../src/db/cliente");
-        await obterPool().end();
+        await esperarAte(obterPool().end(), PRAZO_DE_FECHAR_MS);
       } catch {
-        // fechar é melhor esforço: o vigia de `encerrarNaturalmente` cobre o que ficar aberto
+        // fechar é melhor esforço: o vigia de `rodarComando` cobre o que ficar aberto
       }
     },
   };
@@ -869,14 +890,47 @@ export function encerrarNaturalmente(
   vigia.unref();
 }
 
+/**
+ * O fim do comando, de ponta a ponta, sem nenhum caminho que saia 0 sobre trabalho que não terminou (rodadas 2 a 4 do Codex):
+ *  - `process.exitCode = 1` DESDE O INÍCIO: se `principal` nunca resolver e o Node esvaziar a fila, o processo acaba em falha, e o ouvinte
+ *    de `exit` diz que o comando não concluiu;
+ *  - o TETO (temporizador sem `ref`, `tetoMs`): se `principal` nunca resolver com algo mantendo o processo vivo, sai 1;
+ *  - ao resolver, o código dado vai a `process.exitCode`, o Node termina sozinho (a rejeição tardia ainda chega a `unhandledRejection`) e o
+ *    VIGIA de `encerrarNaturalmente` cobre o recurso que ficar aberto.
+ */
+export function rodarComando(
+  principal: () => Promise<number>,
+  opcoes: { sair: (codigo: number) => void; tetoMs?: number; prazoMs?: number },
+): void {
+  let concluiu = false;
+  process.exitCode = 1;
+  process.on("exit", () => {
+    if (!concluiu)
+      console.error("FALHA: o comando terminou sem concluir (detalhe omitido de propósito)");
+  });
+  const teto = setTimeout(() => {
+    concluiu = true; // a mensagem do teto basta: o ouvinte de `exit` não repete
+    console.error("FALHA: o comando passou do prazo máximo (detalhe omitido de propósito)");
+    opcoes.sair(1);
+  }, opcoes.tetoMs ?? 600_000);
+  teto.unref();
+  principal().then(
+    (codigo) => {
+      concluiu = true;
+      clearTimeout(teto);
+      encerrarNaturalmente(codigo, opcoes);
+    },
+    () => {
+      concluiu = true;
+      clearTimeout(teto);
+      console.error("FALHA: erro inesperado do arnês (detalhe omitido de propósito)");
+      encerrarNaturalmente(1, opcoes);
+    },
+  );
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const sair = (codigo: number) => process.exit(codigo);
   blindarSaidaDoProcesso(sair);
-  main(process.argv.slice(2)).then(
-    (codigo) => encerrarNaturalmente(codigo, { sair }),
-    () => {
-      console.error("FALHA: erro inesperado do arnês (detalhe omitido de propósito)");
-      encerrarNaturalmente(1, { sair });
-    },
-  );
+  rodarComando(() => main(process.argv.slice(2)), { sair });
 }

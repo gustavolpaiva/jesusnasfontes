@@ -27,6 +27,7 @@ import { parse as lerYamlComum } from "yaml";
 import {
   blindarSaidaDoProcesso,
   carregarPerguntas,
+  esperarAte,
   esquemaExecucao,
   executar,
   lerArgumentos,
@@ -1125,6 +1126,85 @@ describe("encerrarNaturalmente: nenhuma rejeição solta é escondida por uma sa
       Promise.resolve(0).then((c) => encerrarNaturalmente(c, { sair, prazoMs: 300 }));`);
     expect(r.status).toBe(1);
     expect(r.stderr).toContain("FALHA: o comando não encerrou sozinho");
+  });
+});
+
+describe("rodarComando: nenhum fim do comando sai 0 sobre trabalho que não terminou (rodada 4 do Codex)", () => {
+  const subprocesso = (corpo: string) =>
+    spawnSync(
+      process.execPath,
+      [
+        "--import",
+        "tsx",
+        "--input-type=module",
+        "-e",
+        `import { blindarSaidaDoProcesso, rodarComando } from "./scripts/assistente/arnes.ts";
+         const sair = (c) => process.exit(c);
+         blindarSaidaDoProcesso(sair);
+         ${corpo}`,
+      ],
+      { cwd: RAIZ_DO_PRODUTO, encoding: "utf8", timeout: 60_000 },
+    );
+
+  it("o principal NUNCA resolve e não há nada vivo: o processo acaba em falha, dizendo que não concluiu (era status 0)", () => {
+    const r = subprocesso("rodarComando(() => new Promise(() => {}), { sair });");
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("FALHA: o comando terminou sem concluir");
+  });
+
+  it("o principal NUNCA resolve e há um recurso vivo: o teto sai 1 (era um pendurado sem fim)", () => {
+    const r = subprocesso(`
+      setInterval(() => {}, 1000);
+      rodarComando(() => new Promise(() => {}), { sair, tetoMs: 300 });`);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("FALHA: o comando passou do prazo máximo");
+    expect(r.stderr).not.toContain("terminou sem concluir");
+  });
+
+  it("o principal resolve e um recurso fica aberto: o vigia sai 1", () => {
+    const r = subprocesso(`
+      setInterval(() => {}, 1000);
+      rodarComando(() => Promise.resolve(0), { sair, prazoMs: 300 });`);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("FALHA: o comando não encerrou sozinho");
+  });
+
+  it("o principal rejeita: sai 1 com texto fixo, sem a mensagem", () => {
+    const r = subprocesso(
+      `rodarComando(() => Promise.reject(new Error("${SENTINELA}")), { sair });`,
+    );
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("FALHA: erro inesperado do arnês");
+    expect(r.stderr).not.toContain(SENTINELA);
+  });
+
+  it.each([0, 1, 2])(
+    "o principal resolve com %i e nada fica pendente: é o código do processo",
+    (codigo) => {
+      const r = subprocesso(`rodarComando(() => Promise.resolve(${codigo}), { sair });`);
+      expect(r.status).toBe(codigo);
+      expect(r.stderr).toBe("");
+    },
+  );
+
+  it("a rejeição tardia depois de o principal resolver 0 ainda sai 1", () => {
+    const r = subprocesso(`
+      rodarComando(async () => {
+        void new Promise((_, rejeitar) => setTimeout(() => rejeitar(new Error("${SENTINELA}")), 30));
+        return 0;
+      }, { sair });`);
+    expect(r.status).toBe(1);
+    expect(r.stderr).not.toContain(SENTINELA);
+  });
+});
+
+describe("esperarAte", () => {
+  it("devolve true quando a promessa termina, resolvendo ou rejeitando, e false quando o prazo passa", async () => {
+    expect(await esperarAte(Promise.resolve(1), 1000)).toBe(true);
+    expect(await esperarAte(Promise.reject(new Error(SENTINELA)), 1000)).toBe(true);
+    const t0 = Date.now();
+    expect(await esperarAte(new Promise(() => {}), 50)).toBe(false);
+    expect(Date.now() - t0).toBeLessThan(2000);
   });
 });
 
