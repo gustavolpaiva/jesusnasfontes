@@ -150,7 +150,8 @@ export function literal(s: string): string {
     .map((x, i) => {
       // Depois de um número a caixa fica ("10 B" bytes, "10 b" bits).
       if (/[\p{L}\p{N}\p{M}]/u.test(x)) return /\p{N}/u.test(toks[i - 1] ?? "") ? x : forma(x);
-      if (/^["'“”‘’«»„‟‹›]$/u.test(x)) return '%"';
+      if (/^["“”«»„‟]$/u.test(x)) return '%"';
+      if (/^['‘’‚‛‹›]$/u.test(x)) return "%'";
       if (TRACO.test(x)) return "%-";
       return `%${x}`;
     })
@@ -507,12 +508,12 @@ function mapaDe(lista: string): ReadonlyMap<string, string> {
 }
 const UNIDADES: ReadonlyMap<string, string> = mapaDe(
   "year=ano anos year years;month=mês meses month months;week=semana semanas week weeks;day=dia dias day days;" +
-    "hour=hora horas hour hours;minute=minuto minutos minute minutes;century=século séculos century centuries;" +
+    "hour=hora horas hour hours;minute=minuto minutos;century=século séculos century centuries;" +
     "millennium=milênio milênios millennium millennia;decade=década décadas decade decades;" +
-    "meter=metro metros meter meters metre metres;kilometer=quilômetro quilômetros km kilometer kilometers kilometre kilometres;" +
-    "mile=milha milhas mile miles;degree=grau graus degree degrees;percent=porcento percent percentage;" +
-    "usd=dolar dolares dólar dólares dollar dollars;eur=euro euros;gbp=libra libras pound pounds;" +
-    "jpy=iene yen;brl=reais;talent=talento talentos talent talents;coin=moeda moedas coin coins",
+    "meter=metro metros;kilometer=quilômetro quilômetros km kilometer kilometers kilometre kilometres;" +
+    "mile=milha milhas mile miles;degree=grau graus;percent=porcento percent percentage;" +
+    "usd=dolar dolares dólar dólares dollar dollars;eur=euro euros;gbp=libra libras;" +
+    "jpy=iene yen;brl=reais;talent=talento talentos;coin=moeda moedas coin coins",
 );
 // Nomes de mês e de dia em inglês que também são palavras comuns ("may" modal, "march" verbo, "august" adjetivo): só
 // valem como data quando escritos com maiúscula e fora do começo da frase, ou colados a um número.
@@ -663,7 +664,10 @@ function analisar(s: string): Analise {
       const unidade = UNIDADES.get(proximo);
       if (unidade !== undefined) sufixo += `:u:${unidade}`;
       else if (SUFIXOS.has(proximo)) sufixo += `:${proximo}`;
-      else if (
+      else if (fim === depois && /^["'“”‘’′″]$/u.test(toks[fim] as string)) {
+        // 10' (pés, minutos) e 10" (polegadas, segundos) não são o mesmo número
+        sufixo += `:aspa${/^["“”″]$/u.test(toks[fim] as string) ? "2" : "1"}`;
+      } else if (
         !/[\p{L}\p{N}\p{M}]/u.test(toks[fim] as string) &&
         !BENIGNA.test(toks[fim] as string)
       ) {
@@ -709,7 +713,8 @@ function analisar(s: string): Analise {
   for (let i = 0; i < toks.length; i++) {
     const cru = toks[i] as string;
     if (!/[\p{L}\p{N}\p{M}]/u.test(cru)) {
-      if (/^["'“”‘’«»„‟‹›]$/u.test(cru)) fichas.push('%"');
+      if (/^["“”«»„‟]$/u.test(cru)) fichas.push('%"');
+      else if (/^['‘’‚‛‹›]$/u.test(cru)) fichas.push("%'");
       else if (TRACO.test(cru)) fichas.push("%-");
       else fichas.push(`%${cru}`);
       if ((cru === "/" || cru === ":") && /\p{N}/u.test(toks[i - 1] ?? ""))

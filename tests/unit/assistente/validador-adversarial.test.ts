@@ -124,15 +124,15 @@ const EN_SECULO = t(
 const PT_GUARDA = t(81, "Pilatos contratou um guarda.", "pt");
 const EN_TEMP = t(
   82,
-  "The recorded temperature was -10 degrees.",
+  "The recorded delay was -10 days.",
   "en",
-  "A temperatura registrada era de +10 graus. A temperatura registrada era de -10 graus.",
+  "A atraso registrada era de +10 dias. A atraso registrada era de -10 dias.",
 );
 const EN_TEMP_PCT = t(
   83,
-  "The recorded temperature was 10 degrees.",
+  "The recorded delay was 10 days.",
   "en",
-  "A temperatura registrada era de 10% graus",
+  "A atraso registrada era de 10% dias",
 );
 const EN_ZERO = t(
   91,
@@ -142,9 +142,9 @@ const EN_ZERO = t(
 );
 const EN_MISTO = t(
   92,
-  "The recorded temperature was -10 degrees and the correction was +20 degrees.",
+  "The recorded delay was -10 days and the correction was +20 days.",
   "en",
-  "A temperatura registrada era de +10 graus",
+  "A atraso registrada era de +10 dias",
 );
 const EN_PCT = t(
   93,
@@ -344,6 +344,13 @@ const EN_SEGUNDO_SECULO = t(
   "en",
   "Pilatos governou durante o segundo século",
 );
+const PT_POLEGADA = t(301, "A coluna de Pilatos media 10'.", "pt");
+const EN_MINUTO = t(
+  302,
+  "Pilate noticed one minute but crucial detail.",
+  "en",
+  "Pilatos esperou um minuto na praça",
+);
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -392,6 +399,8 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  PT_POLEGADA,
+  EN_MINUTO,
   EN_METERS,
   EN_SINCE,
   EN_SECOND_VERBO,
@@ -1051,9 +1060,9 @@ const CASOS: Caso[] = [
   {
     nome: "rodada6: sinal contrário entre idiomas (+10 contra -10), resumo repetindo +10",
     a: afirma(
-      "A temperatura registrada era de +10 graus [82]",
+      "A atraso registrada era de +10 dias [82]",
       [82],
-      ["The recorded temperature was -10 degrees"],
+      ["The recorded delay was -10 days"],
     ),
     rec: TODOS,
     deve: "descartar",
@@ -1062,20 +1071,16 @@ const CASOS: Caso[] = [
   {
     nome: "rodada6: o mesmo sinal entre idiomas passa",
     a: afirma(
-      "A temperatura registrada era de -10 graus [82]",
+      "A atraso registrada era de -10 dias [82]",
       [82],
-      ["The recorded temperature was -10 degrees"],
+      ["The recorded delay was -10 days"],
     ),
     rec: TODOS,
     deve: "aceitar",
   },
   {
     nome: "rodada6: símbolo de porcentagem que a citação não tem",
-    a: afirma(
-      "A temperatura registrada era de 10% graus [83]",
-      [83],
-      ["The recorded temperature was 10 degrees"],
-    ),
+    a: afirma("A atraso registrada era de 10% dias [83]", [83], ["The recorded delay was 10 days"]),
     rec: TODOS,
     deve: "descartar",
     motivo: "nao_sustenta",
@@ -1094,9 +1099,9 @@ const CASOS: Caso[] = [
   {
     nome: "rodada7: +10 contra uma citação com -10 e +20 (sinal e valor juntos)",
     a: afirma(
-      "A temperatura registrada era de +10 graus [92]",
+      "A atraso registrada era de +10 dias [92]",
       [92],
-      ["The recorded temperature was -10 degrees and the correction was +20 degrees"],
+      ["The recorded delay was -10 days and the correction was +20 days"],
     ),
     rec: TODOS,
     deve: "descartar",
@@ -1579,14 +1584,14 @@ const CASOS: Caso[] = [
     motivo: "nao_sustenta",
   },
   {
-    nome: "rodada16: ten pounds depois de número é libras",
+    nome: "rodada16: ten pounds não vira libras (unidade homógrafa: sem equivalência automática)",
     a: afirma(
       "Pilatos pagou dez libras aos soldados [283]",
       [283],
       ["Pilate paid ten pounds to the soldiers"],
     ),
     rec: TODOS,
-    deve: "aceitar",
+    deve: "descartar",
   },
   {
     nome: "rodada17: meters verbo não é metros",
@@ -1630,6 +1635,23 @@ const CASOS: Caso[] = [
     ),
     rec: TODOS,
     deve: "aceitar",
+  },
+  {
+    nome: "rodada18: 10 polegadas contra 10 pés (aspas duplas e simples)",
+    a: afirma('A coluna de Pilatos media 10" [301]', [301]),
+    rec: TODOS,
+    deve: "descartar",
+  },
+  {
+    nome: "rodada18: minute adjetivo depois de número não é minuto",
+    a: afirma(
+      "Pilatos esperou um minuto na praça [302]",
+      [302],
+      ["Pilate noticed one minute but crucial detail"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
   },
 
   // --- entre idiomas ---
