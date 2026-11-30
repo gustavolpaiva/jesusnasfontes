@@ -111,6 +111,36 @@ export function conferirCriteriosCommitados(raizDoRepositorio: string, arquivo: 
   return sha;
 }
 
+/**
+ * O `temas.json` da rodada 1 tem de ser um conteúdo que EXISTIU no histórico do repositório (achado
+ * do Codex, rodada 5): confere o sha256 contra cada versão commitada do arquivo. Devolve o commit.
+ */
+export function acharTemasNoHistorico(
+  raizDoRepositorio: string,
+  arquivo: string,
+  sha256Procurado: string,
+): string | null {
+  const git = (...args: string[]): Buffer =>
+    execFileSync("git", ["-C", raizDoRepositorio, ...args], {
+      stdio: ["ignore", "pipe", "pipe"],
+      maxBuffer: 64 * 1024 * 1024,
+    });
+  const commits = git("log", "--format=%H", "--", arquivo)
+    .toString("utf8")
+    .split("\n")
+    .filter(Boolean);
+  for (const commit of commits) {
+    let conteudo: Buffer;
+    try {
+      conteudo = git("show", `${commit}:${arquivo}`);
+    } catch {
+      continue; // o commit apagou o arquivo
+    }
+    if (createHash("sha256").update(conteudo).digest("hex") === sha256Procurado) return commit;
+  }
+  return null;
+}
+
 // ================================ amostra ================================
 
 export type ItemDeLigacao = { secao: string; tema: string };
@@ -732,6 +762,8 @@ export function reexecutarRodada1(entrada: {
   relatorio: string;
   controleRelatorio: string;
   controleJson: string;
+  /** O sha256 do temas.json histórico existiu no histórico commitado do arquivo? */
+  temasExistiuNoHistorico: (sha256: string) => boolean;
 }): { excluir: Set<string>; resumo: Record<string, unknown> } {
   const { criterios, criteriosCommit } = entrada;
   const amostra = interpretarAmostra(String(entrada.amostraBytes), criteriosCommit);
@@ -739,6 +771,10 @@ export function reexecutarRodada1(entrada: {
   if (sha256(entrada.temasBytes) !== amostra.temas_sha256)
     throw new ErroContrato(
       "o temas.json histórico não é o que a rodada 1 mediu (sha256 diferente)",
+    );
+  if (!entrada.temasExistiuNoHistorico(amostra.temas_sha256))
+    throw new ErroContrato(
+      "o temas.json histórico não existe no histórico commitado do arquivo — nada medido",
     );
   const refeita = construirAmostra({
     rodada: 1,
@@ -821,6 +857,8 @@ function lerRodadaAnterior(
     relatorio: ler("--r1-relatorio").toString("utf8"),
     controleRelatorio: ler("--r1-controle-relatorio").toString("utf8"),
     controleJson: ler("--r1-controle-json").toString("utf8"),
+    temasExistiuNoHistorico: (sha) =>
+      acharTemasNoHistorico(RAIZ, "data/mapa-ia/temas.json", sha) !== null,
   });
 }
 

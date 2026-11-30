@@ -14,6 +14,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { ErroContrato } from "@/modules/acervo/schemas";
 import type { Secao } from "../../../scripts/mapa/conferir-robertson";
 import {
+  acharTemasNoHistorico,
   amostrar,
   compilar,
   conferirControleDaAmostra,
@@ -705,6 +706,7 @@ describe("reexecutarRodada1 (a rodada 2 não aceita exclusões nem reprovação 
       vocabulario: VOCABULARIO,
       criterios,
       criteriosCommit: COMMIT,
+      temasExistiuNoHistorico: () => true,
       relatorio: linhas(
         amostra.itens.map((item, i) => [item.id, i < simNaAmostra ? "SIM" : "NAO"]),
       ),
@@ -723,6 +725,12 @@ describe("reexecutarRodada1 (a rodada 2 não aceita exclusões nem reprovação 
     const r = reexecutarRodada1(provas(80));
     expect(r.excluir.size).toBe(100);
     expect(r.resumo).toMatchObject({ rodada: 1, acertos: 80, amostra_n: 100, aprovado: false });
+  });
+
+  it("recusa temas.json histórico que nunca existiu no histórico commitado (achado da rodada 5)", () => {
+    expect(() =>
+      reexecutarRodada1({ ...provas(80), temasExistiuNoHistorico: () => false }),
+    ).toThrow(/histórico commitado/);
   });
 
   it("recusa quando a rodada 1 foi aprovada (não há rodada 2)", () => {
@@ -778,5 +786,49 @@ describe("exigirRelatorioDoRevisor", () => {
         "O revisor disse VEREDITO: APROVADO no meio\n<!-- o orquestrador-xvendor-achados: 0 -->\n",
       ),
     ).toThrow(/INDETERMINADO/);
+  });
+});
+
+describe("acharTemasNoHistorico", () => {
+  const pastas: string[] = [];
+  afterEach(() => {
+    for (const pasta of pastas.splice(0)) rmSync(pasta, { recursive: true, force: true });
+  });
+  const identidade = {
+    GIT_AUTHOR_NAME: "teste",
+    GIT_COMMITTER_NAME: "teste",
+    GIT_AUTHOR_EMAIL: ["teste", "exemplo.invalid"].join("@"),
+    GIT_COMMITTER_EMAIL: ["teste", "exemplo.invalid"].join("@"),
+  };
+  const git = (pasta: string, ...args: string[]) =>
+    execFileSync("git", ["-C", pasta, ...args], {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        ...identidade,
+        GIT_CONFIG_GLOBAL: "/dev/null",
+        GIT_CONFIG_SYSTEM: "/dev/null",
+      },
+    }).trim();
+  const sha = (texto: string) => createHash("sha256").update(texto).digest("hex");
+  const ARQUIVO = "data/temas.json";
+
+  it("acha o commit que tinha o conteúdo, mesmo depois de o arquivo mudar, e recusa conteúdo que nunca existiu", () => {
+    const pasta = mkdtempSync(path.join(tmpdir(), "medir-temas-hist-"));
+    pastas.push(pasta);
+    git(pasta, "init", "-q");
+    mkdirSync(path.join(pasta, "data"));
+    writeFileSync(path.join(pasta, ARQUIVO), "versao um\n");
+    git(pasta, "add", ARQUIVO);
+    git(pasta, "commit", "-q", "-m", "um");
+    const primeiro = git(pasta, "rev-parse", "HEAD");
+    writeFileSync(path.join(pasta, ARQUIVO), "versao dois\n");
+    git(pasta, "add", ARQUIVO);
+    git(pasta, "commit", "-q", "-m", "dois");
+    expect(acharTemasNoHistorico(pasta, ARQUIVO, sha("versao um\n"))).toBe(primeiro);
+    expect(acharTemasNoHistorico(pasta, ARQUIVO, sha("versao dois\n"))).toBe(
+      git(pasta, "rev-parse", "HEAD"),
+    );
+    expect(acharTemasNoHistorico(pasta, ARQUIVO, sha("versao inventada\n"))).toBeNull();
   });
 });
