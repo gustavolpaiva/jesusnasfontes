@@ -5,6 +5,7 @@
 // recusa medir quando `criterios-temas.yaml` não está commitado e limpo (T-03-35).
 
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -17,9 +18,11 @@ import {
   compilar,
   conferirControleDaAmostra,
   conferirCriteriosCommitados,
+  conferirRodadaAnterior,
   construirAmostra,
   esquemaControle,
   exigirControleAprovado,
+  exigirRelatorioDoRevisor,
   gerarBriefingDaAmostra,
   interpretarCriterios,
   lerRelatorio,
@@ -651,5 +654,59 @@ describe("construirAmostra e formato do controle", () => {
     };
     expect(esquemaControle.safeParse(realComOriginal).success).toBe(false);
     expect(esquemaControle.safeParse({ ...ok, extra: 1 }).success).toBe(false);
+  });
+});
+
+describe("conferirRodadaAnterior (a rodada 2 não aceita exclusões escolhidas à mão)", () => {
+  const COMMIT = "e".repeat(40);
+  const bytes = '{"itens":[]}\n';
+  const sha = createHash("sha256").update(bytes).digest("hex");
+  const rodada1Reprovada = {
+    rodada: 1,
+    aprovado: false,
+    criterios_commit: COMMIT,
+    amostra_sha256: sha,
+  };
+
+  it("aceita a rodada 1 reprovada dos mesmos critérios, com a amostra que ela julgou", () => {
+    expect(() => conferirRodadaAnterior(rodada1Reprovada, bytes, COMMIT)).not.toThrow();
+  });
+
+  it("recusa rodada 1 aprovada, rodada 2 como anterior, outros critérios e amostra adulterada", () => {
+    expect(() =>
+      conferirRodadaAnterior({ ...rodada1Reprovada, aprovado: true }, bytes, COMMIT),
+    ).toThrow(/reprovada/);
+    expect(() => conferirRodadaAnterior({ ...rodada1Reprovada, rodada: 2 }, bytes, COMMIT)).toThrow(
+      /reprovada/,
+    );
+    expect(() => conferirRodadaAnterior(null, bytes, COMMIT)).toThrow(/reprovada/);
+    expect(() => conferirRodadaAnterior(rodada1Reprovada, bytes, "f".repeat(40))).toThrow(
+      /outros critérios/,
+    );
+    expect(() => conferirRodadaAnterior(rodada1Reprovada, `${bytes} `, COMMIT)).toThrow(/sha256/);
+  });
+});
+
+describe("exigirRelatorioDoRevisor", () => {
+  const completo =
+    "| T001 | SIM | m |\n\nVEREDITO: APROVADO\n\n<!-- o orquestrador-xvendor-achados: 0 -->\n";
+
+  it("aceita o relatório com a forma do executor do revisor", () => {
+    expect(exigirRelatorioDoRevisor(completo)).toBe(completo);
+  });
+
+  it("recusa tabela solta, sem veredito próprio ou sem marcador de achados", () => {
+    expect(() => exigirRelatorioDoRevisor("| T001 | SIM | m |\n")).toThrow(/INDETERMINADO/);
+    expect(() => exigirRelatorioDoRevisor("| T001 | SIM | m |\nVEREDITO: APROVADO\n")).toThrow(
+      /INDETERMINADO/,
+    );
+    expect(() =>
+      exigirRelatorioDoRevisor("| T001 | SIM | m |\n<!-- o orquestrador-xvendor-achados: 0 -->\n"),
+    ).toThrow(/INDETERMINADO/);
+    expect(() =>
+      exigirRelatorioDoRevisor(
+        "O revisor disse VEREDITO: APROVADO no meio\n<!-- o orquestrador-xvendor-achados: 0 -->\n",
+      ),
+    ).toThrow(/INDETERMINADO/);
   });
 });

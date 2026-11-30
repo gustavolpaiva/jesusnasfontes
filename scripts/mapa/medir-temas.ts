@@ -10,10 +10,10 @@
 // chama API de modelo; o briefing lê o texto bíblico do banco só para leitura (como o lote de Temas).
 //
 // Uso (plano 23):
-//   --amostrar --rodada <1|2> --saida <amostra.json> [--excluir <amostra-anterior.json>]
+//   --amostrar --rodada <1|2> --saida <amostra.json> [--excluir <amostra-da-rodada-1.json> --anterior <precisao-da-rodada-1.json>]  (os dois, na rodada 2)
 //   --briefing --amostra <amostra.json> --saida <briefing.md> --controle <controle.md> --controle-json <controle.json>
 //   --conferir-controle --relatorio <relatorio.md> --controle-json <controle.json> --amostra <amostra.json>
-//   --compilar --relatorio <relatorio.md> --amostra <amostra.json> --controle-relatorio <relatorio-do-controle.md> --controle-json <controle.json> [--anterior <precisao.json>] [--saida <precisao.json>]
+//   --compilar --relatorio <relatorio.md> --amostra <amostra.json> --controle-relatorio <relatorio-do-controle.md> --controle-json <controle.json> [--excluir <amostra-da-rodada-1.json> --anterior <precisao-da-rodada-1.json>] [--saida <precisao.json>]
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -264,6 +264,23 @@ export function lerRelatorio(texto: string, idsEsperados: readonly string[]): Ju
         `${repetidos.size} repetido(s), ${foraDaAmostra.size} fora da amostra — pedir de novo ao revisor`,
     );
   return idsEsperados.map((id) => vistos.get(id) as Julgamento);
+}
+
+/**
+ * Higiene, não autenticação: o relatório que entra na conta tem a forma que o executor do revisor
+ * deixa (linha própria `VEREDITO: APROVADO` e o marcador de achados do executor). O script não prova
+ * QUEM escreveu o arquivo; a prova de origem é o relatório em disco no repositório de planejamento,
+ * citado no resumo, e o selo do revisor.
+ */
+export function exigirRelatorioDoRevisor(texto: string): string {
+  if (
+    !/^VEREDITO: APROVADO[ \t]*$/m.test(texto) ||
+    !/^<!-- o orquestrador-xvendor-achados: \d+ -->$/m.test(texto)
+  )
+    throw new ErroContrato(
+      "INDETERMINADO: o relatório não tem a forma do executor do revisor (VEREDITO e marcador de achados) — pedir de novo",
+    );
+  return texto;
 }
 
 export type Resultado = {
@@ -670,6 +687,55 @@ function lerTemas(): { temas: TemasJson; sha: string } {
 const lerVocabulario = (): Vocabulario =>
   interpretarVocabularioYaml(readFileSync(ARQUIVO_VOCABULARIO, "utf8"));
 
+/**
+ * Rodada 2: só existe depois de uma rodada 1 REPROVADA dos mesmos critérios, e as Ligações excluídas
+ * vêm da amostra da rodada 1 que essa medição julgou (o sha256 do arquivo da amostra, gravado em
+ * `precisao-temas.json` como `amostra_sha256`, tem de bater com o arquivo de `--excluir`).
+ */
+export function conferirRodadaAnterior(
+  anterior: unknown,
+  bytesDaAmostraExcluida: Buffer | string,
+  criteriosCommit: string,
+): void {
+  const registro = z
+    .looseObject({
+      rodada: z.literal(1),
+      aprovado: z.literal(false),
+      criterios_commit: z.string(),
+      amostra_sha256: z.string(),
+    })
+    .safeParse(anterior);
+  if (!registro.success)
+    throw new ErroContrato("a rodada 2 só existe depois de uma rodada 1 reprovada");
+  if (registro.data.criterios_commit !== criteriosCommit)
+    throw new ErroContrato("a rodada 1 foi medida com outros critérios");
+  if (registro.data.amostra_sha256 !== sha256(bytesDaAmostraExcluida))
+    throw new ErroContrato(
+      "a amostra de --excluir não é a que a rodada 1 julgou (sha256 diferente do registrado)",
+    );
+}
+
+/** Rodada 2: Ligações já julgadas na rodada 1 e o registro da rodada 1, ambos conferidos. */
+function lerRodadaAnterior(
+  args: string[],
+  commit: string,
+): { excluir: Set<string>; anterior: Record<string, unknown> } {
+  const caminhoExcluir = argumento(args, "--excluir");
+  const caminhoAnterior = argumento(args, "--anterior");
+  if (caminhoExcluir === undefined || caminhoAnterior === undefined)
+    throw new ErroContrato(
+      "a rodada 2 exige --excluir <amostra da rodada 1> e --anterior <precisao da rodada 1>",
+    );
+  const anterior = JSON.parse(readFileSync(caminhoAnterior, "utf8")) as Record<string, unknown>;
+  conferirRodadaAnterior(anterior, readFileSync(caminhoExcluir), commit);
+  const excluida = lerAmostra(caminhoExcluir, commit);
+  if (excluida.rodada !== 1) throw new ErroContrato("--excluir deve ser a amostra da rodada 1");
+  return {
+    excluir: new Set(excluida.itens.map((item) => `${item.secao}/${item.tema}`)),
+    anterior,
+  };
+}
+
 /** Lê e valida a forma da amostra em disco e confere que é dos critérios commitados de agora. */
 function lerAmostra(caminho: string, commitAtual: string): AmostraEmDisco {
   const lido = esquemaAmostra.safeParse(JSON.parse(readFileSync(caminho, "utf8")));
@@ -700,14 +766,8 @@ function lerAmostraReproduzivel(
 ): AmostraEmDisco {
   const amostra = lerAmostra(caminho, commit);
   const { temas, sha } = lerTemas();
-  const excluir = new Set<string>();
-  if (amostra.rodada === 2) {
-    const anterior = argumento(args, "--excluir");
-    if (anterior === undefined)
-      throw new ErroContrato("a rodada 2 exige --excluir <amostra da rodada 1>");
-    for (const item of lerAmostra(anterior, commit).itens)
-      excluir.add(`${item.secao}/${item.tema}`);
-  }
+  const excluir =
+    amostra.rodada === 2 ? lerRodadaAnterior(args, commit).excluir : new Set<string>();
   const refeita = construirAmostra({
     rodada: amostra.rodada,
     temas,
@@ -742,14 +802,7 @@ function modoAmostrar(args: string[]): number {
   const saida = argumento(args, "--saida");
   if ((rodada !== 1 && rodada !== 2) || saida === undefined) return 2;
   const { temas, sha } = lerTemas();
-  const excluir = new Set<string>();
-  if (rodada === 2) {
-    const anterior = argumento(args, "--excluir");
-    if (anterior === undefined)
-      throw new ErroContrato("a rodada 2 exige --excluir <amostra da rodada 1>");
-    for (const item of lerAmostra(anterior, commit).itens)
-      excluir.add(`${item.secao}/${item.tema}`);
-  }
+  const excluir = rodada === 2 ? lerRodadaAnterior(args, commit).excluir : new Set<string>();
   const { amostra, universo } = construirAmostra({
     rodada,
     temas,
@@ -864,7 +917,7 @@ function modoConferirControle(args: string[]): number {
   const controle = lerControle(jsonControle);
   conferirControleDaAmostra(controle, amostra, sha256(readFileSync(caminhoAmostra)));
   const julgamentos = lerRelatorio(
-    readFileSync(relatorio, "utf8"),
+    exigirRelatorioDoRevisor(readFileSync(relatorio, "utf8")),
     controle.itens.map((i) => i.id),
   );
   const r = avaliarControle(controle.itens, julgamentos, criterios.controle_do_revisor);
@@ -885,26 +938,18 @@ function modoCompilar(args: string[]): number {
   const amostraSha256 = sha256(readFileSync(caminhoAmostra));
   const controle = exigirControleAprovado({
     controle: lerControle(jsonControle),
-    textoDoRelatorio: readFileSync(relatorioDoControle, "utf8"),
+    textoDoRelatorio: exigirRelatorioDoRevisor(readFileSync(relatorioDoControle, "utf8")),
     amostra,
     amostraSha256,
     exigencias: criterios.controle_do_revisor,
   });
   const ids = amostra.itens.map((i) => i.id);
-  const julgamentos = lerRelatorio(readFileSync(relatorio, "utf8"), ids);
+  const julgamentos = lerRelatorio(exigirRelatorioDoRevisor(readFileSync(relatorio, "utf8")), ids);
   const resultado = compilar(julgamentos, ids, criterios);
-  const anteriorCaminho = argumento(args, "--anterior");
   let historico: unknown[] = [];
-  if (amostra.rodada === 1 && anteriorCaminho !== undefined)
+  if (amostra.rodada === 1 && argumento(args, "--anterior") !== undefined)
     throw new ErroContrato("a rodada 1 não tem rodada anterior");
-  if (amostra.rodada === 2) {
-    if (anteriorCaminho === undefined)
-      throw new ErroContrato("a rodada 2 exige --anterior <precisao da rodada 1>");
-    const anterior = JSON.parse(readFileSync(anteriorCaminho, "utf8")) as Record<string, unknown>;
-    if (anterior.rodada !== 1 || anterior.aprovado !== false)
-      throw new ErroContrato("a rodada 2 só existe depois de uma rodada 1 reprovada");
-    historico = [resumoDaRodada(anterior)];
-  }
+  if (amostra.rodada === 2) historico = [resumoDaRodada(lerRodadaAnterior(args, commit).anterior)];
   const saida = {
     precisao: resultado.precisao,
     acertos: resultado.acertos,
