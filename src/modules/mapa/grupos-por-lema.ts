@@ -1,3 +1,6 @@
+import { sql } from "drizzle-orm";
+import type { Tx } from "@/db/com-estudante";
+
 // Agrupamento do resultado da busca pelo lema grego (plano 03-32; MAPA-03, D-11, D-12). Sem
 // alinhamento português-grego, o dicionário (carga do plano 24) diz quais lemas são candidatos para
 // a família da palavra; o agrupamento pega, em cada versículo achado, os lemas candidatos que o
@@ -116,4 +119,120 @@ export function agruparPorLema({
       b.versiculos.length - a.versiculos.length || (a.transliteracao < b.transliteracao ? -1 : 1),
   );
   return { semDistincao: false, grupos: ordenados, outros };
+}
+
+// ───────────────────────── a leitura no banco (Task 2) ─────────────────────────
+//
+// As três leituras rodam como jnf_app (o papel do aplicativo só lê, D-33) dentro da transação que o
+// chamador abre — a ação as reúne em `comAcervo({ instantaneo: true })`, no mesmo instantâneo. O
+// termo e os identificadores vão SÓ por parâmetro; nada é concatenado. O termo nunca vai a log.
+
+/** A expansão de uma palavra coberta pelo dicionário: os lexemas da família e os lemas candidatos. */
+export type ExpansaoDaFamilia = {
+  /** Lexemas simples (a-z, 0-9 e hífen, garantidos pela restrição da tabela): viram `lexemasExtras`. */
+  lexemas: string[];
+  candidatos: LemaCandidato[];
+};
+
+type LinhaFamilia = {
+  lexema: string;
+  lema: string;
+  transliteracao: string;
+  glosa_pt: string | null;
+};
+
+/**
+ * Os lexemas do termo são os que `to_tsvector('public.pt_unaccent', ...)` produz (a chave do
+ * dicionário, D-12: "Amor", "amores" e "amôr" colapsam). Se algum lexema do termo está em
+ * `mapa_dicionario`, devolve a UNIÃO dos lexemas das famílias encontradas e os lemas candidatos
+ * (com transliteração e glosa); senão `null` (palavra fora do dicionário: lista única, D-12).
+ */
+export async function expandirPelaFamilia(
+  tx: Tx,
+  termo: string,
+): Promise<ExpansaoDaFamilia | null> {
+  const linhas = (
+    await tx.execute<LinhaFamilia>(sql`
+      with lexemas_do_termo as (
+        select unnest(tsvector_to_array(to_tsvector('public.pt_unaccent', ${termo}))) as lexema
+      ),
+      familias as (
+        select distinct d.familia_id
+          from acervo.mapa_dicionario d
+          join lexemas_do_termo lt on lt.lexema = d.lexema
+      )
+      select d.lexema, d.lema_id as lema, l.transliteracao, l.glosa_pt
+        from acervo.mapa_dicionario d
+        join familias f on f.familia_id = d.familia_id
+        join acervo.mapa_lema l on l.id = d.lema_id
+       order by d.lexema, d.lema_id`)
+  ).rows;
+  if (linhas.length === 0) return null;
+  const lexemas = [...new Set(linhas.map((l) => l.lexema))].sort();
+  const porLema = new Map<string, LemaCandidato>();
+  for (const l of linhas) {
+    if (!porLema.has(l.lema)) {
+      porLema.set(l.lema, {
+        lema: l.lema,
+        transliteracao: l.transliteracao,
+        glosaPt: l.glosa_pt,
+      });
+    }
+  }
+  return { lexemas, candidatos: [...porLema.values()] };
+}
+
+/**
+ * Os lemas CANDIDATOS que o grego de cada versículo contém (mapa_versiculo_lema, do MACULA).
+ * Versículo sem linha ou sem candidato não entra no mapa (vai a "outros" no agrupamento).
+ */
+export async function lemasDosVersiculos(
+  tx: Tx,
+  ids: readonly number[],
+  candidatos: readonly LemaCandidato[],
+): Promise<ReadonlyMap<number, readonly string[]>> {
+  const mapa = new Map<number, string[]>();
+  const lemas = [...new Set(candidatos.map((c) => c.lema))];
+  if (ids.length === 0 || lemas.length === 0) return mapa;
+  const listaIds = sql`array[${sql.join(
+    ids.map((id) => sql`${id}`),
+    sql`, `,
+  )}]::int[]`;
+  const listaLemas = sql`array[${sql.join(
+    lemas.map((lema) => sql`${lema}`),
+    sql`, `,
+  )}]::text[]`;
+  const linhas = (
+    await tx.execute<{ versiculo_id: number; lema_id: string }>(sql`
+      select versiculo_id, lema_id
+        from acervo.mapa_versiculo_lema
+       where versiculo_id = any(${listaIds})
+         and lema_id = any(${listaLemas})
+       order by versiculo_id, lema_id`)
+  ).rows;
+  for (const l of linhas) {
+    const lista = mapa.get(l.versiculo_id) ?? [];
+    lista.push(l.lema_id);
+    mapa.set(l.versiculo_id, lista);
+  }
+  return mapa;
+}
+
+/** Os versículos (dentre `ids`) que o grego crítico não traz (mapa_grego_ausente, os 11). */
+export async function ausentesDoGrego(
+  tx: Tx,
+  ids: readonly number[],
+): Promise<ReadonlySet<number>> {
+  if (ids.length === 0) return new Set();
+  const listaIds = sql`array[${sql.join(
+    ids.map((id) => sql`${id}`),
+    sql`, `,
+  )}]::int[]`;
+  const linhas = (
+    await tx.execute<{ versiculo_id: number }>(sql`
+      select versiculo_id
+        from acervo.mapa_grego_ausente
+       where versiculo_id = any(${listaIds})`)
+  ).rows;
+  return new Set(linhas.map((l) => l.versiculo_id));
 }

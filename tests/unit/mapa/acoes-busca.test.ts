@@ -3,20 +3,50 @@ import { join } from "node:path";
 import ts from "typescript";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PaginaDaBuscaDoMapa } from "@/modules/mapa/busca";
+import type { AgrupamentoPorLema, ExpansaoDaFamilia } from "@/modules/mapa/grupos-por-lema";
 
 // Server Action da busca do Mapa (plano 03-31, T-03-45, PRIV-04): o termo viaja por POST, é validado por zod,
 // tem tamanho limitado, o byte nulo é removido e NUNCA entra em log, erro nem retorno de falha. O módulo da
 // busca e a sessão são dublês; o registro (`registrarErro`) é o REAL, espiado no console.error, para a prova
 // cobrir o caminho inteiro até a linha de log. O termo sentinela tem espaços e símbolos: não passaria nem pelo
 // filtro de código seguro do registro, então qualquer aparição dele é falha do caminho, não do filtro.
+//
+// Plano 03-32 (MAPA-03, D-12): a ação passa a ler o dicionário (expandirPelaFamilia) ANTES da busca e a
+// agrupar por lema (agruparPorLema) DEPOIS, devolvendo `grego` e `semDistincao` na mesma resposta. O acesso ao
+// banco do agrupamento (comAcervo) e as funções de grupos-por-lema são dublês: o que se prova aqui é a fiação
+// (ordem das chamadas, lexemasExtras na busca, grego só quando há expansão) e que a privacidade do termo não
+// mudou.
 
 const mocks = vi.hoisted(() => ({
   exigirSessao: vi.fn(async () => ({})),
   buscarNoMapa: vi.fn(),
+  comAcervo: vi.fn(async (fn: (tx: unknown) => unknown, _opcoes?: unknown) => fn({})),
+  expandirPelaFamilia: vi.fn(
+    async (_tx: unknown, _termo: string): Promise<ExpansaoDaFamilia | null> => null,
+  ),
+  lemasDosVersiculos: vi.fn(
+    async (): Promise<ReadonlyMap<number, readonly string[]>> =>
+      new Map<number, readonly string[]>(),
+  ),
+  ausentesDoGrego: vi.fn(async (): Promise<ReadonlySet<number>> => new Set<number>()),
+  agruparPorLema: vi.fn(
+    (): AgrupamentoPorLema => ({
+      semDistincao: false,
+      grupos: [],
+      outros: [],
+    }),
+  ),
 }));
 
 vi.mock("@/modules/identidade/sessao", () => ({ exigirSessao: mocks.exigirSessao }));
 vi.mock("@/modules/mapa/busca", () => ({ buscarNoMapa: mocks.buscarNoMapa }));
+vi.mock("@/db/com-acervo", () => ({ comAcervo: mocks.comAcervo }));
+vi.mock("@/modules/mapa/grupos-por-lema", () => ({
+  expandirPelaFamilia: mocks.expandirPelaFamilia,
+  lemasDosVersiculos: mocks.lemasDosVersiculos,
+  ausentesDoGrego: mocks.ausentesDoGrego,
+  agruparPorLema: mocks.agruparPorLema,
+}));
 
 import { buscarNoMapaAction } from "@/modules/mapa/acoes-busca";
 
@@ -128,6 +158,7 @@ describe("caminho feliz", () => {
       termo: "amor",
       somenteFalas: true,
       deslocamento: 20,
+      lexemasExtras: undefined, // palavra fora do dicionário (dublê devolve null): sem expansão
     });
     expect(r).toEqual({
       ok: true,
@@ -137,6 +168,8 @@ describe("caminho feliz", () => {
       ...PAGINA,
       totalVersiculos: 3,
       totalPassagens: 2,
+      grego: null,
+      semDistincao: true,
     });
     // A sessão é exigida ANTES da consulta.
     const ordemSessao = mocks.exigirSessao.mock.invocationCallOrder[0] ?? 0;
@@ -150,8 +183,95 @@ describe("caminho feliz", () => {
       termo: "amor",
       somenteFalas: false,
       deslocamento: 0,
+      lexemasExtras: undefined,
     });
-    expect(r).toMatchObject({ ok: true, somenteFalas: false, deslocamento: 0 });
+    expect(r).toMatchObject({
+      ok: true,
+      somenteFalas: false,
+      deslocamento: 0,
+      grego: null,
+      semDistincao: true,
+    });
+  });
+});
+
+describe("agrupamento pelo grego (plano 03-32, D-12)", () => {
+  it("palavra no dicionário: expande ANTES da busca (lexemasExtras) e agrupa DEPOIS, numa resposta só", async () => {
+    const candidato = { lema: "lema-interno", transliteracao: "agape", glosaPt: "amar" };
+    mocks.expandirPelaFamilia.mockResolvedValueOnce({
+      lexemas: ["amas", "amor"],
+      candidatos: [candidato],
+    });
+    mocks.buscarNoMapa.mockResolvedValueOnce({
+      ...PAGINA,
+      passagens: [
+        {
+          pericopeId: null,
+          titulo: null,
+          tituloPropostoPorIa: false,
+          inicio: 43021015,
+          fim: 43021016,
+          versiculos: [
+            { chave: 43021015, texto: "t1", fala: "nao" as const },
+            { chave: 43021016, texto: "t2", fala: "jesus" as const },
+          ],
+        },
+      ],
+      totalVersiculos: 2,
+      totalPassagens: 1,
+    });
+    const grupo = {
+      transliteracao: "agape",
+      glosaPt: "amar",
+      origem: "associacao-de-palavra" as const,
+      versiculos: [{ chave: 43021015, tambemEm: [] }],
+    };
+    mocks.lemasDosVersiculos.mockResolvedValueOnce(new Map([[43021015, ["lema-interno"]]]));
+    mocks.ausentesDoGrego.mockResolvedValueOnce(new Set([43021016]));
+    mocks.agruparPorLema.mockReturnValueOnce({
+      semDistincao: false,
+      grupos: [grupo],
+      outros: [{ chave: 43021016, nota: "sem-grego-critico" as const }],
+    });
+
+    const r = await buscarNoMapaAction(dadosDe({ termo: "amor" }));
+
+    // A expansão roda ANTES da busca, e a busca recebe os lexemas da família.
+    expect(mocks.expandirPelaFamilia).toHaveBeenCalledWith({}, "amor");
+    const ordemExpansao = mocks.expandirPelaFamilia.mock.invocationCallOrder[0] ?? 0;
+    const ordemBusca = mocks.buscarNoMapa.mock.invocationCallOrder[0] ?? 0;
+    expect(ordemExpansao).toBeLessThan(ordemBusca);
+    expect(mocks.buscarNoMapa).toHaveBeenCalledWith({
+      termo: "amor",
+      somenteFalas: false,
+      deslocamento: 0,
+      lexemasExtras: ["amas", "amor"],
+    });
+    // O agrupamento roda DEPOIS, sobre os versículos da página, com os mesmos candidatos.
+    expect(mocks.lemasDosVersiculos).toHaveBeenCalledWith({}, [43021015, 43021016], [candidato]);
+    expect(mocks.ausentesDoGrego).toHaveBeenCalledWith({}, [43021015, 43021016]);
+    expect(mocks.agruparPorLema).toHaveBeenCalledWith({
+      versiculos: [43021015, 43021016],
+      lemasPorVersiculo: new Map([[43021015, ["lema-interno"]]]),
+      candidatos: [candidato],
+      ausentes: new Set([43021016]),
+    });
+    expect(r).toMatchObject({
+      ok: true,
+      grego: { grupos: [grupo], outros: [{ chave: 43021016, nota: "sem-grego-critico" }] },
+      semDistincao: false,
+    });
+  });
+
+  it("as leituras novas rodam em leitura repetível (instantaneo) e o agrupamento vem depois da busca", async () => {
+    mocks.expandirPelaFamilia.mockResolvedValueOnce({ lexemas: ["amor"], candidatos: [] });
+    await buscarNoMapaAction(dadosDe({ termo: "amor" }));
+    for (const chamada of mocks.comAcervo.mock.calls) {
+      expect(chamada[1]).toEqual({ instantaneo: true });
+    }
+    const ordemBusca = mocks.buscarNoMapa.mock.invocationCallOrder[0] ?? 0;
+    const ordemAgrupa = mocks.agruparPorLema.mock.invocationCallOrder[0] ?? 0;
+    expect(ordemBusca).toBeLessThan(ordemAgrupa);
   });
 });
 
