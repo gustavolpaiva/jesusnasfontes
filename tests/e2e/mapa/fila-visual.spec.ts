@@ -199,6 +199,12 @@ test.describe("mapa fila visual", () => {
       await gatilho.click();
       const abriu = (await gatilho.getAttribute("aria-expanded")) === "true";
       await expect(alvo.locator('[data-slot="fila-conteudo"]')).toBeVisible();
+      // Espera a animação de altura do acordeão (o clique no meio dela, sob carga, pode se perder).
+      await alvo.evaluate((el) =>
+        Promise.all(
+          el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => undefined)),
+        ),
+      );
       const conteudo = alvo.locator('[data-slot="fila-conteudo"]');
       const corrigir = conteudo.getByRole("button", { name: FILA.acoes.corrigir });
       await esperarHidratado(corrigir);

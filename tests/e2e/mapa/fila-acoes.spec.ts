@@ -167,6 +167,11 @@ async function abrirItem(page: Page, id: string): Promise<{ item: Locator; conte
   await expect(gatilho).toHaveAttribute("aria-expanded", "true");
   const conteudo = item.locator('[data-slot="fila-conteudo"]');
   await expect(conteudo).toBeVisible();
+  // O acordeão abre com uma animação de altura e esconde o excesso enquanto ela corre: um clique que o Playwright dá no meio dela, com a
+  // máquina carregada, pode cair num botão ainda cortado e se perder. Espera a animação terminar (duas falhas assim em 30 execuções).
+  await item.evaluate((el) =>
+    Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => undefined))),
+  );
   const botao = conteudo.getByRole("button", { name: FILA.acoes.confirmar });
   await esperarHidratado(botao);
   return { item, conteudo };
