@@ -432,6 +432,20 @@ const ORDINAIS: ReadonlyMap<string, number> = (() => {
   }
   return m;
 })();
+// Ordinais ingleses: "first" também é advérbio ("Pilate first collected"). Na citação só valem logo depois de artigo,
+// possessivo ou preposição ("the first", "in the first", "his third").
+const ORDINAIS_EN: ReadonlySet<string> = new Set(
+  (
+    "first third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth fourteenth fifteenth " +
+    "sixteenth seventeenth eighteenth nineteenth twentieth thirtieth fortieth fiftieth sixtieth seventieth " +
+    "eightieth ninetieth hundredth thousandth millionth"
+  ).split(" "),
+);
+const ANTES_DE_ORDINAL_EN: ReadonlySet<string> = new Set(
+  "the a an this that his her their its our my your in on of at by to for from with and or".split(
+    " ",
+  ),
+);
 // Frações que NÃO são ordinais ("um terço" e "a quarter" não são "o terceiro" nem "o quarto"): âncora própria.
 const FRACOES: ReadonlyMap<string, number> = new Map([
   ["terço", 3],
@@ -859,6 +873,10 @@ function analisar(s: string, daCitacao = false): Analise {
           /^(thirds|fourths|fifths|sixths|sevenths|eighths|ninths|tenths)$/u.test(w)))
     ) {
       ancorar(`#f:${ORDINAIS.get(w) ?? w}`);
+      continue;
+    }
+    if (daCitacao && ORDINAIS_EN.has(w) && !ANTES_DE_ORDINAL_EN.has(minusculo(i - 1))) {
+      termos.add(w);
       continue;
     }
     if (ORDINAIS.has(w) || ORDINAL_DESCONHECIDO.test(w)) {

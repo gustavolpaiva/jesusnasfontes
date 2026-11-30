@@ -426,6 +426,12 @@ const EN_TERCEIRO = t(
   "en",
   "Pilatos recolheu o terceiro tributo do templo",
 );
+const EN_FIRST_ADV = t(
+  401,
+  "Pilate first collected the tenth temple tax.",
+  "en",
+  "Pilatos recolheu o primeiro tributo do templo",
+);
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -474,6 +480,7 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  EN_FIRST_ADV,
   EN_TERCO2,
   EN_TERCEIRO,
   EN_YEN,
@@ -1888,6 +1895,17 @@ const CASOS: Caso[] = [
     ),
     rec: TODOS,
     deve: "aceitar",
+  },
+  {
+    nome: "rodada27: first advérbio não é o primeiro (ordinal)",
+    a: afirma(
+      "Pilatos recolheu o primeiro tributo do templo [401]",
+      [401],
+      ["Pilate first collected the tenth temple tax"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
   },
 
   // --- entre idiomas ---
