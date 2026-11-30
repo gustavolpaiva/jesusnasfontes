@@ -5,6 +5,15 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { urlDoPapel } from "../../../src/db/url";
 import {
+  EN,
+  type IdsSemeados,
+  MARCA_EN,
+  MARCA_PT,
+  PT,
+  palavras,
+  semearAcervoDoAssistente,
+} from "../../support/acervo-do-assistente";
+import {
   type BancoDeExecucao,
   criarBancoPreparado,
   removerBancoDeExecucao,
@@ -38,26 +47,6 @@ type Linha = {
   rank: number;
 };
 
-const MARCA_PT = "marcadorpt";
-const MARCA_EN = "marcadoren";
-const PT = ["zangarilho", "mirabolante", "pindaiba", "xexelento", "bajulador", "quebranto"];
-const EN = ["quixotic", "zephyr", "lugubrious", "sesquipedalian", "nefarious", "pernicious"];
-
-/** Gerador determinístico (mulberry32): a semente fixa torna os 20 termos da paridade reproduzíveis. */
-function sorteio(semente: number): () => number {
-  let s = semente >>> 0;
-  return () => {
-    s = (s + 0x6d2b79f5) >>> 0;
-    let t = s;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-const aleatorio = sorteio(20261129);
-const palavras = (lista: string[], n: number) =>
-  Array.from({ length: n }, () => lista[Math.floor(aleatorio() * lista.length)] as string);
-
 let banco: BancoDeExecucao | undefined;
 const abertos: pg.Client[] = [];
 let carga: pg.Client;
@@ -65,17 +54,8 @@ let migra: pg.Client;
 let assistente: pg.Client;
 let app: pg.Client;
 
-// Identificadores semeados, por papel no cenário.
-const ids = {
-  integralPublicada: [] as string[],
-  integralNaoPublicada: "",
-  fichaVerificada: [] as string[],
-  fichaRascunho: "",
-  fichaRevisadaPorIa: "",
-  fichaVerificacaoVelha: "",
-  paragrafosCitadosSemAprovacao: [] as string[],
-  itensCitadosSemAprovacao: [] as string[],
-};
+// Identificadores semeados, por papel no cenário (a semente mora em tests/support/acervo-do-assistente.ts).
+let ids = {} as IdsSemeados;
 
 async function conectar(papel: Papel): Promise<pg.Client> {
   const c = new pg.Client({ connectionString: urlDoPapel(papel, { agrupada: false }) });
@@ -99,73 +79,6 @@ async function recuperar(
 
 const chave = (l: Linha) => `${l.tipo}|${l.fonte_id}|${l.secao_id}|${l.par_id}|${l.item_id}`;
 
-async function semearIntegral(
-  slug: string,
-  publicada: boolean,
-  secoes: { resumo: string[]; paragrafos: string[][] }[],
-): Promise<{ fonte: string; secoes: string[]; paragrafos: string[] }> {
-  const f = await carga.query<{ id: string }>(
-    `insert into acervo.fonte (slug, titulo, nivel, tipo_texto, idioma, licenca, origem_url, origem_nome, publicada)
-     values ($1, $2, 'primaria', 'integral', 'en', 'dominio-publico', 'https://exemplo.invalid/texto', 'Origem de Teste', $3)
-     returning id`,
-    [slug, `Texto ${slug}`, publicada],
-  );
-  const fonte = (f.rows[0] as { id: string }).id;
-  const idsSecao: string[] = [];
-  const idsPar: string[] = [];
-  for (const [i, s] of secoes.entries()) {
-    const secaoId = `${slug}/s${i + 1}`;
-    await carga.query(
-      `insert into acervo.fonte_secao (id, fonte_id, slug, ordem, titulo, resumo_pt)
-       values ($1, $2, $3, $4, $5, $6)`,
-      [secaoId, fonte, `s${i + 1}`, i + 1, `Seção ${i + 1}`, `${s.resumo.join(" ")} ${MARCA_PT}`],
-    );
-    idsSecao.push(secaoId);
-    for (const [j, p] of s.paragrafos.entries()) {
-      const parId = `${slug}/s${i + 1}/p${j + 1}`;
-      await carga.query(
-        `insert into acervo.fonte_paragrafo (id, secao_id, ordem, ref, idioma, texto)
-         values ($1, $2, $3, $4, 'en', $5)`,
-        [
-          parId,
-          secaoId,
-          j + 1,
-          `${i + 1}.${j + 1}`,
-          `Texto em inglês: ${p.join(" ")} ${MARCA_EN}.`,
-        ],
-      );
-      idsPar.push(parId);
-    }
-  }
-  return { fonte, secoes: idsSecao, paragrafos: idsPar };
-}
-
-async function semearFicha(slug: string): Promise<{ id: string; item: string; hash: string }> {
-  const f = await carga.query<{ id: string }>(
-    `insert into acervo.fonte (slug, titulo, autor, nivel, tipo_texto, idioma, obra_protegida, publicada)
-     values ($1, $2, 'Autora de Teste', 'academica', 'ficha', 'en', true, false) returning id`,
-    [slug, `Obra ${slug}`],
-  );
-  const id = (f.rows[0] as { id: string }).id;
-  await carga.query(
-    `insert into acervo.ficha (fonte_id, edicao_consultada, ano, editora, tese_pt, idioma_trechos, conteudo_hash)
-     values ($1, '1ª edição de teste', 2001, 'Editora de Teste', $2, 'en', $3)`,
-    [id, `Tese de teste ${palavras(PT, 3).join(" ")} ${MARCA_PT}.`, "a".repeat(64)],
-  );
-  const item = `${slug}/argumento-1`;
-  await carga.query(
-    `insert into acervo.ficha_item (id, ficha_id, tipo, ordem, texto_pt, pagina_inicio, pagina_fim, confianca, conteudo_hash)
-     values ($1, $2, 'argumento', 1, $3, 10, 10, 'media', $4)`,
-    [item, id, `Argumento de teste ${palavras(PT, 3).join(" ")} ${MARCA_PT}.`, "b".repeat(64)],
-  );
-  // O hash do conteúdo é calculado pelo banco (0018): o teste lê o valor vigente.
-  const h = await migra.query<{ conteudo_hash: string }>(
-    "select conteudo_hash from acervo.ficha where fonte_id = $1",
-    [id],
-  );
-  return { id, item, hash: (h.rows[0] as { conteudo_hash: string }).conteudo_hash };
-}
-
 beforeAll(async () => {
   if (emNeon()) return;
   const preparado = await criarBancoPreparado();
@@ -176,67 +89,7 @@ beforeAll(async () => {
   assistente = await conectar("assistente");
   app = await conectar("app");
 
-  // Texto integral: duas Fontes publicadas (controle positivo) e uma NÃO publicada.
-  const pub1 = await semearIntegral("integral-publicada-a", true, [
-    { resumo: palavras(PT, 3), paragrafos: [palavras(EN, 3), palavras(EN, 3)] },
-    { resumo: palavras(PT, 3), paragrafos: [palavras(EN, 3)] },
-  ]);
-  const pub2 = await semearIntegral("integral-publicada-b", true, [
-    { resumo: palavras(PT, 3), paragrafos: [palavras(EN, 3), palavras(EN, 3)] },
-  ]);
-  ids.integralPublicada = [pub1.fonte, pub2.fonte];
-  const naoPub = await semearIntegral("integral-nao-publicada", false, [
-    { resumo: palavras(PT, 3), paragrafos: [palavras(EN, 3), palavras(EN, 3)] },
-  ]);
-  ids.integralNaoPublicada = naoPub.fonte;
-
-  // Fichas: duas verificadas por humano (hash igual), uma em rascunho, uma publicada como revisada por IA (0037) e uma cuja
-  // verificação ficou velha (o conteúdo mudou depois de verificar).
-  const v1 = await semearFicha("ficha-verificada-a");
-  const v2 = await semearFicha("ficha-verificada-b");
-  const rascunho = await semearFicha("ficha-rascunho");
-  const ia = await semearFicha("ficha-revisada-por-ia");
-  const velha = await semearFicha("ficha-verificacao-velha");
-  ids.fichaVerificada = [v1.id, v2.id];
-  ids.fichaRascunho = rascunho.id;
-  ids.fichaRevisadaPorIa = ia.id;
-  ids.fichaVerificacaoVelha = velha.id;
-  for (const f of [v1, v2]) {
-    await migra.query(
-      "insert into acervo.verificacao_ficha (ficha_id, ficha_hash) values ($1, $2)",
-      [f.id, f.hash],
-    );
-  }
-  await migra.query("insert into acervo.verificacao_ficha (ficha_id, ficha_hash) values ($1, $2)", [
-    velha.id,
-    velha.hash,
-  ]);
-  await carga.query(
-    "update acervo.ficha set tese_pt = tese_pt || ' alterada' where fonte_id = $1",
-    [velha.id],
-  );
-  // A marca de IA nasce pela função real do banco, como o passo do build a grava.
-  const marca = await carga.query<{ r: string }>(
-    "select acervo.publicar_ficha_revisada_por_ia($1::uuid, $2, 1) as r",
-    [ia.id, ia.hash],
-  );
-  expect((marca.rows[0] as { r: string }).r).toBe("marcada");
-
-  // Citações só PROPOSTAS (nenhuma aprovação humana existe): apontam para o que o Estudante não leria.
-  await carga.query(
-    "insert into acervo.afirmacao (id, texto, texto_hash) values ('afirmacao-sem-aprovacao', 'Afirmação de teste.', $1)",
-    ["c".repeat(64)],
-  );
-  await carga.query(
-    "insert into acervo.citacao (afirmacao_id, fonte_paragrafo_id, trecho, idioma, ordem) values ('afirmacao-sem-aprovacao', $1, null, 'en', 1)",
-    [`integral-nao-publicada/s1/p1`],
-  );
-  await carga.query(
-    "insert into acervo.citacao (afirmacao_id, ficha_item_id, trecho, idioma, ordem) values ('afirmacao-sem-aprovacao', $1, null, 'pt', 2)",
-    [rascunho.item],
-  );
-  ids.paragrafosCitadosSemAprovacao = ["integral-nao-publicada/s1/p1"];
-  ids.itensCitadosSemAprovacao = [rascunho.item];
+  ids = await semearAcervoDoAssistente({ carga, migra });
 }, 120_000);
 
 afterAll(async () => {
