@@ -104,7 +104,7 @@ function trocarSimbolos(s: string): string {
 }
 
 /**
- * NFKC (composição e compatibilidade, MAS com os acentos preservados: "avó" e "avô" são pessoas diferentes) e com os
+ * NFC (só a composição canônica: "o" + acento = "ô"; SEM compatibilidade, que apagaria "Ⓐ" em "A" e "ﬁ" em "fi"), com os acentos preservados: "avó" e "avô" são pessoas diferentes) e com os
  * símbolos de sentido trocados por palavras; a caixa é preservada. Expoentes, índices e frações (`\p{No}`: "³", "½")
  * viram palavra própria ANTES da compatibilidade, que os reduziria a algarismo comum ("10³" não é "103").
  */
@@ -117,7 +117,7 @@ function preparar(s: string): string {
       /[\p{No}\p{Lm}\u00AA\u00BA\u2100-\u214F\u{1D400}-\u{1D7FF}]/gu,
       (c) => ` ${MARCA} nr${(c.codePointAt(0) ?? 0).toString(16)} `,
     );
-  return trocarSimbolos(trocarSimbolos(semCompatibilidadeEnganosa).normalize("NFKC"));
+  return trocarSimbolos(trocarSimbolos(semCompatibilidadeEnganosa).normalize("NFC"));
 }
 
 /** Preparado, minúsculas, tudo que não é letra ou algarismo vira um espaço só. */

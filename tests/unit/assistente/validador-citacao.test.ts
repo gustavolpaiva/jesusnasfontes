@@ -53,8 +53,10 @@ describe("normalizar", () => {
     expect(normalizar("1ª")).not.toBe(normalizar("1a"));
     expect(normalizar("xⁿ")).not.toBe(normalizar("xn"));
   });
-  it("compatibilidade: ligadura e letra larga viram letras comuns", () => {
-    expect(normalizar("ﬁnal ＡＢＣ")).toBe("final abc");
+  it("sem compatibilidade: letra encerrada, ligadura e letra larga não viram letra comum", () => {
+    expect(normalizar("ﬁnal")).not.toBe(normalizar("final"));
+    expect(normalizar("\uFF21\uFF22")).not.toBe(normalizar("AB"));
+    expect(normalizar("\u24B6")).not.toBe(normalizar("A"));
   });
 });
 

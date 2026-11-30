@@ -467,6 +467,7 @@ const EN_TERCO4 = t(
   "Pilatos cobrou o terceiro tributo de Jerusalém",
 );
 const PT_VAR = t(501, "A representa a área total do terreno.", "pt");
+const PT_CIRCULO = t(511, "O símbolo \u24B6 tem um círculo.", "pt");
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -515,6 +516,7 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  PT_CIRCULO,
   PT_VAR,
   EN_TERCO4,
   EN_TERCO3,
@@ -2105,6 +2107,19 @@ const CASOS: Caso[] = [
     ),
     rec: TODOS,
     deve: "descartar",
+  },
+  {
+    nome: "rodada38: letra encerrada em círculo não é a letra comum (sentença)",
+    a: afirma("O símbolo A tem um círculo [511]", [511]),
+    rec: TODOS,
+    deve: "descartar",
+  },
+  {
+    nome: "rodada38: letra encerrada em círculo não é a letra comum (citação literal)",
+    a: afirma("O símbolo «O símbolo A tem um círculo» [511]", [511]),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "citacao_forjada",
   },
 
   // --- entre idiomas ---
