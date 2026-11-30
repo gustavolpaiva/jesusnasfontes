@@ -846,6 +846,21 @@ function analisar(s: string, daCitacao = false): Analise {
       ancorar(`#f${fracao}`);
       continue;
     }
+    // "a third of the tax", "um quinto do tributo", "two fifths": ordinal usado como FRAÇÃO (depois de número ou antes de
+    // "of"/"de"), que não é "o terceiro tributo".
+    if (
+      (ORDINAIS.has(w) ||
+        ORDINAL_DESCONHECIDO.test(w) ||
+        /^(thirds|fourths|fifths|sixths|sevenths|eighths|ninths|tenths)$/u.test(w)) &&
+      (/\p{N}/u.test(toks[i - 1] ?? "") ||
+        ehNumeroPorExtenso(minusculo(i - 1)) ||
+        ["of", "de", "do", "da", "dos", "das"].includes(minusculo(i + 1)) ||
+        (/s$/u.test(w) &&
+          /^(thirds|fourths|fifths|sixths|sevenths|eighths|ninths|tenths)$/u.test(w)))
+    ) {
+      ancorar(`#f:${ORDINAIS.get(w) ?? w}`);
+      continue;
+    }
     if (ORDINAIS.has(w) || ORDINAL_DESCONHECIDO.test(w)) {
       // sequência de ordinais ("vigésimo primeiro") é UMA âncora; forma desconhecida vale pela própria palavra
       const corridaO: string[] = [String(ORDINAIS.get(w) ?? w)];

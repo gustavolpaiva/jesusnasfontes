@@ -414,6 +414,18 @@ const EN_YEN = t(
   "en",
   "Pilatos recebeu iene como pagamento",
 );
+const EN_TERCO2 = t(
+  391,
+  "Pilate collected a third of the temple tax.",
+  "en",
+  "Pilatos recolheu o terceiro tributo do templo",
+);
+const EN_TERCEIRO = t(
+  392,
+  "Pilate collected the third temple tax.",
+  "en",
+  "Pilatos recolheu o terceiro tributo do templo",
+);
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -462,6 +474,8 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  EN_TERCO2,
+  EN_TERCEIRO,
   EN_YEN,
   EN_JANEIRO,
   EN_MAY_PESSOA,
@@ -1853,6 +1867,27 @@ const CASOS: Caso[] = [
     rec: TODOS,
     deve: "descartar",
     motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada26: a third of (fração) não é o terceiro (ordinal)",
+    a: afirma(
+      "Pilatos recolheu o terceiro tributo do templo [391]",
+      [391],
+      ["Pilate collected a third of the temple tax"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada26: the third (ordinal) contra o terceiro passa",
+    a: afirma(
+      "Pilatos recolheu o terceiro tributo do templo [392]",
+      [392],
+      ["Pilate collected the third temple tax"],
+    ),
+    rec: TODOS,
+    deve: "aceitar",
   },
 
   // --- entre idiomas ---
