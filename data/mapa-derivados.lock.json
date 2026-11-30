@@ -1,7 +1,7 @@
 {
   "orcamento_arquivo_bytes": 2097152,
   "orcamento_total_bytes": 6291456,
-  "geracao": 3,
+  "geracao": 4,
   "derivados": {
     "mapa-derivados/openbible-referencias.tsv": {
       "sha256": "507b7aa39eb3d22bb60bcda781416bc4138e24941b6b5c2774a5c697c6af30e1",
@@ -44,6 +44,12 @@
       "bytes": 46895,
       "origem_id": "theographic",
       "bruto_sha256": "5cc1282fa32a96c2f06f10e68dceb7c4696971a1254e25a8b7eed69745c36542"
+    },
+    "mapa-derivados/web-falas.tsv": {
+      "sha256": "87a22e712f4ee7bd13621444ce0a675a5e1a57a55b419b2ef1cdd35bb7573906",
+      "bytes": 54281,
+      "origem_id": "web-fala-de-jesus",
+      "bruto_sha256": "9d0fc1372e34140da9fad77175fd3da69adee997f5f6c21b5db3e74811625966"
     }
   }
 }
