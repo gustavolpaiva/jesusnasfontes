@@ -80,6 +80,7 @@ describe.skipIf(emNeon())(
     let pool: pg.Pool;
     let roteador: ReturnType<typeof fabricarRoteador>;
     let disjuntor: ReturnType<typeof fabricarDisjuntor>;
+    let livro: ReturnType<typeof fabricarLivroDeCota>;
     let seq = 0;
 
     const estudante = () => `00000000-0000-4000-8000-${String(++seq).padStart(12, "0")}`;
@@ -224,7 +225,8 @@ describe.skipIf(emNeon())(
         async () => undefined,
       );
       disjuntor = fabricarDisjuntor(porta);
-      roteador = fabricarRoteador({ livro: fabricarLivroDeCota(porta), disjuntor });
+      livro = fabricarLivroDeCota(porta);
+      roteador = fabricarRoteador({ livro, disjuntor });
     }, 120_000);
 
     afterAll(async () => {
@@ -365,6 +367,18 @@ describe.skipIf(emNeon())(
       });
     });
 
+    describe("o excedente do uso real", () => {
+      it("uso real acima da reserva é gravado inteiro (é o gasto que ocorreu) e o dia gasto fecha o provedor para os pedidos seguintes", async () => {
+        await configurar(true, 50);
+        const p = await novoProvedor({ unidades: 100 });
+        const m = motor(p, [OK("passou da reserva", 250), OK("não deve sair")]);
+        expect((await pedir([m], { unidadesEstimadas: 100 })).estado).toBe("ok");
+        expect(await usado(p, "unidades", "dia")).toBe(250);
+        expect(await pedir([m], { unidadesEstimadas: 1 })).toEqual({ estado: "indisponivel" });
+        expect(m.sim.chamadas()).toBe(1);
+      });
+    });
+
     describe("as falhas abrem o disjuntor", () => {
       const CLASSES: { nome: string; falha: RespostaProgramada; pedidos: number }[] = [
         { nome: "5xx", falha: FALHA("indisponivel", { http: 503 }), pedidos: 3 },
@@ -431,7 +445,7 @@ describe.skipIf(emNeon())(
         expect(contar(rs, "indisponivel")).toBe(19);
       });
 
-      it("a chamada que passa do prazo do roteador vira `timeout` do disjuntor, libera o slot e não trava", async () => {
+      it("a chamada que passa do prazo vira `timeout` no disjuntor, responde no prazo e o slot só volta quando ela termina de verdade", async () => {
         await configurar(true, 50);
         const p = await novoProvedor();
         const sim = lento(criarSimulado({ id: p, respostas: REPETIR(3, OK()) }), 2_500);
@@ -440,7 +454,116 @@ describe.skipIf(emNeon())(
         expect(r).toEqual({ estado: "indisponivel" });
         expect(performance.now() - inicio).toBeLessThan(2_300);
         expect((await estadoDe(p))?.motivo).toBe("timeout");
+        // A porta ignorou o sinal e segue viva: a vaga continua ocupada até ela terminar (o TTL é a rede de segurança).
+        expect(await slotsOcupados(p)).toBe(1);
+        const limite = Date.now() + 10_000;
+        while ((await slotsOcupados(p)) > 0 && Date.now() < limite) await dormir(50);
         expect(await slotsOcupados(p)).toBe(0);
+      });
+
+      it("porta que ignora o sinal e passa do prazo, com concorrência 1: o pedido seguinte é `ocupado` (nunca duas chamadas vivas); ao terminar, o uso real tardio é conciliado e a vaga volta", async () => {
+        await configurar(true, 50);
+        const p = await novoProvedor({ slots: 1, concorrencia: 1 });
+        let chamadas = 0;
+        const porta: PortaDeProvedor = {
+          id: p,
+          async gerar() {
+            chamadas++;
+            if (chamadas === 1) {
+              await dormir(2_000);
+              return {
+                ok: true,
+                valor: { texto: "tardia", fim: "stop", uso: USO(250), modelo: p },
+              };
+            }
+            return { ok: true, valor: { texto: "rápida", fim: "stop", uso: USO(40), modelo: p } };
+          },
+        };
+        const a = await pedir([{ id: p, sim: porta }], {
+          timeoutMs: 1_000,
+          unidadesEstimadas: 100,
+        });
+        expect(a).toEqual({ estado: "indisponivel" });
+        // A ainda está viva: B não passa e a recusa fica registrada.
+        const b = await pedir([{ id: p, sim: porta }], { unidadesEstimadas: 100 });
+        expect(b).toEqual({ estado: "ocupado" });
+        expect(chamadas).toBe(1);
+        expect(await recusas(p)).toHaveLength(1);
+        const limite = Date.now() + 10_000;
+        while ((await slotsOcupados(p)) > 0 && Date.now() < limite) await dormir(50);
+        expect(await slotsOcupados(p)).toBe(0);
+        // O dia ficou com o gasto REAL da chamada tardia: A reservou 100, B recusado já tinha gasto a reserva de 100 (ADIADO: devolução) e A
+        // pesou 250 (+150 na conciliação): 350.
+        while ((await usado(p, "unidades", "dia")) !== 350 && Date.now() < limite) await dormir(50);
+        expect(await usado(p, "unidades", "dia")).toBe(350);
+        // Vaga livre: o pedido seguinte chama e serve.
+        expect(await pedir([{ id: p, sim: porta }], { unidadesEstimadas: 100 })).toMatchObject({
+          estado: "ok",
+          texto: "rápida",
+        });
+        expect(chamadas).toBe(2);
+      });
+
+      it("a sonda que passou o prazo na preparação não chama (outra sonda pode estar viva) e devolve a vaga", async () => {
+        await configurar(true, 50);
+        const p = await novoProvedor();
+        const sim = motor(p, [...REPETIR(3, FALHA("indisponivel")), OK("não deve sair")]);
+        for (let i = 0; i < 3; i++) await pedir([sim]);
+        await vencerOPrazo(p);
+        // Relógio do roteador: 0 antes de pedir a passagem e 54,5 s depois da preparação (restam 0,5 s dos 55 s da sonda).
+        let t = 0;
+        const atrasado = fabricarRoteador({
+          livro,
+          disjuntor,
+          agora: () => {
+            const v = t;
+            t += 54_500;
+            return v;
+          },
+        });
+        const r = await atrasado.responder({
+          estudanteId: estudante(),
+          mensagens: MENSAGENS,
+          motores: [p],
+          portas: portasDe(sim),
+          unidadesEstimadas: 100,
+        });
+        expect(r).toEqual({ estado: "indisponivel" });
+        expect(sim.sim.chamadas()).toBe(3);
+        expect(await slotsOcupados(p)).toBe(0);
+      });
+
+      it("a sonda com pouco prazo restante chama com o prazo que resta: a chamada acaba antes de a sonda perder a ficha", async () => {
+        await configurar(true, 50);
+        const p = await novoProvedor();
+        const quase = criarSimulado({
+          id: p,
+          respostas: [...REPETIR(3, FALHA("indisponivel")), OK("lenta")],
+        });
+        for (let i = 0; i < 3; i++) await pedir([{ id: p, sim: quase }]);
+        await vencerOPrazo(p);
+        let t = 0;
+        const apertado = fabricarRoteador({
+          livro,
+          disjuntor,
+          agora: () => {
+            const v = t;
+            t += 53_500; // restam 1,5 s
+            return v;
+          },
+        });
+        const inicio = performance.now();
+        const r = await apertado.responder({
+          estudanteId: estudante(),
+          mensagens: MENSAGENS,
+          motores: [p],
+          portas: { [p]: lento(quase, 4_000) },
+          unidadesEstimadas: 100,
+        });
+        expect(r).toEqual({ estado: "indisponivel" });
+        expect(performance.now() - inicio).toBeLessThan(3_000);
+        // A sonda falhou (timeout) com a ficha: reabriu.
+        expect(await estadoDe(p)).toMatchObject({ estado: "aberto", motivo: "timeout" });
       });
 
       it("o adaptador que lança exceção vira `indisponivel` (nunca erro cru) e conta como falha", async () => {

@@ -48,6 +48,13 @@ import type {
 // (banco fora do ar) pula o motor, nunca chama às cegas; falha de contabilidade DEPOIS da chamada não perde a resposta que já saiu
 // (a estimativa já foi gasta, então o erro só pode sobrar para o lado do custo).
 //
+// `unidadesEstimadas` é a RESERVA: o chamador a deriva do tamanho da entrada e de `maxTokens`, e ela é consumida do dia ANTES da chamada.
+// O uso real que o provedor relata corrige o dia para cima ou para baixo, porque é o gasto que de fato ocorreu: esconder um excedente
+// subnotificaria o provedor, e o próximo pedido já enxerga o dia gasto (um excedente derruba os pedidos seguintes, nunca é apagado).
+// A porta DEVE honrar o `AbortSignal`; o roteador responde no prazo mesmo se ela não honrar, mas então o slot continua ocupado até a
+// chamada terminar de verdade (ou até o TTL do slot) e o uso real que chegar tarde ainda é conciliado. A chamada da SONDA sai só se a
+// sonda ainda está viva e termina antes de ela perder o prazo (60 s desde a concessão, menos a margem de 5 s).
+//
 // ADIADO: devolver a cota do Estudante e o consumo do provedor quando o pedido termina sem resposta (`ocupado`, `indisponivel`).
 // RAZÃO:  3 dependência — o livro de cota (plano 57) só soma, não tem operação de devolução, e criá-la muda o contrato dele.
 // ONDE:   plano 03-72 (pendências para a Fase 4); o erro aqui é para o lado conservador (gasta a cota, nunca a deixa passar).
@@ -155,21 +162,28 @@ async function semPerder(passo: () => Promise<unknown>): Promise<void> {
   }
 }
 
-/** Uma chamada à porta com prazo próprio; nunca lança e nunca devolve nada fora do contrato (a porta pode ser de terceiros). */
-async function chamarComPrazo(
+type Chamada = {
+  /** O fim REAL da chamada à porta (nunca rejeita, nunca fora do contrato): chega quando o provedor responde, mesmo depois do prazo. */
+  fim: Promise<Resultado<RespostaGerada>>;
+  /** O que o roteador espera: o fim da chamada ou, no prazo, o resultado `porPrazo`. */
+  corrida: Promise<Resultado<RespostaGerada>>;
+  /** O objeto devolvido pela corrida quando foi o PRAZO que a decidiu (comparação por identidade). */
+  porPrazo: Resultado<RespostaGerada>;
+};
+
+/**
+ * Inicia UMA chamada à porta com prazo próprio. A porta pode ser de terceiros: o contrato é honrar o `AbortSignal`, mas o roteador
+ * não depende disso para responder no prazo (corrida com um temporizador que aborta o sinal). Uma porta que ignora o sinal continua
+ * viva depois do prazo; por isso o chamador só devolve o slot quando `fim` chega (ver `tentarMotor`).
+ */
+function iniciarChamada(
   porta: PortaDeProvedor,
   pedido: { mensagens: PedidoDoRoteador["mensagens"]; maxTokens: number; temperatura: number },
   timeoutMs: number,
-): Promise<Resultado<RespostaGerada>> {
+): Chamada {
   const controle = new AbortController();
-  let temporizador: ReturnType<typeof setTimeout> | undefined;
-  const prazo = new Promise<Resultado<RespostaGerada>>((resolver) => {
-    temporizador = setTimeout(() => {
-      controle.abort();
-      resolver({ ok: false, erro: { classe: "timeout" } });
-    }, timeoutMs);
-  });
-  const chamada = (async () => porta.gerar({ ...pedido, sinal: controle.signal }))().then(
+  const porPrazo: Resultado<RespostaGerada> = { ok: false, erro: { classe: "timeout" } };
+  const fim = (async () => porta.gerar({ ...pedido, sinal: controle.signal }))().then(
     (r): Resultado<RespostaGerada> => {
       if (r?.ok === true) {
         const valor = r.valor;
@@ -183,15 +197,25 @@ async function chamarComPrazo(
     },
     (): Resultado<RespostaGerada> => ({ ok: false, erro: { classe: "indisponivel" } }),
   );
-  try {
-    return await Promise.race([chamada, prazo]);
-  } finally {
-    clearTimeout(temporizador);
-  }
+  let temporizador: ReturnType<typeof setTimeout> | undefined;
+  const prazo = new Promise<Resultado<RespostaGerada>>((resolver) => {
+    temporizador = setTimeout(() => {
+      controle.abort();
+      resolver(porPrazo);
+    }, timeoutMs);
+  });
+  const corrida = Promise.race([fim, prazo]).finally(() => clearTimeout(temporizador));
+  return { fim, corrida, porPrazo };
 }
 
-export function fabricarRoteador(deps: { livro: Livro; disjuntor: Disjuntor }) {
+export function fabricarRoteador(deps: {
+  livro: Livro;
+  disjuntor: Disjuntor;
+  /** Relógio monotônico em ms só para medir o tempo desde a concessão da sonda; o relógio de verdade das janelas é o do banco. */
+  agora?: () => number;
+}) {
   const { livro, disjuntor } = deps;
+  const agora = deps.agora ?? (() => performance.now());
 
   /** O provedor tem de existir, estar ativo e ter todos os limites conhecidos (nulo vale 0) e positivos. */
   function provedorPodeRodar(p: Provedor | null): p is Provedor {
@@ -221,6 +245,8 @@ export function fabricarRoteador(deps: { livro: Livro; disjuntor: Disjuntor }) {
     if (!provedorPodeRodar(provedor)) return pulou;
 
     let sonda: string | undefined;
+    // Medido ANTES de pedir a passagem: o tempo desde a concessão da sonda nunca é subestimado.
+    const desdeAPassagem = agora();
     try {
       const passagem = await disjuntor.podeChamar(id);
       if (passagem.passagem === "nao") return pulou;
@@ -273,32 +299,53 @@ export function fabricarRoteador(deps: { livro: Livro; disjuntor: Disjuntor }) {
     if (slot === null) return { tipo: "sem_slot" };
     const n = slot;
 
-    let resultado: Resultado<RespostaGerada>;
-    try {
-      resultado = await chamarComPrazo(
-        porta,
-        {
-          mensagens: pedido.mensagens,
-          maxTokens: pedido.maxTokens,
-          temperatura: pedido.temperatura,
-        },
-        pedido.timeoutMs,
+    // A sonda vale `PRAZO_DA_SONDA_SEGUNDOS` desde a concessão e a preparação acima pode ter demorado: a chamada só sai com a sonda
+    // viva e termina antes de ela perder o prazo. Passou do prazo na preparação, o motor é pulado (outra sonda pode estar viva).
+    let timeoutMs = pedido.timeoutMs;
+    if (sonda !== undefined) {
+      const restante = Math.floor(TIMEOUT_MAXIMO_MS - (agora() - desdeAPassagem));
+      if (restante < TIMEOUT_MINIMO_MS) {
+        await semPerder(() => livro.liberarSlot({ provedor: id, n, por }));
+        return pulou;
+      }
+      timeoutMs = Math.min(timeoutMs, restante);
+    }
+
+    const chamada = iniciarChamada(
+      porta,
+      { mensagens: pedido.mensagens, maxTokens: pedido.maxTokens, temperatura: pedido.temperatura },
+      timeoutMs,
+    );
+    // O slot só volta quando a chamada TERMINA DE VERDADE (e se esta liberação falhar, o TTL do slot o devolve): uma porta que
+    // ignora o sinal e passa do prazo continua ocupando a vaga, e a concorrência não passa do limite.
+    const liberacao = chamada.fim.then(() =>
+      semPerder(() => livro.liberarSlot({ provedor: id, n, por })),
+    );
+
+    /** Corrige as unidades do dia com o uso real que o provedor relatou (para cima ou para baixo: é o gasto que de fato ocorreu). */
+    const conciliar = async (uso: UsoRelatado): Promise<void> => {
+      const real = unidadesReais(uso);
+      if (real === null || real === pedido.unidadesEstimadas) return;
+      const delta = real - pedido.unidadesEstimadas;
+      await semPerder(() =>
+        livro.ajustarUnidades({ provedor: id, janela: "dia", inicio: inicioDasUnidades, delta }),
       );
-    } finally {
-      // O slot volta mesmo se tudo acima falhar; se esta liberação falhar, o TTL do slot o devolve.
-      await semPerder(() => livro.liberarSlot({ provedor: id, n, por }));
+    };
+
+    const resultado = await chamada.corrida;
+    if (resultado === chamada.porPrazo) {
+      // Estourou o prazo e a resposta ainda pode chegar: o slot segue ocupado e, se ela vier, o gasto real é conciliado depois.
+      void chamada.fim
+        .then((r) => (r.ok ? conciliar(r.valor.uso) : undefined))
+        .catch(() => undefined);
+    } else {
+      await liberacao;
     }
 
     if (resultado.ok) {
       const { texto, uso } = resultado.valor;
       await semPerder(() => disjuntor.registrarSucesso(id, sonda));
-      const real = unidadesReais(uso);
-      if (real !== null && real !== pedido.unidadesEstimadas) {
-        const delta = real - pedido.unidadesEstimadas;
-        await semPerder(() =>
-          livro.ajustarUnidades({ provedor: id, janela: "dia", inicio: inicioDasUnidades, delta }),
-        );
-      }
+      await conciliar(uso);
       return {
         tipo: "ok",
         resposta: {
