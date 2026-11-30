@@ -23,8 +23,8 @@ import { type CargaDeFixture, montarCarga } from "../../support/mapa-carga";
 
 // O passo do Mapa do build de produção (plano 03-16), provado de ponta a ponta em PROCESSO NOVO, com a rede bloqueada
 // por um módulo carregado antes (tests/support/bloquear-rede.ts): o script que o build abre (`scripts/mapa/carregar.ts`)
-// roda sobre uma CÓPIA dos derivados versionados de verdade (o lock e as pastas), do registro de conjuntos de verdade e de
-// um alvo de IA de fixture (o de verdade só nasce no plano 28). Cada processo escreve, ao sair, o relatório das tentativas
+// roda sobre uma CÓPIA dos derivados versionados de verdade (o lock e as pastas), do registro de conjuntos de verdade e dos
+// dados de IA versionados de verdade (o lock de IA nasceu no plano 28). Cada processo escreve, ao sair, o relatório das tentativas
 // de rede: o teste confere a lista VAZIA e, quando o passo deve falhar antes de conectar, ZERO conexões abertas.
 // Só banco descartável local; nenhum arquivo versionado é tocado.
 
@@ -34,9 +34,9 @@ const CARREGADOR = "scripts/mapa/carregar.ts";
 const emNeon = () => inject("alvoBanco") === "neon";
 
 const CONJUNTOS_REAIS = [
-  "harmonia-robertson",
   "macula-sblgnt",
   "openbible-referencias",
+  "textos-ia-mapa",
   "theographic",
   "web-fala-de-jesus",
 ];
@@ -91,32 +91,21 @@ function rodar(argumentos: string[], ambiente: Record<string, string | undefined
   return { codigo: r.status, stdout: r.stdout ?? "", stderr: r.stderr ?? "", relatorios };
 }
 
-/** Derivados, lock e registro VERSIONADOS copiados para um diretório temporário; o alvo de IA é de fixture. */
+/** Derivados, dados de IA, os dois locks e o registro VERSIONADOS copiados para um diretório temporário. */
 function copiaDosVersionados(): CargaDeFixture {
   const c = montarCarga({
     derivados: [{ caminho: "provisorio.tsv", conteudo: "x\n", origemId: "theographic" }],
-    ia: [
-      {
-        caminho: "robertson-secoes.yaml",
-        conteudo: "secoes: []\n",
-        origemId: "harmonia-robertson",
-      },
-      // Os passos de referência (plano 03-17) conferem a transliteração contra este arquivo (o real, versionado).
-      {
-        caminho: "transliteracao-referencia.tsv",
-        conteudo: readFileSync(
-          path.join(RAIZ, "data", "mapa-ia", "transliteracao-referencia.tsv"),
-          "utf8",
-        ),
-        origemId: "harmonia-robertson",
-      },
-    ],
-    registros: [{ id: "harmonia-robertson" }],
+    ia: [{ caminho: "provisorio.yaml", conteudo: "x: 1\n", origemId: "textos-ia-mapa" }],
+    registros: [{ id: "textos-ia-mapa" }],
   });
   temporarios.push(c);
-  rmSync(c.pastaDerivados, { recursive: true, force: true });
+  for (const pasta of [c.pastaDerivados, c.pastaIa])
+    rmSync(pasta, { recursive: true, force: true });
   cpSync(path.join(RAIZ, "data", "mapa-derivados"), c.pastaDerivados, { recursive: true });
   cpSync(path.join(RAIZ, "data", "mapa-derivados.lock.json"), c.lockDerivados);
+  // Os dados de IA são os REAIS (plano 03-28 os travou): os passos de IA do plano 03-29 rodam sobre eles.
+  cpSync(path.join(RAIZ, "data", "mapa-ia"), c.pastaIa, { recursive: true });
+  cpSync(path.join(RAIZ, "data", "mapa-ia.lock.json"), c.lockIa);
   cpSync(path.join(RAIZ, "data", "datasets.yaml"), c.datasetsYaml);
   return c;
 }
@@ -218,14 +207,42 @@ describe.skipIf(emNeon())("o passo do Mapa do build sem rede", () => {
     expect(primeira.stdout).toContain(
       "passo ligacoes-paralelas-evento: inseridos=898 atualizados=0",
     );
+    // Os dados de IA REAIS (plano 03-29): 184 seções com 382 trechos, 98 Temas, 389 nomes, o dicionário (730 linhas e 302 glosas),
+    // 1.681 Ligações de Tema (1.133 à mostra, as do `concordam`, pela medição aprovada; 548 só na fila) e 642 Paralelas de Robertson.
+    expect(primeira.stdout).toContain("passo pericopes: inseridos=566 atualizados=0");
+    expect(primeira.stdout).toContain("passo temas: inseridos=98 atualizados=0");
+    expect(primeira.stdout).toContain("passo nomes: inseridos=0 atualizados=389");
+    expect(primeira.stdout).toContain("passo dicionario: inseridos=730 atualizados=302");
+    expect(primeira.stdout).toContain("passo ligacoes-temas: inseridos=1681 atualizados=0");
+    expect(primeira.stdout).toContain(
+      "aviso: ligacoes-temas: 1133 à mostra, 548 só na fila do Admin.",
+    );
+    expect(primeira.stdout).toContain(
+      "passo ligacoes-paralelas-robertson: inseridos=642 atualizados=0",
+    );
     expect(await contar("select count(*)::int as n from acervo.mapa_ligacao")).toBe(
-      33805 + 2397 + 353 + 898,
+      33805 + 2397 + 353 + 898 + 1681 + 642,
     );
     expect(
       await contar(
-        "select count(*)::int as n from acervo.mapa_ligacao where estado_revisao <> 'nao_revisada' or origem <> 'extraida'",
+        "select count(*)::int as n from acervo.mapa_ligacao where estado_revisao <> 'nao_revisada'",
       ),
     ).toBe(0);
+    expect(
+      await contar(
+        "select count(*)::int as n from acervo.mapa_ligacao where origem = 'extraida' and (conjunto_ou_metodo in ('tema-dois-modelos', 'robertson-1922'))",
+      ),
+    ).toBe(0);
+    expect(
+      await contar(
+        "select count(*)::int as n from acervo.mapa_ligacao where tipo = 'tema' and exibir",
+      ),
+    ).toBe(1133);
+    expect(
+      await contar(
+        "select count(*)::int as n from acervo.mapa_ligacao where tipo = 'tema' and not exibir",
+      ),
+    ).toBe(548);
     expect(await contar("select count(*)::int as n from acervo.mapa_grego_ausente")).toBe(11);
 
     const ids = (
@@ -271,6 +288,12 @@ describe.skipIf(emNeon())("o passo do Mapa do build sem rede", () => {
       "ligacoes-pessoa",
       "ligacoes-lugar",
       "ligacoes-paralelas-evento",
+      "pericopes",
+      "temas",
+      "nomes",
+      "dicionario",
+      "ligacoes-temas",
+      "ligacoes-paralelas-robertson",
     ])
       expect(segunda.stdout).toContain(`passo ${nome}: inseridos=0 atualizados=0`);
     expect(
