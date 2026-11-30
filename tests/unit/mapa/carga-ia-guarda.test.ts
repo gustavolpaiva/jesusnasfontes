@@ -256,7 +256,8 @@ describe("o código da carga de IA não apaga nem escreve estado de revisão (T-
 
   it("nenhuma escrita direta em `mapa_ligacao` nem em estado de revisão: toda Ligação passa por `aplicarLote`", () => {
     expect(semComentario).not.toMatch(/(insert\s+into|update)\s+acervo\.mapa_ligacao/i);
-    expect(semComentario).not.toMatch(/estado_revisao\s*=/i);
+    // Ler o estado (`===`) é permitido; escrevê-lo (`estado_revisao = ...` em SQL) não.
+    expect(semComentario).not.toMatch(/estado_revisao\s*=(?!=)/i);
     expect(semComentario).not.toMatch(/revisado_em/i);
     expect(semComentario).toContain("aplicarLote");
   });
