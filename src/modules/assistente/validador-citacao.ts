@@ -128,14 +128,19 @@ const BENIGNA = /^[,.;:!?()[\]{}"'“”‘’«»„‟‹›\-‐‑‒–—/
 
 /**
  * Forma de uma palavra na comparação. A CAIXA conta ("Day" é nome, "day" é dia; "Mg" é megagrama, "mg" é miligrama; "B"
- * é byte, "b" é bit; "May" é pessoa, "may" é verbo). Só a palavra que abre a frase perde a maiúscula, e só quando é
- * palavra comum escrita com inicial maiúscula e o resto minúsculo (3 letras ou mais, ou uma das palavrinhas de
- * função): "Pilatos governou" começa a frase, "Mg expressa" e "B/s expressa" não.
+ * é byte, "b" é bit; "Gal" é aceleração, "gal" é galão; "May" é pessoa, "may" é verbo). Só a palavra que abre a frase
+ * perde a maiúscula, e só se estiver numa lista fechada de palavras de função (artigos, preposições, conjunções,
+ * pronomes): nome e símbolo ficam como estão.
  */
 const PALAVRINHAS_INICIAIS: ReadonlySet<string> = new Set(
+  // português: artigos, preposições, conjunções, pronomes e advérbios que abrem frase
   (
-    "a o e é à as os um se ou em no na ao do da de eu me te lhe nós " +
-    "in on at it is as an if of to he we or do so my by be no up"
+    "a o as os um uma uns umas e é à ou se em no na nos nas ao aos do da dos das de por pelo pela para com sem sob " +
+    "sobre entre até desde contra após antes depois durante ele ela eles elas isso isto este esta estes estas esse " +
+    "essa esses essas aquele aquela quando como porque mas pois que quem onde também assim então ainda já eu nós " +
+    // inglês
+    "the an in on at it he she they we this that these those when while after before during but and or if as of to " +
+    "for from with by however although because then there here is was were are be"
   ).split(" "),
 );
 function ehSigla(cru: string): boolean {
@@ -149,7 +154,7 @@ const formaNoLugar = (cru: string, inicioDeFrase: boolean): string => {
   const minuscula = cru.toLowerCase();
   const capitalizada = cru !== minuscula && cru.slice(1) === cru.slice(1).toLowerCase();
   if (!capitalizada) return cru;
-  return cru.length >= 3 || PALAVRINHAS_INICIAIS.has(minuscula) ? minuscula : cru;
+  return PALAVRINHAS_INICIAIS.has(minuscula) ? minuscula : cru;
 };
 
 /**

@@ -437,6 +437,7 @@ const PT_BS2 = t(412, "Pilatos chegou. A taxa foi expressa em b/s.", "pt");
 const PT_MG = t(421, "A massa foi medida em Mg.", "pt");
 const PT_BS3 = t(422, "b/s expressa a taxa de transmissão em bits por segundo.", "pt");
 const EN_DAY = t(423, "Pilate met Day in the temple.", "en", "O encontro durou dias");
+const PT_GAL = t(431, "Gal é uma unidade de aceleração no sistema CGS.", "pt");
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -485,6 +486,7 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  PT_GAL,
   PT_MG,
   PT_BS3,
   EN_DAY,
@@ -581,10 +583,10 @@ const CASOS: Caso[] = [
     deve: "aceitar",
   },
   {
-    nome: "mesma sentença, inicial minúscula e sem ponto final (só a palavra que abre a frase perde a maiúscula)",
+    nome: "inicial minúscula de palavra de função e sem ponto final (só palavra de função que abre a frase perde a maiúscula)",
     a: afirma(
-      "pôncio Pilatos governou a Judeia durante o reinado de Tibério e mandou crucificar Jesus em Jerusalém [1]",
-      [1],
+      "a cidade de Nazaré ficava na Galileia e tinha poucos habitantes no primeiro século [4]",
+      [4],
     ),
     rec: TODOS,
     deve: "aceitar",
@@ -1947,6 +1949,12 @@ const CASOS: Caso[] = [
     rec: TODOS,
     deve: "descartar",
     motivo: "citacao_forjada",
+  },
+  {
+    nome: "rodada30: gal contra Gal no começo da frase (nome e símbolo não perdem a caixa)",
+    a: afirma("gal é uma unidade de aceleração no sistema CGS [431]", [431]),
+    rec: TODOS,
+    deve: "descartar",
   },
 
   // --- entre idiomas ---
