@@ -769,7 +769,7 @@ function analisar(s: string): Analise {
       i += 2;
       continue;
     }
-    if (emComposta(i)) {
+    if (emComposta(i) && !ehNumeroPorExtenso(w)) {
       termos.add(w);
       continue;
     }
@@ -842,16 +842,22 @@ function analisar(s: string): Analise {
     if (ehNumeroPorExtenso(w)) {
       const corrida: string[] = [w];
       let j = i + 1;
+      // próximo número da sequência: opcionalmente com hífen e/ou "e"/"and" no meio ("vinte e um", "vinte-e-um")
+      const proximoNumero = (de: number): number | null => {
+        let k = de;
+        if (TRACO.test(toks[k] ?? "")) k += 1;
+        const conector = minusculo(k);
+        if ((conector === "e" || conector === "and") && !ehNumeroPorExtenso(conector)) {
+          k += 1;
+          if (TRACO.test(toks[k] ?? "")) k += 1;
+        }
+        return ehNumeroPorExtenso(minusculo(k)) ? k : null;
+      };
       while (j < toks.length) {
-        const prox = minusculo(j);
-        const depois = minusculo(j + 1);
-        if (ehNumeroPorExtenso(prox)) {
-          corrida.push(prox);
-          j += 1;
-        } else if ((prox === "e" || prox === "and") && ehNumeroPorExtenso(depois)) {
-          corrida.push(depois);
-          j += 2;
-        } else break;
+        const k = proximoNumero(j);
+        if (k === null) break;
+        corrida.push(minusculo(k));
+        j = k + 1;
       }
       for (let k = i + 1; k < j; k++) fichas.push(minusculo(k));
       ancorarNumero(

@@ -376,6 +376,12 @@ const EN_SEGUNDAFEIRA = t(
   "en",
   "A legião chegou na sexta-feira em Roma",
 );
+const EN_FORTALEZA = t(
+  331,
+  "The fortress housed ten soldiers during the siege.",
+  "en",
+  "A fortaleza abrigava vinte-e-um soldados durante o cerco",
+);
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -424,6 +430,7 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  EN_FORTALEZA,
   EN_DUELO,
   EN_MOEDAS2,
   EN_SEXTAFEIRA,
@@ -1728,6 +1735,17 @@ const CASOS: Caso[] = [
       "A legião chegou na sexta-feira em Roma [324]",
       [324],
       ["The legion arrived on Monday in Rome"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada21: número composto com hífen (vinte-e-um) contra dez",
+    a: afirma(
+      "A fortaleza abrigava vinte-e-um soldados durante o cerco [331]",
+      [331],
+      ["The fortress housed ten soldiers during the siege"],
     ),
     rec: TODOS,
     deve: "descartar",
