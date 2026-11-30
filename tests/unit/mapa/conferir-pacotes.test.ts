@@ -686,6 +686,39 @@ packages:
     expect(regrasDe(entradaRuim)).toContain("pnpm-lock.yaml:importador-invalido");
   });
 
+  it("ALTA r5-1: seletores de override com intervalo, pai>filho ou escopo que mencionam o pacote reprovam", () => {
+    for (const chave of [
+      "sigma@>=4.0.0",
+      "foo>sigma",
+      "sigma@^4",
+      "foo@1>events@3",
+      "SIGMA@4.0.6",
+      "graphology-utils",
+    ]) {
+      const pkg = JSON.stringify({
+        ...JSON.parse(pacoteBom),
+        pnpm: { overrides: { [chave]: "npm:intruso@1.0.0" } },
+      });
+      expect(
+        conferirInstalado(pkg, baseLock()).map((x) => x.regra),
+        chave,
+      ).toContain("sobrescrita-no-package-json");
+    }
+    const lock = baseLock().replace(
+      "importers:\n\n  .:\n    dependencies:",
+      "overrides:\n  'sigma@>=4.0.0': npm:intruso@1.0.0\n\nimporters:\n\n  .:\n    dependencies:",
+    );
+    expect(regrasDe(lock)).toContain("pnpm-lock.yaml:sobrescrita-no-lock");
+  });
+
+  it("override de pacote não relacionado não reprova", () => {
+    const pkg = JSON.stringify({
+      ...JSON.parse(pacoteBom),
+      pnpm: { overrides: { "pacote-qualquer": "1.0.0" } },
+    });
+    expect(conferirInstalado(pkg, baseLock())).toEqual([]);
+  });
+
   it("o lock e o package.json reais do produto conferem", () => {
     const raiz = new URL("../../../", import.meta.url);
     const lock = readFileSync(new URL("pnpm-lock.yaml", raiz), "utf8");

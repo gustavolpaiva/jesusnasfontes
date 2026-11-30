@@ -224,13 +224,13 @@ function versaoLimpa(v: unknown): string | null {
 
 const SECOES_DE_DECLARACAO = ["dependencies", "devDependencies", "optionalDependencies"] as const;
 
-// Nomes que uma sobrescrita (`overrides`, `patchedDependencies`) tocaria: os quatro e os transitivos revisados.
+// Chave de sobrescrita (`overrides`, `resolutions`, `patchedDependencies`) que MENCIONA um pacote revisado. A
+// gramática dos seletores do pnpm (`sigma@>=4`, `pai>sigma`, `@escopo/x@1`) não é interpretada de propósito:
+// qualquer menção ao nome, em qualquer posição, reprova. Falso positivo é aceitável; aprovar indevido, não.
 function nomeTocado(chave: string, nomes: ReadonlySet<string>): boolean {
-  const semSeletor = chave.replace(/^.*>/, "").trim();
-  const nome = semSeletor.startsWith("@")
-    ? `@${semSeletor.slice(1).split("@")[0]}`
-    : (semSeletor.split("@")[0] ?? "");
-  return nomes.has(nome);
+  const minuscula = chave.toLowerCase();
+  for (const nome of nomes) if (minuscula.includes(nome)) return true;
+  return false;
 }
 
 // Só vale a forma do registro: `resolution` com `integrity` igual ao esperado e nenhuma outra propriedade
