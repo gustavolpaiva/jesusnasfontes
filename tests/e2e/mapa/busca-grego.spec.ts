@@ -24,6 +24,11 @@ const FRASES = {
 // Qualquer caractere do bloco grego (U+0370 a U+03FF) ou do grego estendido (U+1F00 a U+1FFF).
 const GREGO = /[Ͱ-Ͽἀ-῿]/;
 
+/** Espera as transições de cor (150 ms) terminarem: o axe mede o contraste no meio da transição e acusa um falso defeito. */
+async function assentar(page: Page): Promise<void> {
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+}
+
 /** Todo o texto da página (inclusive o só para leitor de tela), sem o conteúdo de script e de estilo. */
 async function textoDaPagina(page: Page): Promise<string> {
   return page.evaluate(() => {
@@ -268,9 +273,11 @@ test.describe("mapa busca grego", () => {
       expect(h).toBeGreaterThanOrEqual(44);
     }
     // Todo link e botão tem nome acessível (axe), no modo pelo grego e no modo por Passagem.
+    await assentar(page);
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     await porPassagem(page).click();
     await expect(page.locator('[data-slot="resultado-passagem"]').first()).toBeVisible();
+    await assentar(page);
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   });
 });
