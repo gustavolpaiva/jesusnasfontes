@@ -266,7 +266,7 @@ describe("validar: entrada hostil nunca lança, devolve recusa", () => {
 });
 
 describe("validar: custo limitado com entrada grande", () => {
-  it("32 marcadores, 32 citações válidas e parágrafos de 200 mil caracteres terminam em poucos segundos", () => {
+  it("32 marcadores, 32 citações válidas e parágrafos de 200 mil caracteres terminam em poucos segundos e recusam (a sentença é o parágrafo inteiro)", () => {
     const frase = "Pilatos governou a Judeia durante o reinado de Tibério";
     const grande = `${frase}. `.repeat(3500);
     const trechos = Array.from({ length: 32 }, (_, i) => trecho(i + 1, grande));
@@ -279,7 +279,7 @@ describe("validar: custo limitado com entrada grande", () => {
       rec,
       LIMIAR_INICIAL,
     );
-    expect(v).toMatchObject({ aceita: true });
+    expect(v).toMatchObject({ aceita: false });
     expect(performance.now() - t0).toBeLessThan(5000);
   });
 });

@@ -469,6 +469,8 @@ const EN_TERCO4 = t(
 const PT_VAR = t(501, "A representa a área total do terreno.", "pt");
 const PT_CIRCULO = t(511, "O símbolo \u24B6 tem um círculo.", "pt");
 const PT_SR = t(521, "Não é verdade que o sr. Pilatos governou a Judeia.", "pt");
+const PT_PROF = t(531, "Não é verdade que o prof. Pilatos governou a Judeia.", "pt");
+const PT_DOIS = t(532, "Pilatos governou a Judeia. Tibério fundou Roma.", "pt");
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -517,6 +519,8 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  PT_PROF,
+  PT_DOIS,
   PT_SR,
   PT_CIRCULO,
   PT_VAR,
@@ -2132,6 +2136,24 @@ const CASOS: Caso[] = [
   {
     nome: "rodada39: a sentença inteira com a abreviatura passa",
     a: afirma("Não é verdade que o sr. Pilatos governou a Judeia [521]", [521]),
+    rec: TODOS,
+    deve: "aceitar",
+  },
+  {
+    nome: "rodada40: prof. (abreviatura de quatro letras) não separa a negação da oração negada",
+    a: afirma("Pilatos governou a Judeia [531]", [531]),
+    rec: TODOS,
+    deve: "descartar",
+  },
+  {
+    nome: "rodada40: o ponto não separa sentenças: a primeira metade do parágrafo não é a sentença",
+    a: afirma("Pilatos governou a Judeia [532]", [532]),
+    rec: TODOS,
+    deve: "descartar",
+  },
+  {
+    nome: "rodada40: o parágrafo inteiro, com os dois pontos, passa",
+    a: afirma("Pilatos governou a Judeia. Tibério fundou Roma [532]", [532]),
     rec: TODOS,
     deve: "aceitar",
   },

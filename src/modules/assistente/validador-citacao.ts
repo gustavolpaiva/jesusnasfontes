@@ -970,26 +970,10 @@ function mesmaSequencia(a: readonly string[], b: readonly string[]): boolean {
 }
 
 function sentencas(texto: string): string[] {
-  // Fronteira de sentença: terminador seguido de espaço. Ponto depois de palavra curta ou com ponto dentro ("sr.",
-  // "a.C.", "Dr.", "J.") é abreviatura em potencial: a fronteira é ambígua e NÃO separa (a sentença junta com a seguinte).
-  // Quebra de linha é espaço: "Não é verdade que\nPilatos governou" é uma sentença só.
-  const pedacos = texto.split(/(?<=[.!?…])\s+/u).filter((x) => x.trim() !== "");
-  const juntas: string[] = [];
-  let acumulado = "";
-  for (const pedaco of pedacos) {
-    acumulado = acumulado === "" ? pedaco : `${acumulado} ${pedaco}`;
-    const palavra = /([\p{L}\p{N}.]+)\.$/u.exec(acumulado)?.[1];
-    const abreviatura =
-      acumulado.endsWith(".") &&
-      !acumulado.endsWith("..") &&
-      palavra !== undefined &&
-      (palavra.includes(".") || palavra.length < 4);
-    if (abreviatura) continue;
-    juntas.push(acumulado);
-    acumulado = "";
-  }
-  if (acumulado !== "") juntas.push(acumulado);
-  return juntas;
+  // O PONTO nunca separa sentenças: ele também é de abreviatura ("sr.", "prof.", "Exmo.", "a.C.", "Pe.") e não há como
+  // listar todas. Só "!", "?" e "…" seguidos de espaço separam. A consequência é declarada: a afirmação tem de ser o
+  // trecho inteiro entre esses terminadores (em geral, o parágrafo todo). Quebra de linha é espaço.
+  return texto.split(/(?<=[!?…])\s+/u).filter((x) => x.trim() !== "");
 }
 
 function temNegacao(normalizado: string, lista: ReadonlySet<string>): boolean {
