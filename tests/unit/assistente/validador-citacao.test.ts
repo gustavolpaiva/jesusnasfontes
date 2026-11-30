@@ -48,6 +48,11 @@ describe("normalizar", () => {
     expect(normalizar("10³")).not.toBe(normalizar("103"));
     expect(normalizar("½")).not.toBe(normalizar("1 2"));
   });
+  it("ordinal e letra sobrescrita não viram letra comum (nº não é no)", () => {
+    expect(normalizar("nº 5")).not.toBe(normalizar("no 5"));
+    expect(normalizar("1ª")).not.toBe(normalizar("1a"));
+    expect(normalizar("xⁿ")).not.toBe(normalizar("xn"));
+  });
   it("compatibilidade: ligadura e letra larga viram letras comuns", () => {
     expect(normalizar("ﬁnal ＡＢＣ")).toBe("final abc");
   });

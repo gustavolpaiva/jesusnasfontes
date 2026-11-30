@@ -98,6 +98,20 @@ const PT_AVO = t(44, "Pilatos criticou o avô de Jesus.", "pt");
 const PT_ELE = t(51, "Ele governou a Judeia.", "pt");
 const PT_VIRGULA = t(52, "A dívida era de 1,500 moedas.", "pt");
 const PT_LS = t(53, "Pilatos governou a Judeia\u2028Tibério fundou Roma.", "pt");
+const PT_DISSE2 = t(61, "Pilatos governou a Judeia. Jesus, disse Pilatos, morreu.", "pt");
+const EN_ANOS = t(
+  62,
+  "Pontius Pilate ruled Judaea for ten years.",
+  "en",
+  "Pilatos governou por um ano",
+);
+const EN_ANOS_OK = t(
+  63,
+  "Pontius Pilate ruled Judaea for ten years.",
+  "en",
+  "Pilatos governou a Judeia por dez anos",
+);
+const PT_PROVINCIA = t(64, "Pilatos governou uma província.", "pt");
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -146,6 +160,10 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  PT_DISSE2,
+  EN_ANOS,
+  EN_ANOS_OK,
+  PT_PROVINCIA,
   PT_ELE,
   PT_VIRGULA,
   PT_LS,
@@ -648,6 +666,51 @@ const CASOS: Caso[] = [
     a: afirma("Pilatos governou a Judeia Tibério fundou Roma [53]", [53]),
     rec: TODOS,
     deve: "descartar",
+  },
+  {
+    nome: "rodada4: citação literal com a pontuação trocada (quem disse e quem morreu)",
+    a: afirma("Pilatos governou a Judeia. «Jesus disse: Pilatos morreu.» [61]", [61]),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "citacao_forjada",
+  },
+  {
+    nome: "rodada4: citação literal com a pontuação do trecho passa",
+    a: afirma("Pilatos governou a Judeia. «Jesus, disse Pilatos, morreu.» [61]", [61]),
+    rec: TODOS,
+    deve: "aceitar",
+  },
+  {
+    nome: "rodada4: um ano contra ten years (artigo indefinido não some)",
+    a: afirma(
+      "Pilatos governou por um ano. «Pontius Pilate ruled Judaea for ten years.» [62]",
+      [62],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada4: dez anos contra ten years passa",
+    a: afirma(
+      "Pilatos governou a Judeia por dez anos [63]",
+      [63],
+      ["Pontius Pilate ruled Judaea for ten years"],
+    ),
+    rec: TODOS,
+    deve: "aceitar",
+  },
+  {
+    nome: "rodada4: artigo indefinido trocado por definido no mesmo idioma",
+    a: afirma("Pilatos governou a província [64]", [64]),
+    rec: TODOS,
+    deve: "descartar",
+  },
+  {
+    nome: "rodada4: mesmo artigo indefinido passa",
+    a: afirma("Pilatos governou uma província [64]", [64]),
+    rec: TODOS,
+    deve: "aceitar",
   },
 
   // --- entre idiomas ---

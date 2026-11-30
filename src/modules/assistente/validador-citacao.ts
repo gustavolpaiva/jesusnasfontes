@@ -103,11 +103,13 @@ function trocarSimbolos(s: string): string {
  * viram palavra própria ANTES da compatibilidade, que os reduziria a algarismo comum ("10³" não é "103").
  */
 function preparar(s: string): string {
-  const semOutrosNumeros = s.replace(
-    /\p{No}/gu,
+  // Expoentes, índices, frações e letras sobrescritas ("ª", "º", "ⁿ"): a compatibilidade os reduziria a algarismo ou
+  // letra comum ("nº" viraria "no", "10³" viraria "103").
+  const semCompatibilidadeEnganosa = s.replace(
+    /[\p{No}\u00AA\u00BA\u02B0-\u02B8\u1D2C-\u1D6A\u2071\u207F\u2090-\u209C]/gu,
     (c) => ` nr${(c.codePointAt(0) ?? 0).toString(16)} `,
   );
-  return trocarSimbolos(trocarSimbolos(semOutrosNumeros).normalize("NFKC"));
+  return trocarSimbolos(trocarSimbolos(semCompatibilidadeEnganosa).normalize("NFKC"));
 }
 
 /** Preparado, minúsculas, tudo que não é letra ou algarismo vira um espaço só. */
@@ -116,6 +118,25 @@ export function normalizar(s: string): string {
     .toLowerCase()
     .replace(/[^\p{L}\p{N}\p{M}]+/gu, " ")
     .trim();
+}
+
+/**
+ * Forma de comparar CITAÇÃO LITERAL: como `normalizar` (caixa, espaço e acento por NFKC, sem artigos descartados), mas
+ * COM a pontuação estrutural, porque ela decide quem fez o quê: «Jesus disse: Pilatos morreu.» não é uma citação de
+ * "Jesus, disse Pilatos, morreu." Aspas e travessões equivalentes valem uma ficha só. O ponto final solto de uma
+ * citação fica fora (a citação pode parar antes do ponto).
+ */
+export function literal(s: string): string {
+  const toks =
+    preparar(s.replace(/[.…\s]+$/u, "")).match(/[\p{L}\p{N}\p{M}]+|[^\p{L}\p{N}\p{M}\s]/gu) ?? [];
+  return toks
+    .map((x) => {
+      if (/[\p{L}\p{N}\p{M}]/u.test(x)) return x.toLowerCase();
+      if (/^["'“”‘’«»„‟‹›]$/u.test(x)) return '%"';
+      if (/^[-–—−‐‑]$/u.test(x)) return "%-";
+      return `%${x}`;
+    })
+    .join(" ");
 }
 
 function ehTexto(v: unknown): v is string {
@@ -237,26 +258,26 @@ function validarSemProteger(
   const paragrafoDe = (n: number) => {
     let p = memoParagrafo.get(n);
     if (p === undefined) {
-      p = ` ${normalizar((recuperados.get(n) as Trecho).texto)} `;
+      p = ` ${literal((recuperados.get(n) as Trecho).texto)} `;
       memoParagrafo.set(n, p);
     }
     return p;
   };
   const dosMarcadores = (ns: readonly number[], q: string) =>
     ns.some((n) => paragrafoDe(n).includes(` ${q} `));
-  const doArray: string[] = [];
+  const doArray: Citacao[] = [];
   for (const c of a.citado as readonly string[]) {
-    const q = normalizar(c);
+    const q = literal(c);
     if (q === "" || !dosMarcadores(usados, q)) return recusa("citacao_forjada");
-    doArray.push(q);
+    doArray.push({ lit: q, cru: c });
   }
-  const citacoesDoSegmento: string[][] = [];
+  const citacoesDoSegmento: Citacao[][] = [];
   for (const seg of segmentos) {
-    const doSeg: string[] = [];
+    const doSeg: Citacao[] = [];
     for (const c of citacoesDoTexto(seg.texto)) {
-      const q = normalizar(c);
+      const q = literal(c);
       if (q === "" || !dosMarcadores(seg.marcadores, q)) return recusa("citacao_forjada");
-      doSeg.push(q);
+      doSeg.push({ lit: q, cru: c });
     }
     if (doSeg.length + doArray.length > MAX_CITACOES) return RECUSA_DUVIDA;
     citacoesDoSegmento.push(doSeg);
@@ -267,7 +288,7 @@ function validarSemProteger(
     const motivo = avaliarSegmento(
       seg,
       recuperados,
-      [...doArray, ...(citacoesDoSegmento[i] as string[])],
+      [...doArray, ...(citacoesDoSegmento[i] as Citacao[])],
       limiar,
     );
     if (motivo !== null) return recusa(motivo);
@@ -299,7 +320,7 @@ const MIN_CONTEUDO_NA_CITACAO = 2;
 
 // Só os artigos ficam fora da comparação. Todo o resto conta, inclusive "mais", "menos", "quase", "só", "se", "não":
 // palavra pequena também muda o sentido.
-const ARTIGOS: ReadonlySet<string> = new Set("o a os as um uma uns umas".split(" "));
+const ARTIGOS: ReadonlySet<string> = new Set("o a os as".split(" "));
 
 const VAZIAS_EN: ReadonlySet<string> = new Set(
   (
@@ -331,10 +352,11 @@ const NEGACAO_EN: ReadonlySet<string> = new Set(
 
 // Números por extenso (português e inglês) viram o mesmo token dos algarismos: "dez", "ten" e "10" são uma âncora só.
 // Uma sequência de números por extenso ("cento e dez", "twenty two") vira UMA âncora composta, que nunca é igual a um
-// dos seus pedaços. Fora de propósito: "um"/"uma" (artigo) e os ordinais (palavras comuns, conferidas como palavras).
+// dos seus pedaços. "um"/"uma" contam como o número 1 (um artigo indefinido ambíguo não pode sumir: "por um ano" não é
+// "for ten years"). Fora de propósito: os ordinais (palavras comuns, conferidas como palavras).
 const NUMEROS: ReadonlyMap<string, number> = new Map(
   (
-    "dois:2 duas:2 tres:3 quatro:4 cinco:5 seis:6 sete:7 oito:8 nove:9 dez:10 onze:11 doze:12 treze:13 " +
+    "um:1 uma:1 dois:2 duas:2 tres:3 quatro:4 cinco:5 seis:6 sete:7 oito:8 nove:9 dez:10 onze:11 doze:12 treze:13 " +
     "catorze:14 quatorze:14 quinze:15 dezesseis:16 dezessete:17 dezoito:18 dezenove:19 vinte:20 trinta:30 " +
     "quarenta:40 cinquenta:50 sessenta:60 setenta:70 oitenta:80 noventa:90 cem:100 cento:100 duzentos:200 " +
     "trezentos:300 quatrocentos:400 quinhentos:500 mil:1000 milhao:1000000 " +
@@ -452,6 +474,8 @@ function temNegacao(normalizado: string, lista: ReadonlySet<string>): boolean {
   return lista === NEGACAO_EN && /(^| )\p{L}*n t( |$)/u.test(normalizado);
 }
 
+type Citacao = { lit: string; cru: string };
+
 type Segmento = { texto: string; marcadores: number[] };
 
 /**
@@ -489,7 +513,7 @@ function segmentar(texto: string, declarados: readonly number[]): Segmento[] | n
 function avaliarSegmento(
   seg: Segmento,
   recuperados: ReadonlyMap<number, Trecho>,
-  citacoesNorm: readonly string[],
+  citacoes: readonly Citacao[],
   limiar: Limiar,
 ): Motivo | null {
   // O corpo é o que o modelo AFIRMA: sem o que está entre «», que é literal e por isso verdadeiro por construção
@@ -535,17 +559,18 @@ function avaliarSegmento(
   // Evidência em outro idioma: só citação literal longa, com palavras de conteúdo, DESTE parágrafo; o resumo em
   // português é piso de plausibilidade e nunca sustenta sozinho. Sem resumo não há piso a conferir: dúvida.
   const termosDoApoio = new Set<string>();
-  const citadasFora: string[] = [];
+  const citadasFora: Citacao[] = [];
   const apoiosPorMarcador: Set<string>[] = [];
   for (const t of fora) {
-    const paragrafo = ` ${normalizar(t.texto)} `;
-    const dele = citacoesNorm.filter(
-      (q) =>
-        palavras(q).length >= limiar.minTokensCitados &&
-        palavras(q).filter((w) => w.length >= 3 && !VAZIAS_EN.has(w)).length >=
-          MIN_CONTEUDO_NA_CITACAO &&
-        paragrafo.includes(` ${q} `),
-    );
+    const paragrafo = ` ${literal(t.texto)} `;
+    const dele = citacoes.filter((c) => {
+      const ws = c.lit.split(" ").filter((w) => w !== "" && !ehPontuacao(w));
+      return (
+        ws.length >= limiar.minTokensCitados &&
+        ws.filter((w) => w.length >= 3 && !VAZIAS_EN.has(w)).length >= MIN_CONTEUDO_NA_CITACAO &&
+        paragrafo.includes(` ${c.lit} `)
+      );
+    });
     if (dele.length === 0) return "nao_sustenta";
     if (t.apoioPt === null || !ehTexto(t.apoioPt) || normalizar(t.apoioPt) === "") return "duvida";
     citadasFora.push(...dele);
@@ -553,8 +578,8 @@ function avaliarSegmento(
     apoiosPorMarcador.push(apoio);
     for (const f of apoio) termosDoApoio.add(f);
   }
-  for (const q of citadasFora)
-    for (const f of fichas(q)) if (ehAncora(f)) ancorasDaEvidencia.add(f);
+  for (const c of citadasFora)
+    for (const f of fichas(c.cru)) if (ehAncora(f)) ancorasDaEvidencia.add(f);
 
   // Algarismos, números por extenso e romanos da afirmação precisam existir na evidência: troca de número é o jeito
   // mais barato de inventar um fato com palavras verdadeiras.
@@ -587,7 +612,7 @@ function avaliarSegmento(
     if (emPt.length === 0) {
       encaixaTudo = cobertos.size === termos.size;
       const nega = afirmadas.some((x) => temNegacao(normalizar(x.cru), NEGACAO_PT));
-      const negaCitada = citadasFora.some((q) => temNegacao(q, NEGACAO_EN));
+      const negaCitada = citadasFora.some((c) => temNegacao(normalizar(c.cru), NEGACAO_EN));
       if (encaixaTudo && nega !== negaCitada) return "duvida";
     }
   }
