@@ -1,0 +1,7087 @@
+{
+  "vocabulario_sha256": "0e4f915d188360a13a6786bc84b5693bbced80b889490e8c7ce601d51cdbff6a",
+  "modelos": [
+    "glm-5.3",
+    "kimi-k3"
+  ],
+  "modo": "completo",
+  "itens": [
+    {
+      "secao": "rob-001",
+      "tema": "as-escrituras",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-001",
+      "tema": "ensino-de-jesus",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-001",
+      "tema": "fe",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-002",
+      "tema": "fe",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-002",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-002",
+      "tema": "vida-eterna",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-003",
+      "tema": "as-escrituras",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-003",
+      "tema": "as-genealogias",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-003",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-004",
+      "tema": "acao-do-espirito",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-004",
+      "tema": "duvida",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-004",
+      "tema": "mensagens-e-acoes-de-anjos",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-004",
+      "tema": "o-anuncio-do-nascimento",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-004",
+      "tema": "oracao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 4
+      }
+    },
+    {
+      "secao": "rob-005",
+      "tema": "acao-do-espirito",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-005",
+      "tema": "fe",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-005",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-005",
+      "tema": "mensagens-e-acoes-de-anjos",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-005",
+      "tema": "o-anuncio-do-nascimento",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-005",
+      "tema": "reino-de-deus",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-006",
+      "tema": "acao-do-espirito",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-006",
+      "tema": "familia",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-006",
+      "tema": "fe",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-006",
+      "tema": "identidade-de-jesus",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-007",
+      "tema": "gratidao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-007",
+      "tema": "humildade",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-007",
+      "tema": "riqueza-e-pobreza",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-008",
+      "tema": "acao-do-espirito",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-008",
+      "tema": "as-escrituras",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-008",
+      "tema": "gratidao",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-008",
+      "tema": "o-nascimento",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-008",
+      "tema": "perdao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-009",
+      "tema": "acao-do-espirito",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-009",
+      "tema": "as-escrituras",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 4
+      }
+    },
+    {
+      "secao": "rob-009",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-009",
+      "tema": "mensagens-e-acoes-de-anjos",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-009",
+      "tema": "o-anuncio-do-nascimento",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-010",
+      "tema": "autoridade-politica",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-010",
+      "tema": "humildade",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-010",
+      "tema": "identidade-de-jesus",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-010",
+      "tema": "o-nascimento",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-011",
+      "tema": "gratidao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-011",
+      "tema": "identidade-de-jesus",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-011",
+      "tema": "mensagens-e-acoes-de-anjos",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-011",
+      "tema": "o-anuncio-do-nascimento",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-011",
+      "tema": "o-nascimento",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-012",
+      "tema": "identidade-de-jesus",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-012",
+      "tema": "mensagens-e-acoes-de-anjos",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-012",
+      "tema": "o-nascimento",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-013",
+      "tema": "acao-do-espirito",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-013",
+      "tema": "anuncio-aos-nao-judeus",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-013",
+      "tema": "as-escrituras",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-013",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-013",
+      "tema": "jejum",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-013",
+      "tema": "o-nascimento",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-013",
+      "tema": "oracao",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-013",
+      "tema": "puro-e-impuro",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-014",
+      "tema": "a-visita-dos-magos",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-014",
+      "tema": "anuncio-aos-nao-judeus",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-014",
+      "tema": "as-escrituras",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-014",
+      "tema": "autoridade-politica",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 4
+      }
+    },
+    {
+      "secao": "rob-014",
+      "tema": "identidade-de-jesus",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-014",
+      "tema": "sinais-na-natureza",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-015",
+      "tema": "a-fuga-da-familia",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-015",
+      "tema": "as-escrituras",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-015",
+      "tema": "autoridade-politica",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 4
+      }
+    },
+    {
+      "secao": "rob-015",
+      "tema": "criancas",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-015",
+      "tema": "mensagens-e-acoes-de-anjos",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-016",
+      "tema": "a-fuga-da-familia",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-016",
+      "tema": "a-infancia",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-016",
+      "tema": "as-escrituras",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-016",
+      "tema": "autoridade-politica",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-016",
+      "tema": "mensagens-e-acoes-de-anjos",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-017",
+      "tema": "a-infancia",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-017",
+      "tema": "identidade-de-jesus",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-018",
+      "tema": "a-infancia",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-018",
+      "tema": "familia",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-018",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-019",
+      "tema": "a-infancia",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-019",
+      "tema": "familia",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-019",
+      "tema": "humildade",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-020",
+      "tema": "autoridade-politica",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-020",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-021",
+      "tema": "arrependimento",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-021",
+      "tema": "as-escrituras",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-021",
+      "tema": "perdao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-021",
+      "tema": "reino-de-deus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-022",
+      "tema": "acolhimento-de-cobradores",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-022",
+      "tema": "amor-ao-proximo",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-022",
+      "tema": "arrependimento",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-022",
+      "tema": "esmola",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-022",
+      "tema": "julgamento-final",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-022",
+      "tema": "riqueza-e-pobreza",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-023",
+      "tema": "acao-do-espirito",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-023",
+      "tema": "humildade",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-023",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-023",
+      "tema": "julgamento-final",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-024",
+      "tema": "acao-do-espirito",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-024",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-024",
+      "tema": "o-batismo-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-024",
+      "tema": "oracao",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-025",
+      "tema": "a-tentacao-no-deserto",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-025",
+      "tema": "as-escrituras",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-025",
+      "tema": "identidade-de-jesus",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-025",
+      "tema": "jejum",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-025",
+      "tema": "mensagens-e-acoes-de-anjos",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-026",
+      "tema": "as-escrituras",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-026",
+      "tema": "discussoes-com-os-fariseus",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-026",
+      "tema": "humildade",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-026",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-027",
+      "tema": "acao-do-espirito",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-027",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-027",
+      "tema": "o-batismo-de-jesus",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-027",
+      "tema": "perdao",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-028",
+      "tema": "chamada-dos-discipulos",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-028",
+      "tema": "discipulado",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-028",
+      "tema": "fe",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-028",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-029",
+      "tema": "fe",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-029",
+      "tema": "identidade-de-jesus",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-029",
+      "tema": "sinais-na-natureza",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-029",
+      "tema": "vinho-na-festa",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-030",
+      "tema": "discipulado",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-030",
+      "tema": "familia",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-031",
+      "tema": "as-escrituras",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-031",
+      "tema": "conflito-com-as-autoridades",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-031",
+      "tema": "expulsao-dos-vendedores",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-031",
+      "tema": "ressurreicao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-032",
+      "tema": "acao-do-espirito",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-032",
+      "tema": "entrar-no-reino",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-032",
+      "tema": "fe",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-032",
+      "tema": "reino-de-deus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 4
+      }
+    },
+    {
+      "secao": "rob-032",
+      "tema": "vida-eterna",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-033",
+      "tema": "acao-do-espirito",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-033",
+      "tema": "fe",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-033",
+      "tema": "humildade",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-033",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-033",
+      "tema": "vida-eterna",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-034",
+      "tema": "autoridade-politica",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-034",
+      "tema": "conflito-com-as-autoridades",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-034",
+      "tema": "discipulado",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-034",
+      "tema": "relacoes-com-samaritanos",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-035",
+      "tema": "anuncio-aos-nao-judeus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-035",
+      "tema": "casamento-e-divorcio",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-035",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-035",
+      "tema": "relacoes-com-samaritanos",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-035",
+      "tema": "vida-eterna",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-036",
+      "tema": "fe",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-036",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-037",
+      "tema": "arrependimento",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-037",
+      "tema": "ensino-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-037",
+      "tema": "fe",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-037",
+      "tema": "reino-de-deus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-038",
+      "tema": "curas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-038",
+      "tema": "fe",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-039",
+      "tema": "acao-do-espirito",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-039",
+      "tema": "anuncio-aos-nao-judeus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 4
+      }
+    },
+    {
+      "secao": "rob-039",
+      "tema": "as-escrituras",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-039",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-039",
+      "tema": "os-excluidos",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-040",
+      "tema": "anuncio-aos-nao-judeus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-040",
+      "tema": "as-escrituras",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-041",
+      "tema": "chamada-dos-discipulos",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-041",
+      "tema": "discipulado",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-041",
+      "tema": "fe",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-041",
+      "tema": "humildade",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-041",
+      "tema": "sinais-na-natureza",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-042",
+      "tema": "ensino-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-042",
+      "tema": "expulsao-de-espiritos",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-042",
+      "tema": "identidade-de-jesus",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-042",
+      "tema": "sabado",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-043",
+      "tema": "as-escrituras",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-043",
+      "tema": "curas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-043",
+      "tema": "expulsao-de-espiritos",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-043",
+      "tema": "identidade-de-jesus",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-044",
+      "tema": "curas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-044",
+      "tema": "ensino-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-044",
+      "tema": "expulsao-de-espiritos",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 4,
+        "kimi-k3": 4
+      }
+    },
+    {
+      "secao": "rob-044",
+      "tema": "reino-de-deus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-044",
+      "tema": "retiro-para-orar",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-045",
+      "tema": "curas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-045",
+      "tema": "fe",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-045",
+      "tema": "lepra",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-045",
+      "tema": "puro-e-impuro",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-045",
+      "tema": "retiro-para-orar",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 4,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-046",
+      "tema": "acusacao-de-blasfemia",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-046",
+      "tema": "curas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-046",
+      "tema": "fe",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-046",
+      "tema": "identidade-de-jesus",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-046",
+      "tema": "perdao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-047",
+      "tema": "acolhimento-de-cobradores",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-047",
+      "tema": "arrependimento",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-047",
+      "tema": "chamada-dos-discipulos",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-047",
+      "tema": "discussoes-com-os-fariseus",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-047",
+      "tema": "os-excluidos",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-047",
+      "tema": "refeicoes-partilhadas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-048",
+      "tema": "anuncios-da-paixao",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-048",
+      "tema": "discipulado",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-048",
+      "tema": "discussoes-com-os-fariseus",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-048",
+      "tema": "jejum",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-048",
+      "tema": "parabolas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-049",
+      "tema": "conflito-com-as-autoridades",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-049",
+      "tema": "curas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-049",
+      "tema": "ensino-de-jesus",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-049",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-049",
+      "tema": "sabado",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-050",
+      "tema": "as-escrituras",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-050",
+      "tema": "discussoes-com-os-fariseus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-050",
+      "tema": "identidade-de-jesus",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-050",
+      "tema": "sabado",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-051",
+      "tema": "conflito-com-as-autoridades",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-051",
+      "tema": "curas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-051",
+      "tema": "discussoes-com-os-fariseus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-051",
+      "tema": "sabado",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-052",
+      "tema": "as-escrituras",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-052",
+      "tema": "curas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-052",
+      "tema": "expulsao-de-espiritos",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-052",
+      "tema": "identidade-de-jesus",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-053",
+      "tema": "discipulado",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-053",
+      "tema": "escolha-dos-doze",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-053",
+      "tema": "retiro-para-orar",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-054",
+      "tema": "amor-aos-inimigos",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-054",
+      "tema": "bem-aventurancas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-054",
+      "tema": "oracao",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-054",
+      "tema": "pai-nosso",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-054",
+      "tema": "reino-de-deus",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-054",
+      "tema": "riqueza-e-pobreza",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-054",
+      "tema": "sermao-do-monte",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-055",
+      "tema": "anuncio-aos-nao-judeus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-055",
+      "tema": "curas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-055",
+      "tema": "fe",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-055",
+      "tema": "humildade",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-055",
+      "tema": "reino-de-deus",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-056",
+      "tema": "amor-ao-proximo",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-056",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-056",
+      "tema": "mortos-trazidos-de-volta",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-057",
+      "tema": "as-escrituras",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-057",
+      "tema": "curas",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-057",
+      "tema": "duvida",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-057",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-057",
+      "tema": "reino-de-deus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-058",
+      "tema": "arrependimento",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-058",
+      "tema": "humildade",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-058",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-058",
+      "tema": "julgamento-final",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-058",
+      "tema": "oracao",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-059",
+      "tema": "dividas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 4,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-059",
+      "tema": "fe",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 4
+      }
+    },
+    {
+      "secao": "rob-059",
+      "tema": "gratidao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-059",
+      "tema": "parabolas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-059",
+      "tema": "perdao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-060",
+      "tema": "curas",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-060",
+      "tema": "expulsao-de-espiritos",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-060",
+      "tema": "mulheres-que-seguiam",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-060",
+      "tema": "reino-de-deus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-060",
+      "tema": "servir-os-outros",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 4,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-061",
+      "tema": "acao-do-espirito",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-061",
+      "tema": "acusacao-de-blasfemia",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-061",
+      "tema": "conflito-com-as-autoridades",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 4,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-061",
+      "tema": "discussoes-com-os-fariseus",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-061",
+      "tema": "expulsao-de-espiritos",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-061",
+      "tema": "parabolas",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-061",
+      "tema": "reino-de-deus",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-062",
+      "tema": "anuncios-da-paixao",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-062",
+      "tema": "arrependimento",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 4
+      }
+    },
+    {
+      "secao": "rob-062",
+      "tema": "discussoes-com-os-fariseus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-062",
+      "tema": "expulsao-de-espiritos",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-062",
+      "tema": "identidade-de-jesus",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-062",
+      "tema": "julgamento-final",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-062",
+      "tema": "perguntas-para-testar",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-063",
+      "tema": "discipulado",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-063",
+      "tema": "familia",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-064",
+      "tema": "crescimento-do-reino",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-064",
+      "tema": "o-semeador",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-064",
+      "tema": "parabolas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-064",
+      "tema": "reino-de-deus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-065",
+      "tema": "fe",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-065",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-065",
+      "tema": "sinais-na-natureza",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-065",
+      "tema": "tempestade-acalmada",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-066",
+      "tema": "anuncio-aos-nao-judeus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-066",
+      "tema": "expulsao-de-espiritos",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-066",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-066",
+      "tema": "os-excluidos",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-067",
+      "tema": "curas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-067",
+      "tema": "fe",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-067",
+      "tema": "mortos-trazidos-de-volta",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-068",
+      "tema": "acusacao-de-blasfemia",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-068",
+      "tema": "curas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-068",
+      "tema": "expulsao-de-espiritos",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-068",
+      "tema": "fe",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-069",
+      "tema": "ensino-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-069",
+      "tema": "fe",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-069",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-070",
+      "tema": "arrependimento",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 5,
+        "kimi-k3": 4
+      }
+    },
+    {
+      "secao": "rob-070",
+      "tema": "curas",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-070",
+      "tema": "discipulado",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 4,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-070",
+      "tema": "envio-dos-discipulos",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-070",
+      "tema": "escolha-dos-doze",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-070",
+      "tema": "expulsao-de-espiritos",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-070",
+      "tema": "reino-de-deus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-071",
+      "tema": "autoridade-politica",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-071",
+      "tema": "casamento-e-divorcio",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-071",
+      "tema": "conflito-com-as-autoridades",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-071",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-071",
+      "tema": "juramentos",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-072",
+      "tema": "curas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-072",
+      "tema": "discipulado",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-072",
+      "tema": "ensino-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-072",
+      "tema": "multiplicacao-dos-paes",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-073",
+      "tema": "autoridade-politica",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-073",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-073",
+      "tema": "retiro-para-orar",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-074",
+      "tema": "caminhada-sobre-as-aguas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-074",
+      "tema": "duvida",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-074",
+      "tema": "fe",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-074",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 4
+      }
+    },
+    {
+      "secao": "rob-074",
+      "tema": "sinais-na-natureza",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-074",
+      "tema": "tempestade-acalmada",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-075",
+      "tema": "curas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-075",
+      "tema": "fe",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-076",
+      "tema": "discipulado",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 4,
+        "kimi-k3": 4
+      }
+    },
+    {
+      "secao": "rob-076",
+      "tema": "ensino-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-076",
+      "tema": "fe",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-076",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-076",
+      "tema": "multiplicacao-dos-paes",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-076",
+      "tema": "vida-eterna",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-077",
+      "tema": "as-escrituras",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-077",
+      "tema": "discussoes-com-os-fariseus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-077",
+      "tema": "hipocrisia",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-077",
+      "tema": "parabolas",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-077",
+      "tema": "puro-e-impuro",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-077",
+      "tema": "tradicao-dos-antigos",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-078",
+      "tema": "anuncio-aos-nao-judeus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-078",
+      "tema": "expulsao-de-espiritos",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-078",
+      "tema": "fe",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-079",
+      "tema": "anuncio-aos-nao-judeus",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-079",
+      "tema": "curas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-079",
+      "tema": "multiplicacao-dos-paes",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-080",
+      "tema": "anuncios-da-paixao",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-080",
+      "tema": "discussoes-com-os-fariseus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-080",
+      "tema": "discussoes-com-os-saduceus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-080",
+      "tema": "perguntas-para-testar",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-081",
+      "tema": "curas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-081",
+      "tema": "discipulado",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-081",
+      "tema": "ensino-de-jesus",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-081",
+      "tema": "fe",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-082",
+      "tema": "discipulado",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-082",
+      "tema": "fe",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-082",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-082",
+      "tema": "reino-de-deus",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-083",
+      "tema": "anuncios-da-paixao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-083",
+      "tema": "discipulado",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-083",
+      "tema": "ressurreicao",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-084",
+      "tema": "julgamento-final",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-084",
+      "tema": "o-fim-dos-tempos",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-084",
+      "tema": "recompensa",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-084",
+      "tema": "reino-de-deus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-085",
+      "tema": "anuncios-da-paixao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-085",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-085",
+      "tema": "oracao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-086",
+      "tema": "anuncios-da-paixao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-086",
+      "tema": "as-escrituras",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-086",
+      "tema": "duvida",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-086",
+      "tema": "ressurreicao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-087",
+      "tema": "expulsao-de-espiritos",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-087",
+      "tema": "fe",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-087",
+      "tema": "oracao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-088",
+      "tema": "anuncios-da-paixao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-088",
+      "tema": "discipulado",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-088",
+      "tema": "ensino-de-jesus",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-088",
+      "tema": "ressurreicao",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-089",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-089",
+      "tema": "impostos",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-089",
+      "tema": "sinais-na-natureza",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-090",
+      "tema": "criancas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-090",
+      "tema": "entrar-no-reino",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-090",
+      "tema": "humildade",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-090",
+      "tema": "reino-de-deus",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-090",
+      "tema": "servir-os-outros",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-091",
+      "tema": "a-ovelha-perdida",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-091",
+      "tema": "criancas",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-091",
+      "tema": "discipulado",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-091",
+      "tema": "julgamento-final",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-091",
+      "tema": "os-excluidos",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-091",
+      "tema": "recompensa",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-092",
+      "tema": "dividas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-092",
+      "tema": "oracao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 4
+      }
+    },
+    {
+      "secao": "rob-092",
+      "tema": "parabolas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-092",
+      "tema": "perdao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-092",
+      "tema": "reino-de-deus",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-093",
+      "tema": "chamada-dos-discipulos",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-093",
+      "tema": "discipulado",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-093",
+      "tema": "reino-de-deus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-094",
+      "tema": "duvida",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-094",
+      "tema": "familia",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-094",
+      "tema": "fe",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-094",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-095",
+      "tema": "amor-aos-inimigos",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-095",
+      "tema": "discipulado",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-095",
+      "tema": "relacoes-com-samaritanos",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-096",
+      "tema": "conflito-com-as-autoridades",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-096",
+      "tema": "discussoes-com-os-fariseus",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-096",
+      "tema": "ensino-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-096",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-096",
+      "tema": "sabado",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-097",
+      "tema": "hipocrisia",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-097",
+      "tema": "perdao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-097",
+      "tema": "perguntas-para-testar",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-098",
+      "tema": "discussoes-com-os-fariseus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-098",
+      "tema": "ensino-de-jesus",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-098",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-099",
+      "tema": "acusacao-de-blasfemia",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-099",
+      "tema": "conflito-com-as-autoridades",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-099",
+      "tema": "discussoes-com-os-fariseus",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-099",
+      "tema": "ensino-de-jesus",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-099",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-100",
+      "tema": "conflito-com-as-autoridades",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-100",
+      "tema": "curas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-100",
+      "tema": "discussoes-com-os-fariseus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-100",
+      "tema": "fe",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 4,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-100",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 5
+      }
+    },
+    {
+      "secao": "rob-100",
+      "tema": "sabado",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-101",
+      "tema": "anuncios-da-paixao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-101",
+      "tema": "discussoes-com-os-fariseus",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-101",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-101",
+      "tema": "parabolas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-101",
+      "tema": "vida-eterna",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 4,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-102",
+      "tema": "curas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-102",
+      "tema": "envio-dos-discipulos",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-102",
+      "tema": "expulsao-de-espiritos",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-102",
+      "tema": "julgamento-final",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-102",
+      "tema": "oracao",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-102",
+      "tema": "reino-de-deus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-103",
+      "tema": "amor-ao-proximo",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-103",
+      "tema": "as-escrituras",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-103",
+      "tema": "o-bom-samaritano",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-103",
+      "tema": "parabolas",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-103",
+      "tema": "perguntas-para-testar",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-103",
+      "tema": "vida-eterna",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 4
+      }
+    },
+    {
+      "secao": "rob-104",
+      "tema": "discipulado",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-104",
+      "tema": "ensino-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-104",
+      "tema": "mulheres-que-seguiam",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-104",
+      "tema": "refeicoes-partilhadas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-104",
+      "tema": "servir-os-outros",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-105",
+      "tema": "acao-do-espirito",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-105",
+      "tema": "oracao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-105",
+      "tema": "pai-nosso",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-105",
+      "tema": "parabolas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-106",
+      "tema": "acusacao-de-blasfemia",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-106",
+      "tema": "expulsao-de-espiritos",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-106",
+      "tema": "perguntas-para-testar",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-106",
+      "tema": "reino-de-deus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-107",
+      "tema": "discussoes-com-os-fariseus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-107",
+      "tema": "hipocrisia",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-107",
+      "tema": "puro-e-impuro",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-107",
+      "tema": "refeicoes-partilhadas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-108",
+      "tema": "anuncios-da-paixao",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-108",
+      "tema": "ensino-de-jesus",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-108",
+      "tema": "hipocrisia",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-108",
+      "tema": "o-fim-dos-tempos",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-108",
+      "tema": "parabolas",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-108",
+      "tema": "riqueza-e-pobreza",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-108",
+      "tema": "tesouro-nos-ceus",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-108",
+      "tema": "vigilancia",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-109",
+      "tema": "arrependimento",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-109",
+      "tema": "julgamento-final",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-109",
+      "tema": "parabolas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-110",
+      "tema": "crescimento-do-reino",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-110",
+      "tema": "curas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-110",
+      "tema": "hipocrisia",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-110",
+      "tema": "parabolas",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-110",
+      "tema": "sabado",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-111",
+      "tema": "acusacao-de-blasfemia",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-111",
+      "tema": "as-escrituras",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-111",
+      "tema": "conflito-com-as-autoridades",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-111",
+      "tema": "fe",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-111",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-111",
+      "tema": "vida-eterna",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 4,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-112",
+      "tema": "fe",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-112",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-113",
+      "tema": "anuncios-da-paixao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-113",
+      "tema": "autoridade-politica",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-113",
+      "tema": "entrar-no-reino",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-113",
+      "tema": "julgamento-final",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-113",
+      "tema": "reino-de-deus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 4,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-114",
+      "tema": "a-grande-ceia",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-114",
+      "tema": "curas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 4
+      }
+    },
+    {
+      "secao": "rob-114",
+      "tema": "humildade",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-114",
+      "tema": "os-excluidos",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-114",
+      "tema": "parabolas",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-114",
+      "tema": "refeicoes-partilhadas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 5,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-114",
+      "tema": "sabado",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-115",
+      "tema": "discipulado",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-115",
+      "tema": "ensino-de-jesus",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-115",
+      "tema": "familia",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-115",
+      "tema": "parabolas",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-115",
+      "tema": "riqueza-e-pobreza",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-116",
+      "tema": "a-ovelha-perdida",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-116",
+      "tema": "acolhimento-de-cobradores",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-116",
+      "tema": "arrependimento",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-116",
+      "tema": "o-filho-prodigo",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-116",
+      "tema": "parabolas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-116",
+      "tema": "perdao",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-116",
+      "tema": "refeicoes-partilhadas",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-117",
+      "tema": "dividas",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-117",
+      "tema": "fe",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-117",
+      "tema": "julgamento-final",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-117",
+      "tema": "parabolas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-117",
+      "tema": "perdao",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-117",
+      "tema": "riqueza-e-pobreza",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-117",
+      "tema": "servir-os-outros",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-118",
+      "tema": "fe",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-118",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-118",
+      "tema": "mortos-trazidos-de-volta",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-118",
+      "tema": "oracao",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-118",
+      "tema": "vida-eterna",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-119",
+      "tema": "anuncios-da-paixao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-119",
+      "tema": "conflito-com-as-autoridades",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-119",
+      "tema": "fe",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-119",
+      "tema": "mortos-trazidos-de-volta",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-120",
+      "tema": "fe",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 4,
+        "kimi-k3": 5
+      }
+    },
+    {
+      "secao": "rob-120",
+      "tema": "gratidao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-120",
+      "tema": "lepra",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-120",
+      "tema": "o-fim-dos-tempos",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-120",
+      "tema": "reino-de-deus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-120",
+      "tema": "relacoes-com-samaritanos",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 5,
+        "kimi-k3": 4
+      }
+    },
+    {
+      "secao": "rob-121",
+      "tema": "fe",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-121",
+      "tema": "hipocrisia",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 4,
+        "kimi-k3": 4
+      }
+    },
+    {
+      "secao": "rob-121",
+      "tema": "humildade",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-121",
+      "tema": "oracao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-121",
+      "tema": "parabolas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-122",
+      "tema": "as-escrituras",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-122",
+      "tema": "casamento-e-divorcio",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-122",
+      "tema": "discussoes-com-os-fariseus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-122",
+      "tema": "perguntas-para-testar",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-123",
+      "tema": "criancas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-123",
+      "tema": "discipulado",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-123",
+      "tema": "entrar-no-reino",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-124",
+      "tema": "entrar-no-reino",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-124",
+      "tema": "o-jovem-rico",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-124",
+      "tema": "parabolas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 4,
+        "kimi-k3": 4
+      }
+    },
+    {
+      "secao": "rob-124",
+      "tema": "recompensa",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-124",
+      "tema": "riqueza-e-pobreza",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-124",
+      "tema": "tesouro-nos-ceus",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-124",
+      "tema": "vida-eterna",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-125",
+      "tema": "anuncios-da-paixao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-125",
+      "tema": "discipulado",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-125",
+      "tema": "servir-os-outros",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-126",
+      "tema": "curas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-126",
+      "tema": "fe",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-126",
+      "tema": "gratidao",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-126",
+      "tema": "identidade-de-jesus",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-127",
+      "tema": "acolhimento-de-cobradores",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-127",
+      "tema": "arrependimento",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 4,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-127",
+      "tema": "os-talentos",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-127",
+      "tema": "parabolas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-127",
+      "tema": "refeicoes-partilhadas",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-127",
+      "tema": "reino-de-deus",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-127",
+      "tema": "riqueza-e-pobreza",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-128",
+      "tema": "conflito-com-as-autoridades",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-128",
+      "tema": "fe",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-128",
+      "tema": "mortos-trazidos-de-volta",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-129",
+      "tema": "as-escrituras",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-129",
+      "tema": "conflito-com-as-autoridades",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-129",
+      "tema": "criancas",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-129",
+      "tema": "curas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 4,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-129",
+      "tema": "entrada-em-jerusalem",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-129",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-130",
+      "tema": "as-escrituras",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-130",
+      "tema": "conflito-com-as-autoridades",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 4,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-130",
+      "tema": "expulsao-dos-vendedores",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-130",
+      "tema": "oracao",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-130",
+      "tema": "sinais-na-natureza",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-131",
+      "tema": "anuncio-aos-nao-judeus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-131",
+      "tema": "anuncios-da-paixao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-131",
+      "tema": "discipulado",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-131",
+      "tema": "julgamento-final",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-131",
+      "tema": "oracao",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-131",
+      "tema": "servir-os-outros",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-131",
+      "tema": "vida-eterna",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-132",
+      "tema": "fe",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-132",
+      "tema": "oracao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-132",
+      "tema": "perdao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-132",
+      "tema": "sinais-na-natureza",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-133",
+      "tema": "arrependimento",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-133",
+      "tema": "as-escrituras",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-133",
+      "tema": "conflito-com-as-autoridades",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-133",
+      "tema": "parabolas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-133",
+      "tema": "pergunta-sobre-a-autoridade",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-133",
+      "tema": "reino-de-deus",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-134",
+      "tema": "autoridade-politica",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-134",
+      "tema": "conflito-com-as-autoridades",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-134",
+      "tema": "discussoes-com-os-fariseus",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-134",
+      "tema": "hipocrisia",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-134",
+      "tema": "impostos",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-134",
+      "tema": "perguntas-para-testar",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-135",
+      "tema": "as-escrituras",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-135",
+      "tema": "casamento-e-divorcio",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-135",
+      "tema": "discussoes-com-os-saduceus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-135",
+      "tema": "perguntas-para-testar",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-135",
+      "tema": "ressurreicao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-136",
+      "tema": "amor-ao-proximo",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-136",
+      "tema": "as-escrituras",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-136",
+      "tema": "discussoes-com-os-fariseus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-136",
+      "tema": "perguntas-para-testar",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-137",
+      "tema": "as-escrituras",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-137",
+      "tema": "discussoes-com-os-fariseus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-137",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-138",
+      "tema": "conflito-com-as-autoridades",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-138",
+      "tema": "discussoes-com-os-fariseus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-138",
+      "tema": "hipocrisia",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-138",
+      "tema": "humildade",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 4,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-138",
+      "tema": "juramentos",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-139",
+      "tema": "ensino-de-jesus",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-139",
+      "tema": "esmola",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-139",
+      "tema": "riqueza-e-pobreza",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-140",
+      "tema": "julgamento-final",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-140",
+      "tema": "o-fim-dos-tempos",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-140",
+      "tema": "os-talentos",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-140",
+      "tema": "parabolas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-140",
+      "tema": "vigilancia",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-141",
+      "tema": "anuncios-da-paixao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-141",
+      "tema": "conflito-com-as-autoridades",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-142",
+      "tema": "anuncios-da-paixao",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-142",
+      "tema": "mulheres-que-seguiam",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-142",
+      "tema": "o-sepultamento",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-142",
+      "tema": "refeicoes-partilhadas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-142",
+      "tema": "riqueza-e-pobreza",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-143",
+      "tema": "conflito-com-as-autoridades",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-143",
+      "tema": "traicao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-144",
+      "tema": "a-ultima-ceia",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-144",
+      "tema": "discipulado",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-144",
+      "tema": "fe",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-144",
+      "tema": "refeicoes-partilhadas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-145",
+      "tema": "a-ultima-ceia",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-145",
+      "tema": "humildade",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-145",
+      "tema": "reino-de-deus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-145",
+      "tema": "servir-os-outros",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-146",
+      "tema": "a-ultima-ceia",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-146",
+      "tema": "humildade",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-146",
+      "tema": "servir-os-outros",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-147",
+      "tema": "a-ultima-ceia",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-147",
+      "tema": "anuncios-da-paixao",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-147",
+      "tema": "traicao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-148",
+      "tema": "a-ultima-ceia",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-148",
+      "tema": "amor-ao-proximo",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-148",
+      "tema": "anuncios-da-paixao",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-148",
+      "tema": "as-escrituras",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-148",
+      "tema": "discipulado",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-148",
+      "tema": "fe",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-149",
+      "tema": "a-ultima-ceia",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-149",
+      "tema": "gratidao",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-149",
+      "tema": "perdao",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-149",
+      "tema": "refeicoes-partilhadas",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-149",
+      "tema": "reino-de-deus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-150",
+      "tema": "acao-do-espirito",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-150",
+      "tema": "ensino-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-150",
+      "tema": "fe",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-150",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-150",
+      "tema": "oracao",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-151",
+      "tema": "acao-do-espirito",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-151",
+      "tema": "amor-ao-proximo",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-151",
+      "tema": "discipulado",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-151",
+      "tema": "ensino-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-151",
+      "tema": "oracao",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-152",
+      "tema": "discipulado",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-152",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-152",
+      "tema": "oracao",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-152",
+      "tema": "oracao-antes-da-prisao",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-152",
+      "tema": "vida-eterna",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-153",
+      "tema": "anuncios-da-paixao",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-153",
+      "tema": "mensagens-e-acoes-de-anjos",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-153",
+      "tema": "oracao-antes-da-prisao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-153",
+      "tema": "vigilancia",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-154",
+      "tema": "a-prisao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-154",
+      "tema": "as-escrituras",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-154",
+      "tema": "curas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-154",
+      "tema": "traicao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-155",
+      "tema": "conflito-com-as-autoridades",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-155",
+      "tema": "ensino-de-jesus",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-155",
+      "tema": "o-julgamento-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-156",
+      "tema": "acusacao-de-blasfemia",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-156",
+      "tema": "conflito-com-as-autoridades",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-156",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-156",
+      "tema": "o-julgamento-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-157",
+      "tema": "arrependimento",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-157",
+      "tema": "discipulado",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-157",
+      "tema": "o-julgamento-de-jesus",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-158",
+      "tema": "conflito-com-as-autoridades",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-158",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-158",
+      "tema": "o-julgamento-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-159",
+      "tema": "arrependimento",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-159",
+      "tema": "as-escrituras",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-159",
+      "tema": "traicao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-160",
+      "tema": "autoridade-politica",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-160",
+      "tema": "conflito-com-as-autoridades",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-160",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-160",
+      "tema": "o-julgamento-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-160",
+      "tema": "reino-de-deus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-161",
+      "tema": "autoridade-politica",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-161",
+      "tema": "conflito-com-as-autoridades",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-161",
+      "tema": "humildade",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-161",
+      "tema": "o-julgamento-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-162",
+      "tema": "autoridade-politica",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 4,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-162",
+      "tema": "conflito-com-as-autoridades",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-162",
+      "tema": "crucificacao",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-162",
+      "tema": "identidade-de-jesus",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-162",
+      "tema": "o-julgamento-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-163",
+      "tema": "conflito-com-as-autoridades",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-163",
+      "tema": "crucificacao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-163",
+      "tema": "humildade",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-163",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-164",
+      "tema": "crucificacao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-164",
+      "tema": "ensino-de-jesus",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-164",
+      "tema": "mulheres-que-seguiam",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-164",
+      "tema": "o-fim-dos-tempos",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-165",
+      "tema": "as-escrituras",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 5,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-165",
+      "tema": "crucificacao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-165",
+      "tema": "familia",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 4,
+        "kimi-k3": 4
+      }
+    },
+    {
+      "secao": "rob-165",
+      "tema": "identidade-de-jesus",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-165",
+      "tema": "perdao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-165",
+      "tema": "reino-de-deus",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-165",
+      "tema": "vida-eterna",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-166",
+      "tema": "as-escrituras",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-166",
+      "tema": "crucificacao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-166",
+      "tema": "oracao",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-166",
+      "tema": "sinais-na-natureza",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-167",
+      "tema": "crucificacao",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-167",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-167",
+      "tema": "mortos-trazidos-de-volta",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-167",
+      "tema": "mulheres-que-seguiam",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 4
+      }
+    },
+    {
+      "secao": "rob-167",
+      "tema": "sinais-na-natureza",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-168",
+      "tema": "as-escrituras",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-168",
+      "tema": "discipulado",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-168",
+      "tema": "o-sepultamento",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-168",
+      "tema": "reino-de-deus",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-168",
+      "tema": "sabado",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 4,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-169",
+      "tema": "conflito-com-as-autoridades",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 4,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-169",
+      "tema": "mulheres-que-seguiam",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-169",
+      "tema": "o-sepultamento",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-169",
+      "tema": "ressurreicao",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-169",
+      "tema": "sabado",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-170",
+      "tema": "mulheres-que-seguiam",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-170",
+      "tema": "o-sepultamento",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-170",
+      "tema": "o-tumulo-vazio",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-171",
+      "tema": "mensagens-e-acoes-de-anjos",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-171",
+      "tema": "o-tumulo-vazio",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-171",
+      "tema": "ressurreicao",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-171",
+      "tema": "sinais-na-natureza",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-172",
+      "tema": "anuncios-da-paixao",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-172",
+      "tema": "mensagens-e-acoes-de-anjos",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-172",
+      "tema": "mulheres-que-seguiam",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-172",
+      "tema": "o-tumulo-vazio",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-172",
+      "tema": "ressurreicao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-173",
+      "tema": "as-escrituras",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 4,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-173",
+      "tema": "duvida",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-173",
+      "tema": "mulheres-que-seguiam",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-173",
+      "tema": "o-tumulo-vazio",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-173",
+      "tema": "ressurreicao",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-174",
+      "tema": "ascensao",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-174",
+      "tema": "duvida",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-174",
+      "tema": "encontros-apos-a-morte",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-174",
+      "tema": "expulsao-de-espiritos",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-174",
+      "tema": "mulheres-que-seguiam",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-174",
+      "tema": "ressurreicao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-175",
+      "tema": "encontros-apos-a-morte",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-175",
+      "tema": "mulheres-que-seguiam",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-175",
+      "tema": "ressurreicao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-176",
+      "tema": "conflito-com-as-autoridades",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-176",
+      "tema": "o-tumulo-vazio",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-176",
+      "tema": "ressurreicao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-177",
+      "tema": "as-escrituras",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-177",
+      "tema": "duvida",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-177",
+      "tema": "encontros-apos-a-morte",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-177",
+      "tema": "refeicoes-partilhadas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 4,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-177",
+      "tema": "ressurreicao",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-178",
+      "tema": "encontros-apos-a-morte",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-178",
+      "tema": "refeicoes-partilhadas",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-178",
+      "tema": "ressurreicao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-179",
+      "tema": "acao-do-espirito",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 4,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-179",
+      "tema": "duvida",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-179",
+      "tema": "encontros-apos-a-morte",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-179",
+      "tema": "envio-dos-discipulos",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-179",
+      "tema": "perdao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 5,
+        "kimi-k3": 4
+      }
+    },
+    {
+      "secao": "rob-179",
+      "tema": "ressurreicao",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-180",
+      "tema": "duvida",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-180",
+      "tema": "encontros-apos-a-morte",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-180",
+      "tema": "fe",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-180",
+      "tema": "identidade-de-jesus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-180",
+      "tema": "vida-eterna",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 4,
+        "kimi-k3": 4
+      }
+    },
+    {
+      "secao": "rob-181",
+      "tema": "discipulado",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-181",
+      "tema": "encontros-apos-a-morte",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-181",
+      "tema": "perdao",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-181",
+      "tema": "refeicoes-partilhadas",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-181",
+      "tema": "servir-os-outros",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-181",
+      "tema": "sinais-na-natureza",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-182",
+      "tema": "anuncio-aos-nao-judeus",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-182",
+      "tema": "discipulado",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-182",
+      "tema": "duvida",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 4,
+        "kimi-k3": 4
+      }
+    },
+    {
+      "secao": "rob-182",
+      "tema": "encontros-apos-a-morte",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-182",
+      "tema": "envio-dos-discipulos",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-182",
+      "tema": "fe",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-184",
+      "tema": "acao-do-espirito",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 4,
+        "kimi-k3": 4
+      }
+    },
+    {
+      "secao": "rob-184",
+      "tema": "anuncio-aos-nao-judeus",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-184",
+      "tema": "arrependimento",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-184",
+      "tema": "as-escrituras",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-184",
+      "tema": "encontros-apos-a-morte",
+      "estado": "discordam",
+      "proposto_por": [
+        "kimi-k3"
+      ]
+    },
+    {
+      "secao": "rob-184",
+      "tema": "envio-dos-discipulos",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-184",
+      "tema": "perdao",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    },
+    {
+      "secao": "rob-185",
+      "tema": "ascensao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 0,
+        "kimi-k3": 0
+      }
+    },
+    {
+      "secao": "rob-185",
+      "tema": "encontros-apos-a-morte",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 1,
+        "kimi-k3": 1
+      }
+    },
+    {
+      "secao": "rob-185",
+      "tema": "envio-dos-discipulos",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 2,
+        "kimi-k3": 2
+      }
+    },
+    {
+      "secao": "rob-185",
+      "tema": "gratidao",
+      "estado": "concordam",
+      "posicoes": {
+        "glm-5.3": 3,
+        "kimi-k3": 3
+      }
+    },
+    {
+      "secao": "rob-185",
+      "tema": "identidade-de-jesus",
+      "estado": "discordam",
+      "proposto_por": [
+        "glm-5.3"
+      ]
+    }
+  ],
+  "secoes_sem_saida": [],
+  "totais": {
+    "secoes": 184,
+    "itens": 815,
+    "concordam": 549,
+    "discordam": 266,
+    "secoes_sem_saida": 0
+  }
+}
