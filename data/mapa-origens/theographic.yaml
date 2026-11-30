@@ -1,0 +1,55 @@
+# Registro da origem Theographic — Pessoas, Lugares e eventos dos evangelhos (FUND-03, D-07, D-08, MAPA-11).
+# Versão fixada por COMMIT (a URL do raw.githubusercontent é versionada por ele): 4886c5adb73e2237463cc35d3e97cb4a8614fabd,
+# de 2026-11-28T20:28:27Z. Como o commit fixa o conteúdo, sha256 que divirja do medido na pesquisa (03-RESEARCH.md)
+# é ACHADO e vai para a medição — o que trava a versão do conjunto é o hash, nunca a promessa da origem.
+# O sha256 só é gravado por "pnpm mapa:baixar theographic --fixar" (primeira leitura; nunca trocado depois).
+id: theographic
+nome: Theographic Bible Metadata
+versao: 4886c5adb73e2237463cc35d3e97cb4a8614fabd
+arquivos:
+  - nome: verses.json
+    url: https://raw.githubusercontent.com/robertrouse/theographic-bible-metadata/4886c5adb73e2237463cc35d3e97cb4a8614fabd/json/verses.json
+    sha256: 5cc1282fa32a96c2f06f10e68dceb7c4696971a1254e25a8b7eed69745c36542 # igual ao da pesquisa (5cc1282f…): mesmo commit, bruto idêntico
+    limite_bytes: 67108864
+  - nome: people.json
+    url: https://raw.githubusercontent.com/robertrouse/theographic-bible-metadata/4886c5adb73e2237463cc35d3e97cb4a8614fabd/json/people.json
+    sha256: 3b250b9effb71a5b99ee0aa73dd650fc5e441242c509a4cd781dee55b0507448 # esperado 3b250b9e… (pesquisa)
+    limite_bytes: 67108864
+  - nome: places.json
+    url: https://raw.githubusercontent.com/robertrouse/theographic-bible-metadata/4886c5adb73e2237463cc35d3e97cb4a8614fabd/json/places.json
+    sha256: bd49b5e416a7bfaaedeb8ecc8004e04a1c4cec417e4e790cd3d42d949bc0de84 # esperado bd49b5e4… (pesquisa)
+    limite_bytes: 67108864
+  - nome: events.json
+    url: https://raw.githubusercontent.com/robertrouse/theographic-bible-metadata/4886c5adb73e2237463cc35d3e97cb4a8614fabd/json/events.json
+    sha256: dfc50b7486fceb2979e576ba8654aa16ceb7484415775319e9bdd284ef4033ba # esperado dfc50b74… (pesquisa)
+    limite_bytes: 67108864
+  - nome: books.json
+    url: https://raw.githubusercontent.com/robertrouse/theographic-bible-metadata/4886c5adb73e2237463cc35d3e97cb4a8614fabd/json/books.json
+    sha256: 9691ad777959debfb9cfd0fb33b617d202231a8de578d10201bf12b4c0e508c1 # esperado 9691ad77… (pesquisa)
+    limite_bytes: 67108864
+# Contagens medidas na pesquisa NO MESMO commit (03-RESEARCH.md, "Medido (evangelhos)"): a derivação
+# falha se divergirem — número diferente com o mesmo commit é achado, nunca corte silencioso.
+esperado:
+  pessoas: 204
+  lugares: 62
+  ligacoes_versiculo_pessoa: 2397
+  ligacoes_versiculo_lugar: 353
+  eventos: 123
+  eventos_multi_evangelho: 65
+# Créditos a montante (D-07, ACER-12, T-03-17): as origens que alimentam os CAMPOS CARREGADOS, lidas em
+# docs/data-source-bibliography.md no commit fixado. Easton NÃO entra (nenhum texto de dicionário é
+# carregado) e Jones também não (a cronologia dele não atravessa a lista de permissões, MAPA-11/D-08).
+# Licença declarada só onde foi lida; ausência é "não lida", a cargo do plano 15.
+creditos_a_montante:
+  - nome: STEPBible TIPNR (Translators Individualised Proper Names with all References)
+    licenca: CC BY 4.0
+  - nome: OpenBible.info Bible Geocoding
+    licenca: CC BY 4.0
+  - nome: Pelagios/Recogito
+  - nome: Pleiades
+  - nome: King James Version (edição Cambridge 1769)
+licenca:
+  nome: CC BY-SA 4.0
+  url: https://creativecommons.org/licenses/by-sa/4.0/
+  trecho_lido: This work is free to use and copy under a Creative Commons Attribution-ShareAlike 4.0 International License.
+  lida_em: 2026-11-30

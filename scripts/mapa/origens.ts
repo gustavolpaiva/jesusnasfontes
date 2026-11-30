@@ -57,6 +57,16 @@ export const esquemaArquivoMapa = z.strictObject({
     .optional(),
 });
 
+/** Crédito a montante (D-07/ACER-12): origem que alimenta campos CARREGADOS do conjunto, lida na bibliografia da origem. */
+export const esquemaCreditoMontante = z.strictObject({
+  nome: z.string().min(1),
+  /** Preenchida só quando a licença da origem a montante foi lida; ausência não é silêncio, é "não lida". */
+  licenca: z.string().min(1).optional(),
+});
+
+// Chave de contagem esperada: minúsculas, números e sublinhado (ex.: `ligacoes_versiculo_pessoa`).
+const chaveDeEsperado = z.string().regex(/^[a-z0-9_]+$/, "chave de esperado em minúsculas com _");
+
 export const esquemaOrigemMapa = z
   .strictObject({
     id: idDeOrigem,
@@ -80,6 +90,17 @@ export const esquemaOrigemMapa = z
         max_por_passagem: z.number().int().min(1),
       })
       .optional(),
+    /**
+     * Contagens esperadas do conjunto na versão fixada (MAPA-11/FUND-03): chaves e valores definidos pelo
+     * conjunto no YAML ANTES da derivação; o derivador confere a sua forma fechada e reprova ao divergir
+     * (plano 03-09). Opcional: só o conjunto que o declara confere.
+     */
+    esperado: z.record(chaveDeEsperado, z.number().int().min(0)).optional(),
+    /**
+     * Origens que alimentam os campos carregados (T-03-17, crédito a montante), lidas na bibliografia da
+     * origem no commit fixado; alimentam o crédito do conjunto (plano 15).
+     */
+    creditos_a_montante: z.array(esquemaCreditoMontante).optional(),
   })
   .superRefine((o, ctx) => {
     const nomes = new Set<string>();
