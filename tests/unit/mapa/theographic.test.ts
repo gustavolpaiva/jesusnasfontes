@@ -580,6 +580,103 @@ describe("revisão cruzada (rodada 1, dois achados ALTA corrigidos)", () => {
     expect(derivarTipos(reais).contagens).toEqual(CONTAGENS_FIXTURE);
   });
 
+  it("rodada 17: número ou ordinal ANTES de year/ano também reprova (in the thirty first year)", () => {
+    // achado 1 da rodada 17: o padrão antigo só reconhecia ano antes do numeral
+    const sequenciaAntes = clone();
+    item(sequenciaAntes.events, 0).fields.title = "Jesus (in the thirty first year)";
+    expect(() => derivarTipos(sequenciaAntes)).toThrow(/padrão de data/);
+    const ordinalAntes = clone();
+    item(ordinalAntes.events, 0).fields.title = "Jesus (the thirtieth year)";
+    expect(() => derivarTipos(ordinalAntes)).toThrow(/padrão de data/);
+    const algarismoOrdinal = clone();
+    item(algarismoOrdinal.events, 0).fields.title = "Jesus (in the 30th year)";
+    expect(() => derivarTipos(algarismoOrdinal)).toThrow(/padrão de data/);
+    const algarismoAntes = clone();
+    item(algarismoAntes.events, 0).fields.title = "Jesus (30 years)";
+    expect(() => derivarTipos(algarismoAntes)).toThrow(/padrão de data/);
+    const sequenciaPt = clone();
+    item(sequenciaPt.events, 0).fields.title = "Jesus (trinta e um anos)";
+    expect(() => derivarTipos(sequenciaPt)).toThrow(/padrão de data/);
+    // junção colada também reprova (year30, 30year) — a borda só fica na esquerda da palavra de ano
+    const coladoAno = clone();
+    item(coladoAno.events, 0).fields.title = "Jesus (year30)";
+    expect(() => derivarTipos(coladoAno)).toThrow(/padrão de data/);
+    const coladoNumero = clone();
+    item(coladoNumero.events, 0).fields.title = "Jesus (30year)";
+    expect(() => derivarTipos(coladoNumero)).toThrow(/padrão de data/);
+  });
+
+  it("rodada 17: as duas grafias portuguesas de 16/17/19 reprovam (dezessete, dezassete, dezasseis, dezanove)", () => {
+    // achado 2 da rodada 17: o vocabulário tinha só a grafia lusitana "dezassete"
+    const br = clone();
+    item(br.events, 0).fields.title = "Jesus (ano dezessete)";
+    expect(() => derivarTipos(br)).toThrow(/padrão de data/);
+    const pt = clone();
+    item(pt.events, 0).fields.title = "Jesus (ano dezassete)";
+    expect(() => derivarTipos(pt)).toThrow(/padrão de data/);
+    const dezanove = clone();
+    item(dezanove.events, 0).fields.title = "Jesus (ano dezanove)";
+    expect(() => derivarTipos(dezanove)).toThrow(/padrão de data/);
+    const dezasseis = clone();
+    item(dezasseis.events, 0).fields.title = "Jesus (ano dezasseis)";
+    expect(() => derivarTipos(dezasseis)).toThrow(/padrão de data/);
+  });
+
+  it("rodada 17: idade (age/idade) também reprova, e 18-year-old é idade, não duração", () => {
+    const idadeEn = clone();
+    item(idadeEn.events, 0).fields.title = "Jesus (age 30)";
+    expect(() => derivarTipos(idadeEn)).toThrow(/padrão de data/);
+    const idadePt = clone();
+    item(idadePt.events, 0).fields.title = "Josias (idade de trinta)";
+    expect(() => derivarTipos(idadePt)).toThrow(/padrão de data/);
+    // composto com marcador de idade na frente não é duração: a junção fica exposta à guarda
+    const idadeComposta = clone();
+    item(idadeComposta.events, 0).fields.title = "Jesus (18-year-old)";
+    expect(() => derivarTipos(idadeComposta)).toThrow(/padrão de data/);
+    // parêntese entre a palavra de ano e o número não escapa (parêntese virou separador)
+    const comParenteses = clone();
+    item(comParenteses.events, 0).fields.title = "Jesus (in the year) 30";
+    expect(() => derivarTipos(comParenteses)).toThrow(/padrão de data/);
+  });
+
+  it("rodada 17: composto de duração real continua aceito (18-year Infirmity) e slugs reais com age/ano dentro da palavra passam", () => {
+    // título REAL do commit fixado, presente no derivado (Lucas 13): duração, não data (rodada 16) —
+    // a regra de ano/idade no pode derrubar o bruto real
+    const duracaoReal = clone();
+    item(duracaoReal.events, 0).fields.title = "Healing Woman With 18-year Infirmity";
+    expect(derivarTipos(duracaoReal).contagens).toEqual(CONTAGENS_FIXTURE);
+    const outraDuracao = clone();
+    item(outraDuracao.events, 0).fields.title = "Jesus (ministry of 7-year length)";
+    expect(derivarTipos(outraDuracao).contagens).toEqual(CONTAGENS_FIXTURE);
+    // slugs REAIS do commit fixado (agee, lebanon, beth-anoth): a borda da esquerda protege a
+    // substring age/ano dentro da palavra
+    const slugAgee = clone();
+    item(slugAgee.people, 0).fields.slug = "agee_110";
+    item(slugAgee.people, 0).fields.personLookup = "agee_110";
+    const slugLebanon = clone();
+    item(slugLebanon.places, 0).fields.slug = "lebanon_585";
+    item(slugLebanon.places, 0).fields.placeLookup = "lebanon_585";
+    const slugBethAnoth = clone();
+    item(slugBethAnoth.places, 0).fields.slug = "beth-anoth_185";
+    item(slugBethAnoth.places, 0).fields.placeLookup = "beth-anoth_185";
+    expect(derivarTipos(slugAgee).contagens).toEqual(CONTAGENS_FIXTURE);
+    expect(derivarTipos(slugLebanon).contagens).toEqual(CONTAGENS_FIXTURE);
+    expect(derivarTipos(slugBethAnoth).contagens).toEqual(CONTAGENS_FIXTURE);
+  });
+
+  it("rodada 17: menção de ano/idade dentro do id reprova (regressão de texto E id, como o achado pede)", () => {
+    const idPt = clone();
+    idPt.people.forEach((p, i) => {
+      if (i === 0) p.fields.slug = "jesus_ano_dezessete";
+    });
+    expect(() => derivarTipos(idPt)).toThrow(/id com padrão de data/);
+    const idEn = clone();
+    idEn.people.forEach((p, i) => {
+      if (i === 0) p.fields.slug = "jesus_thirty_first_year_904";
+    });
+    expect(() => derivarTipos(idEn)).toThrow(/id com padrão de data/);
+  });
+
   it("rodada 5: slugs da forma REAL continuam aceitos (holy_spirit_7400, country-of-the-gerasenes_1303)", () => {
     const t = clone();
     item(t.people, 0).fields.slug = "holy_spirit_7400";
@@ -663,9 +760,7 @@ describe("conferirEsperado: a derivação falha se as contagens divergirem do YA
 describe("derivarDoConjunto (contrato do despachante: o esperado vem do YAML da origem)", () => {
   // os brutos de teste carregam os sha256 REGISTRADOS no YAML da origem (o derivador reconfere
   // nome → sha256 contra o registro; a conferência dos BYTES é do despachante, plano 03-07)
-  const shasRegistrados = new Map(
-    lerOrigem("theographic").arquivos.map((a) => [a.nome, a.sha256]),
-  );
+  const shasRegistrados = new Map(lerOrigem("theographic").arquivos.map((a) => [a.nome, a.sha256]));
   const shaDe = (nome: string): string => {
     const sha = shasRegistrados.get(nome);
     if (!sha) throw new Error(`sem sha registrado para ${nome}`);

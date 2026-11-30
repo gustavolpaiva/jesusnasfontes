@@ -62,10 +62,11 @@ function conferirId(id: string, contexto: string): void {
     if (!RE_SEGMENTO_SO_LETRAS.test(segmento))
       throw new ErroOrigem(`${contexto}: id fora da forma dos slugs: ${id}`);
   }
-  // Data por extenso dentro do id (achado ALTA da rodada 7: "jesus_april_fourth_thirty_904"):
-  // os padrões de PALAVRA valem para o id com os separadores normalizados como espaço; os padrões
-  // que dependem de algarismo corrido não valem (o personID do fim é número legítimo).
-  const normalizado = separadoresViramEspaco(id);
+  // Data por extenso dentro do id (achados ALTA das rodadas 7 e 17: "jesus_april_fourth_thirty_904",
+  // "jesus_ano_dezessete", "jesus_thirty_first_year_904"): os padrões de PALAVRA — inclusive a regra
+  // compartilhada de ano/idade — valem para o id com os separadores normalizados como espaço; os
+  // padrões que dependem de algarismo corrido não valem (o personID do fim é número legítimo).
+  const normalizado = normalizarParaGuardaDeData(id);
   for (const padrao of PADROES_DE_DATA_PALAVRA) {
     if (padrao.test(normalizado))
       throw new ErroOrigem(`theographic: id com padrão de data em ${contexto}: ${id}`);
@@ -76,25 +77,29 @@ const RE_COORDENADA = /^-?\d+(\.\d+)?$/;
 const RE_VERSE_ID = /^\d{8}$/;
 
 /**
- * MAPA-11 no texto LIVRE (achados ALTA da revisão cruzada, rodadas 1 a 5): `z.strictObject` restringe
+ * MAPA-11 no texto LIVRE (achados ALTA da revisão cruzada, rodadas 1 a 17): `z.strictObject` restringe
  * CHAVES, mas o valor é texto de terceiro — a data também viaja como CONTEÚDO ("Jesus (0030-04-04)",
  * "Josiah (-4003)", "Jesus (30 B.C.)", "Jesus (April 4, 30)", "Jesus (May 4, 30)", "Jesus (04/04/30)",
- * "Jesus (30 Apr)", "Jesus (4 BCE)", "Jesus (30 CE)", "Jesus (April fourth, thirty)"). A derivação
+ * "Jesus (30 Apr)", "Jesus (4 BCE)", "Jesus (30 CE)", "Jesus (April fourth, thirty)", "Jesus (in the
+ * year thirty)", "Jesus (in the thirty first year)", "Jesus (ano dezessete)"). A derivação
  * reprova em vez de publicar. Classe coberta: corrida de 3 ou mais dígitos (ano astronômico, data
  * ISO), era como palavra (BCE/BC/CE/AD — "Adam" e "Caesarea" não casam: exigem a borda depois) ou
  * pontuada ("B.C.", "B.C.E.", "A.D.", "C.E.", "A.C.", com ou sem o ponto final), mês colado a número
  * em qualquer ordem (nome completo ou abreviado, inclusive "May", com algarismo OU escrito por
  * extenso: "April fourth"; "Marks" não casa: exige a borda depois), ordinal + "of" + mês ("the
- * fourth of April") e trinca numérica com separador coerente ("4/4/30", "4.4.30", "30-04-04"). Medido
- * no commit fixado: nenhum `name` (204), `kjvName` (62) ou `title` (123) casa — reprovação é achado,
- * não falso positivo. O que a guarda NÃO cobre (prosa arbitrária de dicionário num campo da lista)
- * fica atrás da conferência de proveniência: o despachante só entrega bruto com o sha256 registrado,
- * e `derivarDoConjunto` reconfere o sha256 de cada bruto contra o registro.
+ * fourth of April") e trinca numérica com separador coerente ("4/4/30", "4.4.30", "30-04-04"), e a
+ * REGRA COMPARTILHADA DE ANO/IDADE (rodadas 16 e 17): menção de year/years/ano/anos/age/idade junto
+ * de número em qualquer forma e em qualquer ordem. Medido no commit fixado: nenhum `name` (204),
+ * `kjvName` (62) ou `title` (123) casa — reprovação é achado, não falso positivo (a exceção
+ * documentada é o composto de duração "18-year Infirmity", título real, ver a máscara abaixo). O
+ * que a guarda NÃO cobre (prosa arbitrária de dicionário num campo da lista) fica atrás da
+ * conferência de proveniência: o despachante só entrega bruto com o sha256 registrado, e
+ * `derivarDoConjunto` reconfere o sha256 de cada bruto contra o registro.
  */
 const MESES =
   "January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec|Nisan|Iyar|Sivan|Tammuz|Av|Elul|Ellul|Tishrei|Tishri|Cheshvan|Marcheshvan|Kislev|Tevet|Shevat|Adar|janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro";
 const NUMEROS =
-  "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|um|uma|dois|duas|três|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze|catorze|quatorze|quinze|dezesseis|dezassete|dezoito|dezenove|vinte|trinta|quarenta|cinquenta|sessenta|setenta|oitenta|noventa|cem|mil";
+  "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|um|uma|dois|duas|três|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze|catorze|quatorze|quinze|dezesseis|dezasseis|dezassete|dezessete|dezoito|dezenove|dezanove|vinte|trinta|quarenta|cinquenta|sessenta|setenta|oitenta|noventa|cem|mil";
 const ORDINAIS =
   "first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|nineteenth|twentieth|thirtieth|primeiro|primeira|segundo|segunda|terceiro|terceira|quarto|quarta|quinto|quinta|sexto|sexta|sétimo|setimo|sétima|setima|oitavo|oitava|nono|nona|décimo|decimo|décima|decima|vigésimo|vigesimo|trigésimo|trigesimo";
 /** Algarismo com sufixo ordinal opcional: "4", "4th". */
@@ -102,13 +107,56 @@ const ALGARISMO_ORDINAL = "\\d{1,2}(st|nd|rd|th)?";
 /** Conectivos entre o número e o mês: "day of", "de", "do", "the"… (pt e en). */
 const CONECTIVOS = "(day|days|month|of|de|do|da|dos|das|the)";
 /**
+ * REGRA COMPARTILHADA DE ANO/IDADE (raiz da classe das rodadas 16 e 17 do Codex): a data de conteúdo
+ * também viaja como MENÇÃO de ano ou idade junto de um número — "in the year thirty" (rodada 16),
+ * "in the thirty first year", "ano dezessete" (rodada 17), "30 years", "trinta e um anos", "age 30",
+ * "idade de trinta" — em QUALQUER ordem (palavra antes ou depois do número), com o número escrito
+ * como algarismo (com ou sem sufixo ordinal), cardinal ou ordinal por extenso (inglês e português,
+ * nas duas grafias divergentes: dezessete/dezassete, dezesseis/dezasseis, dezenove/dezanove),
+ * simples ou em sequência ("thirty first", "trinta e um"), colado ou separado ("year30", "30year").
+ * Vale para texto LIVRE e para o id. Bordas: só a da ESQUERDA da palavra de ano e a da DIREITA do
+ * número — a junção número-ano pode vir colada; "Agee", "Hanoch", "Lebanon", "Bethphage" e
+ * "Anointed" não casam (medido nos 389 textos e 4.364 slugs do commit fixado: 0 casamentos).
+ */
+const PALAVRAS_DE_ANO_OU_IDADE = "years?|anos?|ages?|idades?";
+/** Número em qualquer forma: algarismo com sufixo ordinal opcional, cardinal ou ordinal por extenso. */
+const NUMERO_DE_QUALQUER_FORMA = `(?:${ALGARISMO_ORDINAL}|${NUMEROS}|${ORDINAIS})`;
+/** Sequência de números ("thirty first", "trinta e um" — com "and"/"e" opcional entre eles). */
+const SEQUENCIA_NUMERICA = `${NUMERO_DE_QUALQUER_FORMA}(?:\\s+(?:and|e)?\\s+${NUMERO_DE_QUALQUER_FORMA})*`;
+/** Conectivos entre a palavra de ano/idade e o número ("year of 30", "no ano de 30"). */
+const CONECTIVOS_DE_ANO = "of|de|do|da|dos|das";
+const REGRAS_DE_ANO_OU_IDADE = [
+  // ano/idade ANTES do número (rodada 16): "in the year thirty", "ano dezessete", "year30"
+  new RegExp(
+    `\\b(${PALAVRAS_DE_ANO_OU_IDADE})(\\s+(?:${CONECTIVOS_DE_ANO}))?\\s*(?:the\\s+)?(${SEQUENCIA_NUMERICA})\\b`,
+    "i",
+  ),
+  // número ANTES do ano/idade (rodada 17): "in the thirty first year", "30 years", "30year"
+  new RegExp(
+    `\\b(${SEQUENCIA_NUMERICA})(\\s+(?:${CONECTIVOS_DE_ANO}))?\\s*(${PALAVRAS_DE_ANO_OU_IDADE})\\b`,
+    "i",
+  ),
+];
+/**
+ * Composto de DURAÇÃO (inglês): algarismo colado a year/anos por hífen MODIFICANDO o substantivo que
+ * o segue — "Healing Woman With 18-year Infirmity" (título REAL do commit fixado, Lucas 13),
+ * "7-year reign". Duração não é data (rodada 16: "contagem e duração, não data"): o hífen colado do
+ * composto é mascarado antes da normalização, e a regra de ano/idade não enxerga a junção. Já
+ * "18-year-old" e "18-year" no fim são IDADE, não duração — o marcador de idade na frente (`old`,
+ * `velho`, `velha`, `idade`) ou a falta de substantivo seguinte deixam a junção exposta à guarda.
+ */
+const MASCARA_COMPOSTO_DE_DURACAO =
+  /(\d)-(years?|anos?)(?=[\s,;:/_–—()[\]-]+(?!old\b|velh[oa]\b|idade\b)\w+)/i;
+const mascararCompostoDeDuracao = (texto: string): string =>
+  texto.replace(MASCARA_COMPOSTO_DE_DURACAO, "$1§$2");
+/**
  * Padrões de PALAVRA: valem para texto livre e para o id, SEMPRE sobre o texto com separadores
- * normalizados (espaço, vírgula, dois-pontos, ponto-e-vírgula, sublinhado, hífen, traço e barra
- * viram espaço — o ponto fica, para as eras pontuadas). Mês exige borda dos dois lados ("Augustus"
- * e "Marker" não casam); o artigo "the" é opcional dos dois lados; o número pode ser algarismo,
- * algarismo ordinal ou escrito por extenso; conectivos (en e pt) entre o dia e o mês ("the
- * fourteenth day of Nisan", "14 de Nisan"). Meses hebraicos incluídos (cronologia bíblica usa
- * "Nisan 14").
+ * normalizados (espaço, vírgula, dois-pontos, ponto-e-vírgula, sublinhado, hífen, traço, barra e
+ * parênteses/colchetes viram espaço — o ponto fica, para as eras pontuadas). Mês exige borda dos
+ * dois lados ("Augustus" e "Marker" não casam); o artigo "the" é opcional dos dois lados; o número
+ * pode ser algarismo, algarismo ordinal ou escrito por extenso; conectivos (en e pt) entre o dia e o
+ * mês ("the fourteenth day of Nisan", "14 de Nisan"). Meses hebraicos incluídos (cronologia bíblica
+ * usa "Nisan 14").
  */
 const PADROES_DE_DATA_PALAVRA = [
   /\b(BCE|BC|CE|AD)\b/i,
@@ -121,23 +169,28 @@ const PADROES_DE_DATA_PALAVRA = [
     `\\b(the\\s+)?(${ALGARISMO_ORDINAL}|${NUMEROS}|${ORDINAIS})(\\s+${CONECTIVOS})*\\s+(${MESES})\\b`,
     "i",
   ),
-  new RegExp(
-    `\\b(years?|anos?)\\b(\\s+(of|de|do|da))?\\s*(the\\s+)?(\\d{1,4}(st|nd|rd|th)?|${NUMEROS}|${ORDINAIS})\\b`,
-    "i",
-  ),
+  // regra compartilhada de ano/idade (rodadas 16 e 17), nas duas ordens:
+  ...REGRAS_DE_ANO_OU_IDADE,
 ];
 /** Estes valem só para o texto livre, no BRUTO (o id tem número legítimo no fim): corrida de 3 ou
  * mais dígitos e trinca numérica com separador coerente, com espaço tolerado ao redor ("4/4/30",
  * "4.4.30", "4 / 4 / 30", "30-04-04"). */
 const RE_CORRIDA_DE_DIGITOS = /\d{3,}/;
 const RE_TRINCA_NUMERICA = /\b\d{1,2}\s*([/.-])\s*\d{1,2}\s*\1\s*\d{2,4}\b/;
-const separadoresViramEspaco = (texto: string): string => texto.replace(/[\s,;:/_–—-]+/g, " ");
+const separadoresViramEspaco = (texto: string): string => texto.replace(/[\s,;:/_–—()[\]-]+/g, " ");
+/**
+ * Normalização ÚNICA das guardas de palavra — texto livre e id passam pela MESMA regra de
+ * ano/idade: o composto de duração é mascarado ANTES (o hífen colado do composto não é separador),
+ * e os separadores viram espaço.
+ */
+const normalizarParaGuardaDeData = (texto: string): string =>
+  separadoresViramEspaco(mascararCompostoDeDuracao(texto));
 
 function conferirTextoSemData(texto: string, contexto: string): void {
   const mensagem = `theographic: texto com padrão de data em ${contexto}: ${texto}`;
   if (RE_CORRIDA_DE_DIGITOS.test(texto) || RE_TRINCA_NUMERICA.test(texto))
     throw new ErroOrigem(mensagem);
-  const normalizado = separadoresViramEspaco(texto);
+  const normalizado = normalizarParaGuardaDeData(texto);
   for (const padrao of PADROES_DE_DATA_PALAVRA) {
     if (padrao.test(normalizado)) throw new ErroOrigem(mensagem);
   }
@@ -713,8 +766,7 @@ export function derivarDoConjunto(
   const shaPorNome = new Map(brutos.map((b) => [b.nome, b.sha256]));
   for (const arquivo of origem.arquivos) {
     const sha = shaPorNome.get(arquivo.nome);
-    if (sha === undefined)
-      throw new ErroOrigem(`theographic: bruto ausente: ${arquivo.nome}`);
+    if (sha === undefined) throw new ErroOrigem(`theographic: bruto ausente: ${arquivo.nome}`);
     if (arquivo.sha256 !== sha)
       throw new ErroOrigem(
         `theographic: bruto ${arquivo.nome} fora da versão registrada (registro ${arquivo.sha256}, entregue ${sha})`,
