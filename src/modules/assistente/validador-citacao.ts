@@ -355,10 +355,12 @@ const NEGACAO_EN: ReadonlySet<string> = new Set(
 // "for ten years"). Fora de propósito: os ordinais (palavras comuns, conferidas como palavras).
 const NUMEROS: ReadonlyMap<string, number> = new Map(
   (
-    "um:1 uma:1 dois:2 duas:2 tres:3 quatro:4 cinco:5 seis:6 sete:7 oito:8 nove:9 dez:10 onze:11 doze:12 treze:13 " +
+    "zero:0 nil:0 nought:0 um:1 uma:1 dois:2 duas:2 tres:3 quatro:4 cinco:5 seis:6 sete:7 oito:8 nove:9 dez:10 onze:11 doze:12 treze:13 " +
     "catorze:14 quatorze:14 quinze:15 dezesseis:16 dezessete:17 dezoito:18 dezenove:19 vinte:20 trinta:30 " +
     "quarenta:40 cinquenta:50 sessenta:60 setenta:70 oitenta:80 noventa:90 cem:100 cento:100 duzentos:200 " +
-    "trezentos:300 quatrocentos:400 quinhentos:500 mil:1000 milhao:1000000 " +
+    "trezentos:300 quatrocentos:400 quinhentos:500 seiscentos:600 setecentos:700 oitocentos:800 novecentos:900 " +
+    "mil:1000 milhao:1000000 milhoes:1000000 bilhao:1000000000 bilhoes:1000000000 billion:1000000000 " +
+    "trillion:1000000000000 " +
     "one:1 two:2 three:3 four:4 five:5 six:6 seven:7 eight:8 nine:9 ten:10 eleven:11 twelve:12 thirteen:13 " +
     "fourteen:14 fifteen:15 sixteen:16 seventeen:17 eighteen:18 nineteen:19 twenty:20 thirty:30 forty:40 " +
     "fifty:50 sixty:60 seventy:70 eighty:80 ninety:90 hundred:100 thousand:1000 million:1000000"
@@ -374,6 +376,9 @@ const NUMEROS: ReadonlyMap<string, number> = new Map(
 const NUMEROS_SEM_ACENTO: ReadonlyMap<string, number> = new Map([
   ["três", 3],
   ["milhão", 1000000],
+  ["milhões", 1000000],
+  ["bilhão", 1000000000],
+  ["bilhões", 1000000000],
 ]);
 const ehNumeroPorExtenso = (w: string) => NUMEROS.has(w) || NUMEROS_SEM_ACENTO.has(w);
 const valorPorExtenso = (w: string) => NUMEROS.get(w) ?? NUMEROS_SEM_ACENTO.get(w);
@@ -437,6 +442,50 @@ const PALAVRAS_DE_SIMBOLO: ReadonlySet<string> = new Set([
   "sinalmenos",
 ]);
 
+// Palavras de quantidade que, como os números, só valem se a citação trouxer a MESMA palavra (não há equivalência
+// entre idiomas): sem isso o resumo em português as "sustentaria" sozinho.
+const QUANTIDADES: ReadonlySet<string> = new Set(
+  (
+    "metade meio meia half dobro double triplo triple dúzia dúzias dozen dozens dezena dezenas centena centenas " +
+    "milhar milhares hundreds thousands par pares pair casal couple ambos ambas both todos todas todo toda all " +
+    "every each cada vários várias several many muitos muitas poucos poucas few alguns algumas maioria majority " +
+    "minoria minority nenhum nenhuma none zero nada"
+  ).split(" "),
+);
+
+// Unidades de tempo, medida e moeda, e meses e dias da semana: o mesmo conceito em português e inglês vira UMA âncora
+// ("anos" e "years" são `year`), e o número a leva junto ("10 anos" não é "10 dias" nem "5 anos").
+function mapaDe(lista: string): ReadonlyMap<string, string> {
+  const m = new Map<string, string>();
+  for (const grupo of lista.split(";")) {
+    const [canon, formas] = grupo.split("=") as [string, string];
+    for (const f of formas.split(" ")) m.set(f, canon);
+  }
+  return m;
+}
+const UNIDADES: ReadonlyMap<string, string> = mapaDe(
+  "year=ano anos year years;month=mês meses month months;week=semana semanas week weeks;day=dia dias day days;" +
+    "hour=hora horas hour hours;minute=minuto minutos minute minutes;century=século séculos century centuries;" +
+    "millennium=milênio milênios millennium millennia;decade=década décadas decade decades;" +
+    "meter=metro metros meter meters metre metres;kilometer=quilômetro quilômetros km kilometer kilometers kilometre kilometres;" +
+    "mile=milha milhas mile miles;degree=grau graus degree degrees;percent=porcento percent percentage;" +
+    "usd=dolar dolares dólar dólares dollar dollars;eur=euro euros;gbp=libra libras pound pounds;" +
+    "jpy=iene yen;brl=real reais;talent=talento talentos talent talents;coin=moeda moedas coin coins",
+);
+const MESES_E_DIAS: ReadonlyMap<string, string> = mapaDe(
+  "m1=janeiro january;m2=fevereiro february;m3=março march;m4=abril april;m5=maio may;m6=junho june;" +
+    "m7=julho july;m8=agosto august;m9=setembro september;m10=outubro october;m11=novembro november;" +
+    "m12=dezembro december;d0=domingo sunday;d1=monday;d2=tuesday terça;d3=wednesday;d4=thursday;d5=friday sexta;" +
+    "d6=sábado saturday",
+);
+
+// O que pode vir logo DEPOIS de um número e muda o que ele quer dizer: 10% não é 10, 10 graus não é 10 reais.
+const SUFIXOS: ReadonlySet<string> = new Set(
+  [...PALAVRAS_DE_SIMBOLO].filter(
+    (x) => x !== "sinalmais" && x !== "sinalmenos" && !UNIDADES.has(x),
+  ),
+);
+
 /**
  * A comparação de sentenças usa as PALAVRAS como estão ("uma guarda" não é "um guarda", "dez" não é "10"); os valores
  * ficam nas âncoras, que servem à conferência entre idiomas e à de números: algarismo de qualquer escrita, número por
@@ -451,6 +500,24 @@ function analisar(s: string): Analise {
   const ancoras = new Set<string>();
   const toks =
     preparar(s.replace(/[.…\s]+$/u, "")).match(/[\p{L}\p{N}\p{M}]+|[^\p{L}\p{N}\p{M}\s]/gu) ?? [];
+  const minusculo = (k: number) => (toks[k] ?? "").toLowerCase();
+  // Âncora numérica COMPOSTA: o valor com o símbolo que vem antes (sinal, moeda) e os que vêm depois (%, grau...).
+  // "+10", "-10", "10", "10%" e "$10" são cinco âncoras diferentes, nunca uma só: sinal e valor se conferem juntos.
+  const ancorarNumero = (valor: string, antes: number, depois: number) => {
+    const anterior = minusculo(antes - 1);
+    const moedaAntes = UNIDADES.get(anterior);
+    const prefixo = PALAVRAS_DE_SIMBOLO.has(anterior) ? `${anterior}:` : "";
+    let sufixo =
+      moedaAntes !== undefined && !PALAVRAS_DE_SIMBOLO.has(anterior) ? `:u:${moedaAntes}` : "";
+    for (let k = depois; k < toks.length; k++) {
+      const proximo = minusculo(k);
+      const unidade = UNIDADES.get(proximo);
+      if (unidade !== undefined) sufixo += `:u:${unidade}`;
+      else if (SUFIXOS.has(proximo)) sufixo += `:${proximo}`;
+      else break;
+    }
+    ancoras.add(`#${prefixo}${valor}${sufixo}`);
+  };
   for (let i = 0; i < toks.length; i++) {
     const cru = toks[i] as string;
     if (!/[\p{L}\p{N}\p{M}]/u.test(cru)) {
@@ -462,11 +529,21 @@ function analisar(s: string): Analise {
     const w = cru.toLowerCase();
     fichas.push(w);
     if (ROMANO_RE.test(cru)) {
-      ancoras.add(`#${valorRomano(cru)}`);
+      ancorarNumero(String(valorRomano(cru)), i, i + 1);
       continue;
     }
     if (/\p{N}/u.test(w)) {
-      ancoras.add(`#${/^\d+$/u.test(w) ? w.replace(/^0+(?=\d)/u, "") : w}`);
+      ancorarNumero(/^\d+$/u.test(w) ? w.replace(/^0+(?=\d)/u, "") : w, i, i + 1);
+      continue;
+    }
+    const unidade = UNIDADES.get(w);
+    if (unidade !== undefined) {
+      ancoras.add(`#u:${unidade}`);
+      continue;
+    }
+    const mes = MESES_E_DIAS.get(w);
+    if (mes !== undefined) {
+      ancoras.add(`#${mes}`);
       continue;
     }
     if (PALAVRAS_DE_SIMBOLO.has(w) || /^nr[0-9a-f]{2,6}$/u.test(w)) {
@@ -478,12 +555,16 @@ function analisar(s: string): Analise {
       ancoras.add(`#o${ordinal}`);
       continue;
     }
+    if (QUANTIDADES.has(w)) {
+      ancoras.add(`#q:${w}`);
+      continue;
+    }
     if (ehNumeroPorExtenso(w)) {
       const corrida: string[] = [w];
       let j = i + 1;
       while (j < toks.length) {
-        const prox = (toks[j] as string).toLowerCase();
-        const depois = (toks[j + 1] ?? "").toLowerCase();
+        const prox = minusculo(j);
+        const depois = minusculo(j + 1);
         if (ehNumeroPorExtenso(prox)) {
           corrida.push(prox);
           j += 1;
@@ -492,9 +573,13 @@ function analisar(s: string): Analise {
           j += 2;
         } else break;
       }
-      for (let k = i + 1; k < j; k++) fichas.push((toks[k] as string).toLowerCase());
+      for (let k = i + 1; k < j; k++) fichas.push(minusculo(k));
+      ancorarNumero(
+        corrida.length === 1 ? String(valorPorExtenso(w)) : `c:${corrida.join("+")}`,
+        i,
+        j,
+      );
       i = j - 1;
-      ancoras.add(corrida.length === 1 ? `#${valorPorExtenso(w)}` : `#c:${corrida.join("+")}`);
       continue;
     }
     termos.add(w);

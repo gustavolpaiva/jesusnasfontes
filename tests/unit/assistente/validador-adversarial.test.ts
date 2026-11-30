@@ -134,6 +134,42 @@ const EN_TEMP_PCT = t(
   "en",
   "A temperatura registrada era de 10% graus",
 );
+const EN_ZERO = t(
+  91,
+  "Pontius Pilate ruled Judaea for ten years.",
+  "en",
+  "Pilatos governou a Judeia por zero anos",
+);
+const EN_MISTO = t(
+  92,
+  "The recorded temperature was -10 degrees and the correction was +20 degrees.",
+  "en",
+  "A temperatura registrada era de +10 graus",
+);
+const EN_PCT = t(
+  93,
+  "The recorded rate was 10 and the maximum allowed rate was 20%.",
+  "en",
+  "A taxa registrada era de 10%",
+);
+const EN_MUITOS = t(
+  94,
+  "Pontius Pilate ruled Judaea for ten years.",
+  "en",
+  "Pilatos governou a Judeia por muitos anos",
+);
+const EN_UNID = t(
+  95,
+  "Pontius Pilate ruled Judaea for ten years and five days.",
+  "en",
+  "Pilatos governou a Judeia por dez dias. Pilatos governou a Judeia durante cinco anos por dez anos e cinco dias",
+);
+const EN_MES = t(
+  97,
+  "The edict was issued on 26 April by the governor.",
+  "en",
+  "O édito foi emitido em 26 de março. O édito foi emitido em 26 de abril pelo governador",
+);
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -182,6 +218,12 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  EN_UNID,
+  EN_MES,
+  EN_ZERO,
+  EN_MISTO,
+  EN_PCT,
+  EN_MUITOS,
   PT_GUARDA,
   EN_TEMP,
   EN_TEMP_PCT,
@@ -829,6 +871,103 @@ const CASOS: Caso[] = [
     rec: TODOS,
     deve: "descartar",
     motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada7: zero anos contra ten years (zero é número)",
+    a: afirma(
+      "Pilatos governou a Judeia por zero anos [91]",
+      [91],
+      ["Pontius Pilate ruled Judaea for ten years"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada7: +10 contra uma citação com -10 e +20 (sinal e valor juntos)",
+    a: afirma(
+      "A temperatura registrada era de +10 graus [92]",
+      [92],
+      ["The recorded temperature was -10 degrees and the correction was +20 degrees"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada7: 10% contra uma citação com 10 e 20% (valor e unidade juntos)",
+    a: afirma(
+      "A taxa registrada era de 10% [93]",
+      [93],
+      ["The recorded rate was 10 and the maximum allowed rate was 20%"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada7: palavra de quantidade (muitos) que a citação não tem",
+    a: afirma(
+      "Pilatos governou a Judeia por muitos anos [94]",
+      [94],
+      ["Pontius Pilate ruled Judaea for ten years"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada7: unidade trocada entre idiomas (dez dias contra ten years)",
+    a: afirma(
+      "Pilatos governou a Judeia por dez dias [95]",
+      [95],
+      ["Pontius Pilate ruled Judaea for ten years and five days"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada7: número e unidade de lugares diferentes da citação (cinco anos)",
+    a: afirma(
+      "Pilatos governou a Judeia durante cinco anos [95]",
+      [95],
+      ["Pontius Pilate ruled Judaea for ten years and five days"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada7: número e unidade juntos na citação passam (cinco dias)",
+    a: afirma(
+      "Pilatos governou a Judeia por dez anos e cinco dias [95]",
+      [95],
+      ["Pontius Pilate ruled Judaea for ten years and five days"],
+    ),
+    rec: TODOS,
+    deve: "aceitar",
+  },
+  {
+    nome: "rodada7: mês trocado entre idiomas (março contra April)",
+    a: afirma(
+      "O édito foi emitido em 26 de março [97]",
+      [97],
+      ["The edict was issued on 26 April by the governor"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada7: o mesmo mês entre idiomas passa (abril contra April)",
+    a: afirma(
+      "O édito foi emitido em 26 de abril pelo governador [97]",
+      [97],
+      ["The edict was issued on 26 April by the governor"],
+    ),
+    rec: TODOS,
+    deve: "aceitar",
   },
 
   // --- entre idiomas ---
