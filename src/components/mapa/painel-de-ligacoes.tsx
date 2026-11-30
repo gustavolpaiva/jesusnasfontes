@@ -47,6 +47,9 @@ export function grupoDoSlug(valor: string | undefined): GrupoDoPainel | undefine
 /** Linhas por página do grupo expandido (a mesma da consulta). */
 export const LINHAS_POR_PAGINA = 40;
 
+/** O maior deslocamento somado no grupo expandido (`?ate=`): 25 páginas de 40 linhas, no máximo 1.000 linhas na tela. */
+export const TETO_DO_DESLOCAMENTO = 24 * LINHAS_POR_PAGINA;
+
 /** Os trechos das seções de Robertson citadas pelo painel, por id da seção, em ordem canônica. */
 export type TrechosDasSecoes = ReadonlyMap<string, readonly { inicio: number; fim: number }[]>;
 
@@ -217,10 +220,16 @@ function SecaoDoGrupo({
             {PASSAGEM.mostrarTodas(grupo.total, grupo.rotulo.toLocaleLowerCase("pt-BR"))}
           </Link>
         ) : null}
-        {restante > 0 && aberto ? (
+        {restante > 0 && aberto && ate + LINHAS_POR_PAGINA <= TETO_DO_DESLOCAMENTO ? (
           <Link href={hrefMais} scroll={false} className={CLASSE_DO_LINK}>
             {PASSAGEM.mostrarMais(Math.min(LINHAS_POR_PAGINA, restante))}
           </Link>
+        ) : null}
+        {/* No teto, o link seguinte repetiria a mesma página: a tela diz até onde mostra (revisão do Codex, MÉDIA). */}
+        {restante > 0 && aberto && ate + LINHAS_POR_PAGINA > TETO_DO_DESLOCAMENTO ? (
+          <p className="text-meta text-ink-muted">
+            {`Mostramos as primeiras ${mostradas} ligações deste grupo.`}
+          </p>
         ) : null}
       </section>
     </div>

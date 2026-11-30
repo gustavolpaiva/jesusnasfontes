@@ -7,6 +7,7 @@ import {
   grupoDoSlug,
   LINHAS_POR_PAGINA,
   PainelDeLigacoes,
+  TETO_DO_DESLOCAMENTO,
   type TrechosDasSecoes,
 } from "@/components/mapa/painel-de-ligacoes";
 import { Button } from "@/components/ui/button";
@@ -33,9 +34,6 @@ import { contarVersiculos, lerTexto, TETO_DE_VERSICULOS, tituloDaSecao } from ".
 // responde 308 para a forma canônica; inválido, fora do texto ou maior que 150 versículos responde 404, sem ecoar o
 // parâmetro (T-03-58). O desenho (plano 44) entra depois como botão opcional; a lista é a visão que sempre funciona.
 export const dynamic = "force-dynamic";
-
-/** O teto de páginas somadas no grupo expandido (`?ate=`): 25 páginas de 40 linhas. */
-const TETO_DO_DESLOCAMENTO = 24 * LINHAS_POR_PAGINA;
 
 /** Os trechos das seções de Robertson que o painel cita (a Passagem paralela de uma seção). */
 async function trechosDasSecoes(painel: PainelLido): Promise<TrechosDasSecoes> {
