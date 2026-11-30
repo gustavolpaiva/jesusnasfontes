@@ -1,0 +1,888 @@
+# Glossário estático proposto por IA, não revisado por pessoa; usado só para medir o recall de base (SP-10).
+# Ponte lexical pt para en da execução de base lexical (D-29), SEM modelo: a pergunta do Estudante
+# é em português e o Acervo é majoritariamente inglês. Montado a partir das palavras-chave em
+# português das seções do Acervo e do vocabulário dos derivados, sem consultar o gabarito (para
+# não ajustar o glossário às perguntas). Cada termo en aparece em pelo menos um parágrafo dos
+# derivados publicados e cada pt é palavra-chave de alguma seção, conferido por máquina
+# (tests/unit/assistente/glossario-pt-en.test.ts). A comparação com expansão por modelo e a
+# decisão do padrão ficam na Fase 4 (D-29).
+entradas:
+  - pt: Abgar
+    en:
+      - Abgarus
+  - pt: Abraão
+    en:
+      - Abraham
+  - pt: Absalão
+    en:
+      - Absalom
+  - pt: Acabe
+    en:
+      - Ahab
+  - pt: Adonai
+    en:
+      - Adonai
+  - pt: adoração
+    en:
+      - adoration
+      - worship
+  - pt: Adriano
+    en:
+      - Hadrian
+  - pt: Agripa
+    en:
+      - Agrippa
+  - pt: alegoria
+    en:
+      - allegory
+  - pt: Alexandra
+    en:
+      - Alexandra
+  - pt: Alexandre
+    en:
+      - Alexander
+  - pt: Alexandria
+    en:
+      - Alexandria
+  - pt: Ambrósio
+    en:
+      - Ambrose
+  - pt: amor ao dinheiro
+    en:
+      - money
+  - pt: Ananias
+    en:
+      - Ananias
+  - pt: Anano
+    en:
+      - Ananus
+  - pt: anciãos
+    en:
+      - elders
+  - pt: anjo
+    en:
+      - angel
+  - pt: Anticristo
+    en:
+      - Antichrist
+  - pt: Antigo Testamento
+    en:
+      - Old Testament
+  - pt: Antígono
+    en:
+      - Antigonus
+  - pt: Antíoco Epifânio
+    en:
+      - Antiochus
+      - Antiochus Epiphanes
+  - pt: Antioquia
+    en:
+      - Antioch
+  - pt: Antípatro
+    en:
+      - Antipater
+  - pt: Antonino Pio
+    en:
+      - Antoninus Pius
+  - pt: apologia
+    en:
+      - apology
+  - pt: apóstolos
+    en:
+      - apostles
+  - pt: arca da aliança
+    en:
+      - ark
+      - covenant
+  - pt: arcanjo Miguel
+    en:
+      - Michael
+      - archangel
+  - pt: Aristóbulo
+    en:
+      - Aristobulus
+  - pt: Arquelau
+    en:
+      - Archelaus
+  - pt: arrependimento
+    en:
+      - repentance
+  - pt: ascensão
+    en:
+      - ascension
+  - pt: Babilônia
+    en:
+      - Babylon
+  - pt: bárbaros
+    en:
+      - barbarians
+  - pt: Barlaam e Josafé
+    en:
+      - Barlaam
+      - Josaphat
+  - pt: Barnabé
+    en:
+      - Barnabas
+  - pt: Barrabás
+    en:
+      - Barabbas
+  - pt: batismo
+    en:
+      - baptism
+  - pt: Belém
+    en:
+      - Bethlehem
+  - pt: bênção
+    en:
+      - blessing
+  - pt: Beroso
+    en:
+      - Berosus
+  - pt: bispos
+    en:
+      - bishops
+  - pt: Bitínia
+    en:
+      - Bithynia
+  - pt: blasfemos
+    en:
+      - blasphemers
+  - pt: Caifás
+    en:
+      - Caiaphas
+  - pt: caldeus
+    en:
+      - Chaldeans
+  - pt: Calígula
+    en:
+      - Caius
+  - pt: cartas
+    en:
+      - epistles
+      - letters
+  - pt: cartas de Inácio
+    en:
+      - Ignatius
+  - pt: castidade
+    en:
+      - chastity
+  - pt: castigo eterno
+    en:
+      - eternal punishment
+  - pt: cativeiro babilônico
+    en:
+      - captivity
+  - pt: censo
+    en:
+      - census
+  - pt: censo de Quirino
+    en:
+      - Cyrenius
+  - pt: cerco
+    en:
+      - siege
+  - pt: César
+    en:
+      - Caesar
+  - pt: Cesareia
+    en:
+      - Cesarea
+  - pt: Céstio Galo
+    en:
+      - Cestius
+  - pt: cinco livros
+    en:
+      - five books
+  - pt: circuncisão
+    en:
+      - circumcision
+  - pt: Ciro
+    en:
+      - Cyrus
+  - pt: Cláudio
+    en:
+      - Claudius
+  - pt: Clemente de Alexandria
+    en:
+      - Clement
+  - pt: confissão
+    en:
+      - confession
+  - pt: conquista de Canaã
+    en:
+      - Canaan
+      - conquest
+  - pt: conselho
+    en:
+      - council
+  - pt: Constantino
+    en:
+      - Constantine
+  - pt: conversão
+    en:
+      - conversion
+  - pt: Corinto
+    en:
+      - Corinth
+  - pt: Crescens
+    en:
+      - Crescens
+  - pt: criação
+    en:
+      - creation
+  - pt: Criador
+    en:
+      - Creator
+  - pt: cristãos
+    en:
+      - Christians
+  - pt: cristianismo
+    en:
+      - Christianity
+  - pt: Cristo
+    en:
+      - Christ
+  - pt: crucificação
+    en:
+      - crucified
+      - crucifixion
+  - pt: cruz
+    en:
+      - cross
+  - pt: Daniel
+    en:
+      - Daniel
+  - pt: Davi
+    en:
+      - David
+  - pt: Décio
+    en:
+      - Decius
+  - pt: dedicação dos templos
+    en:
+      - dedication
+  - pt: demônios
+    en:
+      - demons
+      - devils
+  - pt: deserto
+    en:
+      - desert
+      - wilderness
+  - pt: destruição do Templo
+    en:
+      - destruction
+      - temple
+  - pt: deuses gregos
+    en:
+      - gods
+  - pt: dia do juízo
+    en:
+      - judgment
+  - pt: diáconos
+    en:
+      - deacons
+  - pt: diáspora judaica
+    en:
+      - dispersion
+  - pt: dilúvio
+    en:
+      - deluge
+      - flood
+  - pt: Diogneto
+    en:
+      - Diognetus
+  - pt: Dionísio de Alexandria
+    en:
+      - Dionysius
+  - pt: discípulos
+    en:
+      - disciples
+  - pt: Dismas e Gestas
+    en:
+      - Dismas
+      - Gestas
+  - pt: doutrinas estranhas
+    en:
+      - strange doctrines
+  - pt: dragões
+    en:
+      - dragons
+  - pt: duas vias
+    en:
+      - two ways
+  - pt: ebionitas
+    en:
+      - Ebionites
+  - pt: eclipse do sol
+    en:
+      - eclipse
+  - pt: Edessa
+    en:
+      - Edessa
+  - pt: Éfeso
+    en:
+      - Ephesus
+  - pt: egípcios
+    en:
+      - Egyptians
+  - pt: Egito
+    en:
+      - Egypt
+  - pt: Eli
+    en:
+      - Eli
+  - pt: Elias
+    en:
+      - Elias
+      - Elijah
+  - pt: Eliseu
+    en:
+      - Elisha
+  - pt: encarnação
+    en:
+      - incarnation
+  - pt: Enoque
+    en:
+      - Enoch
+  - pt: escravidão no Egito
+    en:
+      - bondage
+  - pt: Escrituras
+    en:
+      - Scriptures
+  - pt: escuridão
+    en:
+      - darkness
+  - pt: Esmirna
+    en:
+      - Smyrna
+  - pt: estandartes
+    en:
+      - ensigns
+  - pt: estoicos
+    en:
+      - Stoics
+  - pt: eucaristia
+    en:
+      - eucharist
+  - pt: Eusébio
+    en:
+      - Eusebius
+  - pt: êxodo
+    en:
+      - exodus
+  - pt: Ezequias
+    en:
+      - Hezekiah
+  - pt: falsos profetas
+    en:
+      - false prophets
+  - pt: feitiçaria
+    en:
+      - sorcery
+  - pt: Festo
+    en:
+      - Festus
+  - pt: Filadélfia
+    en:
+      - Philadelphia
+  - pt: Filipos
+    en:
+      - Philippi
+  - pt: filisteus
+    en:
+      - Philistines
+  - pt: filósofo cínico
+    en:
+      - Cynic
+  - pt: filósofos
+    en:
+      - philosophers
+  - pt: Floro
+    en:
+      - Florus
+  - pt: fuga ao Egito
+    en:
+      - flight
+  - pt: Galileia
+    en:
+      - Galilee
+  - pt: Gamala
+    en:
+      - Gamala
+  - pt: genealogias
+    en:
+      - genealogies
+  - pt: gentios
+    en:
+      - Gentiles
+  - pt: gnose
+    en:
+      - gnosis
+  - pt: governador
+    en:
+      - governor
+  - pt: grego
+    en:
+      - Greek
+  - pt: gregos
+    en:
+      - Greeks
+  - pt: gruta
+    en:
+      - cave
+  - pt: Hades
+    en:
+      - Hades
+  - pt: hereges
+    en:
+      - heretics
+  - pt: Hermas
+    en:
+      - Hermas
+  - pt: Herodes
+    en:
+      - Herod
+  - pt: Hierápolis
+    en:
+      - Hierapolis
+  - pt: Hircano
+    en:
+      - Hyrcanus
+  - pt: Icônio
+    en:
+      - Iconium
+  - pt: igreja
+    en:
+      - church
+  - pt: imortalidade da alma
+    en:
+      - immortality
+  - pt: infância
+    en:
+      - infancy
+  - pt: irmão de Jesus
+    en:
+      - James
+      - brother
+  - pt: Jacó
+    en:
+      - Jacob
+  - pt: jejum
+    en:
+      - fasting
+  - pt: Jericó
+    en:
+      - Jericho
+  - pt: Jerusalém
+    en:
+      - Jerusalem
+  - pt: Jesus
+    en:
+      - Jesus
+  - pt: Jesus Messias
+    en:
+      - Christ
+      - Messiah
+  - pt: João
+    en:
+      - John
+  - pt: João Batista
+    en:
+      - Baptist
+  - pt: Joaquim e Ana
+    en:
+      - Anna
+      - Joachim
+  - pt: Jônatas
+    en:
+      - Jonathan
+  - pt: Jordão
+    en:
+      - Jordan
+  - pt: José
+    en:
+      - Joseph
+  - pt: José de Arimateia
+    en:
+      - Arimathea
+  - pt: José o carpinteiro
+    en:
+      - carpenter
+  - pt: Josefo
+    en:
+      - Josephus
+  - pt: Josué
+    en:
+      - Joshua
+  - pt: Jotapata
+    en:
+      - Jotapata
+  - pt: Judas Iscariotes
+    en:
+      - Iscariot
+      - Judas
+  - pt: Judeia
+    en:
+      - Judea
+  - pt: judeu
+    en:
+      - Jew
+  - pt: judeus
+    en:
+      - Jews
+  - pt: juízes
+    en:
+      - judges
+  - pt: juízo
+    en:
+      - judgment
+  - pt: Lázaro de quatro dias
+    en:
+      - Lazarus
+  - pt: lei
+    en:
+      - law
+  - pt: liberdade de religião
+    en:
+      - liberty
+  - pt: Licínio
+    en:
+      - Licinius
+  - pt: livre-arbítrio
+    en:
+      - free will
+  - pt: lobos enganadores
+    en:
+      - wolves
+  - pt: Logos
+    en:
+      - Logos
+  - pt: Macabeus
+    en:
+      - Maccabees
+  - pt: magos
+    en:
+      - magi
+      - wise men
+  - pt: mandamentos
+    en:
+      - commandments
+  - pt: Marcão
+    en:
+      - Marcion
+  - pt: Marcos
+    en:
+      - Mark
+  - pt: Maria
+    en:
+      - Mary
+  - pt: Maria Madalena
+    en:
+      - Magdalene
+  - pt: mártires
+    en:
+      - martyrs
+  - pt: martírio
+    en:
+      - martyrdom
+  - pt: Masada
+    en:
+      - Masada
+  - pt: Mateus
+    en:
+      - Matthew
+  - pt: Maxêncio
+    en:
+      - Maxentius
+  - pt: Metódio
+    en:
+      - Methodius
+  - pt: milagres
+    en:
+      - miracles
+  - pt: Moisés
+    en:
+      - Moses
+  - pt: monte das Oliveiras
+    en:
+      - Olivet
+  - pt: Nabucodonosor
+    en:
+      - Nebuchadnezzar
+  - pt: Nazaré
+    en:
+      - Nazareth
+  - pt: Neemias
+    en:
+      - Nehemiah
+  - pt: Nero
+    en:
+      - Nero
+  - pt: Nicodemos
+    en:
+      - Nicodemus
+  - pt: Noé
+    en:
+      - Noah
+  - pt: oitavo dia
+    en:
+      - eighth day
+  - pt: Orígenes
+    en:
+      - Origen
+  - pt: paixão
+    en:
+      - passion
+  - pt: parábolas
+    en:
+      - parables
+  - pt: pardais
+    en:
+      - sparrows
+  - pt: pastor
+    en:
+      - pastor
+      - shepherd
+  - pt: patriarcas
+    en:
+      - patriarchs
+  - pt: Paulo
+    en:
+      - Paul
+  - pt: Pedro
+    en:
+      - Peter
+  - pt: Peregrino
+    en:
+      - Peregrine
+  - pt: perseguição
+    en:
+      - persecution
+  - pt: perseguição de Diocleciano
+    en:
+      - Diocletian
+  - pt: Pilatos
+    en:
+      - Pilate
+      - Pontius Pilate
+  - pt: Pionius
+    en:
+      - Pionius
+  - pt: Pitágoras
+    en:
+      - Pythagoras
+  - pt: Pleroma
+    en:
+      - Pleroma
+  - pt: Policarpo
+    en:
+      - Polycarp
+  - pt: Pompeu
+    en:
+      - Pompey
+  - pt: presbíteros
+    en:
+      - presbyters
+  - pt: primeira ressurreição
+    en:
+      - first resurrection
+  - pt: prisão
+    en:
+      - prison
+  - pt: prisioneiros
+    en:
+      - prisoners
+  - pt: procônsul
+    en:
+      - proconsul
+  - pt: procuradores
+    en:
+      - procurators
+  - pt: profetas
+    en:
+      - prophets
+  - pt: Ptolomeus
+    en:
+      - Ptolemy
+  - pt: quarenta anos
+    en:
+      - forty years
+  - pt: rei
+    en:
+      - king
+  - pt: reinado de Herodes
+    en:
+      - reign
+  - pt: reino
+    en:
+      - kingdom
+  - pt: ressurreição
+    en:
+      - resurrection
+  - pt: revolta
+    en:
+      - revolt
+  - pt: Roboão
+    en:
+      - Rehoboam
+  - pt: Roda
+    en:
+      - Rhodes
+  - pt: Roma
+    en:
+      - Rome
+  - pt: sábado
+    en:
+      - sabbath
+  - pt: Sabaoth
+    en:
+      - Sabaoth
+  - pt: sabedoria
+    en:
+      - wisdom
+  - pt: Salomão
+    en:
+      - Solomon
+  - pt: Samaria
+    en:
+      - Samaria
+  - pt: samaritanos
+    en:
+      - Samaritans
+  - pt: Samuel
+    en:
+      - Samuel
+  - pt: Saul
+    en:
+      - Saul
+  - pt: sedição
+    en:
+      - sedition
+  - pt: seitas
+    en:
+      - sects
+  - pt: Selêucia
+    en:
+      - Seleucia
+  - pt: Senaqueribe
+    en:
+      - Sennacherib
+  - pt: sermão
+    en:
+      - discourse
+  - pt: serpente
+    en:
+      - serpent
+  - pt: Simão de Cirene
+    en:
+      - Cyrene
+  - pt: Simão o Mago
+    en:
+      - Simon Magus
+  - pt: sinagoga
+    en:
+      - synagogue
+  - pt: Sinai
+    en:
+      - Sinai
+  - pt: Síria
+    en:
+      - Syria
+  - pt: siríaco
+    en:
+      - Syriac
+  - pt: Soter
+    en:
+      - Soter
+  - pt: sucessão
+    en:
+      - succession
+  - pt: sumos sacerdotes
+    en:
+      - high priests
+  - pt: superstição judaica
+    en:
+      - superstition
+  - pt: tabernáculo
+    en:
+      - tabernacle
+  - pt: Tadeu
+    en:
+      - Thaddeus
+  - pt: Tecla
+    en:
+      - Thecla
+  - pt: templo
+    en:
+      - temple
+  - pt: Thallus
+    en:
+      - Thallus
+  - pt: Tiago
+    en:
+      - James
+  - pt: Tibério
+    en:
+      - Tiberius
+  - pt: tiranos
+    en:
+      - tyrants
+  - pt: Tito
+    en:
+      - Titus
+  - pt: Trajano
+    en:
+      - Trajan
+  - pt: Trales
+    en:
+      - Tralles
+  - pt: Trifão
+    en:
+      - Trypho
+  - pt: trigo de Deus
+    en:
+      - wheat
+  - pt: túmulo selado
+    en:
+      - sepulchre
+  - pt: últimos dias
+    en:
+      - last days
+  - pt: um só Deus
+    en:
+      - one God
+  - pt: valentinianos
+    en:
+      - Valentinians
+  - pt: Valentinus
+    en:
+      - Valentinus
+  - pt: vara de José
+    en:
+      - rod
+  - pt: Varo
+    en:
+      - Varus
+  - pt: verdade
+    en:
+      - truth
+  - pt: Verônica
+    en:
+      - Veronica
+  - pt: Vespasiano
+    en:
+      - Vespasian
+  - pt: virgem
+    en:
+      - virgin
+  - pt: viúvas
+    en:
+      - widows
+  - pt: Zaccheus
+    en:
+      - Zaccheus
+  - pt: Zorobabel
+    en:
+      - Zerubbabel
