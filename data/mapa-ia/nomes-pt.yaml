@@ -953,7 +953,7 @@ eventos:
   - id: "403"
     titulo_pt: "Cura de um cego em Betsaida"
   - id: "404"
-    titulo_pt: "Confissão de Pedro: \"Sobre esta pedra\""
+    titulo_pt: 'Confissão de Pedro: "Sobre esta pedra"'
   - id: "405"
     titulo_pt: "Anúncio da morte e da ressurreição"
   - id: "406"
@@ -971,7 +971,7 @@ eventos:
   - id: "419"
     titulo_pt: "A mulher apanhada em adultério"
   - id: "420"
-    titulo_pt: "Discurso: luz do mundo e \"Eu sou\""
+    titulo_pt: 'Discurso: luz do mundo e "Eu sou"'
   - id: "421"
     titulo_pt: "Samaritanos rejeitam Jesus"
   - id: "422"
