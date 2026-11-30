@@ -1,0 +1,35 @@
+# Fixture de teste (plano 03-29): três seções no formato de data/mapa-ia/robertson-secoes.yaml, consistentes com os
+# derivados mínimos. Transcrição de teste, não revisada por pessoa.
+origem: Harmonia de Robertson, 1922, transcrita por IA, não revisada por pessoa
+secoes:
+  - id: rob-001
+    ordem: 1
+    titulo_en: "FIRST SECTION OF THE TEST"
+    titulo_pt: "Primeira seção do teste"
+    refs:
+      mt:
+        - inicio: 40001001
+          fim: 40001002
+      jo:
+        - inicio: 43001001
+          fim: 43001001
+  - id: rob-002
+    ordem: 2
+    titulo_en: "SECOND SECTION OF THE TEST"
+    titulo_pt: "Segunda seção do teste"
+    refs:
+      mt:
+        - inicio: 40017021
+          fim: 40017021
+      mc:
+        - inicio: 41005018
+          fim: 41005019
+  - id: rob-003
+    ordem: 3
+    titulo_en: "THIRD SECTION OF THE TEST"
+    titulo_pt: "Terceira seção do teste"
+    refs:
+      jo:
+        - inicio: 43005004
+          fim: 43005004
+omitidas: []

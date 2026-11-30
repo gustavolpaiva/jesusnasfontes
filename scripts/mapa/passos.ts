@@ -4,6 +4,7 @@
 // conjuntos e a leitura de arquivo que reconfere o sha256); devolve contagens e a lista de conflitos. Nenhuma rede.
 
 import type pg from "pg";
+import { PASSOS_DE_IA } from "./carregar-ia";
 import { PASSOS_DE_LIGACOES } from "./carregar-ligacoes";
 import { PASSOS_DE_REFERENCIA } from "./carregar-referencia";
 import type { AlvoLock, LockMapa } from "./lock";
@@ -107,10 +108,11 @@ export const PASSO_CONJUNTOS: PassoDeCarga = {
 /**
  * A lista ordenada de passos da carga: `conjuntos`, os passos de referência do plano 17 (carregar-referencia.ts) e, depois, as
  * Ligações extraídas do plano 18 (carregar-ligacoes.ts), que citam as Pessoas, os Lugares e os eventos da referência. O plano 29
- * acrescenta os seus DEPOIS destes.
+ * acrescenta os seus DEPOIS destes (carregar-ia.ts): seções, Temas, nomes, dicionário e as Ligações inferidas.
  */
 export const PASSOS_DE_CARGA: readonly PassoDeCarga[] = [
   PASSO_CONJUNTOS,
   ...PASSOS_DE_REFERENCIA,
   ...PASSOS_DE_LIGACOES,
+  ...PASSOS_DE_IA,
 ];

@@ -1,0 +1,14 @@
+# Fixture de teste (plano 03-29): associação inferida por IA, não revisada por pessoa.
+rotulo: Associação inferida por IA, não revisada por pessoa
+familias:
+  - id: amor
+    lexemas:
+      - amor
+      - ama
+    lemas:
+      - lema: ἀγάπη
+        glosa: amor
+    cobertura: 0.95
+    n_versiculos: 20
+    ausentes_do_grego: 0
+descartadas: []

@@ -1,0 +1,12 @@
+# Fixture de teste (plano 03-29): tradução proposta por IA, não revisada por pessoa.
+pessoas:
+  - id: david_994
+    nome_pt: "Davi"
+    sem_forma_consagrada: false
+lugares:
+  - id: bethany_186
+    nome_pt: "Betânia"
+    sem_forma_consagrada: false
+eventos:
+  - id: "249"
+    titulo_pt: "O casamento prometido de Maria"

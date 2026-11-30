@@ -1,0 +1,29 @@
+{
+  "vocabulario_sha256": "4087df8c6122de09deace6732e18c0ebb050b43819eed85be27ee6e7d9b412cc",
+  "modelos": ["glm-5.3", "kimi-k3"],
+  "modo": "completo",
+  "itens": [
+    {
+      "secao": "rob-001",
+      "tema": "fe",
+      "estado": "concordam",
+      "posicoes": { "glm-5.3": 0, "kimi-k3": 0 }
+    },
+    { "secao": "rob-001", "tema": "perdao", "estado": "discordam", "proposto_por": ["glm-5.3"] },
+    {
+      "secao": "rob-002",
+      "tema": "reino-de-deus",
+      "estado": "concordam",
+      "posicoes": { "glm-5.3": 0, "kimi-k3": 1 }
+    },
+    { "secao": "rob-003", "tema": "fe", "estado": "discordam", "proposto_por": ["kimi-k3"] },
+    {
+      "secao": "rob-003",
+      "tema": "oracao",
+      "estado": "concordam",
+      "posicoes": { "glm-5.3": 0, "kimi-k3": 0 }
+    }
+  ],
+  "secoes_sem_saida": [],
+  "totais": { "secoes": 3, "itens": 5, "concordam": 3, "discordam": 2, "secoes_sem_saida": 0 }
+}

@@ -1,0 +1,18 @@
+# Fixture de teste (plano 03-29): vocabulário mínimo de Temas, proposto por IA, não revisado por pessoa.
+temas:
+  - id: fe
+    nome_pt: "Fé"
+    descricao_pt: "A confiança em Deus e em Jesus."
+    grupo: "Vida de fé"
+  - id: perdao
+    nome_pt: "Perdão"
+    descricao_pt: "Perdoar e ser perdoado."
+    grupo: "Vida de fé"
+  - id: reino-de-deus
+    nome_pt: "Reino de Deus"
+    descricao_pt: "O governo de Deus anunciado por Jesus."
+    grupo: "Ensino"
+  - id: oracao
+    nome_pt: "Oração"
+    descricao_pt: "O falar com Deus."
+    grupo: "Vida de fé"

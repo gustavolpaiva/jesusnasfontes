@@ -1,0 +1,11 @@
+{
+  "precisao": 0.93,
+  "acertos": 93,
+  "amostra_n": 100,
+  "limiar": 0.85,
+  "aprovado": true,
+  "rodada": 1,
+  "modo": "completo",
+  "estimativa": "estimativa por IA, não por pessoa",
+  "temas_sha256": "312e4b47edd35f60aa436bccde58e2dc0abaf8dcb93d434237338444bcf0c390"
+}

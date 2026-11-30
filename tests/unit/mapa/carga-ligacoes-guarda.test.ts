@@ -68,7 +68,9 @@ describe("os passos das Ligações extraídas e a ação `pular` (T-03-25)", () 
   it("são quatro, na ordem da carga, DEPOIS dos passos de referência que carregam os nós que eles citam", () => {
     expect(passos.map((p) => p.nome)).toEqual(NOMES);
     const nomes = PASSOS_DE_CARGA.map((p) => p.nome);
-    expect(nomes.slice(-4)).toEqual(NOMES);
+    // Os passos de dados de IA do plano 29 vêm DEPOIS destes quatro.
+    const primeiro = nomes.indexOf("ligacoes-openbible");
+    expect(nomes.slice(primeiro, primeiro + 4)).toEqual(NOMES);
     for (const referencia of ["pessoas", "lugares", "eventos"])
       expect(nomes.indexOf(referencia)).toBeLessThan(nomes.indexOf("ligacoes-openbible"));
   });

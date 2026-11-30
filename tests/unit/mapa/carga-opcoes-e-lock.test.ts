@@ -297,7 +297,7 @@ describe("a conferência vem antes da conexão (T-03-26)", () => {
 });
 
 describe("registro de passos e ordem no build", () => {
-  it("`conjuntos`, os sete passos de referência do plano 17 e os quatro das Ligações extraídas do plano 18; o plano 29 acrescenta os seus", () => {
+  it("`conjuntos`, os sete passos de referência do plano 17, os quatro das Ligações extraídas do plano 18 e os seis de dados de IA do plano 29", () => {
     expect(PASSOS_DE_CARGA.map((p) => p.nome)).toEqual([
       "conjuntos",
       "pessoas",
@@ -311,6 +311,12 @@ describe("registro de passos e ordem no build", () => {
       "ligacoes-pessoa",
       "ligacoes-lugar",
       "ligacoes-paralelas-evento",
+      "pericopes",
+      "temas",
+      "nomes",
+      "dicionario",
+      "ligacoes-temas",
+      "ligacoes-paralelas-robertson",
     ]);
   });
 
