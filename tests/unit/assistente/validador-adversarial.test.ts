@@ -388,6 +388,14 @@ const EN_PRIMEIRO = t(
   "en",
   "Pilatos governou no décimo-quinto século",
 );
+const PT_SUPER = t(351, "A expressão matemática registrada era 10\u1D9C.", "pt");
+const PT_NAT = t(352, "O conjunto registrado era \u2115 neste texto.", "pt");
+const EN_UNLESS = t(
+  353,
+  "The soldiers departed unless Pilate intervened",
+  "en",
+  "Os soldados partiram exceto Pilatos",
+);
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -436,6 +444,9 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  PT_SUPER,
+  PT_NAT,
+  EN_UNLESS,
   EN_PRIMEIRO,
   EN_FORTALEZA,
   EN_DUELO,
@@ -1764,6 +1775,30 @@ const CASOS: Caso[] = [
       "Pilatos governou no décimo-quinto século [341]",
       [341],
       ["Pilate ruled in the first century"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada22: letra sobrescrita fora dos intervalos antigos (10ᶜ contra 10c)",
+    a: afirma("A expressão matemática registrada era «10c» [351]", [351]),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "citacao_forjada",
+  },
+  {
+    nome: "rodada22: letra matemática (ℕ) não é N",
+    a: afirma("O conjunto registrado era N neste texto [352]", [352]),
+    rec: TODOS,
+    deve: "descartar",
+  },
+  {
+    nome: "rodada22: exceto não é unless",
+    a: afirma(
+      "Os soldados partiram exceto Pilatos [353]",
+      [353],
+      ["The soldiers departed unless Pilate intervened"],
     ),
     rec: TODOS,
     deve: "descartar",

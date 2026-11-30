@@ -106,7 +106,7 @@ function preparar(s: string): string {
   // Expoentes, índices, frações e letras sobrescritas ("ª", "º", "ⁿ"): a compatibilidade os reduziria a algarismo ou
   // letra comum ("nº" viraria "no", "10³" viraria "103").
   const semCompatibilidadeEnganosa = s.replace(
-    /[\p{No}\u00AA\u00BA\u02B0-\u02B8\u1D2C-\u1D6A\u2071\u207F\u2090-\u209C]/gu,
+    /[\p{No}\p{Lm}\u00AA\u00BA\u2100-\u214F\u{1D400}-\u{1D7FF}]/gu,
     (c) => ` nr${(c.codePointAt(0) ?? 0).toString(16)} `,
   );
   return trocarSimbolos(trocarSimbolos(semCompatibilidadeEnganosa).normalize("NFKC"));
@@ -582,7 +582,7 @@ const RELACOES: ReadonlyMap<string, string> = mapaDe(
     "below=abaixo below;inside=dentro inside within;outside=fora outside;against=contra against;" +
     "north=norte north;south=sul south;east=leste east;west=oeste west;because=porque because;" +
     "but=mas porém but however;although=embora although though;therefore=portanto therefore thus hence;" +
-    "and=e and;or=ou or;unless=exceto unless;without=sem without;until=até until;" +
+    "and=e and;or=ou or;except=exceto;unless=unless;without=sem without;until=até until;" +
     "always=sempre always;daily=diariamente;often=frequentemente often;rarely=raramente rarely;" +
     "yearly=anualmente annually;again=novamente again;first=primeiramente firstly;yesterday=ontem yesterday;tomorrow=amanhã tomorrow",
 );
