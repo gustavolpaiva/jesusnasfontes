@@ -298,9 +298,9 @@ const EN_MARCH = t(
 );
 const EN_MARCO = t(
   273,
-  "The Roman soldiers marched towards Jerusalem in March.",
+  "The Roman soldiers marched towards Jerusalem on 12 March.",
   "en",
-  "Os soldados romanos marcharam para Jerusalém em março",
+  "Os soldados romanos marcharam para Jerusalém em 12 de março",
 );
 const EN_POUNDS = t(
   281,
@@ -396,6 +396,12 @@ const EN_UNLESS = t(
   "en",
   "Os soldados partiram exceto Pilatos",
 );
+const EN_MAY_PESSOA = t(
+  361,
+  "Pilate spoke with May about Roman history.",
+  "en",
+  "Pilatos nasceu em maio",
+);
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -444,6 +450,7 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  EN_MAY_PESSOA,
   PT_SUPER,
   PT_NAT,
   EN_UNLESS,
@@ -1607,11 +1614,11 @@ const CASOS: Caso[] = [
     motivo: "nao_sustenta",
   },
   {
-    nome: "rodada15: March com maiúscula e fora do começo é março",
+    nome: "rodada15: 12 March (mês colado a número) é 12 de março",
     a: afirma(
-      "Os soldados romanos marcharam para Jerusalém em março [273]",
+      "Os soldados romanos marcharam para Jerusalém em 12 de março [273]",
       [273],
-      ["The Roman soldiers marched towards Jerusalem in March"],
+      ["The Roman soldiers marched towards Jerusalem on 12 March"],
     ),
     rec: TODOS,
     deve: "aceitar",
@@ -1800,6 +1807,13 @@ const CASOS: Caso[] = [
       [353],
       ["The soldiers departed unless Pilate intervened"],
     ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada23: May (nome de pessoa) não é maio",
+    a: afirma("Pilatos nasceu em maio [361]", [361], ["Pilate spoke with May about Roman history"]),
     rec: TODOS,
     deve: "descartar",
     motivo: "nao_sustenta",

@@ -517,6 +517,7 @@ const UNIDADES: ReadonlyMap<string, string> = mapaDe(
 );
 // Nomes de mês e de dia em inglês que também são palavras comuns ("may" modal, "march" verbo, "august" adjetivo): só
 // valem como data quando escritos com maiúscula e fora do começo da frase, ou colados a um número.
+const MESES_AMBIGUOS_EN: ReadonlySet<string> = new Set("march april may june august".split(" "));
 const MESES_EM_INGLES: ReadonlySet<string> = new Set(
   (
     "january february march april may june july august september october november december sunday monday " +
@@ -818,8 +819,11 @@ function analisar(s: string): Analise {
     }
     const mes = MESES_E_DIAS.get(w);
     const colaAoNumero = /\p{N}/u.test(toks[i - 1] ?? "") || /\p{N}/u.test(toks[i + 1] ?? "");
+    // march, april, may, june e august também são verbo, adjetivo ou nome de pessoa: só valem colados a um número.
     const dataPlausivel =
-      !MESES_EM_INGLES.has(w) || (/^\p{Lu}/u.test(cru) && (i > 0 || colaAoNumero)) || colaAoNumero;
+      !MESES_EM_INGLES.has(w) ||
+      colaAoNumero ||
+      (!MESES_AMBIGUOS_EN.has(w) && /^\p{Lu}/u.test(cru) && i > 0);
     if (mes !== undefined && dataPlausivel) {
       ancorar(`#${mes}`);
       continue;
