@@ -272,6 +272,18 @@ const EN_PERMIL = t(
 );
 const PT_R1 = t(251, "Pilatos escreveu em Roma.", "pt");
 const PT_R2 = t(252, "Jesus nasceu em Belém.", "pt");
+const EN_QUARTER = t(
+  261,
+  "Pilate governed during the quarter century.",
+  "en",
+  "Pilatos governou durante o quarto século",
+);
+const EN_FOURTH = t(
+  262,
+  "Pilate governed during the fourth century.",
+  "en",
+  "Pilatos governou durante o quarto século",
+);
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -320,6 +332,8 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  EN_QUARTER,
+  EN_FOURTH,
   PT_R1,
   PT_R2,
   PT_TRACO,
@@ -1416,6 +1430,27 @@ const CASOS: Caso[] = [
   {
     nome: "rodada13: marcador antes do ponto fecha a sentença e passa",
     a: afirma("Pilatos escreveu em Roma [251]. Jesus nasceu em Belém [252].", [251, 252]),
+    rec: TODOS,
+    deve: "aceitar",
+  },
+  {
+    nome: "rodada14: quarto século contra quarter century (ordinal contra fração)",
+    a: afirma(
+      "Pilatos governou durante o quarto século [261]",
+      [261],
+      ["Pilate governed during the quarter century"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada14: quarto século contra fourth century passa",
+    a: afirma(
+      "Pilatos governou durante o quarto século [262]",
+      [262],
+      ["Pilate governed during the fourth century"],
+    ),
     rec: TODOS,
     deve: "aceitar",
   },

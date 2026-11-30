@@ -429,16 +429,15 @@ const ORDINAIS: ReadonlyMap<string, number> = (() => {
     const [palavra, valor] = par.split(":") as [string, string];
     m.set(palavra, Number(valor));
   }
-  for (const [palavra, valor] of [
-    ["terço", 3],
-    ["terços", 3],
-    ["quarter", 4],
-    ["quarters", 4],
-  ] as const) {
-    m.set(palavra, valor);
-  }
   return m;
 })();
+// Frações que NÃO são ordinais ("um terço" e "a quarter" não são "o terceiro" nem "o quarto"): âncora própria.
+const FRACOES: ReadonlyMap<string, number> = new Map([
+  ["terço", 3],
+  ["terços", 3],
+  ["quarter", 4],
+  ["quarters", 4],
+]);
 // Qualquer outra forma em "-ésimo/-ésima" (e plurais) é ordinal: vira âncora pela própria palavra.
 const ORDINAL_DESCONHECIDO = /ésim[oa]s?$/u;
 
@@ -489,7 +488,7 @@ const PALAVRAS_DE_SIMBOLO: ReadonlySet<string> = new Set([
 // entre idiomas): sem isso o resumo em português as "sustentaria" sozinho.
 const QUANTIDADES: ReadonlySet<string> = new Set(
   (
-    "metade meio meia half dobro double triplo triple dúzia dúzias dozen dozens dezena dezenas centena centenas " +
+    "metade half dobro double triplo triple dúzia dúzias dozen dozens dezena dezenas centena centenas " +
     "milhar milhares hundreds thousands par pares pair casal couple ambos ambas both todos todas todo toda all " +
     "every each cada vários várias several many muitos muitas poucos poucas few alguns algumas maioria majority " +
     "minoria minority nenhum nenhuma none zero nada avos"
@@ -513,7 +512,7 @@ const UNIDADES: ReadonlyMap<string, string> = mapaDe(
     "meter=metro metros meter meters metre metres;kilometer=quilômetro quilômetros km kilometer kilometers kilometre kilometres;" +
     "mile=milha milhas mile miles;degree=grau graus degree degrees;percent=porcento percent percentage;" +
     "usd=dolar dolares dólar dólares dollar dollars;eur=euro euros;gbp=libra libras pound pounds;" +
-    "jpy=iene yen;brl=real reais;talent=talento talentos talent talents;coin=moeda moedas coin coins",
+    "jpy=iene yen;brl=reais;talent=talento talentos talent talents;coin=moeda moedas coin coins",
 );
 const MESES_E_DIAS: ReadonlyMap<string, string> = mapaDe(
   "m1=janeiro january;m2=fevereiro february;m3=março march;m4=abril april;m5=maio may;m6=junho june;" +
@@ -604,6 +603,7 @@ function analisar(s: string): Analise {
     UNIDADES.has(w) ||
     MESES_E_DIAS.has(w) ||
     ORDINAIS.has(w) ||
+    FRACOES.has(w) ||
     QUANTIDADES.has(w) ||
     NUMEROS.has(w) ||
     NUMEROS_SEM_ACENTO.has(w) ||
@@ -733,6 +733,11 @@ function analisar(s: string): Analise {
     }
     if (PALAVRAS_DE_SIMBOLO.has(w) || /^nr[0-9a-f]{2,6}$/u.test(w)) {
       ancorar(`#s:${w}`);
+      continue;
+    }
+    const fracao = FRACOES.get(w);
+    if (fracao !== undefined) {
+      ancorar(`#f${fracao}`);
       continue;
     }
     if (ORDINAIS.has(w) || ORDINAL_DESCONHECIDO.test(w)) {
