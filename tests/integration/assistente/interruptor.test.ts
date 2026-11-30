@@ -12,7 +12,7 @@ import {
 } from "../../support/banco-local";
 
 // Plano 03-60 (D-26, T-03-89; ASST-11): o script de operação que DESLIGA o Assistente em emergência, rodado como PROCESSO NOVO (como o
-// operador o rodaria: `o cofre de segredos run -- tsx scripts/assistente/interruptor.ts desligar`), contra um banco descartável local. Prova que desliga,
+// operador o rodaria: `tsx scripts/assistente/interruptor.ts desligar` com a credencial no ambiente do processo), contra um banco descartável local. Prova que desliga,
 // que diz se estava ligado, que é idempotente, que `ligar` (e qualquer outro argumento) sai 2 sem tocar o banco, que recusa o ambiente
 // errado sem escrever e que a senha (um valor sentinela aleatório da execução) nunca aparece na saída padrão nem no erro.
 // Só banco descartável local: o teste não roda no Neon. Dado sintético.

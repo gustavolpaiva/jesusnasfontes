@@ -3,7 +3,7 @@
 // desliga: ligar é ato do Admin com segundo fator (Fase 4, ASST-10) e não existe aqui. Não há tela do Assistente nesta fase (D-01, D-26).
 //
 // Uso (a credencial entra pelo ambiente do processo, por NOME; nunca como argumento nem em arquivo):
-//   as credenciais do ambiente dev injetadas no processo pnpm exec tsx scripts/assistente/interruptor.ts desligar
+//   pnpm exec tsx scripts/assistente/interruptor.ts desligar   (com NEON_HOST, NEON_DATABASE e JNF_CARGA_PASSWORD no ambiente do processo)
 //
 // Saída só com rótulos: nenhuma senha, URL de conexão, host nem nome de banco é impresso. Códigos de saída:
 //   0 desligado, ou já estava desligado (idempotente) · 1 falha (ambiente recusado, credencial ausente, banco) · 2 uso (incluindo `ligar`).
