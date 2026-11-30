@@ -97,7 +97,13 @@ export type Esperado = {
   sem_texto?: { referencia: string; edicao: Edicao; motivo: string }[];
 };
 
-export type Lock = { commit: string; arquivos: Record<string, string> };
+// `conjuntos` (plano 03-15): sha256 dos brutos dos conjuntos do Mapa, por id de origem e nome de arquivo. A Bíblia Livre
+// continua em `commit` e `arquivos`; quem só lê a Bíblia ignora o campo.
+export type Lock = {
+  commit: string;
+  arquivos: Record<string, string>;
+  conjuntos?: Record<string, Record<string, string>>;
+};
 
 export const RAIZ_PRODUTO = fileURLToPath(new URL("../../", import.meta.url));
 export const CAMINHO_REGISTRO = path.join(RAIZ_PRODUTO, "data/datasets.yaml");
