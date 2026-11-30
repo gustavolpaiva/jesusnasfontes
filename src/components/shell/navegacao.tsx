@@ -3,7 +3,21 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-export type ItemDeNavegacao = { href: string; rotulo: string };
+export type ItemDeNavegacao = {
+  href: string;
+  rotulo: string;
+  // Prefixos de caminho, além do `href`, em que o item também fica ativo (ex.: o Mapa em /passagem).
+  prefixosExtras?: readonly string[];
+};
+
+// Ativo quando o caminho é o prefixo ou está abaixo dele (segmento inteiro: "/mapas" não ativa "/mapa").
+function casa(caminho: string, prefixo: string): boolean {
+  return caminho === prefixo || caminho.startsWith(`${prefixo}/`);
+}
+
+export function itemEstaAtivo(caminho: string, item: ItemDeNavegacao): boolean {
+  return [item.href, ...(item.prefixosExtras ?? [])].some((prefixo) => casa(caminho, prefixo));
+}
 
 type Props = {
   itens: readonly ItemDeNavegacao[];
@@ -38,7 +52,7 @@ export function Navegacao({ itens, posicao }: Props) {
         }
       >
         {itens.map((item) => {
-          const ativo = caminho === item.href || caminho.startsWith(`${item.href}/`);
+          const ativo = itemEstaAtivo(caminho, item);
           return (
             <li key={item.href} className="flex min-w-0">
               <Link

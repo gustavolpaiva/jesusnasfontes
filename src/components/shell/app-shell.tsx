@@ -9,8 +9,10 @@ import { type ItemDeNavegacao, Navegacao } from "./navegacao";
 
 type Props = {
   children: ReactNode;
-  // Itens da navegação (só para quem está autenticado). Sem itens, não há navegação.
+  // Itens da faixa inferior (até 1023 px; só para quem está autenticado). Sem itens, não há navegação.
   navegacao?: readonly ItemDeNavegacao[];
+  // Itens do Menu e do cabeçalho de 1024 px em diante (a faixa mais a Conta). Padrão: os da faixa.
+  itensDoMenu?: readonly ItemDeNavegacao[];
   // Destinos de administração (só para Admin): bloco "Administração" no Menu e, a partir de 1024 px, um
   // link "Administração" no cabeçalho. Sem itens, nada disso é renderizado.
   itensAdministracao?: readonly ItemDeNavegacao[];
@@ -20,16 +22,22 @@ type Props = {
 
 const margens = "px-6 sm:px-8 md:px-12";
 
-export function AppShell({ children, navegacao = [], itensAdministracao = [], acaoSair }: Props) {
+export function AppShell({
+  children,
+  navegacao = [],
+  itensDoMenu = navegacao,
+  itensAdministracao = [],
+  acaoSair,
+}: Props) {
   const noCabecalho =
-    itensAdministracao.length > 0 ? [...navegacao, ENTRADA_DA_ADMINISTRACAO] : navegacao;
+    itensAdministracao.length > 0 ? [...itensDoMenu, ENTRADA_DA_ADMINISTRACAO] : itensDoMenu;
   return (
     <div className="flex min-h-dvh flex-col">
       <LinkDeSalto />
       <Cabecalho
         slotMenu={
           <MenuSheet
-            itens={navegacao}
+            itens={itensDoMenu}
             itensAdministracao={itensAdministracao}
             acaoSair={acaoSair}
           />
