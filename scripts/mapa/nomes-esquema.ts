@@ -35,9 +35,12 @@ const ALTERNATIVAS_DE_ERA = [
   // antes/depois de Cristo, da nossa era, da era comum; a era e o ano de reinado ("décimo quinto ano do reinado de Tibério")
   "(?:antes|depois)\\s+d[aoe]s?\\s+(?:Cristo|nossa\\s+era|era\\s+(?:comum|crist[ãa]))",
   "nossa\\s+era|era\\s+(?:comum|crist[ãa])",
-  "anos?\\s+(?:antes|depois)\\s+d[eao]",
-  `${SEQUENCIA(`${ORDINAL_POR_EXTENSO}|${NUMERAL_POR_EXTENSO}`)}\\s+ano\\b`,
-  `ano\\s+(?:d[eao]\\s+)?(?:${SEQUENCIA(NUMERAL_POR_EXTENSO)}|\\d)`,
+  // "quinze anos após a morte de Herodes": localização relativa; "um ano de graça" e "permanece um ano" (duração) seguem aceitos
+  `(?:${SEQUENCIA(NUMERAL_POR_EXTENSO)}|\\d+)\\s+anos?\\s+(?:antes|depois|ap[óo]s)\\b`,
+  "anos?\\s+(?:antes|depois|ap[óo]s)\\s+d[eao]",
+  // ordinal + ano ("décimo quinto ano do reinado") e ano + ordinal ou numeral ("ano décimo quinto de Tibério", "ano seiscentos")
+  `${SEQUENCIA(ORDINAL_POR_EXTENSO)}\\s+ano\\b`,
+  `ano\\s+(?:d[eao]\\s+)?(?:${SEQUENCIA(`${ORDINAL_POR_EXTENSO}|${NUMERAL_POR_EXTENSO}`)}|\\d)`,
   `h[áa]\\s+${SEQUENCIA(NUMERAL_POR_EXTENSO)}\\s+anos`,
   // século com número: "primeiro século", "século dois", "século XII"; "deste século" (mundo) não é data
   `(?:${SEQUENCIA(`${ORDINAL_POR_EXTENSO}|${NUMERAL_POR_EXTENSO}`)})\\s+s[ée]culo`,
