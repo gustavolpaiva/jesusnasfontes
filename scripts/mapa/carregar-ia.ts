@@ -165,11 +165,15 @@ async function versaoDoCredito(
   return entrada.commit;
 }
 
+/**
+ * `versao` é a versão do dado que as Ligações levam; `null` quando o build está ATRÁS do crédito do banco: aí o corpo monta as
+ * linhas só para decidir o que NÃO tem mais suporte e o passo apenas ESCONDE (nunca insere, nunca atualiza a versão).
+ */
 type Corpo = (
   tx: pg.Client,
   ctx: ContextoDeCarga,
   resultado: ResultadoDoPasso,
-  versao: string,
+  versao: string | null,
 ) => Promise<void>;
 
 /** Um passo de Ligações inferidas: a guarda do `pular` (de `passo()`), a da origem dos arquivos e a do crédito atrasado vêm antes. */
@@ -177,13 +181,11 @@ function passoDeLigacoes(nome: string, arquivos: readonly string[], corpo: Corpo
   return passo(nome, async (tx, ctx, resultado) => {
     for (const arquivo of arquivos) conferirOrigemDoArquivo(ctx, nome, arquivo);
     const versao = await versaoDoCredito(tx, ctx, nome);
-    if (versao === null) {
+    if (versao === null)
       avisar(
         resultado,
-        `aviso: o passo ${nome} não tocou nada: o banco já tem uma revisão do crédito de ${ORIGEM_DA_IA} mais nova que a deste build.`,
+        `aviso: o passo ${nome} só escondeu o que o dado atual não sustenta: o banco já tem uma revisão do crédito de ${ORIGEM_DA_IA} mais nova que a deste build.`,
       );
-      return;
-    }
     await corpo(tx, ctx, resultado, versao);
   });
 }
@@ -526,14 +528,16 @@ async function aplicar(
   tipo: TipoDeLigacao,
   metodo: typeof TEMA | typeof HARMONIA,
   linhas: readonly LinhaDeLigacao[],
+  apenasEsconder: boolean,
 ): Promise<void> {
-  for (let i = 0; i < linhas.length; i += LOTE) {
-    const r = await aplicarLote(tx, linhas.slice(i, i + LOTE));
-    resultado.inseridos += r.inseridos;
-    resultado.atualizados += r.atualizados;
-    for (const id of r.conflitos) resultado.conflitos.push(`ligacao ${id}`);
-  }
-  const esperadas = new Set(linhas.map(chaveNatural));
+  if (!apenasEsconder)
+    for (let i = 0; i < linhas.length; i += LOTE) {
+      const r = await aplicarLote(tx, linhas.slice(i, i + LOTE));
+      resultado.inseridos += r.inseridos;
+      resultado.atualizados += r.atualizados;
+      for (const id of r.conflitos) resultado.conflitos.push(`ligacao ${id}`);
+    }
+  const esperadas = new Map(linhas.map((l) => [chaveNatural(l), l]));
   const doBanco = await tx.query<
     LinhaDeLigacao & { chave_natural: string; estado_revisao: string }
   >(
@@ -542,10 +546,16 @@ async function aplicar(
        from acervo.mapa_ligacao where tipo = $1 and conjunto_ou_metodo = $2 and origem = 'inferida'`,
     [tipo, metodo],
   );
-  const obsoletas = doBanco.rows.filter((l) => !esperadas.has(l.chave_natural));
-  if (obsoletas.length === 0) return;
-  const aEsconder: LinhaDeLigacao[] = obsoletas
-    .filter((l) => l.estado_revisao === "nao_revisada" && l.exibir)
+  // Só se ESCONDE (nunca se mostra aqui): a `nao_revisada` à mostra que o arquivo atual não traz, ou que traz com `exibir = false`
+  // (o segundo caso só acontece no modo `apenasEsconder`: no normal a porta acima já a escondeu). Os campos são os do banco, então
+  // a versão do dado e o resto ficam como estão (rodada 2 do Codex, ALTA: o build atrás do crédito também esconde).
+  const aEsconder: LinhaDeLigacao[] = doBanco.rows
+    .filter(
+      (l) =>
+        l.estado_revisao === "nao_revisada" &&
+        l.exibir &&
+        esperadas.get(l.chave_natural)?.exibir !== true,
+    )
     .map(({ chave_natural: _chave, estado_revisao: _estado, ...linha }) => ({
       ...linha,
       exibir: false,
@@ -555,9 +565,11 @@ async function aplicar(
     resultado.atualizados += r.atualizados;
     for (const id of r.conflitos) resultado.conflitos.push(`ligacao ${id}`);
   }
-  resultado.conflitos.push(
-    `${rotulo}: ${obsoletas.length} ligação(ões) no banco que o arquivo atual não traz (nada foi apagado; ${aEsconder.length} não revisada(s) escondida(s))`,
-  );
+  const obsoletas = doBanco.rows.filter((l) => !esperadas.has(l.chave_natural)).length;
+  if (obsoletas > 0)
+    resultado.conflitos.push(
+      `${rotulo}: ${obsoletas} ligação(ões) no banco que o arquivo atual não traz (nada foi apagado)`,
+    );
 }
 
 const esquemaTemas = z.object({
@@ -633,7 +645,7 @@ const PASSO_LIGACOES_TEMAS = passoDeLigacoes(
           b_fim: null,
           origem,
           conjunto_ou_metodo: TEMA,
-          versao_do_dado: versao,
+          versao_do_dado: versao ?? "",
           votos: null,
           evento_id: null,
           exibir,
@@ -658,7 +670,7 @@ const PASSO_LIGACOES_TEMAS = passoDeLigacoes(
       resultado,
       `aviso: ${nome}: ${porChave.size - escondidas} à mostra, ${escondidas} só na fila do Admin.`,
     );
-    await aplicar(tx, resultado, nome, "tema", TEMA, [...porChave.values()]);
+    await aplicar(tx, resultado, nome, "tema", TEMA, [...porChave.values()], versao === null);
   },
 );
 
@@ -699,7 +711,7 @@ const PASSO_PARALELAS_ROBERTSON = passoDeLigacoes(
           b_fim: b.fim,
           origem,
           conjunto_ou_metodo: HARMONIA,
-          versao_do_dado: versao,
+          versao_do_dado: versao ?? "",
           votos: null,
           evento_id: null,
           exibir: true,
@@ -713,7 +725,15 @@ const PASSO_PARALELAS_ROBERTSON = passoDeLigacoes(
         resultado,
         `aviso: ${nome}: ${repetidas} par(es) repetido(s) entre seções; vale o da seção de menor ordem.`,
       );
-    await aplicar(tx, resultado, nome, "paralela", HARMONIA, [...porChave.values()]);
+    await aplicar(
+      tx,
+      resultado,
+      nome,
+      "paralela",
+      HARMONIA,
+      [...porChave.values()],
+      versao === null,
+    );
   },
 );
 

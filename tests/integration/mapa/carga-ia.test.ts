@@ -627,7 +627,7 @@ describe.skipIf(emNeon())(
       const r = await carregar(c);
       expect(codigoDeSaida(r)).toBe(3);
       expect(r.conflitos.join("\n")).toContain(
-        "ligacoes-temas: 1 ligação(ões) no banco que o arquivo atual não traz (nada foi apagado; 1 não revisada(s) escondida(s))",
+        "ligacoes-temas: 1 ligação(ões) no banco que o arquivo atual não traz (nada foi apagado)",
       );
       expect(await contar("select count(*) as n from acervo.mapa_ligacao")).toBe(antes);
       // O dado novo não sustenta mais a Ligação: ela segue no banco, mas o Estudante não a lê.
@@ -700,7 +700,7 @@ describe.skipIf(emNeon())('a classe "build antigo reescreve dado novo"', () => {
     expect(await temasVisiveis()).toBe(0);
   });
 
-  it("um build com o `datasets.yaml` atrás da revisão do crédito do banco não reescreve a versão do dado das Ligações", async () => {
+  it("um build com o `datasets.yaml` atrás da revisão do crédito do banco não reescreve a versão do dado das Ligações nem as devolve à mostra", async () => {
     await carregar(nova({ registros: registros(2, "commit-novo") }));
     expect(
       (await dono.query("select distinct versao_do_dado from acervo.mapa_ligacao")).rows,
@@ -710,13 +710,39 @@ describe.skipIf(emNeon())('a classe "build antigo reescreve dado novo"', () => {
     const r = await carregar(velho);
     expect(r.avisos).toEqual(
       expect.arrayContaining([
-        expect.stringContaining("o passo ligacoes-temas não tocou nada"),
-        expect.stringContaining("o passo ligacoes-paralelas-robertson não tocou nada"),
+        expect.stringContaining("o passo ligacoes-temas só escondeu"),
+        expect.stringContaining("o passo ligacoes-paralelas-robertson só escondeu"),
       ]),
     );
     expect(
       (await dono.query("select distinct versao_do_dado from acervo.mapa_ligacao")).rows,
     ).toEqual([{ versao_do_dado: "commit-novo" }]);
+    expect(await temasVisiveis()).toBe(5);
+  });
+
+  it("rodada 2 do Codex (ALTA): a geração nova de IA com a medição reprovada esconde o Tema mesmo com o crédito do build atrás do banco, sem mexer na versão", async () => {
+    const c = nova({ registros: registros(2, "commit-novo") });
+    await carregar(c);
+    expect(await temasVisiveis()).toBe(5);
+    const temas = lerFixture("ia/temas.json");
+    // O Tema oracao sai do dado e a medição do arquivo novo reprova; o `datasets.yaml` deste build é da revisão 1 (atrás do banco).
+    const novoTemas = JSON.parse(temas);
+    novoTemas.itens = novoTemas.itens.filter((i: { tema: string }) => i.tema !== "oracao");
+    mudarTemas(c, `${JSON.stringify(novoTemas, null, 2)}\n`, { aprovado: false });
+    const atrasado = nova({ registros: registros(1, "commit-velho") });
+    mudarTemas(atrasado, `${JSON.stringify(novoTemas, null, 2)}\n`, { aprovado: false });
+    mudarIa(atrasado, "nomes-pt.yaml", lerFixture("ia/nomes-pt.yaml"));
+    const r = await carregar(atrasado);
+    expect(r.alvos.ia.acao).toBe("rodar");
+    expect(await temasVisiveis()).toBe(0);
+    expect(
+      (await dono.query("select distinct versao_do_dado from acervo.mapa_ligacao")).rows,
+    ).toEqual([{ versao_do_dado: "commit-novo" }]);
+    // Nada novo foi inserido: só `exibir` mudou.
+    expect(await contar("select count(*) as n from acervo.mapa_ligacao")).toBe(8 + 4);
+    expect(
+      (await app.query("select 1 from acervo.mapa_ligacao where tipo = 'tema'")).rowCount,
+    ).toBe(0);
   });
 });
 
