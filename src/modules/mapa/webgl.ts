@@ -19,3 +19,10 @@ export function suportaWebgl2(doc: DocumentoComCanvas): boolean {
     return false;
   }
 }
+
+/**
+ * Por que o desenho cai para a lista (03-UI-SPEC §6 "Quedas para a lista"): `sem-webgl2` (o aparelho
+ * não abre o contexto), `falha-de-carga` (o pedaço do Sigma não carregou), `erro` (o construtor ou
+ * a montagem do grafo lançou) e `contexto-perdido` (o aparelho tomou o contexto de volta).
+ */
+export type MotivoDaFalha = "sem-webgl2" | "falha-de-carga" | "erro" | "contexto-perdido";

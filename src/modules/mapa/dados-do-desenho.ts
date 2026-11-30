@@ -15,6 +15,14 @@ export const TAMANHO_DO_CENTRO = 14;
 /** O tamanho dos demais nós (alvo de toque de 44 px com `nodePickingPadding: 12`). */
 export const TAMANHO_DO_NO = 10;
 
+/**
+ * O quadro do desenho, o mesmo no estado "carregando" e no desenho aberto, para a página não saltar
+ * (03-UI-SPEC §6, estado 1): 448 px de altura abaixo de 768 px de tela e 576 px a partir dela, os
+ * quadros de referência do layout (312×448 e 704×576), com a borda de 1 px `--rule-strong`.
+ */
+export const CLASSE_DO_QUADRO_DO_DESENHO =
+  "h-[448px] w-full border border-rule-strong md:h-[576px]";
+
 export type OrigemDaAresta = "extraida" | "inferida";
 
 /** Uma Ligação do centro com um vizinho, já cortada e ordenada por prioridade (plano 03-33). */
