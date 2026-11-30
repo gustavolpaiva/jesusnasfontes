@@ -7,7 +7,7 @@ import { decompor, formatarReferencia, LIVROS } from "@/modules/referencias";
 
 // O resultado da busca do Mapa no modo "por Passagem" (UI-SPEC tela 3, MAPA-01): cada grupo é uma `section` com `h2`
 // que é um LINK para `/passagem/{ref}` (a referência por extenso e, em meta, o título da seção de Robertson, com a
-// marca "(título proposto por IA)" porque a harmonia foi transcrita por IA, D-34), e um `ol` de `VersiculoAchado` em
+// marca `ROTULO_TITULO_PROPOSTO_POR_IA` porque a harmonia foi transcrita por IA, D-34), e um `ol` de `VersiculoAchado` em
 // ordem canônica. O grupo cobre os versículos ACHADOS: o link abre a Passagem que vai do primeiro ao último achado.
 // Título é dado não confiável: sempre texto React. A paginação de 20 grupos e a contagem são da tela que chama.
 

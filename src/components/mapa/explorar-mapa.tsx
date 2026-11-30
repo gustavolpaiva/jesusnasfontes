@@ -10,7 +10,7 @@ import { RESULTADO } from "@/modules/mapa/textos";
 // nome é um link de 44 px para `/mapa/no/{tipo}/{id}` e, em meta, "{n} Passagens". Lista vazia não vira
 // `Collapsible` que abre vazio: o gatilho nem existe (Tema só aparece com ligação visível, e a consulta já o garante).
 // Uma coluna até 767 px e duas de 768 px em diante. O nome em português vem do banco como dado não confiável: só
-// texto React. O rótulo de "nome traduzido" (D-36) NÃO repete em cada linha: é do nó (plano 03-42). Sem datas, sem
+// texto React. O rótulo do método `METODOS.nome` (D-36) NÃO repete em cada linha: é do nó (plano 03-42). Sem datas, sem
 // coordenadas. Servidor puro: o único JavaScript de cliente é o do `Collapsible`.
 
 export type ListasParaExplorar = {

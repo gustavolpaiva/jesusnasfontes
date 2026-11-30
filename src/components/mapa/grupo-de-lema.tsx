@@ -10,8 +10,8 @@ import { RESULTADO } from "@/modules/mapa/textos";
 
 // Um grupo do resultado "pelo grego" (UI-SPEC tela 3, MAPA-03, D-11, D-12): `section` com `h2` Título com o lema
 // TRANSLITERADO (`lang="grc-Latn"`, `translate="no"`: o tradutor do navegador não o reescreve), em meta a glosa em
-// português e a contagem, o chip tracejado de origem ("Inferida por IA · associação de palavra", "Não revisada por
-// pessoa") e a lista de versículos em ordem canônica, cada um com a nota de "Aparece também no grupo…" quando está
+// português e a contagem, o chip tracejado de origem (o rótulo de origem inferida com o método `METODOS.grupoGrego`, mais o
+// estado "não revisada por pessoa", ambos de `modules/mapa/rotulos.ts` via `OrigemDaLigacao`) e a lista de versículos em ordem canônica, cada um com a nota de "Aparece também no grupo…" quando está
 // em dois grupos e o link "Passagem: {título}". Nenhum texto grego chega aqui: o servidor só entrega a transliteração.
 // Nome, glosa e texto de versículo são dado não confiável: sempre texto React.
 
