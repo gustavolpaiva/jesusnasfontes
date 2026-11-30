@@ -1,4 +1,4 @@
-import { Algarismos } from "@/components/ui/algarismos";
+import { AlgarismosEmPeca } from "@/components/ui/algarismos";
 
 // Selo de Grau de certeza (UI-SPEC "Selos", ACV-D1): SEM contorno, com preenchimento `--paper-soft`, canto de 2 px e três
 // quadrados de 8 px à esquerda que contam o grau: Consenso = 3 cheios; Posição majoritária = 2 cheios e 1 vazado;
@@ -63,7 +63,7 @@ export function SeloGrau({ grau, ia = false }: { grau: GrauDoSelo; ia?: boolean 
       }`}
     >
       <PontosDoGrau grau={grau} />
-      <Algarismos>{ROTULO_DO_GRAU[grau]}</Algarismos>
+      <AlgarismosEmPeca>{ROTULO_DO_GRAU[grau]}</AlgarismosEmPeca>
     </span>
   );
 }

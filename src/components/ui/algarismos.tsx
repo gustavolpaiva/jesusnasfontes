@@ -40,3 +40,32 @@ export function Algarismos({ children }: { children?: ReactNode }): ReactNode {
     typeof filho === "string" || typeof filho === "number" ? comAlgarismos(String(filho)) : filho,
   );
 }
+
+/**
+ * Para peças que são `inline-flex` com `gap` (Badge, selos): `Algarismos` devolve VÁRIOS nós ("30", "/", "11"…) e, num flex, cada
+ * nó vira um item e o `gap` entra entre eles ("30 / 11 / 2026"; em 320 px cada pedaço chegou a quebrar sozinho). Aqui cada
+ * sequência contígua de textos e números vai num ÚNICO `<span>`; os elementos (o ícone) seguem como itens próprios e mantêm
+ * o `gap` em relação ao texto. Limite conhecido: um elemento inline NO MEIO do texto (`<time>`) também vira item próprio.
+ */
+export function AlgarismosEmPeca({ children }: { children?: ReactNode }): ReactNode {
+  const saida: ReactNode[] = [];
+  let corrida: ReactNode[] = [];
+  const fechar = () => {
+    if (corrida.length === 0) return;
+    saida.push(
+      <span key={`texto-${saida.length}`} data-slot="texto-da-peca">
+        <Algarismos>{corrida}</Algarismos>
+      </span>,
+    );
+    corrida = [];
+  };
+  for (const filho of Children.toArray(children)) {
+    if (typeof filho === "string" || typeof filho === "number") corrida.push(filho);
+    else {
+      fechar();
+      saida.push(filho);
+    }
+  }
+  fechar();
+  return saida;
+}

@@ -1,4 +1,4 @@
-import { Algarismos } from "@/components/ui/algarismos";
+import { AlgarismosEmPeca } from "@/components/ui/algarismos";
 import { NOME_DO_NIVEL } from "@/modules/acervo/niveis";
 import type { Nivel } from "@/modules/acervo/schemas";
 
@@ -24,7 +24,7 @@ export function SeloNivel({ nivel, className }: { nivel: Nivel; className?: stri
         className ?? "whitespace-nowrap"
       }`}
     >
-      <Algarismos>{ROTULO_DO_NIVEL[nivel]}</Algarismos>
+      <AlgarismosEmPeca>{ROTULO_DO_NIVEL[nivel]}</AlgarismosEmPeca>
     </span>
   );
 }

@@ -1,6 +1,6 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import type * as React from "react";
-import { Algarismos } from "@/components/ui/algarismos";
+import { AlgarismosEmPeca } from "@/components/ui/algarismos";
 import { cn } from "@/lib/utils";
 
 // Chips: versalete, canto de 2 px. O estado nunca depende só da cor: a borda muda de forma.
@@ -28,7 +28,7 @@ function Badge({
 }: React.ComponentProps<"span"> & VariantProps<typeof badgeVariants>) {
   return (
     <span data-slot="badge" className={cn(badgeVariants({ variant }), className)} {...props}>
-      <Algarismos>{children}</Algarismos>
+      <AlgarismosEmPeca>{children}</AlgarismosEmPeca>
     </span>
   );
 }
