@@ -491,7 +491,9 @@ const esquemaRascunho = z.strictObject({
       id: z.string().regex(ID),
       formas: z.array(z.string()).optional(),
       lexemas: z.array(z.string().regex(LEXEMA)).optional(),
-      lemas: z.array(z.strictObject({ t: z.string().min(1), glosa: z.string().min(1) })).min(1),
+      /** So para --propor: palavras inglesas das glosas do MACULA que sugerem os lemas candidatos. */
+      ingles: z.array(z.string()).optional(),
+      lemas: z.array(z.strictObject({ t: z.string().min(1), glosa: z.string().min(1) })).optional(),
     }),
   ),
 });
@@ -655,7 +657,8 @@ async function principal(args: readonly string[]): Promise<number> {
           ...new Set([...(f.lexemas ?? []), ...(await lexemasDe(f.formas ?? [], consulta))]),
         ].sort();
         if (lexemas.length === 0) throw new Error(`familia ${f.id}: sem lexemas`);
-        const lemas = f.lemas.map((l) => ({
+        if ((f.lemas ?? []).length === 0) throw new Error(`familia ${f.id}: sem lemas`);
+        const lemas = (f.lemas ?? []).map((l) => ({
           lema: resolverLema(l.t, dados.linhasDaReferencia),
           glosa: l.glosa,
         }));
@@ -682,6 +685,50 @@ async function principal(args: readonly string[]): Promise<number> {
       writeFileSync(CAMINHO_DICIONARIO, texto, "utf8");
       console.log(`GRAVADO dicionario-pt-lema.yaml bytes=${Buffer.byteLength(texto)}`);
     }
+    return 0;
+  }
+  if (modo === "--propor") {
+    // Para cada familia do rascunho: os lemas cuja glosa inglesa casa com as palavras de `ingles`, ordenados pelo numero
+    // de versiculos achados pela familia que os contem. E a proposta de candidatos pela glosa (plano 24); a escolha
+    // final e do autor da proposta.
+    const arquivo = args[1];
+    if (arquivo === undefined) throw new Error("uso: --propor <rascunho.yaml>");
+    const rascunho = esquemaRascunho.parse(YAML.parse(readFileSync(arquivo, "utf8")));
+    const dados = carregarGrego();
+    await comBanco(async (c) => {
+      const consulta = consultaReal(c);
+      for (const f of rascunho.familias) {
+        const lexemas = [
+          ...new Set([...(f.lexemas ?? []), ...(await lexemasDe(f.formas ?? [], consulta))]),
+        ].sort();
+        const achados = (await achadosDe(c, lexemas)).filter((v) => dados.comGrego.has(v));
+        const contagem = new Map<string, number>();
+        for (const v of achados)
+          for (const l of new Set(dados.lemasDoVersiculo.get(v) ?? []))
+            contagem.set(l, (contagem.get(l) ?? 0) + 1);
+        const res = (f.ingles ?? []).map(
+          (w) => new RegExp(`\\b${w.replace(/[^a-zA-Z' -]/g, "")}`, "i"),
+        );
+        const candidatos = [...contagem.entries()]
+          .filter(([lema]) => {
+            const d = dados.lemas.get(lema);
+            return (
+              d !== undefined &&
+              res.some((re) => d.en.some((e) => re.test(e)) || d.glosas.some((g) => re.test(g)))
+            );
+          })
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 12);
+        console.log(`## ${f.id} lexemas=${lexemas.join(",")} com_grego=${achados.length}`);
+        for (const [lema, n] of candidatos) {
+          const rotulo = dados.transliteracao.get(lema) ?? "?";
+          const dup = dados.linhasDaReferencia.filter((l) => l.endsWith(`\t${rotulo}`)).length > 1;
+          console.log(
+            `  ${rotulo}${dup ? "#?" : ""}\tn=${n}\t${dados.lemas.get(lema)?.en.join("/")}`,
+          );
+        }
+      }
+    });
     return 0;
   }
   if (modo === "--amostra") {
@@ -729,7 +776,7 @@ async function principal(args: readonly string[]): Promise<number> {
     return 0;
   }
   console.error(
-    "uso: dicionario.ts --validar | --vocabulario | --lexemas <formas> | --candidatos <ingles,...> | --medir <rascunho> [--gravar] | --amostra",
+    "uso: dicionario.ts --validar | --vocabulario | --lexemas <formas> | --candidatos <ingles,...> | --propor <rascunho> | --medir <rascunho> [--gravar] | --amostra",
   );
   return 2;
 }

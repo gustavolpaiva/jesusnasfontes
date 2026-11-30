@@ -1,0 +1,1842 @@
+# Dicionario palavra-lema do Mapa (plano 03-24, MAPA-03, D-12).
+# Associação inferida por IA, não revisada por pessoa: proposto por IA a partir das glosas inglesas do MACULA e medido contra o texto real.
+# A chave e o LEXEMA que o Postgres produz (public.pt_unaccent), nao a palavra digitada. Cobertura = achados com algum
+# lema candidato / achados que tem grego; familia abaixo de 0,90 vai para `descartadas`. A precisao e auditada por
+# outro fornecedor de IA no plano 25. Gerado por scripts/mapa/dicionario.ts --medir --gravar; nao editar a mao.
+rotulo: Associação inferida por IA, não revisada por pessoa
+familias:
+  - id: admirar
+    lexemas:
+      - admir
+      - espant
+    lemas:
+      - lema: θαυμάζω
+        glosa: admirar-se
+      - lema: ἐκπλήσσομαι
+        glosa: espantar-se
+      - lema: ἐξίστημι
+        glosa: ficar fora de si
+      - lema: θαμβέομαι
+        glosa: ficar atônito
+      - lema: ἔκστασις
+        glosa: êxtase
+      - lema: ἐκθαμβέομαι
+        glosa: ficar aterrado
+      - lema: θάμβος
+        glosa: assombro
+      - lema: ἐκθαυμάζω
+        glosa: admirar muito
+      - lema: πτοέομαι
+        glosa: ficar assustado
+    cobertura: 0.9487
+    n_versiculos: 39
+    ausentes_do_grego: 0
+  - id: adorar
+    lexemas:
+      - ador
+      - adora-l
+      - adorando-
+    lemas:
+      - lema: προσκυνέω
+        glosa: adorar
+      - lema: σέβομαι
+        glosa: venerar
+      - lema: προσκυνητής
+        glosa: adorador
+    cobertura: 1
+    n_versiculos: 21
+    ausentes_do_grego: 0
+  - id: alegrar
+    lexemas:
+      - alegr
+      - alegra
+      - alegrai-v
+    lemas:
+      - lema: χαίρω
+        glosa: alegrar-se
+      - lema: χαρά
+        glosa: alegria
+      - lema: ἀγαλλιάω
+        glosa: exultar
+      - lema: συγχαίρω
+        glosa: alegrar-se com
+      - lema: ἀγαλλίασις
+        glosa: júbilo
+      - lema: σκιρτάω
+        glosa: saltar de alegria
+      - lema: εὐφραίνω
+        glosa: alegrar-se em festa
+    cobertura: 1
+    n_versiculos: 48
+    ausentes_do_grego: 0
+  - id: amor
+    lexemas:
+      - ama
+      - ama-l
+      - amad
+      - amam
+      - amar
+      - amas
+      - amav
+      - amor
+    lemas:
+      - lema: ἀγαπάω
+        glosa: amar
+      - lema: ἀγάπη
+        glosa: amor
+      - lema: ἀγαπητός
+        glosa: amado
+      - lema: φιλέω
+        glosa: amar com afeto
+    cobertura: 0.9841
+    n_versiculos: 63
+    ausentes_do_grego: 0
+  - id: anciao
+    lexemas:
+      - ancia
+    lemas:
+      - lema: πρεσβύτερος
+        glosa: ancião
+      - lema: πρεσβυτέριον
+        glosa: conselho dos anciãos
+    cobertura: 1
+    n_versiculos: 22
+    ausentes_do_grego: 0
+  - id: arrepender
+    lexemas:
+      - arrepend
+      - arrependei-v
+    lemas:
+      - lema: μετανοέω
+        glosa: arrepender-se
+      - lema: μετάνοια
+        glosa: arrependimento
+      - lema: μεταμέλομαι
+        glosa: mudar de ideia
+    cobertura: 0.96
+    n_versiculos: 25
+    ausentes_do_grego: 0
+  - id: autoridade
+    lexemas:
+      - autor
+    lemas:
+      - lema: ἐξουσία
+        glosa: autoridade
+      - lema: κατεξουσιάζω
+        glosa: exercer domínio
+      - lema: ἐξουσιάζω
+        glosa: ter autoridade
+    cobertura: 1
+    n_versiculos: 25
+    ausentes_do_grego: 0
+  - id: barco
+    lexemas:
+      - barc
+    lemas:
+      - lema: πλοῖον
+        glosa: barco
+      - lema: πλοιάριον
+        glosa: barquinho
+    cobertura: 0.9523
+    n_versiculos: 42
+    ausentes_do_grego: 0
+  - id: batizar
+    lexemas:
+      - batism
+      - batist
+      - batiz
+    lemas:
+      - lema: βαπτίζω
+        glosa: batizar
+      - lema: βάπτισμα
+        glosa: batismo
+      - lema: βαπτιστής
+        glosa: Batista
+    cobertura: 1
+    n_versiculos: 50
+    ausentes_do_grego: 0
+  - id: beber
+    lexemas:
+      - beb
+    lemas:
+      - lema: πίνω
+        glosa: beber
+      - lema: ποτίζω
+        glosa: dar de beber
+      - lema: σίκερα
+        glosa: bebida forte
+      - lema: πόσις
+        glosa: bebida
+    cobertura: 0.9615
+    n_versiculos: 52
+    ausentes_do_grego: 0
+  - id: bendizer
+    lexemas:
+      - bendit
+      - bendiz
+    lemas:
+      - lema: εὐλογέω
+        glosa: bendizer
+      - lema: εὐλογητός
+        glosa: bendito
+    cobertura: 1
+    n_versiculos: 14
+    ausentes_do_grego: 0
+  - id: buscar
+    lexemas:
+      - busc
+      - busca
+      - procur
+      - procurav
+    lemas:
+      - lema: ζητέω
+        glosa: buscar
+      - lema: ἐπιζητέω
+        glosa: procurar com empenho
+      - lema: ἀναζητέω
+        glosa: procurar
+    cobertura: 0.9615
+    n_versiculos: 78
+    ausentes_do_grego: 0
+  - id: caminho
+    lexemas:
+      - caminh
+    lemas:
+      - lema: ὁδός
+        glosa: caminho
+      - lema: τρίβος
+        glosa: vereda
+      - lema: πορεία
+        glosa: jornada
+      - lema: πορεύομαι
+        glosa: ir
+      - lema: περιπατέω
+        glosa: andar
+    cobertura: 0.9558
+    n_versiculos: 68
+    ausentes_do_grego: 0
+  - id: cego
+    lexemas:
+      - ceg
+    lemas:
+      - lema: τυφλός
+        glosa: cego
+      - lema: τυφλόω
+        glosa: cegar
+    cobertura: 0.9333
+    n_versiculos: 45
+    ausentes_do_grego: 0
+  - id: ceu
+    lexemas:
+      - ceu
+      - ceus
+    lemas:
+      - lema: οὐρανός
+        glosa: céu
+      - lema: οὐράνιος
+        glosa: celeste
+    cobertura: 1
+    n_versiculos: 139
+    ausentes_do_grego: 1
+  - id: chegar
+    lexemas:
+      - cheg
+    lemas:
+      - lema: ἔρχομαι
+        glosa: vir
+      - lema: προσέρχομαι
+        glosa: aproximar-se
+      - lema: ἐγγίζω
+        glosa: estar perto
+      - lema: παραγίνομαι
+        glosa: chegar
+      - lema: φθάνω
+        glosa: alcançar
+      - lema: ἥκω
+        glosa: ter chegado
+      - lema: παρέρχομαι
+        glosa: passar
+      - lema: γίνομαι
+        glosa: acontecer
+    cobertura: 0.943
+    n_versiculos: 123
+    ausentes_do_grego: 0
+  - id: chorar
+    lexemas:
+      - chor
+    lemas:
+      - lema: κλαίω
+        glosa: chorar
+      - lema: κλαυθμός
+        glosa: choro
+      - lema: πενθέω
+        glosa: lamentar
+      - lema: κόπτω
+        glosa: prantear
+      - lema: ὀδυρμός
+        glosa: lamento
+    cobertura: 0.9629
+    n_versiculos: 27
+    ausentes_do_grego: 0
+  - id: cidade
+    lexemas:
+      - cidad
+    lemas:
+      - lema: πόλις
+        glosa: cidade
+      - lema: κώμη
+        glosa: aldeia
+    cobertura: 0.9871
+    n_versiculos: 78
+    ausentes_do_grego: 0
+  - id: crianca
+    lexemas:
+      - crianc
+      - criancinh
+      - menin
+    lemas:
+      - lema: παιδίον
+        glosa: criancinha
+      - lema: παῖς
+        glosa: menino ou servo
+      - lema: κοράσιον
+        glosa: menina
+      - lema: νήπιος
+        glosa: criança de colo
+      - lema: παιδάριον
+        glosa: rapazinho
+      - lema: βρέφος
+        glosa: bebê
+    cobertura: 0.983
+    n_versiculos: 59
+    ausentes_do_grego: 0
+  - id: cruz
+    lexemas:
+      - crucif
+      - crucific
+      - crucifica-
+      - crucificaram-n
+      - crucifiqu
+      - cruz
+    lemas:
+      - lema: σταυρόω
+        glosa: crucificar
+      - lema: σταυρός
+        glosa: cruz
+    cobertura: 0.94
+    n_versiculos: 50
+    ausentes_do_grego: 0
+  - id: curar
+    lexemas:
+      - cur
+      - curou-
+    lemas:
+      - lema: θεραπεύω
+        glosa: curar
+      - lema: ἰάομαι
+        glosa: sarar
+      - lema: σῴζω
+        glosa: salvar
+      - lema: ὑγιής
+        glosa: são
+      - lema: ἴασις
+        glosa: cura
+    cobertura: 0.9687
+    n_versiculos: 64
+    ausentes_do_grego: 1
+  - id: demonio
+    lexemas:
+      - demoni
+      - endemoninh
+    lemas:
+      - lema: δαιμόνιον
+        glosa: demônio
+      - lema: δαιμονίζομαι
+        glosa: estar endemoninhado
+      - lema: ἀκάθαρτος
+        glosa: impuro
+      - lema: δαίμων
+        glosa: espírito maligno
+    cobertura: 0.9836
+    n_versiculos: 61
+    ausentes_do_grego: 1
+  - id: descer
+    lexemas:
+      - desc
+    lemas:
+      - lema: καταβαίνω
+        glosa: descer
+      - lema: κατέρχομαι
+        glosa: descer a um lugar
+      - lema: ἀποβαίνω
+        glosa: desembarcar
+    cobertura: 0.94
+    n_versiculos: 50
+    ausentes_do_grego: 1
+  - id: desejar
+    lexemas:
+      - desej
+    lemas:
+      - lema: ἐπιθυμέω
+        glosa: desejar
+      - lema: ἐπιθυμία
+        glosa: desejo
+      - lema: θέλω
+        glosa: querer
+    cobertura: 1
+    n_versiculos: 7
+    ausentes_do_grego: 0
+  - id: dia
+    lexemas:
+      - dia
+      - dias
+    lemas:
+      - lema: ἡμέρα
+        glosa: dia
+      - lema: ὥρα
+        glosa: hora
+      - lema: ἐπαύριον
+        glosa: dia seguinte
+      - lema: αὔριον
+        glosa: amanhã
+      - lema: παρασκευή
+        glosa: preparação
+      - lema: σήμερον
+        glosa: hoje
+    cobertura: 0.9627
+    n_versiculos: 188
+    ausentes_do_grego: 0
+  - id: doente
+    lexemas:
+      - doent
+      - enferm
+    lemas:
+      - lema: ἀσθενέω
+        glosa: estar doente
+      - lema: νόσος
+        glosa: doença
+      - lema: κακῶς
+        glosa: estar mal
+      - lema: ἀσθένεια
+        glosa: fraqueza
+      - lema: ἄρρωστος
+        glosa: enfermo
+      - lema: ἀσθενής
+        glosa: fraco
+      - lema: μαλακία
+        glosa: enfermidade
+    cobertura: 0.9555
+    n_versiculos: 45
+    ausentes_do_grego: 1
+  - id: dormir
+    lexemas:
+      - dorm
+    lemas:
+      - lema: καθεύδω
+        glosa: dormir
+      - lema: κοιμάομαι
+        glosa: adormecer
+    cobertura: 1
+    n_versiculos: 17
+    ausentes_do_grego: 0
+  - id: ensinar
+    lexemas:
+      - ensin
+      - ensinando-
+      - ensinar-lh
+    lemas:
+      - lema: διδάσκω
+        glosa: ensinar
+      - lema: διδαχή
+        glosa: ensino
+      - lema: διδάσκαλος
+        glosa: mestre
+      - lema: νομοδιδάσκαλος
+        glosa: mestre da lei
+    cobertura: 0.9384
+    n_versiculos: 65
+    ausentes_do_grego: 0
+  - id: entrar
+    lexemas:
+      - entra
+      - entrand
+      - entrar
+      - entrard
+      - entrav
+      - entrou
+    lemas:
+      - lema: εἰσέρχομαι
+        glosa: entrar
+      - lema: εἰσπορεύομαι
+        glosa: ir para dentro
+      - lema: ἐμβαίνω
+        glosa: embarcar
+    cobertura: 0.9197
+    n_versiculos: 137
+    ausentes_do_grego: 0
+  - id: enviar
+    lexemas:
+      - envi
+      - enviou-
+    lemas:
+      - lema: ἀποστέλλω
+        glosa: enviar
+      - lema: πέμπω
+        glosa: mandar
+      - lema: ἐξαποστέλλω
+        glosa: enviar para longe
+    cobertura: 0.9385
+    n_versiculos: 114
+    ausentes_do_grego: 0
+  - id: escritura
+    lexemas:
+      - escrev
+      - escrit
+      - escritur
+    lemas:
+      - lema: γράφω
+        glosa: escrever
+      - lema: γραφή
+        glosa: Escritura
+    cobertura: 0.9431
+    n_versiculos: 88
+    ausentes_do_grego: 1
+  - id: evangelho
+    lexemas:
+      - evangelh
+    lemas:
+      - lema: εὐαγγέλιον
+        glosa: evangelho
+      - lema: εὐαγγελίζω
+        glosa: anunciar boas novas
+    cobertura: 1
+    n_versiculos: 18
+    ausentes_do_grego: 0
+  - id: expulsar
+    lexemas:
+      - expuls
+    lemas:
+      - lema: ἐκβάλλω
+        glosa: expulsar
+      - lema: ἀποσυνάγωγος
+        glosa: expulso da sinagoga
+    cobertura: 0.9545
+    n_versiculos: 44
+    ausentes_do_grego: 0
+  - id: falar
+    lexemas:
+      - fal
+      - falar-lh
+      - falou-lh
+    lemas:
+      - lema: λαλέω
+        glosa: falar
+      - lema: λέγω
+        glosa: dizer
+      - lema: λόγος
+        glosa: palavra
+      - lema: ῥῆμα
+        glosa: dito
+      - lema: συλλαλέω
+        glosa: conversar com
+      - lema: ὁμιλέω
+        glosa: conversar
+    cobertura: 0.9305
+    n_versiculos: 144
+    ausentes_do_grego: 0
+  - id: fe
+    lexemas:
+      - cre
+      - cred
+      - crei
+      - crem
+      - crend
+      - crer
+      - creu
+      - fe
+    lemas:
+      - lema: πιστεύω
+        glosa: crer
+      - lema: πίστις
+        glosa: fé
+      - lema: ὀλιγόπιστος
+        glosa: de pouca fé
+      - lema: ἀπιστέω
+        glosa: descrer
+    cobertura: 0.9843
+    n_versiculos: 128
+    ausentes_do_grego: 0
+  - id: festa
+    lexemas:
+      - fest
+      - pasco
+    lemas:
+      - lema: πάσχα
+        glosa: Páscoa
+      - lema: ἑορτή
+        glosa: festa
+      - lema: γάμος
+        glosa: casamento
+      - lema: ἄζυμος
+        glosa: pães sem fermento
+      - lema: ἐγκαίνια
+        glosa: festa da Dedicação
+    cobertura: 0.9803
+    n_versiculos: 51
+    ausentes_do_grego: 1
+  - id: fome
+    lexemas:
+      - fom
+    lemas:
+      - lema: πεινάω
+        glosa: ter fome
+      - lema: λιμός
+        glosa: fome
+    cobertura: 1
+    n_versiculos: 22
+    ausentes_do_grego: 0
+  - id: fruto
+    lexemas:
+      - frut
+    lemas:
+      - lema: καρπός
+        glosa: fruto
+      - lema: καρποφορέω
+        glosa: dar fruto
+      - lema: γένημα
+        glosa: produto
+    cobertura: 0.9347
+    n_versiculos: 46
+    ausentes_do_grego: 0
+  - id: gloria
+    lexemas:
+      - glor
+      - glorif
+      - glorific
+      - glorifiqu
+    lemas:
+      - lema: δόξα
+        glosa: glória
+      - lema: δοξάζω
+        glosa: glorificar
+    cobertura: 0.9836
+    n_versiculos: 61
+    ausentes_do_grego: 0
+  - id: homem
+    lexemas:
+      - hom
+      - homens
+    lemas:
+      - lema: ἄνθρωπος
+        glosa: ser humano
+      - lema: ἀνήρ
+        glosa: varão
+    cobertura: 0.9401
+    n_versiculos: 234
+    ausentes_do_grego: 1
+  - id: irmao
+    lexemas:
+      - irma
+      - irmas
+    lemas:
+      - lema: ἀδελφός
+        glosa: irmão
+      - lema: ἀδελφή
+        glosa: irmã
+    cobertura: 1
+    n_versiculos: 91
+    ausentes_do_grego: 0
+  - id: julgar
+    lexemas:
+      - julg
+      - julgament
+      - julgu
+    lemas:
+      - lema: κρίνω
+        glosa: julgar
+      - lema: κρίσις
+        glosa: julgamento
+      - lema: κρίμα
+        glosa: sentença
+    cobertura: 0.9583
+    n_versiculos: 24
+    ausentes_do_grego: 0
+  - id: justica
+    lexemas:
+      - just
+      - justic
+      - justific
+    lemas:
+      - lema: δίκαιος
+        glosa: justo
+      - lema: δικαιοσύνη
+        glosa: justiça
+      - lema: δικαιόω
+        glosa: justificar
+      - lema: κρίσις
+        glosa: julgamento
+      - lema: ἐκδικέω
+        glosa: fazer justiça
+      - lema: ἐκδίκησις
+        glosa: vingança
+    cobertura: 0.9642
+    n_versiculos: 56
+    ausentes_do_grego: 0
+  - id: lei
+    lexemas:
+      - lei
+    lemas:
+      - lema: νόμος
+        glosa: lei
+      - lema: νομικός
+        glosa: doutor da lei
+      - lema: ἔξεστι(ν)
+        glosa: ser lícito
+      - lema: νομοδιδάσκαλος
+        glosa: mestre da lei
+    cobertura: 1
+    n_versiculos: 38
+    ausentes_do_grego: 0
+  - id: limpo
+    lexemas:
+      - imund
+      - limp
+      - limpar-m
+    lemas:
+      - lema: ἀκάθαρτος
+        glosa: impuro
+      - lema: καθαρίζω
+        glosa: purificar
+      - lema: καθαρός
+        glosa: puro
+    cobertura: 0.9268
+    n_versiculos: 41
+    ausentes_do_grego: 0
+  - id: mandamento
+    lexemas:
+      - mandament
+    lemas:
+      - lema: ἐντολή
+        glosa: mandamento
+      - lema: ἔνταλμα
+        glosa: preceito
+    cobertura: 1
+    n_versiculos: 25
+    ausentes_do_grego: 0
+  - id: mau
+    lexemas:
+      - mal
+      - mau
+      - maus
+    lemas:
+      - lema: πονηρός
+        glosa: mau
+      - lema: κακός
+        glosa: ruim
+      - lema: σαπρός
+        glosa: podre
+      - lema: κακοποιέω
+        glosa: fazer o mal
+      - lema: φαῦλος
+        glosa: vil
+      - lema: κακολογέω
+        glosa: falar mal
+    cobertura: 0.9069
+    n_versiculos: 43
+    ausentes_do_grego: 0
+  - id: mestre
+    lexemas:
+      - mestr
+    lemas:
+      - lema: διδάσκαλος
+        glosa: mestre
+      - lema: ἐπιστάτης
+        glosa: chefe
+      - lema: ῥαββί
+        glosa: rabi
+      - lema: κύριος
+        glosa: Senhor
+      - lema: ἀρχιτρίκλινος
+        glosa: mestre-sala
+      - lema: καθηγητής
+        glosa: guia
+    cobertura: 0.9833
+    n_versiculos: 60
+    ausentes_do_grego: 0
+  - id: monte
+    lexemas:
+      - mont
+      - montanh
+    lemas:
+      - lema: ὄρος
+        glosa: monte
+      - lema: ὀρεινός
+        glosa: região montanhosa
+      - lema: βουνός
+        glosa: colina
+    cobertura: 0.9387
+    n_versiculos: 49
+    ausentes_do_grego: 0
+  - id: mundo
+    lexemas:
+      - mund
+    lemas:
+      - lema: κόσμος
+        glosa: mundo
+      - lema: αἰών
+        glosa: era
+      - lema: οἰκουμένη
+        glosa: terra habitada
+    cobertura: 0.9878
+    n_versiculos: 82
+    ausentes_do_grego: 0
+  - id: obra
+    lexemas:
+      - obra
+      - obras
+    lemas:
+      - lema: ἔργον
+        glosa: obra
+      - lema: ἐργάζομαι
+        glosa: trabalhar
+      - lema: πρᾶξις
+        glosa: ação
+    cobertura: 1
+    n_versiculos: 36
+    ausentes_do_grego: 0
+  - id: ouvir
+    lexemas:
+      - ouv
+      - ouvi-l
+      - ouvindo-
+    lemas:
+      - lema: ἀκούω
+        glosa: ouvir
+      - lema: οὖς
+        glosa: ouvido
+      - lema: ἀκοή
+        glosa: notícia
+    cobertura: 0.9808
+    n_versiculos: 209
+    ausentes_do_grego: 1
+  - id: ovelha
+    lexemas:
+      - ovelh
+      - pastor
+    lemas:
+      - lema: πρόβατον
+        glosa: ovelha
+      - lema: ποιμήν
+        glosa: pastor
+      - lema: ποιμαίνω
+        glosa: pastorear
+      - lema: προβατικός
+        glosa: da ovelha
+    cobertura: 1
+    n_versiculos: 38
+    ausentes_do_grego: 0
+  - id: pai
+    lexemas:
+      - pai
+      - pais
+    lemas:
+      - lema: πατήρ
+        glosa: pai
+      - lema: γονεύς
+        glosa: pai e mãe
+      - lema: γεννάω
+        glosa: gerar
+    cobertura: 0.9835
+    n_versiculos: 243
+    ausentes_do_grego: 1
+  - id: palavra
+    lexemas:
+      - palavr
+    lemas:
+      - lema: λόγος
+        glosa: palavra
+      - lema: ῥῆμα
+        glosa: dito
+    cobertura: 0.9779
+    n_versiculos: 136
+    ausentes_do_grego: 0
+  - id: pao
+    lexemas:
+      - pao
+    lemas:
+      - lema: ἄρτος
+        glosa: pão
+      - lema: ψωμίον
+        glosa: pedaço de pão
+    cobertura: 0.9814
+    n_versiculos: 54
+    ausentes_do_grego: 0
+  - id: parecer
+    lexemas:
+      - parec
+    lemas:
+      - lema: δοκέω
+        glosa: pensar
+      - lema: φαίνω
+        glosa: aparecer
+    cobertura: 0.9333
+    n_versiculos: 15
+    ausentes_do_grego: 0
+  - id: peixe
+    lexemas:
+      - peix
+    lemas:
+      - lema: ἰχθύς
+        glosa: peixe
+      - lema: ὀψάριον
+        glosa: peixinho
+    cobertura: 0.9545
+    n_versiculos: 22
+    ausentes_do_grego: 0
+  - id: pensar
+    lexemas:
+      - pens
+      - pensament
+    lemas:
+      - lema: δοκέω
+        glosa: pensar
+      - lema: διαλογισμός
+        glosa: raciocínio
+      - lema: διαλογίζομαι
+        glosa: debater
+      - lema: νομίζω
+        glosa: supor
+      - lema: ἐνθύμησις
+        glosa: pensamento
+      - lema: ἐνθυμέομαι
+        glosa: considerar
+      - lema: διάνοια
+        glosa: mente
+      - lema: διανόημα
+        glosa: intento
+    cobertura: 0.9473
+    n_versiculos: 38
+    ausentes_do_grego: 0
+  - id: perdoar
+    lexemas:
+      - perdo
+      - perdoa-lh
+      - perdoou-lh
+    lemas:
+      - lema: ἀφίημι
+        glosa: deixar ou perdoar
+      - lema: ἀπολύω
+        glosa: despedir
+    cobertura: 0.9411
+    n_versiculos: 34
+    ausentes_do_grego: 1
+  - id: poder
+    lexemas:
+      - pod
+      - poder
+      - podera
+    lemas:
+      - lema: δύναμαι
+        glosa: ser capaz
+      - lema: δύναμις
+        glosa: poder ou milagre
+      - lema: ἰσχύω
+        glosa: ter força
+      - lema: ἰσχυρός
+        glosa: forte
+      - lema: δυνατός
+        glosa: possível
+      - lema: ἐξουσία
+        glosa: autoridade
+    cobertura: 0.9263
+    n_versiculos: 163
+    ausentes_do_grego: 0
+  - id: povo
+    lexemas:
+      - gent
+      - genti
+      - multida
+      - pov
+      - povo
+    lemas:
+      - lema: ὄχλος
+        glosa: multidão
+      - lema: λαός
+        glosa: povo
+      - lema: ἔθνος
+        glosa: nação
+      - lema: ἄνθρωπος
+        glosa: ser humano
+      - lema: πλῆθος
+        glosa: multidão numerosa
+      - lema: ἐθνικός
+        glosa: gentio
+    cobertura: 0.983
+    n_versiculos: 177
+    ausentes_do_grego: 0
+  - id: primeiro
+    lexemas:
+      - primeir
+    lemas:
+      - lema: πρῶτος
+        glosa: primeiro
+      - lema: εἷς
+        glosa: um
+      - lema: πρωτοκλισία
+        glosa: lugares de honra
+      - lema: πρωτοκαθεδρία
+        glosa: primeiros assentos
+      - lema: ἄρχω
+        glosa: começar
+    cobertura: 0.9493
+    n_versiculos: 79
+    ausentes_do_grego: 1
+  - id: profeta
+    lexemas:
+      - profet
+      - profetiz
+    lemas:
+      - lema: προφήτης
+        glosa: profeta
+      - lema: προφητεύω
+        glosa: profetizar
+      - lema: ψευδοπροφήτης
+        glosa: falso profeta
+      - lema: προφῆτις
+        glosa: profetisa
+    cobertura: 1
+    n_versiculos: 95
+    ausentes_do_grego: 0
+  - id: prostrar
+    lexemas:
+      - prostr
+      - prostrou-s
+    lemas:
+      - lema: πίπτω
+        glosa: cair
+      - lema: προσκυνέω
+        glosa: adorar
+      - lema: προσπίπτω
+        glosa: prostrar-se
+    cobertura: 1
+    n_versiculos: 19
+    ausentes_do_grego: 0
+  - id: rei
+    lexemas:
+      - rei
+      - reis
+    lemas:
+      - lema: βασιλεύς
+        glosa: rei
+      - lema: βασιλεία
+        glosa: reino
+    cobertura: 0.9661
+    n_versiculos: 59
+    ausentes_do_grego: 0
+  - id: reino
+    lexemas:
+      - rein
+    lemas:
+      - lema: βασιλεία
+        glosa: reino
+      - lema: βασιλεύω
+        glosa: reinar
+    cobertura: 0.9917
+    n_versiculos: 121
+    ausentes_do_grego: 0
+  - id: repreender
+    lexemas:
+      - repreend
+    lemas:
+      - lema: ἐπιτιμάω
+        glosa: repreender
+      - lema: ὀνειδίζω
+        glosa: insultar
+    cobertura: 0.9285
+    n_versiculos: 28
+    ausentes_do_grego: 0
+  - id: ressuscitar
+    lexemas:
+      - ressuscit
+    lemas:
+      - lema: ἐγείρω
+        glosa: levantar
+      - lema: ἀνίστημι
+        glosa: erguer-se
+      - lema: ἀνάστασις
+        glosa: ressurreição
+    cobertura: 1
+    n_versiculos: 51
+    ausentes_do_grego: 0
+  - id: sacerdote
+    lexemas:
+      - sacerdot
+    lemas:
+      - lema: ἀρχιερεύς
+        glosa: sumo sacerdote
+      - lema: ἱερεύς
+        glosa: sacerdote
+    cobertura: 1
+    n_versiculos: 90
+    ausentes_do_grego: 0
+  - id: sair
+    lexemas:
+      - sai
+      - said
+      - saind
+      - sair
+      - saiu
+    lemas:
+      - lema: ἐξέρχομαι
+        glosa: sair
+      - lema: ἐκπορεύομαι
+        glosa: sair de
+      - lema: ἀπέρχομαι
+        glosa: ir embora
+      - lema: πορεύομαι
+        glosa: ir
+      - lema: ὑπάγω
+        glosa: retirar-se
+      - lema: διέρχομαι
+        glosa: atravessar
+    cobertura: 0.9051
+    n_versiculos: 137
+    ausentes_do_grego: 1
+  - id: salvar
+    lexemas:
+      - salv
+      - salvaca
+      - salvador
+    lemas:
+      - lema: σῴζω
+        glosa: salvar
+      - lema: σωτηρία
+        glosa: salvação
+      - lema: σωτήρ
+        glosa: salvador
+    cobertura: 0.9215
+    n_versiculos: 51
+    ausentes_do_grego: 1
+  - id: santo
+    lexemas:
+      - sant
+      - santif
+      - santific
+    lemas:
+      - lema: ἅγιος
+        glosa: santo
+      - lema: ἁγιάζω
+        glosa: santificar
+    cobertura: 0.9787
+    n_versiculos: 47
+    ausentes_do_grego: 0
+  - id: semente
+    lexemas:
+      - sement
+    lemas:
+      - lema: σπείρω
+        glosa: semear
+      - lema: σπέρμα
+        glosa: semente
+      - lema: σπόρος
+        glosa: semeadura
+      - lema: κόκκος
+        glosa: grão
+    cobertura: 1
+    n_versiculos: 14
+    ausentes_do_grego: 0
+  - id: senhor
+    lexemas:
+      - senhor
+    lemas:
+      - lema: κύριος
+        glosa: Senhor
+      - lema: οἰκοδεσπότης
+        glosa: dono da casa
+      - lema: δεσπότης
+        glosa: soberano
+    cobertura: 0.9746
+    n_versiculos: 237
+    ausentes_do_grego: 0
+  - id: sentar
+    lexemas:
+      - assent
+      - assentando-s
+      - assentou-s
+    lemas:
+      - lema: κάθημαι
+        glosa: estar sentado
+      - lema: καθίζω
+        glosa: sentar-se
+      - lema: ἀναπίπτω
+        glosa: reclinar-se
+      - lema: καθέζομαι
+        glosa: ficar sentado
+      - lema: κατακλίνω
+        glosa: pôr-se à mesa
+      - lema: πρωτοκαθεδρία
+        glosa: primeiros assentos
+      - lema: ἀνακλίνω
+        glosa: acomodar
+      - lema: κατάκειμαι
+        glosa: estar deitado à mesa
+      - lema: καθέδρα
+        glosa: cadeira
+      - lema: ἀνάκειμαι
+        glosa: estar à mesa
+    cobertura: 0.9381
+    n_versiculos: 97
+    ausentes_do_grego: 0
+  - id: sepulcro
+    lexemas:
+      - sepulcr
+    lemas:
+      - lema: μνημεῖον
+        glosa: túmulo
+      - lema: τάφος
+        glosa: sepultura
+      - lema: μνῆμα
+        glosa: monumento
+    cobertura: 0.975
+    n_versiculos: 40
+    ausentes_do_grego: 0
+  - id: servir
+    lexemas:
+      - serv
+      - servent
+      - servic
+      - servidor
+    lemas:
+      - lema: δοῦλος
+        glosa: escravo
+      - lema: διακονέω
+        glosa: servir
+      - lema: παῖς
+        glosa: menino ou servo
+      - lema: διάκονος
+        glosa: servidor
+      - lema: παιδίσκη
+        glosa: serva
+      - lema: ὑπηρέτης
+        glosa: auxiliar
+      - lema: δουλεύω
+        glosa: servir como escravo
+      - lema: λατρεύω
+        glosa: prestar culto
+      - lema: οἰκέτης
+        glosa: criado da casa
+    cobertura: 0.9262
+    n_versiculos: 122
+    ausentes_do_grego: 0
+  - id: templo
+    lexemas:
+      - santuari
+      - templ
+    lemas:
+      - lema: ἱερός
+        glosa: sagrado
+      - lema: ἱερόν
+        glosa: templo
+      - lema: ναός
+        glosa: santuário
+    cobertura: 0.9677
+    n_versiculos: 62
+    ausentes_do_grego: 0
+  - id: terra
+    lexemas:
+      - terr
+    lemas:
+      - lema: γῆ
+        glosa: terra
+      - lema: χώρα
+        glosa: região
+      - lema: ἀγρός
+        glosa: campo
+      - lema: χαμαί
+        glosa: no chão
+      - lema: πετρῶδες
+        glosa: pedregoso
+    cobertura: 0.9134
+    n_versiculos: 104
+    ausentes_do_grego: 0
+  - id: testemunho
+    lexemas:
+      - testemunh
+    lemas:
+      - lema: μαρτυρέω
+        glosa: testemunhar
+      - lema: μαρτυρία
+        glosa: testemunho
+      - lema: μαρτύριον
+        glosa: prova
+      - lema: μάρτυς
+        glosa: testemunha
+      - lema: ψευδομαρτυρέω
+        glosa: dar falso testemunho
+      - lema: καταμαρτυρέω
+        glosa: testemunhar contra
+      - lema: ψευδομαρτυρία
+        glosa: falso testemunho
+      - lema: ψευδόμαρτυς
+        glosa: falsa testemunha
+    cobertura: 0.9848
+    n_versiculos: 66
+    ausentes_do_grego: 0
+  - id: trevas
+    lexemas:
+      - trev
+    lemas:
+      - lema: σκότος
+        glosa: trevas
+      - lema: σκοτία
+        glosa: escuridão
+      - lema: σκοτεινός
+        glosa: tenebroso
+    cobertura: 1
+    n_versiculos: 20
+    ausentes_do_grego: 0
+  - id: vida
+    lexemas:
+      - vid
+      - viv
+    lemas:
+      - lema: ζωή
+        glosa: vida
+      - lema: ζάω
+        glosa: viver
+      - lema: ψυχή
+        glosa: alma ou vida
+    cobertura: 0.9292
+    n_versiculos: 99
+    ausentes_do_grego: 0
+  - id: voz
+    lexemas:
+      - grit
+      - voz
+    lemas:
+      - lema: φωνή
+        glosa: voz
+      - lema: κράζω
+        glosa: gritar
+      - lema: κραυγάζω
+        glosa: bradar
+      - lema: βοάω
+        glosa: clamar
+      - lema: κραυγή
+        glosa: grito
+    cobertura: 0.9692
+    n_versiculos: 65
+    ausentes_do_grego: 0
+descartadas:
+  - id: abrir
+    lexemas:
+      - abre
+      - abre-n
+      - abrind
+      - abrir
+      - abriu
+    cobertura: 0.8928
+    n_versiculos: 28
+    motivo: sem distincao grega para esta palavra
+  - id: ajuntar
+    lexemas:
+      - ajunt
+      - ajunta
+      - ajuntara
+      - ajuntaram-s
+      - reun
+      - reuniram-s
+    cobertura: 0.8269
+    n_versiculos: 52
+    motivo: sem distincao grega para esta palavra
+  - id: anunciar
+    lexemas:
+      - anunc
+      - preg
+      - prega
+      - pregaca
+    cobertura: 0.7049
+    n_versiculos: 61
+    motivo: sem distincao grega para esta palavra
+  - id: aparecer
+    lexemas:
+      - aparec
+      - apareceram-lh
+      - apareceu-lh
+      - aparenc
+    cobertura: 0.606
+    n_versiculos: 33
+    motivo: sem distincao grega para esta palavra
+  - id: aproximar
+    lexemas:
+      - aproxim
+      - aproximando-s
+      - aproximaram-s
+      - aproximou-s
+    cobertura: 0.7142
+    n_versiculos: 63
+    motivo: sem distincao grega para esta palavra
+  - id: bom
+    lexemas:
+      - bem
+      - boa
+      - boas
+      - bom
+    cobertura: 0.5362
+    n_versiculos: 138
+    motivo: sem distincao grega para esta palavra
+  - id: cair
+    lexemas:
+      - cai
+      - cair
+      - caiu
+    cobertura: 0.8
+    n_versiculos: 35
+    motivo: sem distincao grega para esta palavra
+  - id: casa
+    lexemas:
+      - cas
+    cobertura: 0.8823
+    n_versiculos: 153
+    motivo: sem distincao grega para esta palavra
+  - id: casamento
+    lexemas:
+      - casament
+    cobertura: 0.75
+    n_versiculos: 24
+    motivo: sem distincao grega para esta palavra
+  - id: chamar
+    lexemas:
+      - cham
+      - chamando-
+      - chamou-
+    cobertura: 0.7372
+    n_versiculos: 137
+    motivo: sem distincao grega para esta palavra
+  - id: condenar
+    lexemas:
+      - acus
+      - acusaca
+      - conden
+      - condenaca
+      - condenara
+    cobertura: 0.85
+    n_versiculos: 40
+    motivo: sem distincao grega para esta palavra
+  - id: conhecer
+    lexemas:
+      - conhec
+      - conheceri
+      - conhecess
+      - sab
+      - sabi
+      - soub
+      - soubess
+    cobertura: 0.749
+    n_versiculos: 251
+    motivo: sem distincao grega para esta palavra
+  - id: cumprir
+    lexemas:
+      - cumpr
+    cobertura: 0.8043
+    n_versiculos: 46
+    motivo: sem distincao grega para esta palavra
+  - id: dar
+    lexemas:
+      - dad
+      - dar
+      - deu
+      - deu-lh
+    cobertura: 0.8125
+    n_versiculos: 176
+    motivo: sem distincao grega para esta palavra
+  - id: dinheiro
+    lexemas:
+      - dinheir
+      - moed
+    cobertura: 0.7741
+    n_versiculos: 31
+    motivo: sem distincao grega para esta palavra
+  - id: enganar
+    lexemas:
+      - engan
+    cobertura: 0.5714
+    n_versiculos: 14
+    motivo: sem distincao grega para esta palavra
+  - id: entender
+    lexemas:
+      - entend
+    cobertura: 0.8064
+    n_versiculos: 62
+    motivo: sem distincao grega para esta palavra
+  - id: esperar
+    lexemas:
+      - esper
+      - esperanc
+      - esperav
+    cobertura: 0.8947
+    n_versiculos: 19
+    motivo: sem distincao grega para esta palavra
+  - id: fazer
+    lexemas:
+      - fac
+      - faz
+      - fazei-lh
+      - fez
+      - fiz
+    cobertura: 0.772
+    n_versiculos: 272
+    motivo: sem distincao grega para esta palavra
+  - id: filho
+    lexemas:
+      - filh
+      - filhinh
+    cobertura: 0.8865
+    n_versiculos: 326
+    motivo: sem distincao grega para esta palavra
+  - id: governar
+    lexemas:
+      - govern
+    cobertura: 0.8125
+    n_versiculos: 16
+    motivo: sem distincao grega para esta palavra
+  - id: grande
+    lexemas:
+      - grand
+      - grandez
+    cobertura: 0.8349
+    n_versiculos: 103
+    motivo: sem distincao grega para esta palavra
+  - id: guardar
+    lexemas:
+      - guard
+      - guarda
+    cobertura: 0.8571
+    n_versiculos: 49
+    motivo: sem distincao grega para esta palavra
+  - id: ira
+    lexemas:
+      - indign
+      - indignaca
+      - indignar-s
+      - indignaram-s
+      - indignou-s
+      - ira
+    cobertura: 0.52
+    n_versiculos: 25
+    motivo: sem distincao grega para esta palavra
+  - id: ladrao
+    lexemas:
+      - ladro
+      - roub
+    cobertura: 0.7692
+    n_versiculos: 13
+    motivo: sem distincao grega para esta palavra
+  - id: lancar
+    lexemas:
+      - lanc
+      - lanca-
+      - lancou-s
+    cobertura: 0.7948
+    n_versiculos: 78
+    motivo: sem distincao grega para esta palavra
+  - id: levantar
+    lexemas:
+      - levant
+      - levanta-t
+      - levantando-s
+    cobertura: 0.7326
+    n_versiculos: 101
+    motivo: sem distincao grega para esta palavra
+  - id: louvar
+    lexemas:
+      - louv
+      - louvor
+    cobertura: 0.625
+    n_versiculos: 8
+    motivo: sem distincao grega para esta palavra
+  - id: lugar
+    lexemas:
+      - lug
+    cobertura: 0.8636
+    n_versiculos: 66
+    motivo: sem distincao grega para esta palavra
+  - id: luz
+    lexemas:
+      - luz
+    cobertura: 0.6904
+    n_versiculos: 42
+    motivo: sem distincao grega para esta palavra
+  - id: mandar
+    lexemas:
+      - mand
+      - mandou-lh
+    cobertura: 0.8809
+    n_versiculos: 84
+    motivo: sem distincao grega para esta palavra
+  - id: matar
+    lexemas:
+      - mat
+      - mata-l
+      - matara
+    cobertura: 0.723
+    n_versiculos: 65
+    motivo: sem distincao grega para esta palavra
+  - id: medo
+    lexemas:
+      - med
+      - temor
+    cobertura: 0.8
+    n_versiculos: 45
+    motivo: sem distincao grega para esta palavra
+  - id: misericordia
+    lexemas:
+      - misericord
+      - misericordi
+    cobertura: 0.84
+    n_versiculos: 25
+    motivo: sem distincao grega para esta palavra
+  - id: morrer
+    lexemas:
+      - morr
+    cobertura: 0.8823
+    n_versiculos: 51
+    motivo: sem distincao grega para esta palavra
+  - id: morte
+    lexemas:
+      - mort
+    cobertura: 0.8863
+    n_versiculos: 88
+    motivo: sem distincao grega para esta palavra
+  - id: mostrar
+    lexemas:
+      - mostr
+      - mostra
+      - mostra-n
+      - mostra-t
+      - mostrai-m
+      - mostrou-lh
+    cobertura: 0.7931
+    n_versiculos: 29
+    motivo: sem distincao grega para esta palavra
+  - id: nascer
+    lexemas:
+      - nasc
+      - nascenc
+      - nasciment
+    cobertura: 0.875
+    n_versiculos: 32
+    motivo: sem distincao grega para esta palavra
+  - id: noite
+    lexemas:
+      - noit
+    cobertura: 0.8181
+    n_versiculos: 33
+    motivo: sem distincao grega para esta palavra
+  - id: orar
+    lexemas:
+      - ora
+      - oraca
+      - orand
+      - orar
+      - orav
+    cobertura: 0.8297
+    n_versiculos: 47
+    motivo: sem distincao grega para esta palavra
+  - id: pecado
+    lexemas:
+      - pec
+      - pecador
+    cobertura: 0.8085
+    n_versiculos: 94
+    motivo: sem distincao grega para esta palavra
+  - id: pedir
+    lexemas:
+      - ped
+      - pediu-lh
+      - rog
+      - rogaram-lh
+      - rogava-lh
+      - rogou-lh
+    cobertura: 0.8723
+    n_versiculos: 94
+    motivo: sem distincao grega para esta palavra
+  - id: pequeno
+    lexemas:
+      - pequen
+      - pequenin
+    cobertura: 0.8333
+    n_versiculos: 12
+    motivo: sem distincao grega para esta palavra
+  - id: perder
+    lexemas:
+      - perd
+      - perda
+      - perdica
+    cobertura: 0.7575
+    n_versiculos: 33
+    motivo: sem distincao grega para esta palavra
+  - id: perguntar
+    lexemas:
+      - pergunt
+      - perguntaram-lh
+      - perguntou-lh
+    cobertura: 0.8556
+    n_versiculos: 97
+    motivo: sem distincao grega para esta palavra
+  - id: prender
+    lexemas:
+      - prend
+      - prende-l
+    cobertura: 0.8461
+    n_versiculos: 26
+    motivo: sem distincao grega para esta palavra
+  - id: receber
+    lexemas:
+      - receb
+      - recebera
+    cobertura: 0.8255
+    n_versiculos: 86
+    motivo: sem distincao grega para esta palavra
+  - id: roupa
+    lexemas:
+      - roup
+      - vest
+    cobertura: 0.6119
+    n_versiculos: 67
+    motivo: sem distincao grega para esta palavra
+  - id: seguir
+    lexemas:
+      - segu
+      - segue-m
+      - seguint
+    cobertura: 0.8518
+    n_versiculos: 81
+    motivo: sem distincao grega para esta palavra
+  - id: sinal
+    lexemas:
+      - maravilh
+      - sinal
+    cobertura: 0.5178
+    n_versiculos: 56
+    motivo: sem distincao grega para esta palavra
+  - id: subir
+    lexemas:
+      - sub
+    cobertura: 0.8947
+    n_versiculos: 38
+    motivo: sem distincao grega para esta palavra
+  - id: tempo
+    lexemas:
+      - temp
+      - temporari
+    cobertura: 0.7678
+    n_versiculos: 56
+    motivo: sem distincao grega para esta palavra
+  - id: tentar
+    lexemas:
+      - tent
+      - tentaca
+      - tentando-
+    cobertura: 0.8947
+    n_versiculos: 19
+    motivo: sem distincao grega para esta palavra
+  - id: tesouro
+    lexemas:
+      - tesour
+    cobertura: 0.7368
+    n_versiculos: 19
+    motivo: sem distincao grega para esta palavra
+  - id: tirar
+    lexemas:
+      - tir
+      - tira
+      - tirara
+    cobertura: 0.554
+    n_versiculos: 74
+    motivo: sem distincao grega para esta palavra
+  - id: tocar
+    lexemas:
+      - toc
+      - toca-l
+      - tocou-
+      - tocou-lh
+    cobertura: 0.8235
+    n_versiculos: 34
+    motivo: sem distincao grega para esta palavra
+  - id: tomar
+    lexemas:
+      - tom
+      - toma
+      - tomai-
+      - tomando-
+    cobertura: 0.7777
+    n_versiculos: 117
+    motivo: sem distincao grega para esta palavra
+  - id: trabalhar
+    lexemas:
+      - trabalh
+    cobertura: 0.8421
+    n_versiculos: 19
+    motivo: sem distincao grega para esta palavra
+  - id: trazer
+    lexemas:
+      - traz
+      - trazei-
+      - troux
+      - trouxe-lh
+      - trouxeram-lh
+    cobertura: 0.7812
+    n_versiculos: 64
+    motivo: sem distincao grega para esta palavra
+  - id: tristeza
+    lexemas:
+      - entristec
+      - entristeceu-s
+      - trist
+      - tristez
+    cobertura: 0.826
+    n_versiculos: 23
+    motivo: sem distincao grega para esta palavra
+  - id: ver
+    lexemas:
+      - olha
+      - olhand
+      - olhar
+      - olho
+      - olhos
+      - olhou
+      - vej
+      - ver
+      - vist
+      - viu
+    cobertura: 0.8252
+    n_versiculos: 246
+    motivo: sem distincao grega para esta palavra
+  - id: verdade
+    lexemas:
+      - verdad
+      - verdadeir
+    cobertura: 0.8924
+    n_versiculos: 158
+    motivo: sem distincao grega para esta palavra
+  - id: vinho
+    lexemas:
+      - vinh
+    cobertura: 0.6603
+    n_versiculos: 53
+    motivo: sem distincao grega para esta palavra
+  - id: voltar
+    lexemas:
+      - volt
+    cobertura: 0.3469
+    n_versiculos: 98
+    motivo: sem distincao grega para esta palavra
+  - id: vontade
+    lexemas:
+      - quer
+      - quis
+      - vontad
+    cobertura: 0.8775
+    n_versiculos: 147
+    motivo: sem distincao grega para esta palavra
