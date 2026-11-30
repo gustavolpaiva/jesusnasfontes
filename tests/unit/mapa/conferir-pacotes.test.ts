@@ -655,6 +655,37 @@ packages:
     expect(regrasDe(lock)).toContain("esbuild@0.28.2:transitivo-nao-revisado");
   });
 
+  it("ALTA r4-1: chave de packages ou snapshots que colide com um pacote revisado reprova", () => {
+    const emPackages = baseLock().replace(
+      "snapshots:",
+      "  sigma@4.0.6+shadow:\n    resolution: {tarball: https://example.invalid/evil.tgz}\n\nsnapshots:",
+    );
+    expect(regrasDe(emPackages)).toContain("sigma@4.0.6+shadow:chave-colidente");
+    const emSnapshots = baseLock().replace(
+      "  fflate@0.8.3: {}",
+      "  fflate@0.8.3: {}\n\n  fflate@0.8.3+x: {}",
+    );
+    expect(regrasDe(emSnapshots)).toContain("fflate@0.8.3+x:chave-colidente");
+    const outraVersao = baseLock().replace(
+      "snapshots:",
+      "  events@3.3.1:\n    resolution: {integrity: sha512-X}\n\nsnapshots:",
+    );
+    expect(regrasDe(outraVersao)).toContain("events@3.3.1:chave-colidente");
+  });
+
+  it("ALTA r4-2: seção do importador com forma inválida reprova, mesmo com as válidas intactas", () => {
+    const texto = baseLock().replace(
+      "    devDependencies:\n      fflate:",
+      "    optionalDependencies: texto\n    devDependencies:\n      fflate:",
+    );
+    expect(regrasDe(texto)).toContain("pnpm-lock.yaml:importador-invalido");
+    const entradaRuim = baseLock().replace(
+      "    devDependencies:\n      fflate:",
+      "    devDependencies:\n      outro:\n        specifier: 1\n        version: 2\n      fflate:",
+    );
+    expect(regrasDe(entradaRuim)).toContain("pnpm-lock.yaml:importador-invalido");
+  });
+
   it("o lock e o package.json reais do produto conferem", () => {
     const raiz = new URL("../../../", import.meta.url);
     const lock = readFileSync(new URL("pnpm-lock.yaml", raiz), "utf8");

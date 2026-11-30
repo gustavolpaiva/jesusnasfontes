@@ -337,6 +337,42 @@ export function conferirInstalado(packageJson: string, lock: string): Falha[] {
   const conhecidos = new Set<string>(PACOTES_ESPERADOS.map(idDe));
   for (const t of TRANSITIVOS_REVISADOS) conhecidos.add(`${t.nome}@${t.versao}`);
 
+  // Toda seção do importador presente tem de ter a forma que o pnpm exige: mapa de nome -> {specifier, version}
+  // em texto. Seção ou entrada fora disso reprova (nunca é ignorada, mesmo com as quatro entradas válidas).
+  const importadorValido = SECOES_DE_DECLARACAO.every((campo) => {
+    const bloco = raiz[campo];
+    if (bloco === undefined) return true;
+    return (
+      ehObjeto(bloco) &&
+      Object.values(bloco).every(
+        (e) => ehObjeto(e) && typeof e.specifier === "string" && typeof e.version === "string",
+      )
+    );
+  });
+  if (!importadorValido) falhas.push({ pacote: ARQUIVO_LOCK, regra: "importador-invalido" });
+
+  // Colisão de chave: uma chave de `packages` ou `snapshots` que nomeia um pacote revisado tem de ser exatamente
+  // a versão revisada (com sufixo de peers, nos snapshots). `sigma@4.0.6+x` ou `events@3.3.1` reprovam: o pnpm
+  // pode tratar variações de versão como o mesmo pacote e fazer a entrada falsa sobrescrever a legítima.
+  const revisadas = new Map<string, string>();
+  for (const p of PACOTES_ESPERADOS) revisadas.set(p.nome, p.versao);
+  for (const t of TRANSITIVOS_REVISADOS) revisadas.set(t.nome, t.versao);
+  for (const [secao, mapa] of [
+    ["packages", pacotes],
+    ["snapshots", snapshots],
+  ] as const) {
+    for (const chave of Object.keys(mapa)) {
+      const nome = chave.startsWith("@")
+        ? `@${chave.slice(1).split("@")[0]}`
+        : (chave.split("@")[0] ?? "");
+      const esperada = revisadas.get(nome);
+      if (esperada === undefined) continue;
+      const resto = chave.slice(nome.length + 1);
+      const exata = secao === "packages" ? resto === esperada : versaoLimpa(resto) === esperada;
+      if (!exata) falhas.push({ pacote: chave, regra: "chave-colidente" });
+    }
+  }
+
   // Sobrescrita por fora do que o dono revisou: overrides/patches no lock, ou hook de pnpmfile.
   const sobrescreve =
     "pnpmfileChecksum" in doc ||
