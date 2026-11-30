@@ -460,6 +460,12 @@ const EN_TERCO3 = t(
   "en",
   "Pilatos cobrou o terceiro tributo",
 );
+const EN_TERCO4 = t(
+  491,
+  "Pilate demanded a third larger tribute from Jerusalem.",
+  "en",
+  "Pilatos cobrou o terceiro tributo de Jerusalém",
+);
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -508,6 +514,7 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  EN_TERCO4,
   EN_TERCO3,
   EN_NOTA,
   PT_NEGA_LINHA,
@@ -1664,14 +1671,14 @@ const CASOS: Caso[] = [
     motivo: "nao_sustenta",
   },
   {
-    nome: "rodada14: quarto século contra fourth century passa",
+    nome: "rodada14: quarto século contra fourth century não passa (ordinais ingleses sem equivalência automática)",
     a: afirma(
       "Pilatos governou durante o quarto século [262]",
       [262],
       ["Pilate governed during the fourth century"],
     ),
     rec: TODOS,
-    deve: "aceitar",
+    deve: "descartar",
   },
   {
     nome: "rodada15: may modal não é maio",
@@ -1934,14 +1941,14 @@ const CASOS: Caso[] = [
     motivo: "nao_sustenta",
   },
   {
-    nome: "rodada26: the third (ordinal) contra o terceiro passa",
+    nome: "rodada26: the third (ordinal) contra o terceiro não passa (ordinais ingleses sem equivalência automática)",
     a: afirma(
       "Pilatos recolheu o terceiro tributo do templo [392]",
       [392],
       ["Pilate collected the third temple tax"],
     ),
     rec: TODOS,
-    deve: "aceitar",
+    deve: "descartar",
   },
   {
     nome: "rodada27: first advérbio não é o primeiro (ordinal)",
@@ -2071,6 +2078,17 @@ const CASOS: Caso[] = [
       "Pilatos cobrou o terceiro tributo [481]",
       [481],
       ["Pilate collected a third, leaving the remainder unpaid"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada36: a third larger (aumento de um terço) não é o terceiro tributo",
+    a: afirma(
+      "Pilatos cobrou o terceiro tributo de Jerusalém [491]",
+      [491],
+      ["Pilate demanded a third larger tribute from Jerusalem"],
     ),
     rec: TODOS,
     deve: "descartar",

@@ -451,15 +451,8 @@ const ORDINAIS: ReadonlyMap<string, number> = (() => {
     const radical = palavra.slice(0, -1);
     for (const fim of ["o", "a", "os", "as"]) m.set(radical + fim, Number(valor));
   }
-  for (const par of (
-    "third:3 fourth:4 fifth:5 sixth:6 seventh:7 eighth:8 ninth:9 tenth:10 eleventh:11 " +
-    "twelfth:12 thirteenth:13 fourteenth:14 fifteenth:15 sixteenth:16 seventeenth:17 eighteenth:18 " +
-    "nineteenth:19 twentieth:20 thirtieth:30 fortieth:40 fiftieth:50 sixtieth:60 seventieth:70 eightieth:80 " +
-    "ninetieth:90 hundredth:100 thousandth:1000 millionth:1000000"
-  ).split(" ")) {
-    const [palavra, valor] = par.split(":") as [string, string];
-    m.set(palavra, Number(valor));
-  }
+  // Ordinais ingleses ficam FORA: "a third" é fração, "first" e "second" são advérbio e verbo, "third larger" é aumento.
+  // Sem equivalência automática, "terceiro" só passa se a citação trouxer a mesma palavra (na prática, é descartado).
   return m;
 })();
 // Ordinais ingleses: "first" também é advérbio ("Pilate first collected"). Na citação só valem logo depois de artigo,
