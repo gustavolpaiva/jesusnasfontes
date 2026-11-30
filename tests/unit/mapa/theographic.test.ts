@@ -549,6 +549,20 @@ describe("revisão cruzada (rodada 1, dois achados ALTA corrigidos)", () => {
     expect(() => derivarTipos(avNome)).toThrow(/padrão de data/);
   });
 
+  it("rodada 15: número e ordinal por extenso em português também reprovam, no texto e no id", () => {
+    const porExtenso = clone();
+    item(porExtenso.events, 0).fields.title = "Jesus (quatro de abril de trinta)";
+    expect(() => derivarTipos(porExtenso)).toThrow(/padrão de data/);
+    const idPorExtenso = clone();
+    idPorExtenso.people.forEach((p, i) => {
+      if (i === 0) p.fields.slug = "jesus_quatro_de_abril_de_trinta_904";
+    });
+    expect(() => derivarTipos(idPorExtenso)).toThrow(/id com padrão de data/);
+    const eraPt = clone();
+    item(eraPt.events, 0).fields.title = "Jesus (30 d.C.)";
+    expect(() => derivarTipos(eraPt)).toThrow(/padrão de data/);
+  });
+
   it("rodada 5: slugs da forma REAL continuam aceitos (holy_spirit_7400, country-of-the-gerasenes_1303)", () => {
     const t = clone();
     item(t.people, 0).fields.slug = "holy_spirit_7400";

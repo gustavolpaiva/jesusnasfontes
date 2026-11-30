@@ -94,9 +94,9 @@ const RE_VERSE_ID = /^\d{8}$/;
 const MESES =
   "January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec|Nisan|Iyar|Sivan|Tammuz|Av|Elul|Ellul|Tishrei|Tishri|Cheshvan|Marcheshvan|Kislev|Tevet|Shevat|Adar|janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro";
 const NUMEROS =
-  "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand";
+  "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|um|uma|dois|duas|três|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze|catorze|quatorze|quinze|dezesseis|dezassete|dezoito|dezenove|vinte|trinta|quarenta|cinquenta|sessenta|setenta|oitenta|noventa|cem|mil";
 const ORDINAIS =
-  "first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|nineteenth|twentieth|thirtieth";
+  "first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|nineteenth|twentieth|thirtieth|primeiro|primeira|segundo|segunda|terceiro|terceira|quarto|quarta|quinto|quinta|sexto|sexta|sétimo|setimo|sétima|setima|oitavo|oitava|nono|nona|décimo|decimo|décima|decima|vigésimo|vigesimo|trigésimo|trigesimo";
 /** Algarismo com sufixo ordinal opcional: "4", "4th". */
 const ALGARISMO_ORDINAL = "\\d{1,2}(st|nd|rd|th)?";
 /** Conectivos entre o número e o mês: "day of", "de", "do", "the"… (pt e en). */
@@ -112,7 +112,7 @@ const CONECTIVOS = "(day|days|month|of|de|do|da|dos|das|the)";
  */
 const PADROES_DE_DATA_PALAVRA = [
   /\b(BCE|BC|CE|AD)\b/i,
-  /\bB\.C(\.E)?\.?|\bA\.D\.?|\bC\.E\.?|\bA\.C\.?/i,
+  /\bB\.C(\.E)?\.?|\bA\.D\.?|\bC\.E\.?|\bA\.C\.?|\bD\.C\.?/i,
   new RegExp(
     `\\b(${MESES})\\b(\\s+(of|de|do|da))*[.\\s]*(the\\s+)?(${ALGARISMO_ORDINAL}|${NUMEROS}|${ORDINAIS})\\b`,
     "i",
