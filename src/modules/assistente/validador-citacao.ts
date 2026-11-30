@@ -135,38 +135,18 @@ const TRACO = /^[-‐‑‒–—]$/u;
 const BENIGNA = /^[,.;:!?()[\]{}"'“”‘’«»„‟‹›\-‐‑‒–—/\\]$/u;
 
 /**
- * Forma de uma palavra na comparação. A CAIXA conta ("Day" é nome, "day" é dia; "Mg" é megagrama, "mg" é miligrama; "B"
- * é byte, "b" é bit; "Gal" é aceleração, "gal" é galão; "May" é pessoa, "may" é verbo). Só a palavra que abre a frase
- * perde a maiúscula, e só se estiver numa lista fechada de palavras de função (artigos, preposições, conjunções,
- * pronomes): nome e símbolo ficam como estão.
+ * Sigla ou símbolo de unidade: maiúscula interna ou palavra toda em maiúsculas. A CAIXA vale em toda a comparação
+ * ("Day" é nome, "day" é dia; "Mg" é megagrama, "mg" é miligrama; "B" é byte, "b" é bit; "A" é variável, "a" é artigo;
+ * "Gal" é aceleração, "gal" é galão): nenhuma palavra perde a maiúscula, nem a que abre a frase.
  */
-const PALAVRINHAS_INICIAIS: ReadonlySet<string> = new Set(
-  // português: artigos, preposições, conjunções, pronomes e advérbios que abrem frase
-  (
-    "a o as os um uma uns umas e é à ou se em no na nos nas ao aos do da dos das de por pelo pela para com sem sob " +
-    "sobre entre até desde contra após antes depois durante ele ela eles elas isso isto este esta estes estas esse " +
-    "essa esses essas aquele aquela quando como porque mas pois que quem onde também assim então ainda já eu nós " +
-    // inglês
-    "the an in on at it he she they we this that these those when while after before during but and or if as of to " +
-    "for from with by however although because then there here is was were are be"
-  ).split(" "),
-);
 function ehSigla(cru: string): boolean {
   const interna = /\p{Lu}/u.test(cru.slice(1));
   const toda = cru.length >= 2 && cru === cru.toUpperCase() && /\p{Lu}/u.test(cru);
   return interna || toda;
 }
-const ehFimDeFrase = (t: string | undefined) => t !== undefined && /^[.!?…]$/u.test(t);
-const formaNoLugar = (cru: string, inicioDeFrase: boolean): string => {
-  if (!inicioDeFrase || ehSigla(cru)) return cru;
-  const minuscula = cru.toLowerCase();
-  const capitalizada = cru !== minuscula && cru.slice(1) === cru.slice(1).toLowerCase();
-  if (!capitalizada) return cru;
-  return PALAVRINHAS_INICIAIS.has(minuscula) ? minuscula : cru;
-};
 
 /**
- * Forma de comparar CITAÇÃO LITERAL: como `normalizar` (caixa, espaço e acento por NFKC, sem artigos descartados), mas
+ * Forma de comparar CITAÇÃO LITERAL: como `normalizar` (espaço e acento por NFKC, SEM perder a caixa), mas
  * COM a pontuação estrutural, porque ela decide quem fez o quê: «Jesus disse: Pilatos morreu.» não é uma citação de
  * "Jesus, disse Pilatos, morreu." Aspas e travessões equivalentes valem uma ficha só. O ponto final solto de uma
  * citação fica fora (a citação pode parar antes do ponto).
@@ -175,11 +155,8 @@ export function literal(s: string): string {
   const toks =
     preparar(s.replace(/[.…\s]+$/u, "")).match(/[\p{L}\p{N}\p{M}]+|[^\p{L}\p{N}\p{M}\s]/gu) ?? [];
   return toks
-    .map((x, i) => {
-      // Depois de um número a caixa fica ("10 B" bytes, "10 b" bits).
-      if (/[\p{L}\p{N}\p{M}]/u.test(x)) {
-        return formaNoLugar(x, i === 0 || ehFimDeFrase(toks[i - 1]));
-      }
+    .map((x) => {
+      if (/[\p{L}\p{N}\p{M}]/u.test(x)) return x;
       if (/^["“”«»„‟]$/u.test(x)) return '%"';
       if (/^['‘’‚‛‹›]$/u.test(x)) return "%'";
       if (TRACO.test(x)) return "%-";
@@ -681,7 +658,7 @@ function analisar(s: string, daCitacao = false): Analise {
   // ficha de um token já consumido por uma sequência (número, ordinal): as mesmas regras do laço principal
   const fichaDe = (k: number): string => {
     const t = toks[k] ?? "";
-    if (/[\p{L}\p{N}\p{M}]/u.test(t)) return formaNoLugar(t, k === 0 || ehFimDeFrase(toks[k - 1]));
+    if (/[\p{L}\p{N}\p{M}]/u.test(t)) return t;
     if (/^["“”«»„‟]$/u.test(t)) return '%"';
     if (/^['‘’‚‛‹›]$/u.test(t)) return "%'";
     if (TRACO.test(t)) return "%-";
@@ -794,7 +771,7 @@ function analisar(s: string, daCitacao = false): Analise {
     }
     const w = cru.toLowerCase();
     // Depois de um número a caixa fica: "10 B" (bytes) não é "10 b" (bits).
-    fichas.push(formaNoLugar(cru, i === 0 || ehFimDeFrase(toks[i - 1])));
+    fichas.push(cru);
     // Na citação em inglês, letra solta ("I" pronome, "C" nota, "X" marca) e siglas curtas ("MD", "CD") não são numeral.
     const romanoAmbiguoNaCitacao =
       daCitacao && (cru.length === 1 || ROMANOS_AMBIGUOS_DE_DUAS_LETRAS.has(cru));

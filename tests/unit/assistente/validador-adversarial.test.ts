@@ -466,6 +466,7 @@ const EN_TERCO4 = t(
   "en",
   "Pilatos cobrou o terceiro tributo de Jerusalém",
 );
+const PT_VAR = t(501, "A representa a área total do terreno.", "pt");
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -514,6 +515,7 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  PT_VAR,
   EN_TERCO4,
   EN_TERCO3,
   EN_NOTA,
@@ -619,13 +621,13 @@ const CASOS: Caso[] = [
     deve: "aceitar",
   },
   {
-    nome: "inicial minúscula de palavra de função e sem ponto final (só palavra de função que abre a frase perde a maiúscula)",
+    nome: "inicial minúscula não vale a maiúscula do trecho (a caixa conta até no começo da frase)",
     a: afirma(
       "a cidade de Nazaré ficava na Galileia e tinha poucos habitantes no primeiro século [4]",
       [4],
     ),
     rec: TODOS,
-    deve: "aceitar",
+    deve: "descartar",
   },
   {
     nome: "duas afirmações, cada uma com o seu marcador",
@@ -2093,6 +2095,16 @@ const CASOS: Caso[] = [
     rec: TODOS,
     deve: "descartar",
     motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada37: A (variável) não é a (artigo) no começo da frase",
+    a: afirma(
+      "a representa a área total do terreno [501]",
+      [501],
+      ["a representa a área total do terreno"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
   },
 
   // --- entre idiomas ---
