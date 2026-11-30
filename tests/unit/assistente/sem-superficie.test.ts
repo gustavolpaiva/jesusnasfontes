@@ -22,6 +22,21 @@ type Excecao = { arquivo: string; linha: number; razao: string };
 // de privacidade), registre aqui arquivo, linha e a razão: o número é fixo e a revisão vê a mudança.
 const EXCECOES: Excecao[] = [];
 
+// Ferramentas de linha de comando do Assistente que importam o módulo (plano 03-66, T3.5, ASST-12): o arnês de avaliação roda a base
+// lexical do plano 62 e o `avaliar` lê o tipo de veredito do validador. Rodam por `tsx` na máquina do operador, fora do build do
+// Estudante: a exceção NÃO abre superfície (D-01 proíbe o que chega a `src/app`, `src/components` e ao `package.json`). A lista é
+// FIXA e por arquivo: o teste (b2) exige que cada exceção importe o módulo de fato e que nada em `src/` importe `scripts/`.
+const FERRAMENTAS_QUE_IMPORTAM: { arquivo: string; razao: string }[] = [
+  {
+    arquivo: "scripts/assistente/arnes.ts",
+    razao: "arnês de avaliação: motor lexical sobre a recuperação e a expansão do plano 62",
+  },
+  {
+    arquivo: "scripts/assistente/avaliar.ts",
+    razao: "as quatro métricas: lê o tipo do veredito do validador de Citação (só tipo)",
+  },
+];
+
 /** Onde a varredura de importadores NÃO entra: dependências, produtos de build, dados brutos, conteúdo. */
 const SALTAR = (nome: string): boolean =>
   nome.startsWith(".") ||
@@ -120,7 +135,7 @@ describe("ausência de superfície do Assistente (D-01)", () => {
     expect(achados).toEqual(EXCECOES.map((excecao) => `${excecao.arquivo}:${excecao.linha}`));
   });
 
-  it("(b) nenhum arquivo fora de src/modules/assistente e dos testes importa o módulo", () => {
+  it("(b) nenhum arquivo fora de src/modules/assistente, dos testes e das ferramentas listadas importa o módulo", () => {
     const violadores: string[] = [];
     for (const arquivo of arquivosEm(RAIZ)) {
       const caminho = relativo(arquivo);
@@ -128,6 +143,7 @@ describe("ausência de superfície do Assistente (D-01)", () => {
       // testes PODEM importar o módulo; o módulo pode importar a si mesmo
       if (caminho.startsWith("tests/") || caminho === MODULO || caminho.startsWith(`${MODULO}/`))
         continue;
+      if (FERRAMENTAS_QUE_IMPORTAM.some((ferramenta) => ferramenta.arquivo === caminho)) continue;
       const conteudo = readFileSync(arquivo, "utf8");
       for (const especificador of especificadores(conteudo)) {
         if (importaAssistente(caminho, especificador))
@@ -135,6 +151,29 @@ describe("ausência de superfície do Assistente (D-01)", () => {
       }
     }
     expect(violadores).toEqual([]);
+  });
+
+  it("(b2) as ferramentas listadas importam o módulo de verdade, e nada em src/ importa scripts/", () => {
+    for (const ferramenta of FERRAMENTAS_QUE_IMPORTAM) {
+      const conteudo = readFileSync(join(RAIZ, ferramenta.arquivo), "utf8");
+      expect(
+        especificadores(conteudo).some((especificador) =>
+          importaAssistente(ferramenta.arquivo, especificador),
+        ),
+        ferramenta.arquivo,
+      ).toBe(true);
+    }
+    const importadoresDeScripts: string[] = [];
+    for (const arquivo of arquivosEm(join(RAIZ, "src"), () => false)) {
+      const caminho = relativo(arquivo);
+      if (!/\.(ts|tsx|mts|cts|js|jsx|mjs)$/.test(caminho)) continue;
+      for (const especificador of especificadores(readFileSync(arquivo, "utf8"))) {
+        const alvo = resolvidoPor(caminho, especificador);
+        if (alvo !== null && (alvo === "scripts" || alvo.startsWith("scripts/")))
+          importadoresDeScripts.push(`${caminho}: ${especificador}`);
+      }
+    }
+    expect(importadoresDeScripts).toEqual([]);
   });
 
   it("(c) não existe diretório assistente em src/app", () => {
