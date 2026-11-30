@@ -28,7 +28,6 @@ import { mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { sql } from "drizzle-orm";
-import { parse as lerYaml } from "yaml";
 import { z } from "zod";
 import type { Tx } from "../../src/db/com-assistente";
 import { expandirConsulta, type Glossario } from "../../src/modules/assistente/expansao";
@@ -43,6 +42,7 @@ import {
   type Criterios,
   ErroDeCriterios,
   interpretarCriterios,
+  lerYamlSilencioso,
   type ResultadoParaAvaliar,
 } from "./avaliar";
 import { interpretarGlossarioYaml } from "./glossario-esquema";
@@ -117,7 +117,7 @@ export type PerguntasLidas = { ok: true; perguntas: Pergunta[] } | { ok: false; 
 export function carregarPerguntas(conteudo: string): PerguntasLidas {
   let bruto: unknown;
   try {
-    bruto = lerYaml(conteudo);
+    bruto = lerYamlSilencioso(conteudo);
   } catch {
     return { ok: false, linhas: ["REPROVADO arquivo: YAML das perguntas ilegível"] };
   }

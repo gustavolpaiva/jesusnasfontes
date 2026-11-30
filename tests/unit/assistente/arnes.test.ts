@@ -23,6 +23,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { parse as lerYamlComum } from "yaml";
 import {
   carregarPerguntas,
   esquemaExecucao,
@@ -232,6 +233,62 @@ describe("carregarPerguntas e a fixture sintética", () => {
       linhas: ["REPROVADO t-3: resposta-sem-fonte", "REPROVADO t-4: sem-resposta-com-fonte"],
     });
   });
+});
+
+// A biblioteca de YAML não lança diante destes arquivos: ela os aceita e AGENDA um aviso (`process.emitWarning`), que o Node imprime em
+// stderr com a linha inteira do arquivo (achado ALTA da rodada 1 do Codex). Os espiões de `console.*` nunca o veriam: o instrumento
+// certo é o evento `warning` do processo.
+const COM_AVISO_DO_YAML: [string, string][] = [
+  [
+    "tag desconhecida no valor",
+    `versao_formato: 1\nperguntas:\n  - id: t-001\n    pergunta: !desconhecida ${SENTINELA}\n    tem_resposta: false\n    grupo: reservado\n    categoria: armadilha\n`,
+  ],
+  [
+    "tag desconhecida na chave",
+    `versao_formato: 1\nperguntas:\n  - id: t-001\n    !desconhecida ${SENTINELA}: x\n    pergunta: x\n    tem_resposta: false\n    grupo: reservado\n    categoria: armadilha\n`,
+  ],
+  ["diretiva desconhecida", `%${SENTINELA} x\n---\nversao_formato: 1\nperguntas: []\n`],
+  [
+    "alias sem âncora",
+    `versao_formato: 1\nperguntas:\n  - id: t-001\n    pergunta: *${SENTINELA}\n    tem_resposta: false\n    grupo: reservado\n    categoria: armadilha\n`,
+  ],
+];
+
+async function avisosDuranteAExecucao<T>(
+  f: () => T | Promise<T>,
+): Promise<{ saida: T; avisos: string[] }> {
+  const avisos: string[] = [];
+  const ouvinte = (w: Error) => void avisos.push(`${w.name}: ${w.message}\n${w.stack ?? ""}`);
+  process.on("warning", ouvinte);
+  try {
+    const saida = await f();
+    // o aviso é entregue no turno seguinte: espera dois
+    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => setImmediate(r));
+    return { saida, avisos };
+  } finally {
+    process.off("warning", ouvinte);
+  }
+}
+
+describe("YAML que a biblioteca aceita com AVISO não imprime a pergunta (rodada 1 do Codex)", () => {
+  it("controle positivo do instrumento: o `yaml.parse` comum EMITE o aviso com a linha do arquivo", async () => {
+    const { avisos } = await avisosDuranteAExecucao(() =>
+      lerYamlComum(COM_AVISO_DO_YAML[0]?.[1] as string),
+    );
+    expect(avisos.join("\n")).toContain(SENTINELA);
+  });
+
+  it.each(COM_AVISO_DO_YAML)(
+    "%s: reprovado com texto fixo, e nenhum aviso é emitido",
+    async (_nome, conteudo) => {
+      const { saida, avisos } = await avisosDuranteAExecucao(() => carregarPerguntas(conteudo));
+      expect(saida.ok).toBe(false);
+      if (saida.ok) return;
+      expect(saida.linhas).toEqual(["REPROVADO arquivo: YAML das perguntas ilegível"]);
+      expect(avisos).toEqual([]);
+    },
+  );
 });
 
 describe("verificarCriterios: o critério só vale commitado e limpo", () => {
@@ -862,10 +919,13 @@ perguntas:
       return true;
     }),
   ];
+  const aviso = (w: Error) => void escritas.push(`${w.name}: ${w.message}\n${w.stack ?? ""}`);
   beforeEach(() => {
     escritas.length = 0;
+    process.on("warning", aviso);
   });
   afterEach(() => {
+    process.off("warning", aviso);
     for (const e of espioes) e.mockClear();
   });
   afterAll(() => {
@@ -933,6 +993,20 @@ perguntas:
     nada(r);
     expect(motor.chamadas).toBe(0);
   });
+
+  it.each(COM_AVISO_DO_YAML)(
+    "YAML com aviso (%s): a pergunta não sai nem por `process.emitWarning`",
+    async (_nome, conteudo) => {
+      const a = ambiente(conteudo);
+      const motor = motorLexicalFalso();
+      const r = await executar(motor, opcoes(a));
+      await new Promise((resolve) => setImmediate(resolve));
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(r.codigo).toBe(1);
+      expect(motor.chamadas).toBe(0);
+      nada(r);
+    },
+  );
 
   it("arquivo de perguntas que não existe (caminho com o sentinela) não ecoa o caminho", async () => {
     const a = ambiente(perguntasComSentinela);
@@ -1031,6 +1105,22 @@ describe("o comando (processo de verdade)", () => {
     ]);
     expect(r.status).toBe(1);
     expect(saidaToda(r)).toContain("REPROVADO arquivo: contrato");
+    expect(saidaToda(r)).not.toContain(SENTINELA);
+    expect(existsSync(a.saida)).toBe(false);
+  });
+
+  it("YAML aceito com aviso (tag desconhecida) sai 1 e NÃO imprime a linha da pergunta em stderr", () => {
+    const a = ambiente(COM_AVISO_DO_YAML[0]?.[1] as string);
+    const r = rodar([
+      "--perguntas",
+      a.perguntas,
+      "--criterios",
+      a.plan.arquivo,
+      "--saida",
+      a.saida,
+    ]);
+    expect(r.status).toBe(1);
+    expect(saidaToda(r)).toContain("REPROVADO arquivo: YAML das perguntas ilegível");
     expect(saidaToda(r)).not.toContain(SENTINELA);
     expect(existsSync(a.saida)).toBe(false);
   });

@@ -17,9 +17,22 @@
 // Denominador zero faz a métrica `INDETERMINADA`, e `passou` é falso: nunca verdadeiro por falta de dado. Resultado que não casa com as
 // perguntas (ausente, repetido, desconhecido, incoerente) é `problema` e também impede `passou`.
 
-import { parse as lerYaml } from "yaml";
+import { parseDocument } from "yaml";
 import { z } from "zod";
 import type { Veredito } from "../../src/modules/assistente/validador-citacao";
+
+/**
+ * Lê YAML SEM nenhum canal de saída da biblioteca. `yaml.parse` não lança diante de um aviso (tag desconhecida, diretiva estranha): ele o
+ * agenda em `process.emitWarning`, e o Node o imprime em stderr com a LINHA INTEIRA do arquivo, o que num arquivo de perguntas reservadas
+ * é a pergunta (achado ALTA da rodada 1 do Codex). Aqui `logLevel: "silent"` cala o aviso, e qualquer erro ou aviso vira uma falha de
+ * texto fixo; `toJS` também pode lançar (alias sem âncora) e a mensagem dele, que cita o arquivo, nunca sai: quem chama só vê "ilegível".
+ */
+export function lerYamlSilencioso(conteudo: string): unknown {
+  const documento = parseDocument(conteudo, { logLevel: "silent" });
+  if (documento.errors.length > 0 || documento.warnings.length > 0)
+    throw new Error("YAML ilegível");
+  return documento.toJS();
+}
 
 export type Criterios = {
   /** Máximo absoluto de Citações inventadas por execução. */
@@ -63,7 +76,7 @@ const REGRAS: Record<string, string> = {
 export function interpretarCriterios(conteudo: string): Criterios {
   let bruto: unknown;
   try {
-    bruto = lerYaml(conteudo);
+    bruto = lerYamlSilencioso(conteudo);
   } catch {
     throw new ErroDeCriterios("critérios: YAML ilegível");
   }

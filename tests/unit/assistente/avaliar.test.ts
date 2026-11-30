@@ -478,6 +478,10 @@ describe("interpretarCriterios", () => {
       YAML_DE_CRITERIOS.replace("definicoes:", `  ${SENTINELA}: 1\ndefinicoes:`),
     ],
     ["YAML ilegível", `versao: [${SENTINELA}`],
+    [
+      "YAML aceito com aviso (tag desconhecida)",
+      `versao: 1\ncriterios: !desconhecida ${SENTINELA}\n`,
+    ],
     ["arquivo vazio", ""],
   ])("recusa %s, sem repetir valor do arquivo", (_nome, texto) => {
     let erro: unknown;
