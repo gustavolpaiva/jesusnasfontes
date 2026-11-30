@@ -88,7 +88,8 @@ revoke all on acervo.mapa_grego_ausente from jnf_assistente;
 --   - o aplicativo só lê: select na tabela inteira e nenhuma escrita, nem em coluna, nem REFERENCES, TRIGGER, TRUNCATE ou MAINTAIN;
 --   - a carga tem DML completo e nunca TRUNCATE, REFERENCES (tabela ou coluna), TRIGGER nem MAINTAIN;
 --   - o privilégio MAINTAIN (LOCK TABLE, VACUUM, ANALYZE, REINDEX) só existe do PostgreSQL 17 em diante;
---   - nenhum dos três é dono do esquema `acervo` (apagaria tudo com `drop schema ... cascade`);
+--   - nenhum dos três é dono do banco nem do esquema `acervo` (apagariam tudo com `drop database` ou `drop schema ... cascade`) e nenhum
+--     tem atributo de papel que dispensa a matriz (superusuário, criar papel, criar banco, ignorar política de linha, replicação);
 --   - nenhum dos três é dono da tabela (o dono reconcede a si mesmo qualquer privilégio, mesmo depois de um revoke) nem tem privilégio
 --     `WITH GRANT OPTION` (com ele o aplicativo concederia leitura ao Assistente);
 --   - nenhum dos três papéis da aplicação é membro de papel algum (`SET ROLE` ou herança, inclusive pg_read_all_data e pg_write_all_data).
@@ -112,6 +113,27 @@ begin
     raise exception using errcode = '42501',
       message = format('privilegio fora da matriz: papel %s e membro do papel %s', r.de, r.para);
   end loop;
+
+  -- Atributos de papel que dispensam toda a matriz: superusuário, criar papel (concede o que o criador tem), criar banco, ignorar a
+  -- política de linha (o Assistente leria Fonte não publicada e ficha sem verificação) e replicação (lê todo o banco).
+  for r in
+    select o.rolname, o.rolsuper, o.rolcreaterole, o.rolcreatedb, o.rolbypassrls, o.rolreplication
+      from pg_roles o
+     where o.rolname in ('jnf_app', 'jnf_carga', 'jnf_assistente')
+     order by o.rolname
+  loop
+    if r.rolsuper or r.rolcreaterole or r.rolcreatedb or r.rolbypassrls or r.rolreplication then
+      raise exception using errcode = '42501',
+        message = format('privilegio fora da matriz: papel %s tem atributo de papel proibido (superusuario, criar papel, criar banco, ignorar politica de linha ou replicacao)', r.rolname);
+    end if;
+  end loop;
+
+  -- O dono do banco o apaga inteiro (`drop database`, conectado a outro banco), tabelas inclusive.
+  select d.datdba::regrole into dono from pg_database d where d.datname = current_database();
+  if dono in ('jnf_app'::regrole, 'jnf_carga'::regrole, 'jnf_assistente'::regrole) then
+    raise exception using errcode = '42501',
+      message = format('privilegio fora da matriz: banco %s, papel %s e dono do banco', current_database(), dono);
+  end if;
 
   -- O dono do esquema `acervo` apaga as cinco tabelas com `drop schema acervo cascade`, seja qual for o dono delas.
   select n.nspowner::regrole into dono from pg_namespace n where n.oid = 'acervo'::regnamespace;

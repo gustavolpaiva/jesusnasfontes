@@ -664,6 +664,44 @@ describe.skipIf(emNeon())("tabelas do grego, das falas e do dicionário (migraç
       },
     );
 
+    // Concessão de posse ou de atributo de papel, dentro de uma transação que nunca confirma (papel e banco são globais ao cluster).
+    const NA_TRANSACAO: ReadonlyArray<{ nome: string; conceder: () => string; cita: RegExp }> = [
+      ...["jnf_app", "jnf_carga", "jnf_assistente"].map((papel) => ({
+        nome: `${papel} é dono do banco (drop database apagaria as tabelas, conectado a outro banco)`,
+        conceder: () => `alter database "${banco?.nome}" owner to ${papel}`,
+        cita: new RegExp(`banco .*${papel}.*dono do banco`),
+      })),
+      ...[
+        ["superuser", "superusuário"],
+        ["createrole", "criar papel"],
+        ["createdb", "criar banco"],
+        ["bypassrls", "ignorar a política de linha"],
+        ["replication", "replicação"],
+      ].map(([atributo, quem]) => ({
+        nome: `o Assistente ganha o atributo de papel de ${quem}`,
+        conceder: () => `alter role jnf_assistente with ${atributo}`,
+        cita: /papel jnf_assistente tem atributo de papel proibido/,
+      })),
+    ];
+
+    it.each(NA_TRANSACAO)("reprova quando $nome", async ({ conceder, cita }) => {
+      await admin.query("begin");
+      let erro: { code?: string; message?: string } | null = null;
+      try {
+        await admin.query(conceder());
+        erro = await admin.query(blocoDeAutoverificacao()).then(
+          () => null,
+          (e: { code?: string; message?: string }) => e,
+        );
+      } finally {
+        await admin.query("rollback");
+      }
+      expect(erro?.code).toBe("42501");
+      expect(erro?.message ?? "").toMatch(cita);
+      // Controle positivo: nada ficou, e o bloco passa.
+      await expect(aplicar(blocoDeAutoverificacao())).resolves.toBeUndefined();
+    });
+
     it("a autoverificação é escopada às cinco tabelas: uma tabela mapa_* de outro plano com outro desenho não a reprova", async () => {
       await dono.query("create table acervo.mapa_de_outro_plano (id integer primary key)");
       try {
