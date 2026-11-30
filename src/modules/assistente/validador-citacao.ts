@@ -84,16 +84,22 @@ const SIMBOLOS_RE = /[+%$€£¥°<>=±×÷≤≥≠∞]/gu;
 // Sinal colado a um algarismo, sem letra nem algarismo antes ("-10", "+10", "−10"): "26-36" (intervalo) não conta.
 const SINAL_RE = /(^|[^\p{L}\p{N}])([+\-−–—])\s*(?=\p{N})/gu;
 
+// Marca de "isto era um símbolo, não a palavra": caractere de uso privado, que o texto de entrada nunca traz (é removido
+// antes). "€" vira [marca, "euro"] e a palavra "euro" fica só "euro": as duas formas não são iguais.
+const MARCA = "\uE000";
+const MARCA_VIRGULA = "\uE001";
+const MARCA_PONTO = "\uE002";
+
 function trocarSimbolos(s: string): string {
   return (
     s
       .replace(SINAL_RE, (_t, antes: string, sinal: string) =>
-        sinal === "+" ? `${antes} sinalmais ` : `${antes} sinalmenos `,
+        sinal === "+" ? `${antes} ${MARCA} sinalmais ` : `${antes} ${MARCA} sinalmenos `,
       )
-      .replace(SIMBOLOS_RE, (c) => SIMBOLOS[c] ?? " ")
+      .replace(SIMBOLOS_RE, (c) => ` ${MARCA}${SIMBOLOS[c] ?? " "}`)
       // "1,5" e "1.5" não são o mesmo texto ("1,500" é um e meio; "1.500" é mil e quinhentos, em português) e "1 5" são dois
-      .replace(/(?<=\p{N}),(?=\p{N})/gu, "decv")
-      .replace(/(?<=\p{N})\.(?=\p{N})/gu, "decp")
+      .replace(/(?<=\p{N}),(?=\p{N})/gu, ` ${MARCA_VIRGULA} `)
+      .replace(/(?<=\p{N})\.(?=\p{N})/gu, ` ${MARCA_PONTO} `)
   );
 }
 
@@ -105,10 +111,12 @@ function trocarSimbolos(s: string): string {
 function preparar(s: string): string {
   // Expoentes, índices, frações e letras sobrescritas ("ª", "º", "ⁿ"): a compatibilidade os reduziria a algarismo ou
   // letra comum ("nº" viraria "no", "10³" viraria "103").
-  const semCompatibilidadeEnganosa = s.replace(
-    /[\p{No}\p{Lm}\u00AA\u00BA\u2100-\u214F\u{1D400}-\u{1D7FF}]/gu,
-    (c) => ` nr${(c.codePointAt(0) ?? 0).toString(16)} `,
-  );
+  const semCompatibilidadeEnganosa = s
+    .replace(/[\uE000-\uF8FF]/gu, " \uFFFD ")
+    .replace(
+      /[\p{No}\p{Lm}\u00AA\u00BA\u2100-\u214F\u{1D400}-\u{1D7FF}]/gu,
+      (c) => ` ${MARCA} nr${(c.codePointAt(0) ?? 0).toString(16)} `,
+    );
   return trocarSimbolos(trocarSimbolos(semCompatibilidadeEnganosa).normalize("NFKC"));
 }
 

@@ -438,6 +438,8 @@ const PT_MG = t(421, "A massa foi medida em Mg.", "pt");
 const PT_BS3 = t(422, "b/s expressa a taxa de transmissão em bits por segundo.", "pt");
 const EN_DAY = t(423, "Pilate met Day in the temple.", "en", "O encontro durou dias");
 const PT_GAL = t(431, "Gal é uma unidade de aceleração no sistema CGS.", "pt");
+const PT_EURO = t(441, "O escriba escreveu euro no papiro.", "pt");
+const PT_DECIMAL = t(442, "A dívida era de 1,5 talento.", "pt");
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -486,6 +488,8 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  PT_EURO,
+  PT_DECIMAL,
   PT_GAL,
   PT_MG,
   PT_BS3,
@@ -1953,6 +1957,31 @@ const CASOS: Caso[] = [
   {
     nome: "rodada30: gal contra Gal no começo da frase (nome e símbolo não perdem a caixa)",
     a: afirma("gal é uma unidade de aceleração no sistema CGS [431]", [431]),
+    rec: TODOS,
+    deve: "descartar",
+  },
+  {
+    nome: "rodada31: símbolo € não é a palavra euro (sentença)",
+    a: afirma("O escriba escreveu € no papiro [441]", [441]),
+    rec: TODOS,
+    deve: "descartar",
+  },
+  {
+    nome: "rodada31: símbolo € não é a palavra euro (citação literal)",
+    a: afirma("O escriba escreveu «O escriba escreveu € no papiro» [441]", [441]),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "citacao_forjada",
+  },
+  {
+    nome: "rodada31: a palavra decv escrita à mão não imita a vírgula decimal",
+    a: afirma("A dívida era de 1decv5 talento [442]", [442]),
+    rec: TODOS,
+    deve: "descartar",
+  },
+  {
+    nome: "rodada31: caractere de uso privado no texto não imita símbolo",
+    a: afirma("O escriba escreveu \uE000 euro no papiro [441]", [441]),
     rec: TODOS,
     deve: "descartar",
   },
