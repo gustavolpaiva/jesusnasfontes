@@ -432,6 +432,8 @@ const EN_FIRST_ADV = t(
   "en",
   "Pilatos recolheu o primeiro tributo do templo",
 );
+const PT_BS = t(411, "A taxa foi expressa em b/s.", "pt");
+const PT_BS2 = t(412, "Pilatos chegou. A taxa foi expressa em b/s.", "pt");
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -480,6 +482,8 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  PT_BS,
+  PT_BS2,
   EN_FIRST_ADV,
   EN_TERCO2,
   EN_TERCEIRO,
@@ -1906,6 +1910,18 @@ const CASOS: Caso[] = [
     rec: TODOS,
     deve: "descartar",
     motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada28: B/s contra b/s (símbolo de uma letra sem número)",
+    a: afirma("A taxa foi expressa em B/s [411]", [411]),
+    rec: TODOS,
+    deve: "descartar",
+  },
+  {
+    nome: "rodada28: citação que começa numa sentença do meio do parágrafo passa",
+    a: afirma("Pilatos chegou. «A taxa foi expressa em b/s» [412]", [412]),
+    rec: TODOS,
+    deve: "aceitar",
   },
 
   // --- entre idiomas ---

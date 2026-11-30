@@ -136,6 +136,10 @@ function ehSigla(cru: string): boolean {
   return interna || toda;
 }
 const forma = (cru: string) => (ehSigla(cru) ? cru : cru.toLowerCase());
+const ehFimDeFrase = (t: string | undefined) => t !== undefined && /^[.!?…]$/u.test(t);
+/** Símbolo de unidade de uma letra ("B" byte, "b" bit) mantém a caixa, exceto no começo da frase ("A taxa"). */
+const formaNoLugar = (cru: string, inicioDeFrase: boolean) =>
+  cru.length === 1 && !inicioDeFrase ? cru : forma(cru);
 
 /**
  * Forma de comparar CITAÇÃO LITERAL: como `normalizar` (caixa, espaço e acento por NFKC, sem artigos descartados), mas
@@ -149,7 +153,11 @@ export function literal(s: string): string {
   return toks
     .map((x, i) => {
       // Depois de um número a caixa fica ("10 B" bytes, "10 b" bits).
-      if (/[\p{L}\p{N}\p{M}]/u.test(x)) return /\p{N}/u.test(toks[i - 1] ?? "") ? x : forma(x);
+      if (/[\p{L}\p{N}\p{M}]/u.test(x)) {
+        return /\p{N}/u.test(toks[i - 1] ?? "")
+          ? x
+          : formaNoLugar(x, i === 0 || ehFimDeFrase(toks[i - 1]));
+      }
       if (/^["“”«»„‟]$/u.test(x)) return '%"';
       if (/^['‘’‚‛‹›]$/u.test(x)) return "%'";
       if (TRACO.test(x)) return "%-";
@@ -655,7 +663,7 @@ function analisar(s: string, daCitacao = false): Analise {
   // ficha de um token já consumido por uma sequência (número, ordinal): as mesmas regras do laço principal
   const fichaDe = (k: number): string => {
     const t = toks[k] ?? "";
-    if (/[\p{L}\p{N}\p{M}]/u.test(t)) return forma(t);
+    if (/[\p{L}\p{N}\p{M}]/u.test(t)) return formaNoLugar(t, k === 0 || ehFimDeFrase(toks[k - 1]));
     if (/^["“”«»„‟]$/u.test(t)) return '%"';
     if (/^['‘’‚‛‹›]$/u.test(t)) return "%'";
     if (TRACO.test(t)) return "%-";
@@ -768,7 +776,9 @@ function analisar(s: string, daCitacao = false): Analise {
     }
     const w = cru.toLowerCase();
     // Depois de um número a caixa fica: "10 B" (bytes) não é "10 b" (bits).
-    fichas.push(i === fimDoNumeroAnterior ? cru : forma(cru));
+    fichas.push(
+      i === fimDoNumeroAnterior ? cru : formaNoLugar(cru, i === 0 || ehFimDeFrase(toks[i - 1])),
+    );
     if (ROMANO_RE.test(cru)) {
       ancorarNumero(String(valorRomano(cru)), i, i + 1);
       continue;
