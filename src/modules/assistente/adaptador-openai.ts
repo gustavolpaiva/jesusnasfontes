@@ -66,11 +66,24 @@ export function baseUrlPermitida(texto: string): boolean {
   return LOOPBACK.has(url.hostname.startsWith("[") ? url.hostname : url.hostname.toLowerCase());
 }
 
+// O marcador do caminho só pode nomear um identificador (termina em `_ID`), nunca um segredo: sem isto, um marcador
+// apontado para a variável da chave colocaria a chave na URL (achado do Codex, rodada 2).
+const NOME_DE_SEGREDO = /(KEY|TOKEN|SECRET|PASSWORD|PASSWD|SENHA|CHAVE|CREDENTIAL)/;
+export function marcadoresSeguros(baseUrl: string, nomeDaVariavelDaChave: string): boolean {
+  for (const m of baseUrl.matchAll(MARCADOR)) {
+    const nome = m[1] ?? "";
+    if (nome === nomeDaVariavelDaChave || NOME_DE_SEGREDO.test(nome) || !/_ID$/.test(nome))
+      return false;
+  }
+  return true;
+}
+
 function resolverBaseUrl(
   baseUrl: string,
+  nomeDaVariavelDaChave: string,
   ambiente: Record<string, string | undefined>,
 ): string | null {
-  if (!baseUrlPermitida(baseUrl)) return null;
+  if (!baseUrlPermitida(baseUrl) || !marcadoresSeguros(baseUrl, nomeDaVariavelDaChave)) return null;
   let faltou = false;
   const resolvida = baseUrl.replace(MARCADOR, (_inteiro, nome: string) => {
     const valor = ambiente[nome];
@@ -94,6 +107,42 @@ function pedidoBemFormado(p: PedidoGerar): boolean {
   return true;
 }
 
+// Códigos de falha de rede que podem ir ao log. Qualquer outro (inclusive o `code` de um AbortSignal.reason do
+// chamador, que pode carregar dado pessoal) é descartado: o logger aceita qualquer `[A-Za-z0-9_]{1,32}`.
+const CODIGOS_DE_REDE: ReadonlySet<string> = new Set([
+  "ECONNREFUSED",
+  "ECONNRESET",
+  "ENOTFOUND",
+  "ETIMEDOUT",
+  "EAI_AGAIN",
+  "EPIPE",
+  "UND_ERR_CONNECT_TIMEOUT",
+  "UND_ERR_SOCKET",
+  "UND_ERR_HEADERS_TIMEOUT",
+  "UND_ERR_BODY_TIMEOUT",
+  "UND_ERR_CLOSED",
+  "CERT_HAS_EXPIRED",
+  "DEPTH_ZERO_SELF_SIGNED_CERT",
+  "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
+  "ERR_TLS_CERT_ALTNAME_INVALID",
+]);
+
+function registrarFalhaDeRede(erro: unknown): void {
+  let codigo: string | undefined;
+  for (const c of [erro, (erro as { cause?: unknown } | null)?.cause]) {
+    const bruto = (c as { code?: unknown } | null)?.code;
+    if (typeof bruto === "string" && CODIGOS_DE_REDE.has(bruto)) {
+      codigo = bruto;
+      break;
+    }
+  }
+  // Um erro NOSSO, sem a mensagem nem o objeto original: só o rótulo, o código da lista fechada e a classe fixa.
+  registrarErro(
+    "assistente.adaptador.rede",
+    Object.assign(new TypeError("rede"), codigo ? { code: codigo } : {}),
+  );
+}
+
 function classeDoStatus(status: number): ClasseDeErro {
   if (status === 401 || status === 403) return "autenticacao";
   if (status === 429) return "limite_de_taxa";
@@ -104,9 +153,16 @@ function classeDoStatus(status: number): ClasseDeErro {
   return "pedido_invalido";
 }
 
-function retryAposMs(cabecalho: string | null): number | undefined {
-  if (cabecalho === null || !/^\d{1,7}$/.test(cabecalho.trim())) return undefined;
-  return Math.min(Number(cabecalho.trim()), RETRY_APOS_MAXIMO_S) * 1000;
+// `Retry-After` vale em segundos inteiros ou em data HTTP (RFC 9110, 10.2.3). Ilegível ou passado: sem espera informada.
+function retryAposMs(cabecalho: string | null, agora: number = Date.now()): number | undefined {
+  if (cabecalho === null) return undefined;
+  const texto = cabecalho.trim();
+  if (/^\d{1,7}$/.test(texto)) return Math.min(Number(texto), RETRY_APOS_MAXIMO_S) * 1000;
+  if (!/GMT$/.test(texto)) return undefined;
+  const alvo = Date.parse(texto);
+  if (!Number.isFinite(alvo)) return undefined;
+  const restante = alvo - agora;
+  return restante > 0 ? Math.min(restante, RETRY_APOS_MAXIMO_S * 1000) : undefined;
 }
 
 function inteiroOuNulo(v: unknown): number | null {
@@ -150,7 +206,7 @@ export function criarAdaptadorOpenAi(
       if (typeof chave !== "string" || chave === "" || !CHAVE_SEGURA.test(chave))
         return falha("autenticacao");
 
-      const base = resolverBaseUrl(config.baseUrl, ambiente);
+      const base = resolverBaseUrl(config.baseUrl, config.nomeDaVariavelDaChave, ambiente);
       if (base === null) return falha("pedido_invalido");
 
       const corpo: Record<string, unknown> = {
@@ -192,8 +248,9 @@ export function criarAdaptadorOpenAi(
         texto = await resp.text();
       } catch (erro) {
         if (limite.aborted) return falha("timeout");
-        // Só rótulo fixo, código e nome da classe: nunca a mensagem do erro (pode carregar URL, cabeçalho ou chave).
-        registrarErro("assistente.adaptador.rede", erro);
+        // Cancelamento do chamador: o motivo é dele e pode carregar dado pessoal; nada vai ao log.
+        if (pedido.sinal.aborted) return falha("indisponivel");
+        registrarFalhaDeRede(erro);
         return falha("indisponivel");
       }
 

@@ -5,6 +5,7 @@ import {
   baseUrlPermitida,
   type ConfiguracaoDoAdaptador,
   criarAdaptadorOpenAi,
+  marcadoresSeguros,
 } from "@/modules/assistente/adaptador-openai";
 import type { PedidoGerar } from "@/modules/assistente/porta";
 
@@ -12,8 +13,8 @@ import type { PedidoGerar } from "@/modules/assistente/porta";
 
 const CHAVE = "SENTINELA-chave-NAO-PODE-VAZAR-9f3c1b";
 const NOME_CHAVE = "CLOUDFLARE_API_KEY_TESTE";
-const BASE = "https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID_TESTE}/ai/v1";
-const AMBIENTE = { [NOME_CHAVE]: CHAVE, CLOUDFLARE_ACCOUNT_ID_TESTE: "conta123" };
+const BASE = "https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID}/ai/v1";
+const AMBIENTE = { [NOME_CHAVE]: CHAVE, CLOUDFLARE_ACCOUNT_ID: "conta123" };
 
 const CONFIG: ConfiguracaoDoAdaptador = {
   id: "cloudflare",
@@ -282,7 +283,7 @@ describe("as oito classes de erro", () => {
 describe("chave e marcador: sem chamada de rede", () => {
   it("variável da chave ausente ou vazia: autenticacao sem rede", async () => {
     for (const ambiente of [
-      { CLOUDFLARE_ACCOUNT_ID_TESTE: "conta123" },
+      { CLOUDFLARE_ACCOUNT_ID: "conta123" },
       { ...AMBIENTE, [NOME_CHAVE]: "" },
     ]) {
       const fetchFalso = vi.fn(async () => resposta(CORPO_OK));
@@ -319,7 +320,7 @@ describe("chave e marcador: sem chamada de rede", () => {
       const fetchFalso = vi.fn(async () => resposta(CORPO_OK));
       const r = await criarAdaptadorOpenAi(CONFIG, {
         fetch: fetchFalso,
-        ambiente: { ...AMBIENTE, CLOUDFLARE_ACCOUNT_ID_TESTE: valor },
+        ambiente: { ...AMBIENTE, CLOUDFLARE_ACCOUNT_ID: valor },
       }).gerar(pedido());
       expect(r).toEqual({ ok: false, erro: { classe: "pedido_invalido" } });
       expect(fetchFalso).not.toHaveBeenCalled();
@@ -328,7 +329,7 @@ describe("chave e marcador: sem chamada de rede", () => {
 
   it("marcador no host ou base que não é https (fora do loopback): pedido_invalido sem rede", async () => {
     for (const baseUrl of [
-      "https://{CLOUDFLARE_ACCOUNT_ID_TESTE}.evil.example/v1",
+      "https://{CLOUDFLARE_ACCOUNT_ID}.evil.example/v1",
       "http://api.cloudflare.com/v1",
       `https://usuario:senha${"@"}api.cloudflare.com/v1`,
       "https://api.cloudflare.com/v1?x=1",
@@ -441,13 +442,94 @@ describe("leitura preguiçosa do ambiente", () => {
     const fetchFalso = vi.fn(async (..._a: Parameters<typeof fetch>) => resposta(CORPO_OK));
     const porta = criarAdaptadorOpenAi(CONFIG, { fetch: fetchFalso });
     vi.stubEnv(NOME_CHAVE, CHAVE);
-    vi.stubEnv("CLOUDFLARE_ACCOUNT_ID_TESTE", "conta123");
+    vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "conta123");
     try {
       expect((await porta.gerar(pedido())).ok).toBe(true);
     } finally {
       vi.unstubAllEnvs();
     }
     expect(await porta.gerar(pedido())).toEqual({ ok: false, erro: { classe: "autenticacao" } });
+  });
+});
+
+describe("achados do Codex (rodada 2)", () => {
+  it("marcador que aponta para a variável da chave ou para nome de segredo é recusado sem rede", async () => {
+    const casos: Array<[string, string, Record<string, string>]> = [
+      ["https://api.cloudflare.com/{TOKEN}/v1", "TOKEN", { TOKEN: "SENTINELA_FICTICIA" }],
+      ["https://api.cloudflare.com/{CONTA_ID}/v1", "CONTA_ID", { CONTA_ID: "SENTINELA_FICTICIA" }],
+      ["https://api.cloudflare.com/{API_KEY_ID}/v1", "OUTRA", { OUTRA: "x", API_KEY_ID: "abc" }],
+      ["https://api.cloudflare.com/{CONTA}/v1", "OUTRA", { OUTRA: "x", CONTA: "abc" }],
+    ];
+    for (const [baseUrl, nomeChave, amb] of casos) {
+      const fetchFalso = vi.fn(async () => resposta(CORPO_OK));
+      const r = await criarAdaptadorOpenAi(
+        { ...CONFIG, baseUrl, nomeDaVariavelDaChave: nomeChave },
+        { fetch: fetchFalso, ambiente: { [nomeChave]: CHAVE, ...amb } },
+      ).gerar(pedido());
+      expect(r, baseUrl).toEqual({ ok: false, erro: { classe: "pedido_invalido" } });
+      expect(fetchFalso).not.toHaveBeenCalled();
+    }
+    expect(marcadoresSeguros(BASE, NOME_CHAVE)).toBe(true);
+    expect(marcadoresSeguros("https://x.com/v1", NOME_CHAVE)).toBe(true);
+  });
+
+  it("cancelamento do chamador com motivo carregando dado privado não vai ao log", async () => {
+    const controle = new AbortController();
+    const lento: typeof fetch = (_url, init) =>
+      new Promise((_ok, rejeita) => {
+        init?.signal?.addEventListener("abort", () => rejeita(init.signal?.reason));
+      });
+    const andamento = criarAdaptadorOpenAi(CONFIG, { fetch: lento, ambiente: AMBIENTE }).gerar(
+      pedido({ sinal: controle.signal }),
+    );
+    controle.abort(Object.assign(new Error("PERGUNTA_PRIVADA"), { code: "PERGUNTA_PRIVADA" }));
+    const r = await andamento;
+    expect(r).toEqual({ ok: false, erro: { classe: "indisponivel" } });
+    expect(saidaDeErro.join("\n")).not.toContain("PERGUNTA_PRIVADA");
+  });
+
+  it("falha de rede só loga código de lista fechada; código desconhecido vira 'desconhecido'", async () => {
+    for (const [code, esperado] of [
+      ["ECONNREFUSED", "ECONNREFUSED"],
+      ["PERGUNTA_PRIVADA", "desconhecido"],
+    ] as const) {
+      saidaDeErro.length = 0;
+      const r = await criarAdaptadorOpenAi(CONFIG, {
+        fetch: async () => {
+          throw Object.assign(new TypeError("fetch failed"), { cause: { code } });
+        },
+        ambiente: AMBIENTE,
+      }).gerar(pedido());
+      expect(r).toEqual({ ok: false, erro: { classe: "indisponivel" } });
+      expect(saidaDeErro.join("\n")).toContain(`"codigo":"${esperado}"`);
+      if (code === "PERGUNTA_PRIVADA") expect(saidaDeErro.join("\n")).not.toContain(code);
+    }
+  });
+
+  it("Retry-After em data HTTP futura vira milissegundos restantes; passada ou inválida, nada", async () => {
+    const chamar = (cab: string) =>
+      criarAdaptadorOpenAi(CONFIG, {
+        fetch: async () => resposta("{}", { status: 429, headers: { "retry-after": cab } }),
+        ambiente: AMBIENTE,
+      }).gerar(pedido());
+    const futura = new Date(Date.now() + 60_000).toUTCString();
+    const r = await chamar(futura);
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.erro.classe).toBe("limite_de_taxa");
+      expect(r.erro.retryAposMs).toBeGreaterThan(50_000);
+      expect(r.erro.retryAposMs).toBeLessThanOrEqual(60_000);
+    }
+    for (const cab of [
+      new Date(Date.now() - 60_000).toUTCString(),
+      "quando puder",
+      "Tue, 99 Foo 2026 25:00:00 GMT",
+    ]) {
+      expect(await chamar(cab)).toEqual({
+        ok: false,
+        erro: { classe: "limite_de_taxa", http: 429 },
+      });
+    }
   });
 });
 

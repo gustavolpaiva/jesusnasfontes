@@ -60,6 +60,20 @@ describe("lerMotores", () => {
     }
   });
 
+  it("marcador que aponta para a variável da chave ou para nome de segredo reprova", () => {
+    for (const [baseUrl, nomeDaVariavelDaChave] of [
+      ["https://api.cloudflare.com/{TOKEN}/v1", "TOKEN"],
+      ["https://api.cloudflare.com/{CONTA_ID}/v1", "CONTA_ID"],
+      ["https://api.cloudflare.com/{API_KEY_ID}/v1", "CLOUDFLARE_API_TOKEN"],
+      ["https://api.cloudflare.com/{CONTA}/v1", "CLOUDFLARE_API_TOKEN"],
+    ] as const) {
+      expect(
+        () => lerMotores(amb(JSON.stringify([{ ...MOTOR, baseUrl, nomeDaVariavelDaChave }]))),
+        baseUrl,
+      ).toThrow(/baseUrl/);
+    }
+  });
+
   it("campo extra, faltando ou fora da faixa reprova (strictObject)", () => {
     const ruins: unknown[] = [
       { ...MOTOR, chave: "segredo" },

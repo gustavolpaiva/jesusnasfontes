@@ -4,22 +4,29 @@
 // O erro lista só os caminhos que reprovaram, nunca o valor lido (o texto pode ter sido colado com engano).
 
 import { z } from "zod";
-import { baseUrlPermitida, type ConfiguracaoDoAdaptador } from "./adaptador-openai";
+import {
+  baseUrlPermitida,
+  type ConfiguracaoDoAdaptador,
+  marcadoresSeguros,
+} from "./adaptador-openai";
 
 export const NOME_DA_VARIAVEL_DE_MOTORES = "ASSISTENTE_MOTORES";
 export const MAXIMO_DE_MOTORES = 2;
 
-const esquemaDoMotor = z.strictObject({
-  id: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,31}$/),
-  // https obrigatório; o marcador `{NOME}` só vale no caminho (o loopback http é só de teste e não passa por aqui).
-  baseUrl: z
-    .string()
-    .max(300)
-    .refine((u) => u.startsWith("https://") && baseUrlPermitida(u)),
-  modelo: z.string().regex(/^[\x21-\x7e]{1,200}$/),
-  nomeDaVariavelDaChave: z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/),
-  timeoutMs: z.number().int().min(1_000).max(60_000),
-});
+const esquemaDoMotor = z
+  .strictObject({
+    id: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,31}$/),
+    // https obrigatório; o marcador `{NOME}` só vale no caminho (o loopback http é só de teste e não passa por aqui).
+    baseUrl: z
+      .string()
+      .max(300)
+      .refine((u) => u.startsWith("https://") && baseUrlPermitida(u)),
+    modelo: z.string().regex(/^[\x21-\x7e]{1,200}$/),
+    nomeDaVariavelDaChave: z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/),
+    timeoutMs: z.number().int().min(1_000).max(60_000),
+  })
+  // Marcador do caminho só nomeia identificador (`..._ID`), nunca a chave nem nome de segredo.
+  .refine((m) => marcadoresSeguros(m.baseUrl, m.nomeDaVariavelDaChave), { path: ["baseUrl"] });
 
 const esquemaDaLista = z
   .array(esquemaDoMotor)
