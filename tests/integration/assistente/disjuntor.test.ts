@@ -112,6 +112,9 @@ describe.skipIf(emNeon())("disjuntor por provedor (T3.3, D-26, D-37)", () => {
       connectionString: urlDoPapel("assistente", { agrupada: false }, env),
       max: CORRIDA,
     });
+    // O banco descartável é apagado no fim com `force` e `pool.end()` não espera o socket fechar: uma conexão ociosa pode receber o
+    // corte (57P01) depois de tudo verde, e o pool a repassa como evento `error` que, sem ouvinte, derruba o processo de teste.
+    pool.on("error", () => {});
     disjuntor = fabricarDisjuntor(
       fabricarComAssistente(
         () => drizzle(pool),
