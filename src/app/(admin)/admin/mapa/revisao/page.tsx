@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { EmptyState } from "@/components/estado/empty-state";
-import { StatusMessage } from "@/components/estado/status-message";
 import { AvisoDaFila } from "@/components/mapa/acoes-da-revisao";
+import { ErroDeCargaDaFila } from "@/components/mapa/erro-de-carga-da-fila";
 import { enderecoDaFila, FiltrosDaFila } from "@/components/mapa/filtros-da-fila";
 import { ItemDaFila } from "@/components/mapa/item-da-fila";
 import { Accordion } from "@/components/ui/accordion";
@@ -88,16 +88,7 @@ export default async function PaginaDaFila({
           a confirmação não pode sumir com o item. */}
       <AvisoDaFila />
       {painel === null ? (
-        <StatusMessage
-          tipo="erro"
-          acao={
-            <Button asChild variant="secondary">
-              <Link href={enderecoDaFila(estado, tipo, ate)}>Tentar de novo</Link>
-            </Button>
-          }
-        >
-          {FILA.erroDeCarga}
-        </StatusMessage>
+        <ErroDeCargaDaFila href={enderecoDaFila(estado, tipo, ate)} />
       ) : (
         <>
           <FiltrosDaFila estado={estado} tipo={tipo} contagens={painel.contagens.porEstado} />
