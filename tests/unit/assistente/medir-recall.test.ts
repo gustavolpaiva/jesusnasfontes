@@ -42,6 +42,7 @@ function execucao(
     produto_sujo: false,
     criterios_commit: "c".repeat(40),
     criterios_sha256: SHA256,
+    criterios_arquivo: "avaliacao/criterios.yaml",
     perguntas_sha256: "d".repeat(64),
     n_perguntas: resultados.length,
     motor: "lexical",

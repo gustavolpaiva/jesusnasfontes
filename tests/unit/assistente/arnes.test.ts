@@ -250,6 +250,26 @@ describe("verificarCriterios: o critério só vale commitado e limpo", () => {
     });
   });
 
+  it("variáveis GIT_* do ambiente não desviam a conferência para outro repositório", () => {
+    const p = planejamento();
+    const outro = repositorio("desvio");
+    writeFileSync(path.join(outro, "x.txt"), "x");
+    commitar(outro, "outro");
+    const antes = { dir: process.env.GIT_DIR, tree: process.env.GIT_WORK_TREE };
+    process.env.GIT_DIR = path.join(outro, ".git");
+    process.env.GIT_WORK_TREE = outro;
+    try {
+      const r = verificarCriterios(p.arquivo);
+      expect(r.ok && r.fixados.commit).toBe(p.commit);
+      expect(r.ok && r.fixados.arquivo).toBe("avaliacao/criterios.yaml");
+    } finally {
+      if (antes.dir === undefined) delete process.env.GIT_DIR;
+      else process.env.GIT_DIR = antes.dir;
+      if (antes.tree === undefined) delete process.env.GIT_WORK_TREE;
+      else process.env.GIT_WORK_TREE = antes.tree;
+    }
+  });
+
   it("arquivo ausente", () => {
     const dir = pastaTemporaria("ausente");
     expect(verificarCriterios(path.join(dir, "criterios.yaml"))).toEqual({
@@ -528,6 +548,7 @@ describe("executar: a gravação da execução", () => {
       git_sha: a.produtoSha,
       produto_sujo: false,
       criterios_commit: a.plan.commit,
+      criterios_arquivo: "avaliacao/criterios.yaml",
       motor: "lexical",
       modelo: null,
       versao_instrucoes: null,

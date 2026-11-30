@@ -149,13 +149,25 @@ export function carregarPerguntas(conteudo: string): PerguntasLidas {
 
 // ───────────────────────────────────────── git e critérios ─────────────────────────────────────────
 
+/**
+ * O ambiente herdado SEM nenhuma variável `GIT_*`: `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE` e as demais fariam o `-C <pasta>` olhar
+ * outro repositório, e a conferência dos critérios mediria o que não é o arquivo.
+ */
+function ambienteDoGit(): NodeJS.ProcessEnv {
+  const limpo = {} as NodeJS.ProcessEnv;
+  for (const [nome, valor] of Object.entries(process.env))
+    if (!nome.toUpperCase().startsWith("GIT_")) limpo[nome] = valor;
+  limpo.GIT_OPTIONAL_LOCKS = "0";
+  return limpo;
+}
+
 /** Roda `git` SEM shell, sem repetir o erro: `null` em qualquer falha. Nada de `git` chega à saída do arnês. */
 function git(dir: string, argumentos: readonly string[]): string | null {
   try {
     return execFileSync("git", ["-C", dir, "-c", "core.fsmonitor=false", ...argumentos], {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
-      env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" },
+      env: ambienteDoGit(),
       timeout: 30_000,
       maxBuffer: 16 * 1024 * 1024,
     });
@@ -173,7 +185,13 @@ export type RegraDeCriterios =
   | "alterados"
   | "criterios-invalidos";
 
-export type CriteriosFixados = { commit: string; sha256: string; criterios: Criterios };
+export type CriteriosFixados = {
+  commit: string;
+  sha256: string;
+  /** Caminho do arquivo dentro do repositório que o contém (separador `/`). */
+  arquivo: string;
+  criterios: Criterios;
+};
 
 export type ResultadoDaVerificacao =
   | { ok: true; fixados: CriteriosFixados }
@@ -231,7 +249,10 @@ export function verificarCriterios(caminho: string): ResultadoDaVerificacao {
     if (erro instanceof ErroDeCriterios) return { ok: false, regra: "criterios-invalidos" };
     throw erro;
   }
-  return { ok: true, fixados: { commit: commit.trim(), sha256: sha256(doCommit), criterios } };
+  return {
+    ok: true,
+    fixados: { commit: commit.trim(), sha256: sha256(doCommit), arquivo: relativo, criterios },
+  };
 }
 
 // ───────────────────────────────────────── a pasta de saída ─────────────────────────────────────────
@@ -404,6 +425,8 @@ export const esquemaExecucao = z.strictObject({
   produto_sujo: z.boolean(),
   criterios_commit: z.string().regex(/^[0-9a-f]{40,64}$/),
   criterios_sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  /** Caminho do arquivo de critérios no repositório de planejamento: o commit sozinho não diz QUAL arquivo foi fixado. */
+  criterios_arquivo: z.string().min(1),
   perguntas_sha256: z.string().regex(/^[0-9a-f]{64}$/),
   n_perguntas: z.number().int().min(1),
   motor: z.enum(["lexical", "simulado"]),
@@ -607,6 +630,7 @@ export async function executar(motor: Motor, opcoes: OpcoesDeExecucao): Promise<
     produto_sujo: sujo !== "",
     criterios_commit: antes.fixados.commit,
     criterios_sha256: antes.fixados.sha256,
+    criterios_arquivo: antes.fixados.arquivo,
     perguntas_sha256: sha256(bytesDasPerguntas),
     n_perguntas: perguntas.length,
     motor: motor.tipo,
