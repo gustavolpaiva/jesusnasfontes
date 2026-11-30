@@ -669,19 +669,18 @@ describe.skipIf(emNeon())("controle de custo e de cota do Assistente (migração
       },
     );
 
-    it("uma tabela assistente_* nova sem entrada na matriz reprova a migração inteira (privilégio padrão do bootstrap)", async () => {
-      await dono.query("create table acervo.assistente_intrusa (id integer primary key)");
+    it("uma tabela assistente_* de outro plano não reprova a 0044 (escopo de propósito; a guarda dela é a matriz)", async () => {
+      await dono.query("create table acervo.assistente_de_outro_plano (id integer primary key)");
       try {
-        const erro = await aplicar(texto).then(
-          () => null,
-          (e: { code?: string; message?: string }) => e,
+        await expect(aplicar(texto)).resolves.toBeUndefined();
+        // O privilégio padrão do bootstrap deu leitura ao aplicativo nela: é o que o harness da matriz reprova (privilegios.test.ts).
+        const r = await admin.query(
+          "select has_table_privilege('jnf_app', 'acervo.assistente_de_outro_plano', 'select') as tem",
         );
-        expect(erro?.code).toBe("42501");
-        expect(erro?.message ?? "").toMatch(/assistente_intrusa/);
+        expect(r.rows[0]?.tem).toBe(true);
       } finally {
-        await dono.query("drop table if exists acervo.assistente_intrusa");
+        await dono.query("drop table if exists acervo.assistente_de_outro_plano");
       }
-      await expect(aplicar(texto)).resolves.toBeUndefined();
     });
   });
 });
