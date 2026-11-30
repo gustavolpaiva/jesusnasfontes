@@ -38,7 +38,8 @@ export type DependenciasDoAdaptador = {
 const PAPEIS: ReadonlySet<string> = new Set<PapelDaMensagem>(["system", "user", "assistant"]);
 const MARCADOR = /\{([A-Z][A-Z0-9_]*)\}/g;
 const VALOR_DE_MARCADOR = /^[A-Za-z0-9_-]{1,128}$/;
-const CHAVE_SEGURA = /^[\x21-\x7e]+$/; // ASCII visível, sem espaço nem controle: nunca forja cabeçalho
+// Sem espaço, controle, `/`, `\`, `%`, `?`, `#`, `@` nem aspas: nunca forja cabeçalho nem se esconde em caminho normalizado.
+const CHAVE_SEGURA = /^[A-Za-z0-9._~+=:-]+$/;
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
 const RETRY_APOS_MAXIMO_S = 86_400;
 
@@ -58,6 +59,7 @@ export function baseUrlPermitida(texto: string): boolean {
   // do caminho: dois marcadores adjacentes, ou marcador colado a texto, poderiam juntar a chave a partir de pedaços.
   if (caminho.includes("%")) return false;
   for (const segmento of caminho.split("/")) {
+    if (segmento === "." || segmento === "..") return false;
     if (/[{}]/.test(segmento) && !/^\{[A-Z][A-Z0-9_]*\}$/.test(segmento)) return false;
   }
   let url: URL;
@@ -218,6 +220,15 @@ export function criarAdaptadorOpenAi(
       const base = resolverBaseUrl(config.baseUrl, config.nomeDaVariavelDaChave, chave, ambiente);
       if (base === null) return falha("pedido_invalido");
 
+      // Endpoint completo, normalizado como o `fetch` o veria; a chave não pode estar nele e é ESTA URL que vai à rede.
+      let destino: string;
+      try {
+        destino = new URL(`${base}/chat/completions`).href;
+      } catch {
+        return falha("pedido_invalido");
+      }
+      if (destino.includes(chave)) return falha("pedido_invalido");
+
       const corpo: Record<string, unknown> = {
         model: config.modelo,
         messages: pedido.mensagens.map((m) => ({ role: m.papel, content: m.conteudo })),
@@ -233,7 +244,7 @@ export function criarAdaptadorOpenAi(
       let resp: Response;
       let texto: string;
       try {
-        resp = await (deps.fetch ?? fetch)(`${base}/chat/completions`, {
+        resp = await (deps.fetch ?? fetch)(destino, {
           method: "POST",
           headers: {
             authorization: `Bearer ${chave}`,

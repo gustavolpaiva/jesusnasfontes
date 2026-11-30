@@ -533,6 +533,62 @@ describe("achados do Codex (rodada 2)", () => {
     ).toBe(true);
   });
 
+  it("chave com `/` ou `%` é recusada; segmento `.` ou `..` na base reprova; a chave não completa o sufixo da URL", async () => {
+    const chamar = async (baseUrl: string, chave: string, amb: Record<string, string>) => {
+      const fetchFalso = vi.fn(async () => resposta(CORPO_OK));
+      const r = await criarAdaptadorOpenAi(
+        { ...CONFIG, baseUrl, nomeDaVariavelDaChave: "CF_TOKEN" },
+        { fetch: fetchFalso, ambiente: { CF_TOKEN: chave, ...amb } },
+      ).gerar(pedido());
+      return { r, fetchFalso };
+    };
+    const casos: Array<[string, string, Record<string, string>, string]> = [
+      [
+        "https://api.cloudflare.com/{ACCOUNT_ID}/x/../{REGION_ID}",
+        "FICTICIO/123456",
+        { ACCOUNT_ID: "FICTICIO", REGION_ID: "123456" },
+        "autenticacao",
+      ],
+      [
+        "https://api.cloudflare.com/{ACCOUNT_ID}",
+        "FICTICIO/chat/completions",
+        { ACCOUNT_ID: "FICTICIO" },
+        "autenticacao",
+      ],
+      [
+        "https://api.cloudflare.com/a/./b/{ACCOUNT_ID}",
+        "FICTICIO",
+        { ACCOUNT_ID: "outro" },
+        "pedido_invalido",
+      ],
+      [
+        "https://api.cloudflare.com/x/../{ACCOUNT_ID}",
+        "FICTICIO",
+        { ACCOUNT_ID: "outro" },
+        "pedido_invalido",
+      ],
+      [
+        "https://api.cloudflare.com/{ACCOUNT_ID}/v1",
+        "FICTICIO%31",
+        { ACCOUNT_ID: "outro" },
+        "autenticacao",
+      ],
+    ];
+    for (const [baseUrl, chave, amb, classe] of casos) {
+      const { r, fetchFalso } = await chamar(baseUrl, chave, amb);
+      expect(r, baseUrl).toEqual({ ok: false, erro: { classe } });
+      expect(fetchFalso).not.toHaveBeenCalled();
+    }
+    // chave comum ainda passa e a URL enviada é a normalizada
+    const { r, fetchFalso } = await chamar(
+      "https://api.cloudflare.com/c/{ACCOUNT_ID}/v1",
+      "abc.DEF-123_x=",
+      { ACCOUNT_ID: "conta1" },
+    );
+    expect(r.ok).toBe(true);
+    expect(fetchFalso.mock.calls[0]).toBeDefined();
+  });
+
   it("cancelamento do chamador com motivo carregando dado privado não vai ao log", async () => {
     const controle = new AbortController();
     const lento: typeof fetch = (_url, init) =>
