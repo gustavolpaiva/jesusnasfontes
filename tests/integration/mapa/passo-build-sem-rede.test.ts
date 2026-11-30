@@ -101,6 +101,15 @@ function copiaDosVersionados(): CargaDeFixture {
         conteudo: "secoes: []\n",
         origemId: "harmonia-robertson",
       },
+      // Os passos de referência (plano 03-17) conferem a transliteração contra este arquivo (o real, versionado).
+      {
+        caminho: "transliteracao-referencia.tsv",
+        conteudo: readFileSync(
+          path.join(RAIZ, "data", "mapa-ia", "transliteracao-referencia.tsv"),
+          "utf8",
+        ),
+        origemId: "harmonia-robertson",
+      },
     ],
     registros: [{ id: "harmonia-robertson" }],
   });
@@ -144,21 +153,69 @@ afterAll(async () => {
 
 beforeEach(async () => {
   if (emNeon()) return;
+  await dono.query(
+    "truncate acervo.mapa_pessoa, acervo.mapa_lugar, acervo.mapa_evento, acervo.mapa_lema, acervo.mapa_fala, acervo.mapa_grego_ausente cascade",
+  );
   await dono.query("delete from acervo.mapa_carga_registro");
+  await dono.query("delete from acervo.correspondencia_versificacao");
   await dono.query("delete from acervo.conjunto_dados");
 });
+
+/**
+ * O texto dos evangelhos que os passos de referência exigem (todo versículo tem fala, o grego dos que têm, os ausentes da
+ * lista fechada): as chaves vêm do derivado de falas VERSIONADO (3.779 versículos) e a Bíblia Livre registra Mc 5:19 dentro
+ * de Mc 5:18, como o carregador da Bíblia faz. Só chaves, sem texto bíblico.
+ */
+async function semearTextoDosEvangelhos(): Promise<void> {
+  const chaves = readFileSync(path.join(RAIZ, "data", "mapa-derivados", "web-falas.tsv"), "utf8")
+    .split("\n")
+    .filter((l) => l.length > 0)
+    .map((l) => Number(l.split("\t")[0]));
+  for (const livro of [40, 41, 42, 43])
+    await dono.query(
+      "insert into acervo.livro (numero, nome, abreviacao, capitulos) values ($1, $2, $3, 50) on conflict do nothing",
+      [livro, `Livro ${livro}`, `L${livro}`],
+    );
+  await dono.query(
+    `insert into acervo.versiculo (id, livro, capitulo, numero)
+     select id, id / 1000000, (id % 1000000) / 1000, id % 1000 from unnest($1::int[]) as id
+     on conflict do nothing`,
+    [chaves],
+  );
+  await dono.query(
+    `insert into acervo.conjunto_dados (id, nome, versao, commit, licenca, url_licenca, sha256_lock)
+     values ('biblia-livre', 'Bíblia Livre', 'v', 'c', 'CC BY 3.0 BR', 'https://exemplo.org', $1)
+     on conflict do nothing`,
+    ["0".repeat(64)],
+  );
+  await dono.query(
+    `insert into acervo.correspondencia_versificacao (conjunto_id, ref_externa, versiculo_id, observacao)
+     values ('biblia-livre', 'Mc.5.18', 41005018, null), ('biblia-livre', 'Mc.5.19', 41005019, 'texto dentro de Mc.5.18')`,
+  );
+}
 
 describe.skipIf(emNeon())("o passo do Mapa do build sem rede", () => {
   it("termina com saída 0 duas vezes, sem nenhuma tentativa de rede; a segunda não insere nem atualiza nada", async () => {
     const c = copiaDosVersionados();
+    await semearTextoDosEvangelhos();
     const primeira = rodar(c.argumentos);
     expect(primeira.codigo, `${primeira.stdout}\n${primeira.stderr}`).toBe(0);
     semTentativa(primeira, "alguma");
     expect(primeira.stdout).toContain("alvo derivados: geração");
     expect(primeira.stdout).toContain("passo conjuntos: inseridos=5 atualizados=0");
+    // Os sete passos de referência (plano 03-17) sobre os derivados REAIS: as contagens do que o build deixa no banco.
+    expect(primeira.stdout).toContain("passo pessoas: inseridos=204 atualizados=0");
+    expect(primeira.stdout).toContain("passo lugares: inseridos=62 atualizados=0");
+    expect(primeira.stdout).toContain("passo falas: inseridos=3779 atualizados=0");
+    expect(primeira.stdout).toContain("passo lemas: inseridos=2942 atualizados=0");
+    expect(primeira.stdout).toContain("passo pares: inseridos=51585 atualizados=0");
+    expect(primeira.stdout).toContain("passo ausentes: inseridos=11 atualizados=0");
+    expect(await contar("select count(*)::int as n from acervo.mapa_grego_ausente")).toBe(11);
 
     const ids = (
-      await dono.query<{ id: string }>("select id from acervo.conjunto_dados order by id")
+      await dono.query<{ id: string }>(
+        "select id from acervo.conjunto_dados where id <> 'biblia-livre' order by id",
+      )
     ).rows.map((l) => l.id);
     expect(ids).toEqual(CONJUNTOS_REAIS);
     const lockReal = JSON.parse(readFileSync(c.lockDerivados, "utf8")) as { geracao: number };
@@ -171,15 +228,23 @@ describe.skipIf(emNeon())("o passo do Mapa do build sem rede", () => {
       { conjunto: "derivados", geracao: lockReal.geracao },
       { conjunto: "ia", geracao: 1 },
     ]);
-    const antes = await dono.query("select * from acervo.conjunto_dados order by id");
+    const antes = await dono.query(
+      "select * from acervo.conjunto_dados where id <> 'biblia-livre' order by id",
+    );
 
     const segunda = rodar(c.argumentos);
     expect(segunda.codigo, `${segunda.stdout}\n${segunda.stderr}`).toBe(0);
     semTentativa(segunda, "alguma");
     expect(segunda.stdout).toContain("passo conjuntos: inseridos=0 atualizados=0");
-    expect((await dono.query("select * from acervo.conjunto_dados order by id")).rows).toEqual(
-      antes.rows,
-    );
+    for (const nome of ["pessoas", "lugares", "eventos", "falas", "lemas", "pares", "ausentes"])
+      expect(segunda.stdout).toContain(`passo ${nome}: inseridos=0 atualizados=0`);
+    expect(
+      (
+        await dono.query(
+          "select * from acervo.conjunto_dados where id <> 'biblia-livre' order by id",
+        )
+      ).rows,
+    ).toEqual(antes.rows);
     // O que o build imprime não carrega valor de dado: nenhuma linha traz texto de crédito, licença ou endereço.
     expect(primeira.stdout + segunda.stdout).not.toMatch(/https?:\/\/|Creative Commons|Biblica/);
   });

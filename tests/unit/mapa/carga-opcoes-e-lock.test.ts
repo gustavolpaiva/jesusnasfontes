@@ -297,8 +297,17 @@ describe("a conferência vem antes da conexão (T-03-26)", () => {
 });
 
 describe("registro de passos e ordem no build", () => {
-  it("hoje só o passo `conjuntos`; os planos 17, 18 e 29 acrescentam os seus", () => {
-    expect(PASSOS_DE_CARGA.map((p) => p.nome)).toEqual(["conjuntos"]);
+  it("`conjuntos` e, depois, os sete passos de referência do plano 17; os planos 18 e 29 acrescentam os seus", () => {
+    expect(PASSOS_DE_CARGA.map((p) => p.nome)).toEqual([
+      "conjuntos",
+      "pessoas",
+      "lugares",
+      "eventos",
+      "falas",
+      "lemas",
+      "pares",
+      "ausentes",
+    ]);
   });
 
   it("o Mapa vem depois do Acervo e das fichas por IA e antes do Admin inicial", () => {

@@ -70,8 +70,10 @@ const opcoes = (c: CargaDeFixture): OpcoesDaCargaMapa => ({
   datasetsYaml: c.datasetsYaml,
   cliente,
 });
+// Este arquivo prova a trava e a geração com o passo `conjuntos`; os passos de referência (plano 03-17) têm o teste deles.
+const SO_CONJUNTOS: readonly PassoDeCarga[] = [PASSO_CONJUNTOS];
 const carregar = (c: CargaDeFixture, passos?: readonly PassoDeCarga[]) =>
-  executarCargaMapa(opcoes(c), { escrever: () => {}, ...(passos ? { passos } : {}) });
+  executarCargaMapa(opcoes(c), { escrever: () => {}, passos: passos ?? SO_CONJUNTOS });
 
 type Registro = { conjunto: string; geracao: number; sha256_lock: string; carregado_em: Date };
 const registro = async (): Promise<Record<string, Registro>> =>
@@ -212,7 +214,10 @@ describe.skipIf(emNeon())("a carga do Mapa sob trava e com geração monótona",
     // O build anterior: geração 1 e outro conteúdo para o mesmo conjunto, e o crédito dele mudou.
     const antigo = nova();
     const avisos: string[] = [];
-    const r = await executarCargaMapa(opcoes(antigo), { escrever: (l) => avisos.push(l) });
+    const r = await executarCargaMapa(opcoes(antigo), {
+      escrever: (l) => avisos.push(l),
+      passos: SO_CONJUNTOS,
+    });
     expect(r.alvos.derivados).toMatchObject({ acao: "pular", geracaoDoLock: 1, geracaoDoBanco: 2 });
     expect(r.alvos.ia.acao).toBe("igual");
     // O aviso do alvo e o do passo `conjuntos` (que, com um alvo pulado, não toca conjunto algum).
@@ -318,7 +323,10 @@ describe.skipIf(emNeon())("a carga do Mapa sob trava e com geração monótona",
     // O build ANTIGO (o mesmo lock, o registro de antes) roda de novo: pula os três, avisa e não restaura nada.
     gravarRegistro(c.datasetsYaml, ids({ commit: "antigo", revisao: 1 }));
     const avisos: string[] = [];
-    const antigo = await executarCargaMapa(opcoes(c), { escrever: (l) => avisos.push(l) });
+    const antigo = await executarCargaMapa(opcoes(c), {
+      escrever: (l) => avisos.push(l),
+      passos: SO_CONJUNTOS,
+    });
     expect(antigo.passos).toEqual([{ nome: "conjuntos", inseridos: 0, atualizados: 0 }]);
     expect(antigo.avisos).toHaveLength(3);
     expect(avisos.filter((l) => l.includes("revisão do crédito mais nova"))).toHaveLength(3);

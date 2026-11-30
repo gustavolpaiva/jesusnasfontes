@@ -1,0 +1,17 @@
+# Registro de origem de FIXTURE (plano 03-17): só a lista fechada dos ausentes do grego crítico, no formato do real.
+id: macula-sblgnt
+nome: MACULA Greek (SBLGNT) - fixture
+versao: 8423afe47b9e8f24b7772e808af45c7159a6fe7e
+arquivos:
+  - nome: macula-greek-SBLGNT.tsv
+    url: https://raw.githubusercontent.com/exemplo/exemplo/8423afe47b9e8f24b7772e808af45c7159a6fe7e/macula.tsv
+    sha256: null
+    limite_bytes: 1048576
+esperado:
+  ausente_40017021: 0 # Mt 17:21
+  ausente_43005004: 0 # Jo 5:4
+licenca:
+  nome: CC BY 4.0
+  url: https://exemplo.org/licenca
+  trecho_lido: Trecho de fixture.
+  lida_em: 2026-11-30

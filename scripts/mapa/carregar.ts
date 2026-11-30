@@ -36,6 +36,7 @@ import {
   lerRegistroDeConjuntos,
   origensDoLock,
 } from "./registro-de-conjuntos";
+import { ErroDeReferencia } from "./regras-de-referencia";
 
 const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -348,7 +349,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       },
       (erro) => {
         // Só erro nosso mostra texto; o resto vai só com código e classe (a URL do banco é segredo).
-        if (erro instanceof ErroCargaMapa || erro instanceof ErroCredito)
+        if (
+          erro instanceof ErroCargaMapa ||
+          erro instanceof ErroCredito ||
+          erro instanceof ErroDeReferencia
+        )
           console.error(erro.message);
         else registrarErro("mapa-carregar", erro);
         process.exit(1);
