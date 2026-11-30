@@ -195,13 +195,16 @@ describe.skipIf(emNeon())("busca do Mapa (plano 03-31)", () => {
     expect(r.totalVersiculos).toBe(3);
     expect(chavesDe(r)).toEqual([A1, A2, A3]);
     // Dois lexemas ligados por OU: "quimerafora" só existe em Atos e continua fora.
-    const dois = await buscarNoMapa({ termo: "zzqwxvbn", lexemasExtras: ["perdao", "quimerafora"] });
+    const dois = await buscarNoMapa({
+      termo: "zzqwxvbn",
+      lexemasExtras: ["perdao", "quimerafora"],
+    });
     expect(dois.totalVersiculos).toBe(3);
     expect(chavesDe(dois)).not.toContain(AT2);
   });
 
   it("a consulta montada é só parâmetros: o termo nunca aparece no texto do SQL", async () => {
-    const termo = "perdao\"; drop table acervo.mapa_fala; --";
+    const termo = 'perdao"; drop table acervo.mapa_fala; --';
     const semExtras = new PgDialect().sqlToQuery(
       consultaDaBuscaDoMapa({ termo, textoId: "blivre-n4", somenteFalas: false, deslocamento: 0 }),
     );
@@ -244,7 +247,9 @@ describe.skipIf(emNeon())("busca do Mapa (plano 03-31)", () => {
   });
 
   it("a edição consultada é a exibida: sem vetor para ela, erro de rótulo (guarda contra troca sem migração)", async () => {
-    await carga.query("update acervo.conjunto_dados set edicao_exibida = 'tr' where id = 'biblia-livre'");
+    await carga.query(
+      "update acervo.conjunto_dados set edicao_exibida = 'tr' where id = 'biblia-livre'",
+    );
     try {
       await expect(buscarNoMapa({ termo: "perdao" })).rejects.toBeInstanceOf(ErroMapaBuscaSemVetor);
       const erro = await buscarNoMapa({ termo: "perdao" }).catch((e: unknown) => e);
