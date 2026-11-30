@@ -514,6 +514,14 @@ const UNIDADES: ReadonlyMap<string, string> = mapaDe(
     "usd=dolar dolares dólar dólares dollar dollars;eur=euro euros;gbp=libra libras pound pounds;" +
     "jpy=iene yen;brl=reais;talent=talento talentos talent talents;coin=moeda moedas coin coins",
 );
+// Nomes de mês e de dia em inglês que também são palavras comuns ("may" modal, "march" verbo, "august" adjetivo): só
+// valem como data quando escritos com maiúscula e fora do começo da frase, ou colados a um número.
+const MESES_EM_INGLES: ReadonlySet<string> = new Set(
+  (
+    "january february march april may june july august september october november december sunday monday " +
+    "tuesday wednesday thursday friday saturday"
+  ).split(" "),
+);
 const MESES_E_DIAS: ReadonlyMap<string, string> = mapaDe(
   "m1=janeiro january;m2=fevereiro february;m3=março march;m4=abril april;m5=maio may;m6=junho june;" +
     "m7=julho july;m8=agosto august;m9=setembro september;m10=outubro october;m11=novembro november;" +
@@ -553,7 +561,8 @@ const RELACOES: ReadonlyMap<string, string> = mapaDe(
     "north=norte north;south=sul south;east=leste east;west=oeste west;because=porque because;" +
     "but=mas porém but however;although=embora although though;therefore=portanto therefore thus hence;" +
     "and=e and;or=ou or;unless=exceto unless except;without=sem without;until=até until;" +
-    "first=primeiramente firstly;yesterday=ontem yesterday;tomorrow=amanhã tomorrow",
+    "always=sempre always;daily=diariamente daily;often=frequentemente often;rarely=raramente rarely;" +
+    "yearly=anualmente annually yearly;again=novamente again;still=ainda still;first=primeiramente firstly;yesterday=ontem yesterday;tomorrow=amanhã tomorrow",
 );
 
 // Palavras gramaticais que não são "a coisa contada" nem modificador: ficam fora da amarração do número.
@@ -727,7 +736,10 @@ function analisar(s: string): Analise {
       continue;
     }
     const mes = MESES_E_DIAS.get(w);
-    if (mes !== undefined) {
+    const colaAoNumero = /\p{N}/u.test(toks[i - 1] ?? "") || /\p{N}/u.test(toks[i + 1] ?? "");
+    const dataPlausivel =
+      !MESES_EM_INGLES.has(w) || (/^\p{Lu}/u.test(cru) && (i > 0 || colaAoNumero)) || colaAoNumero;
+    if (mes !== undefined && dataPlausivel) {
       ancorar(`#${mes}`);
       continue;
     }

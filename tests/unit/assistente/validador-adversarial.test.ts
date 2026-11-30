@@ -284,6 +284,24 @@ const EN_FOURTH = t(
   "en",
   "Pilatos governou durante o quarto século",
 );
+const EN_MAY = t(
+  271,
+  "The Roman soldiers may march towards Jerusalem.",
+  "en",
+  "Os soldados romanos podem marchar para Jerusalém em maio",
+);
+const EN_MARCH = t(
+  272,
+  "The Roman soldiers march towards Jerusalem daily.",
+  "en",
+  "Os soldados romanos marcham diariamente para Jerusalém em março",
+);
+const EN_MARCO = t(
+  273,
+  "The Roman soldiers marched towards Jerusalem in March.",
+  "en",
+  "Os soldados romanos marcharam para Jerusalém em março",
+);
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -332,6 +350,9 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  EN_MAY,
+  EN_MARCH,
+  EN_MARCO,
   EN_QUARTER,
   EN_FOURTH,
   PT_R1,
@@ -1450,6 +1471,38 @@ const CASOS: Caso[] = [
       "Pilatos governou durante o quarto século [262]",
       [262],
       ["Pilate governed during the fourth century"],
+    ),
+    rec: TODOS,
+    deve: "aceitar",
+  },
+  {
+    nome: "rodada15: may modal não é maio",
+    a: afirma(
+      "Os soldados romanos podem marchar para Jerusalém em maio [271]",
+      [271],
+      ["The Roman soldiers may march towards Jerusalem"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada15: march verbo não é março (e diariamente não está na citação)",
+    a: afirma(
+      "Os soldados romanos marcham diariamente para Jerusalém em março [272]",
+      [272],
+      ["The Roman soldiers march towards Jerusalem daily"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada15: March com maiúscula e fora do começo é março",
+    a: afirma(
+      "Os soldados romanos marcharam para Jerusalém em março [273]",
+      [273],
+      ["The Roman soldiers marched towards Jerusalem in March"],
     ),
     rec: TODOS,
     deve: "aceitar",
