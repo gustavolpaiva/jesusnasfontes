@@ -9,7 +9,14 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { type Obter, sha256 } from "../ingest/fontes";
 import { obterComTeto } from "./baixar";
-import { ALVOS, type AlvoLock, conferirLock, type LockMapa, travar } from "./lock";
+import {
+  ALVOS,
+  type AlvoLock,
+  conferirLock,
+  type LockMapa,
+  metadadosSemBruto,
+  travar,
+} from "./lock";
 import { ErroOrigem, lerOrigem, type OrigemMapa, PASTA_ORIGENS } from "./origens";
 
 export type OpcoesVerificar = {
@@ -37,6 +44,8 @@ async function verificarOrigensDoAlvo(
   let reprovados = 0;
   const porOrigem = new Map<string, { caminho: string; bruto_sha256: string }[]>();
   for (const [caminho, entrada] of Object.entries(lock.derivados)) {
+    // Texto escrito por modelo não tem bruto de origem para reconsultar (só o alvo ia admite a entrada).
+    if (entrada.sem_bruto) continue;
     const lista = porOrigem.get(entrada.origem_id) ?? [];
     lista.push({ caminho, bruto_sha256: entrada.bruto_sha256 });
     porOrigem.set(entrada.origem_id, lista);
@@ -130,7 +139,8 @@ async function principal(argv: string[]): Promise<number> {
       return 2;
     }
     try {
-      const r = travar(alvo);
+      // Alvo ia: os textos escritos por modelo não têm derivador nem bruto; o metadado de cada arquivo é explícito.
+      const r = alvo === "ia" ? travar(alvo, { metadados: metadadosSemBruto() }) : travar(alvo);
       if (r.geracao === 0)
         console.log(`mapa:travar ${alvo}: nada a travar (pasta vazia e sem lock)`);
       else

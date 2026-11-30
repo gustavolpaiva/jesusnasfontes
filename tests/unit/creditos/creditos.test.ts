@@ -76,8 +76,10 @@ const publicadasDe = (o: Origem): Fonte[] =>
     .filter((f): f is Fonte => f?.publicada === true && f.tipo_texto === "integral");
 const ordemDoAcervo = (a: Fonte, b: Fonte) => a.titulo.localeCompare(b.titulo, "pt-BR");
 const origensUsadas = Object.entries(origens).filter(([, o]) => publicadasDe(o).length > 0);
+// O crédito de carga dos textos de IA (`usado_em: [mapaIa]`, plano 03-28) não vai à página: ela já o mostra por creditos-proprios.yaml.
+const datasetsNaPagina = Object.values(datasets).filter((d) => !d.usado_em?.includes("mapaIa"));
 // O que a Fase 1 tinha: a soma dos três registros antigos (nenhum número escrito aqui).
-const ANTIGAS = Object.keys(datasets).length + proprios.entradas.length + tipografia.fontes.length;
+const ANTIGAS = datasetsNaPagina.length + proprios.entradas.length + tipografia.fontes.length;
 
 const pastas: string[] = [];
 afterEach(() => {
@@ -122,9 +124,7 @@ describe("montarCreditos", () => {
     // datasets.yaml traz a Bíblia Livre e os cinco conjuntos do Mapa (plano 03-15); os do Mapa (`usado_em: [mapa]`) saem na
     // seção "Dados do Mapa" (plano 03-49), a testada em creditos-do-mapa.test.ts.
     expect(geral.map((e) => e.nome)).toEqual([
-      ...Object.values(datasets)
-        .filter((d) => !d.usado_em?.includes("mapa"))
-        .map((d) => d.nome),
+      ...datasetsNaPagina.filter((d) => !d.usado_em?.includes("mapa")).map((d) => d.nome),
       "Conteúdo dos Estudos",
       "Código",
       "EB Garamond",
@@ -138,7 +138,8 @@ describe("montarCreditos", () => {
   });
 
   it("o número de entradas é a soma dos registros antigos com as origens do Acervo que o site usa", () => {
-    expect(Object.keys(datasets)).toHaveLength(6); // Bíblia Livre + os cinco conjuntos do Mapa
+    expect(Object.keys(datasets)).toHaveLength(7); // Bíblia Livre + os cinco conjuntos do Mapa + o crédito de carga dos textos de IA
+    expect(datasetsNaPagina).toHaveLength(6); // o crédito de carga dos textos de IA não entra na página
     expect(ANTIGAS).toBe(11); // + a entrada dos textos escritos por IA no Mapa
     expect(origensUsadas.length).toBeGreaterThan(0);
     expect(entradas).toHaveLength(ANTIGAS + origensUsadas.length);
@@ -150,7 +151,7 @@ describe("montarCreditos", () => {
   });
 
   it("toda entrada de datasets.yaml aparece com autores, licença, versão e alterações do registro", () => {
-    for (const d of Object.values(datasets)) {
+    for (const d of datasetsNaPagina) {
       const e = porNome(d.nome);
       expect(e, d.nome).toBeDefined();
       for (const autor of d.autores) expect(e?.autores.join(" ")).toContain(autor);

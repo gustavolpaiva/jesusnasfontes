@@ -61,14 +61,24 @@ const CAMINHO_DE_DERIVADO = /^[a-z0-9]+(-[a-z0-9]+)*(\/[a-z0-9]+(-[a-z0-9]+)*)*\
 
 const sha256Hex = z.string().regex(/^[0-9a-f]{64}$/, "sha256 em hexadecimal minúsculo");
 
-const esquemaEntrada = z.strictObject({
-  sha256: sha256Hex,
-  bytes: z.number().int().min(1),
-  origem_id: z
-    .string()
-    .regex(/^[a-z0-9-]+$/, "origem_id deve usar só letras minúsculas, números e hífen"),
-  bruto_sha256: sha256Hex,
-});
+const esquemaEntrada = z
+  .strictObject({
+    sha256: sha256Hex,
+    bytes: z.number().int().min(1),
+    origem_id: z
+      .string()
+      .regex(/^[a-z0-9-]+$/, "origem_id deve usar só letras minúsculas, números e hífen"),
+    bruto_sha256: sha256Hex,
+    /**
+     * Só no alvo `ia` (conferido em `lerLock`): o arquivo foi escrito por modelo e não tem bruto de origem. Em vez do
+     * sha256 de um bruto, `bruto_sha256` repete o sha256 do próprio arquivo. Nunca vale no alvo `derivados`.
+     */
+    sem_bruto: z.literal(true).optional(),
+  })
+  .refine((e) => !e.sem_bruto || e.bruto_sha256 === e.sha256, {
+    path: ["bruto_sha256"],
+    message: "entrada sem bruto repete o sha256 do próprio arquivo",
+  });
 
 const esquemaLock = z.strictObject({
   orcamento_arquivo_bytes: z.number().int().min(1),
@@ -106,9 +116,14 @@ export function lerLock(alvo: AlvoLock, caminho: string = ALVOS[alvo].caminhoLoc
     throw new ErroLock(
       `lock do alvo ${alvo}: orcamento_total_bytes ${r.data.orcamento_total_bytes} difere do configurado (${config.orcamentoTotalBytes})`,
     );
-  for (const chave of Object.keys(r.data.derivados)) {
+  for (const [chave, entrada] of Object.entries(r.data.derivados)) {
     if (!chave.startsWith(`${config.prefixo}/`))
       throw new ErroLock(`chave ${chave} fora da pasta ${config.prefixo} do lock do alvo ${alvo}`);
+    // Derivado sempre vem de um bruto conferido (FUND-03): a exceção "sem bruto" é só dos textos de IA.
+    if (entrada.sem_bruto && alvo !== "ia")
+      throw new ErroLock(
+        `chave ${chave}: entrada sem bruto de origem só vale no alvo ia (alvo ${alvo})`,
+      );
   }
   return r.data;
 }
@@ -204,6 +219,17 @@ export function conferirLock(alvo: AlvoLock, opcoes: OpcoesConferir = {}): LockM
   return lock;
 }
 
+/**
+ * Origem de um arquivo novo ou mudado: ou o bruto de que ele veio (`bruto_sha256`), ou, SÓ no alvo `ia`, a declaração
+ * de que é texto escrito por modelo e não tem bruto (`sem_bruto: true`). Um ou outro, nunca os dois.
+ */
+export type MetadadoDeOrigem =
+  | { origem_id: string; bruto_sha256: string; sem_bruto?: undefined }
+  | { origem_id: string; sem_bruto: true; bruto_sha256?: undefined };
+
+/** Origem própria dos textos escritos por IA no Mapa: a chave da entrada em `data/datasets.yaml` (o crédito que o carregador confere). */
+export const ORIGEM_DOS_TEXTOS_DE_IA = "textos-ia-mapa";
+
 export type OpcoesTravar = {
   pasta?: string;
   caminhoLock?: string;
@@ -212,8 +238,22 @@ export type OpcoesTravar = {
    * qual bruto vieram. Arquivo inalterado fica com a entrada que já está no lock; novo ou mudado sem
    * metadados reprova (rode `mapa:derivar` do conjunto).
    */
-  metadados?: Record<string, { origem_id: string; bruto_sha256: string }>;
+  metadados?: Record<string, MetadadoDeOrigem>;
 };
+
+/**
+ * Metadados explícitos, um por arquivo da pasta do alvo `ia`, declarando-os escritos por modelo e sem bruto. Quem
+ * chama é o `mapa:travar ia`, depois da auditoria de cada arquivo (plano 03-28); o alvo `derivados` não tem este caminho.
+ */
+export function metadadosSemBruto(
+  origemId: string = ORIGEM_DOS_TEXTOS_DE_IA,
+  pasta: string = ALVOS.ia.pasta,
+): Record<string, MetadadoDeOrigem> {
+  const saida: Record<string, MetadadoDeOrigem> = {};
+  for (const relativo of listarRelativos(pasta))
+    saida[chaveDe("ia", relativo)] = { origem_id: origemId, sem_bruto: true };
+  return saida;
+}
 
 export type ResultadoTravar = { mudou: boolean; geracao: number };
 
@@ -277,8 +317,29 @@ export function travar(alvo: AlvoLock, opcoes: OpcoesTravar = {}): ResultadoTrav
       throw new ErroLock(
         `derivado ${chave}: ${antiga ? "mudou" : "novo"} sem metadados de origem (rode mapa:derivar do conjunto que o produziu)`,
       );
+    const obtido = sha256(new Uint8Array(readFileSync(path.join(pasta, relativo))));
+    if (m.sem_bruto !== undefined) {
+      if (m.sem_bruto !== true || m.bruto_sha256 !== undefined)
+        throw new ErroLock(
+          `derivado ${chave}: metadados de origem contraditórios (sem_bruto e bruto_sha256)`,
+        );
+      if (alvo !== "ia")
+        throw new ErroLock(
+          `derivado ${chave}: arquivo sem bruto de origem só é aceito no alvo ia (alvo ${alvo})`,
+        );
+      derivados[chave] = {
+        sha256: obtido,
+        bytes: tamanho,
+        origem_id: m.origem_id,
+        bruto_sha256: obtido,
+        sem_bruto: true,
+      };
+      continue;
+    }
+    if (!sha256Hex.safeParse(m.bruto_sha256).success)
+      throw new ErroLock(`derivado ${chave}: metadados sem bruto_sha256 válido`);
     derivados[chave] = {
-      sha256: sha256(new Uint8Array(readFileSync(path.join(pasta, relativo)))),
+      sha256: obtido,
       bytes: tamanho,
       origem_id: m.origem_id,
       bruto_sha256: m.bruto_sha256,

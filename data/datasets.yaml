@@ -241,3 +241,23 @@ harmonia-robertson:
     Só a tabela de seções do Analytical Outline, transcrita por IA a partir do OCR do Internet Archive e
     conferida contra o corpo do livro. A transcrição é nossa, não revisada por pessoa e auditada por
     outro fornecedor de IA; o texto do livro não é carregado.
+textos-ia-mapa:
+  nome: Textos escritos por IA no Mapa
+  autores:
+    - Modelos de IA, a pedido dos autores do Jesus nas Fontes
+  licenca: CC BY-SA 4.0
+  url_licenca: https://creativecommons.org/licenses/by-sa/4.0/
+  fonte: https://github.com/gustavolpaiva/jesusnasfontes
+  commit: "2026-11-30"
+  data_versao: "2026-11-30"
+  # Crédito de carga do alvo ia (plano 03-28): os arquivos de data/mapa-ia/ não têm bruto de origem, e o lock os marca
+  # `sem_bruto`. `mapaIa` tira a entrada da página de créditos (ela já sai de creditos-proprios.yaml) e do registro de origens.
+  usado_em: [mapaIa]
+  revisao: 1
+  credito_literal: >-
+    Textos escritos por modelos de IA a pedido dos autores do Jesus nas Fontes, licenciados em CC BY-SA 4.0
+    (https://creativecommons.org/licenses/by-sa/4.0/). Não foram revisados por pessoa.
+  alteracoes: >-
+    Os Temas, o dicionário de palavras, os nomes e títulos em português, as seções de Robertson transcritas, a
+    transliteração de referência e o glossário foram escritos por modelos de IA e auditados por outro fornecedor de
+    IA. Nenhum deles foi revisado por pessoa.

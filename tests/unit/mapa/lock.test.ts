@@ -5,7 +5,15 @@ import { afterAll, describe, expect, it } from "vitest";
 import { ErroChecksum, type Obter, sha256 } from "../../../scripts/ingest/fontes";
 import { verificarMapa } from "../../../scripts/mapa/cli-lock";
 import { type Derivador, derivarConjunto } from "../../../scripts/mapa/derivar";
-import { ALVOS, conferirLock, ErroLock, lerLock, travar } from "../../../scripts/mapa/lock";
+import {
+  ALVOS,
+  conferirLock,
+  ErroLock,
+  lerLock,
+  metadadosSemBruto,
+  ORIGEM_DOS_TEXTOS_DE_IA,
+  travar,
+} from "../../../scripts/mapa/lock";
 
 const bytes = (s: string) => new TextEncoder().encode(s);
 
@@ -568,6 +576,219 @@ describe("verificarMapa (mapa:verificar)", () => {
     const r = await verificarMapa({ ...m, origem: true });
     expect(r.codigo).toBe(1);
     expect(r.linhas.some((l) => l.startsWith("REPROVADO") && l.includes("desconhecida"))).toBe(
+      true,
+    );
+  });
+});
+
+// Textos escritos por modelo (alvo ia) não têm bruto de origem; o alvo derivados nunca os aceita (plano 03-28).
+describe("travar ia sem bruto de origem (e a trava de derivados que não afrouxa)", () => {
+  const montarIaSemBruto = (conteudos: Record<string, string>) => {
+    const base = pasta();
+    const dirArquivos = path.join(base, "ia");
+    mkdirSync(dirArquivos, { recursive: true });
+    for (const [nome, conteudo] of Object.entries(conteudos))
+      writeFileSync(path.join(dirArquivos, nome), conteudo);
+    const caminhoLock = path.join(base, "mapa-ia.lock.json");
+    return { dirArquivos, caminhoLock };
+  };
+
+  const lockEscritoAMao = (
+    alvo: "ia" | "derivados",
+    entrada: Record<string, unknown>,
+    arquivo: string,
+  ) => {
+    const base = pasta();
+    const dirArquivos = path.join(base, alvo);
+    mkdirSync(dirArquivos, { recursive: true });
+    writeFileSync(path.join(dirArquivos, arquivo), "conteúdo");
+    const caminhoLock = path.join(base, `mapa-${alvo}.lock.json`);
+    writeFileSync(
+      caminhoLock,
+      `${JSON.stringify({
+        orcamento_arquivo_bytes: ALVOS[alvo].orcamentoArquivoBytes,
+        orcamento_total_bytes: ALVOS[alvo].orcamentoTotalBytes,
+        geracao: 1,
+        derivados: { [`${ALVOS[alvo].prefixo}/${arquivo}`]: entrada },
+      })}\n`,
+    );
+    return { dirArquivos, caminhoLock };
+  };
+  const shaDoConteudo = sha256(bytes("conteúdo"));
+  const entradaSemBruto = {
+    sha256: shaDoConteudo,
+    bytes: Buffer.byteLength("conteúdo"),
+    origem_id: "textos-ia-mapa",
+    bruto_sha256: shaDoConteudo,
+    sem_bruto: true,
+  };
+
+  it("grava a entrada com o sha256 do próprio arquivo no lugar do bruto e a marca sem_bruto", () => {
+    const m = montarIaSemBruto({ "a.yaml": "a: 1\n", "b.json": "{}" });
+    const r = travar("ia", {
+      pasta: m.dirArquivos,
+      caminhoLock: m.caminhoLock,
+      metadados: metadadosSemBruto(ORIGEM_DOS_TEXTOS_DE_IA, m.dirArquivos),
+    });
+    expect(r).toEqual({ mudou: true, geracao: 1 });
+    const lock = lerLock("ia", m.caminhoLock);
+    const a = lock.derivados["mapa-ia/a.yaml"];
+    expect(a?.origem_id).toBe(ORIGEM_DOS_TEXTOS_DE_IA);
+    expect(a?.sem_bruto).toBe(true);
+    expect(a?.bruto_sha256).toBe(a?.sha256);
+    expect(a?.sha256).toBe(sha256(bytes("a: 1\n")));
+    expect(() =>
+      conferirLock("ia", { pasta: m.dirArquivos, caminhoLock: m.caminhoLock }),
+    ).not.toThrow();
+  });
+
+  it("os metadados explícitos têm uma entrada por arquivo da pasta, em subpasta também", () => {
+    const m = montarIaSemBruto({ "a.yaml": "a" });
+    mkdirSync(path.join(m.dirArquivos, "sub"), { recursive: true });
+    writeFileSync(path.join(m.dirArquivos, "sub", "x.json"), "x");
+    expect(Object.keys(metadadosSemBruto("textos-ia-mapa", m.dirArquivos)).sort()).toEqual([
+      "mapa-ia/a.yaml",
+      "mapa-ia/sub/x.json",
+    ]);
+  });
+
+  it("serialização determinística e regravação só quando o conteúdo muda", () => {
+    const m = montarIaSemBruto({ "a.yaml": "a" });
+    const metadados = metadadosSemBruto("textos-ia-mapa", m.dirArquivos);
+    travar("ia", { pasta: m.dirArquivos, caminhoLock: m.caminhoLock, metadados });
+    const antes = readFileSync(m.caminhoLock, "utf8");
+    expect(antes.endsWith("\n")).toBe(true);
+    const r = travar("ia", { pasta: m.dirArquivos, caminhoLock: m.caminhoLock });
+    expect(r).toEqual({ mudou: false, geracao: 1 });
+    expect(readFileSync(m.caminhoLock, "utf8")).toBe(antes);
+  });
+
+  it("arquivo de IA mudado sem metadados reprova (o caminho sem bruto não é implícito)", () => {
+    const m = montarIaSemBruto({ "a.yaml": "a" });
+    travar("ia", {
+      pasta: m.dirArquivos,
+      caminhoLock: m.caminhoLock,
+      metadados: metadadosSemBruto("textos-ia-mapa", m.dirArquivos),
+    });
+    writeFileSync(path.join(m.dirArquivos, "a.yaml"), "mudou");
+    expect(() => travar("ia", { pasta: m.dirArquivos, caminhoLock: m.caminhoLock })).toThrow(
+      /mudou sem metadados de origem/,
+    );
+  });
+
+  it("o alvo ia segue aceitando o caminho com bruto, e a marca sem_bruto com bruto_sha256 junto reprova", () => {
+    const m = montarIaSemBruto({ "a.yaml": "a" });
+    expect(() =>
+      travar("ia", {
+        pasta: m.dirArquivos,
+        caminhoLock: m.caminhoLock,
+        metadados: {
+          "mapa-ia/a.yaml": { origem_id: "exemplo", sem_bruto: true, bruto_sha256: SHA } as never,
+        },
+      }),
+    ).toThrow(/contraditórios/);
+    travar("ia", {
+      pasta: m.dirArquivos,
+      caminhoLock: m.caminhoLock,
+      metadados: { "mapa-ia/a.yaml": { origem_id: "exemplo", bruto_sha256: SHA } },
+    });
+    expect(lerLock("ia", m.caminhoLock).derivados["mapa-ia/a.yaml"]?.sem_bruto).toBeUndefined();
+  });
+
+  it("DERIVADOS: travar com sem_bruto reprova e não grava lock (a trava de derivados não afrouxa)", () => {
+    const base = pasta();
+    const dirArquivos = path.join(base, "derivados");
+    mkdirSync(dirArquivos, { recursive: true });
+    writeFileSync(path.join(dirArquivos, "a.json"), "a");
+    const caminhoLock = path.join(base, "mapa-derivados.lock.json");
+    expect(() =>
+      travar("derivados", {
+        pasta: dirArquivos,
+        caminhoLock,
+        metadados: { "mapa-derivados/a.json": { origem_id: "exemplo", sem_bruto: true } },
+      }),
+    ).toThrow(/só é aceito no alvo ia/);
+    expect(existsSync(caminhoLock)).toBe(false);
+  });
+
+  it("DERIVADOS: metadados sem bruto_sha256 (ausente, vazio ou inválido) reprovam, arquivo novo e mudado", () => {
+    const base = pasta();
+    const dirArquivos = path.join(base, "derivados");
+    mkdirSync(dirArquivos, { recursive: true });
+    writeFileSync(path.join(dirArquivos, "a.json"), "a");
+    const caminhoLock = path.join(base, "mapa-derivados.lock.json");
+    for (const ruim of [undefined, "", "abc"]) {
+      expect(() =>
+        travar("derivados", {
+          pasta: dirArquivos,
+          caminhoLock,
+          metadados: {
+            "mapa-derivados/a.json": { origem_id: "exemplo", bruto_sha256: ruim as never },
+          },
+        }),
+      ).toThrow(/bruto_sha256 válido/);
+    }
+    expect(existsSync(caminhoLock)).toBe(false);
+    // o caminho certo grava; mudar o arquivo e tentar de novo sem bruto reprova
+    travar("derivados", {
+      pasta: dirArquivos,
+      caminhoLock,
+      metadados: metadadosDe("mapa-derivados/a.json"),
+    });
+    writeFileSync(path.join(dirArquivos, "a.json"), "mudou");
+    expect(() =>
+      travar("derivados", {
+        pasta: dirArquivos,
+        caminhoLock,
+        metadados: { "mapa-derivados/a.json": { origem_id: "exemplo", sem_bruto: true } },
+      }),
+    ).toThrow(/só é aceito no alvo ia/);
+  });
+
+  it("DERIVADOS: lock escrito à mão com entrada sem_bruto não é lido (lerLock e conferirLock reprovam)", () => {
+    const m = lockEscritoAMao("derivados", entradaSemBruto, "a.json");
+    expect(() => lerLock("derivados", m.caminhoLock)).toThrow(/só vale no alvo ia/);
+    expect(() =>
+      conferirLock("derivados", { pasta: m.dirArquivos, caminhoLock: m.caminhoLock }),
+    ).toThrow(/só vale no alvo ia/);
+    // o mesmo lock é legível no alvo ia (a exceção é daquele alvo, e só dele)
+    const ia = lockEscritoAMao("ia", entradaSemBruto, "a.json");
+    expect(() =>
+      conferirLock("ia", { pasta: ia.dirArquivos, caminhoLock: ia.caminhoLock }),
+    ).not.toThrow();
+  });
+
+  it("IA: sem_bruto com bruto_sha256 diferente do sha256 do arquivo reprova", () => {
+    const m = lockEscritoAMao("ia", { ...entradaSemBruto, bruto_sha256: SHA }, "a.json");
+    expect(() => lerLock("ia", m.caminhoLock)).toThrow(/fora do formato: .*bruto_sha256/);
+  });
+
+  it("IA: entrada com campo extra além de sem_bruto continua reprovando (formato fechado)", () => {
+    const m = lockEscritoAMao("ia", { ...entradaSemBruto, motivo: "x" }, "a.json");
+    expect(() => lerLock("ia", m.caminhoLock)).toThrow(/fora do formato/);
+  });
+
+  it("--origem pula a entrada sem bruto (não há o que reconsultar) e sai 0", async () => {
+    const pastaOrigens = pasta();
+    registrarOrigem(pastaOrigens);
+    const d = montarDerivados({ "a.json": "a" });
+    const m = montarIaSemBruto({ "t.yaml": "t" });
+    travar("ia", {
+      pasta: m.dirArquivos,
+      caminhoLock: m.caminhoLock,
+      metadados: metadadosSemBruto("textos-ia-mapa", m.dirArquivos),
+    });
+    const r = await verificarMapa({
+      origem: true,
+      pastaOrigens,
+      obter: async () => bytes(BRUTO),
+      pastaDerivados: d.dirArquivos,
+      caminhoLockDerivados: d.caminhoLock,
+      pastaIa: m.dirArquivos,
+      caminhoLockIa: m.caminhoLock,
+    });
+    expect(r.codigo).toBe(0);
+    expect(r.linhas.some((l) => l.includes("OK origem (o alvo ia não referencia origem)"))).toBe(
       true,
     );
   });

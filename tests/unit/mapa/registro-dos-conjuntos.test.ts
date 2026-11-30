@@ -11,7 +11,13 @@ import {
   lockComConjuntos,
   verificar,
 } from "../../../scripts/ingest/verificar";
+import { ORIGEM_DOS_TEXTOS_DE_IA } from "../../../scripts/mapa/lock";
 import { lerOrigens, type OrigemMapa } from "../../../scripts/mapa/origens";
+import {
+  conferirCreditos,
+  entradaDoConjunto,
+  lerRegistroDeConjuntos,
+} from "../../../scripts/mapa/registro-de-conjuntos";
 
 // Registro dos cinco conjuntos do Mapa em `data/datasets.yaml` (FUND-03, D-07, ACER-12, plano 15). O que
 // cada entrada diz é lido do registro de ORIGEM (`data/mapa-origens/<id>.yaml`), nunca digitado de memória:
@@ -58,9 +64,40 @@ const ALTERACOES: Record<(typeof IDS)[number], RegExp[]> = {
 const nucleo = (nome: string) => (nome.split(" (")[0] ?? nome).trim();
 
 describe("datasets.yaml: as cinco entradas do Mapa ao lado da Bíblia Livre", () => {
-  it("tem seis chaves de primeiro nível: a Bíblia Livre e os cinco conjuntos pelo id da origem", () => {
-    expect(Object.keys(datasets)).toEqual(["biblia-livre", ...IDS]);
+  it("tem sete chaves de primeiro nível: a Bíblia Livre, os cinco conjuntos pelo id da origem e o crédito dos textos de IA", () => {
+    expect(Object.keys(datasets)).toEqual(["biblia-livre", ...IDS, ORIGEM_DOS_TEXTOS_DE_IA]);
+    // Só os cinco têm registro de origem: os textos de IA não têm bruto (plano 03-28).
     expect(Object.keys(origens).sort()).toEqual([...IDS].sort());
+  });
+
+  it("o crédito dos textos de IA tem tudo o que o carregador exige e não entra na página de créditos nem no registro de origens", () => {
+    const registro = lerRegistroDeConjuntos(path.join(RAIZ, "data", "datasets.yaml"));
+    const e = entradaDoConjunto(ORIGEM_DOS_TEXTOS_DE_IA, registro);
+    expect(e.licenca).toBe("CC BY-SA 4.0");
+    expect(e.revisao).toBe(1);
+    expect(e.alteracoes).toMatch(/nenhum deles foi revisado por pessoa/i);
+    expect(() => conferirCreditos([ORIGEM_DOS_TEXTOS_DE_IA, ...IDS], registro)).not.toThrow();
+    const nomes = montarCreditos().map((c) => c.nome);
+    expect(nomes.filter((n) => n === e.nome)).toHaveLength(1); // só a de creditos-proprios.yaml
+    expect(montarCreditos().filter((c) => c.nome === e.nome)[0]?.grupo).toBe("mapa-ia");
+  });
+
+  it("a isenção de origem vale só com a marca mapaIa: entrada igual sem a marca reprova por falta de origem", () => {
+    const o = lerOrigens();
+    const lock = { commit: "c", arquivos: {}, conjuntos: {} } as unknown as Lock;
+    const comMarca = { "biblia-livre": {}, ia: { usado_em: ["mapaIa"] } };
+    expect(conferirConjuntosMapa({ registro: comMarca, lock, origens: {} })).toEqual([]);
+    expect(() =>
+      conferirConjuntosMapa({
+        registro: { "biblia-livre": {}, ia: { usado_em: ["mapa"] } },
+        lock,
+        origens: {},
+      }),
+    ).toThrow(/sem registro de origem/);
+    expect(() =>
+      conferirConjuntosMapa({ registro: { "biblia-livre": {}, ia: {} }, lock, origens: {} }),
+    ).toThrow(/sem registro de origem/);
+    expect(Object.keys(o).length).toBeGreaterThan(0);
   });
 
   for (const id of IDS) {

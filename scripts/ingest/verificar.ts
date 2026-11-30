@@ -85,6 +85,9 @@ export function conferirConjuntosMapa(entrada: {
   const pastaBruto = entrada.pastaBruto ?? PASTA_BRUTO;
   const problemas: string[] = [];
   for (const id of Object.keys(registro)) {
+    // Crédito dos textos escritos por IA (`usado_em: [mapaIa]`, plano 03-28): sem bruto, logo sem registro de origem.
+    const usadoEm = (registro[id] as { usado_em?: unknown } | undefined)?.usado_em;
+    if (Array.isArray(usadoEm) && usadoEm.includes("mapaIa")) continue;
     if (id !== "biblia-livre" && !origens[id])
       problemas.push(`${id}: entrada de datasets.yaml sem registro de origem em data/mapa-origens`);
   }

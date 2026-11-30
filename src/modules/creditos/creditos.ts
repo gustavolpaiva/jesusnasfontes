@@ -44,7 +44,9 @@ const https = z.string().regex(/^https:\/\/\S+$/, "deve começar por https:// e 
 
 // Onde o site usa o conjunto. `bibliaLivre` e `acervo` são do vocabulário (o registro pode declará-los), mas só `mapa` muda a
 // página: o conjunto marcado com ele sai na seção "Dados do Mapa", sem código novo por conjunto. Valor fora da lista derruba o build.
-const usadoEm = z.array(z.enum(["bibliaLivre", "acervo", "mapa"])).min(1);
+// `mapaIa` marca o crédito de carga dos textos escritos por IA (plano 03-28): a página já o mostra por `creditos-proprios.yaml`, então a
+// entrada do registro não entra nela (nem como "geral": seria o mesmo crédito duas vezes).
+const usadoEm = z.array(z.enum(["bibliaLivre", "acervo", "mapa", "mapaIa"])).min(1);
 
 const esquemaDatasets = z.record(
   z.string(),
@@ -321,21 +323,23 @@ export function prepararCreditos(opcoes: OpcoesDeCreditos = {}): CreditosPrepara
   const urlDaLicenca = (nome: string) => proprios.licencas[nome] ?? null;
 
   // Um conjunto marcado `usado_em: [mapa]` vai para a seção "Dados do Mapa" (na ordem do arquivo); os demais seguem gerais.
-  const deDatasets = Object.values(datasets).map(
-    (d): EntradaDeCredito => ({
-      nome: d.nome,
-      autores: [listaEmPortugues.format(d.autores)],
-      licenca: d.licenca,
-      urlLicenca: d.url_licenca,
-      notaDaLicenca: null,
-      versao: `${d.edicao_exibida ? `Edição ${d.edicao_exibida}, ` : ""}${versaoDaOrigem(d)}`,
-      urlOrigem: enderecoDaOrigem(d),
-      alteracoes: d.alteracoes,
-      creditoLiteral: d.credito_literal ?? null,
-      usadoEm: [],
-      grupo: d.usado_em?.includes("mapa") ? "mapa" : "geral",
-    }),
-  );
+  const deDatasets = Object.values(datasets)
+    .filter((d) => !d.usado_em?.includes("mapaIa"))
+    .map(
+      (d): EntradaDeCredito => ({
+        nome: d.nome,
+        autores: [listaEmPortugues.format(d.autores)],
+        licenca: d.licenca,
+        urlLicenca: d.url_licenca,
+        notaDaLicenca: null,
+        versao: `${d.edicao_exibida ? `Edição ${d.edicao_exibida}, ` : ""}${versaoDaOrigem(d)}`,
+        urlOrigem: enderecoDaOrigem(d),
+        alteracoes: d.alteracoes,
+        creditoLiteral: d.credito_literal ?? null,
+        usadoEm: [],
+        grupo: d.usado_em?.includes("mapa") ? "mapa" : "geral",
+      }),
+    );
   const texto = deDatasets.filter((e) => e.grupo === "geral");
   const doMapa = deDatasets.filter((e) => e.grupo === "mapa");
 
