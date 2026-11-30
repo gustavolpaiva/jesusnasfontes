@@ -3,6 +3,7 @@ import { ChipDeFala } from "@/components/mapa/chip-de-fala";
 import { Algarismos } from "@/components/ui/algarismos";
 import { dividirTrecho } from "@/modules/caderno/trecho";
 import type { VersiculoAchadoNoMapa } from "@/modules/mapa/busca";
+import { RESULTADO } from "@/modules/mapa/textos";
 import { decompor, LIVROS } from "@/modules/referencias";
 
 // Um versículo achado pela busca do Mapa (UI-SPEC tela 3, MAPA-01, MAPA-02): `li` sem cartão, filete embaixo.
@@ -19,6 +20,15 @@ type Props = {
   endereco: string | null;
   /** A Passagem do grupo cruza capítulo: o id do versículo na tela é `v-{capítulo}-{n}`. */
   variosCapitulos: boolean;
+  /** Só no agrupamento pelo grego (plano 03-39): as notas em meta sob o texto. Sem isto, nada muda. */
+  notasDoGrego?: {
+    /** Transliterações dos OUTROS grupos em que o versículo também aparece. */
+    tambemEm?: readonly string[];
+    /** Um dos versículos que a edição crítica grega não traz. */
+    semGregoCritico?: boolean;
+    /** O link "Passagem: {título}" para a Passagem do versículo. */
+    passagem?: { endereco: string | null; titulo: string };
+  };
 };
 
 /** "Mt 14:19": a abreviatura da tabela dos livros, o capítulo e o número do versículo. */
@@ -44,7 +54,7 @@ export function destinoDoVersiculo(
   return `/passagem/${endereco}#${variosCapitulos ? `v-${capitulo}-${numero}` : `v-${numero}`}`;
 }
 
-export function VersiculoAchado({ versiculo, endereco, variosCapitulos }: Props) {
+export function VersiculoAchado({ versiculo, endereco, variosCapitulos, notasDoGrego }: Props) {
   const partes = dividirTrecho(versiculo.texto);
   const destino = destinoDoVersiculo(versiculo.chave, endereco, variosCapitulos);
   const referencia = (
@@ -93,6 +103,32 @@ export function VersiculoAchado({ versiculo, endereco, variosCapitulos }: Props)
           ),
         )}
       </p>
+      {notasDoGrego ? <NotasDoGrego notas={notasDoGrego} /> : null}
     </li>
+  );
+}
+
+function NotasDoGrego({ notas }: { notas: NonNullable<Props["notasDoGrego"]> }) {
+  const { tambemEm = [], semGregoCritico = false, passagem } = notas;
+  if (tambemEm.length === 0 && !semGregoCritico && !passagem) return null;
+  return (
+    <div
+      data-slot="notas-do-grego"
+      className="text-meta flex flex-col items-start gap-0.5 text-ink-muted"
+    >
+      {tambemEm.map((outro) => (
+        <p key={outro}>{RESULTADO.emDoisGrupos(outro)}</p>
+      ))}
+      {semGregoCritico ? <p>{RESULTADO.semGregoCritico}</p> : null}
+      {passagem?.endereco ? (
+        // `relative z-10` põe o link acima do pseudo-elemento que estende o clique da linha ao versículo.
+        <Link
+          href={`/passagem/${passagem.endereco}`}
+          className="relative z-10 flex min-h-11 items-center rounded-sm text-ink underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          {RESULTADO.passagemDoVersiculo(passagem.titulo)}
+        </Link>
+      ) : null}
+    </div>
   );
 }

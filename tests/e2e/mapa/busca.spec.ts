@@ -30,6 +30,14 @@ const botao = (page: Page) => page.getByRole("button", { name: BUSCA.botaoBuscar
 const doPastor = (page: Page) =>
   page.locator('[data-slot="versiculo-achado"]').filter({ hasText: FRASE_DO_PASTOR });
 
+// "amor" está no dicionário: o resultado abre pelo grego (plano 03-39). Estes testes são do modo por Passagem.
+async function agruparPorPassagem(page: Page): Promise<void> {
+  const b = page.getByRole("button", { name: RESULTADO.alternarPorPassagem });
+  await expect(b).toBeVisible();
+  await b.click();
+  await expect(b).toHaveAttribute("aria-pressed", "true");
+}
+
 async function abrirMapa(page: Page): Promise<void> {
   await page.goto("/mapa");
   await expect(page.getByRole("heading", { level: 1, name: BUSCA.titulo })).toBeVisible();
@@ -225,6 +233,7 @@ test.describe("mapa busca", () => {
     await expect(page.getByText(RESULTADO.avisoDoFiltro)).toHaveCount(0);
     await campo(page).fill("amor");
     await botao(page).click();
+    await agruparPorPassagem(page);
     const nao = page.locator('[data-slot="versiculo-achado"][data-fala="nao"]');
     await expect(nao.first()).toBeVisible();
     // Um versículo sem marcação de fala (Jo 11:3) não traz chip.
@@ -293,6 +302,7 @@ test.describe("mapa busca", () => {
     await abrirMapa(page);
     await campo(page).fill("amor");
     await botao(page).click();
+    await agruparPorPassagem(page);
     await expect(page.locator('[data-slot="versiculo-achado"]').first()).toBeVisible();
     while (await page.getByRole("button", { name: BUSCA.botaoMostrarMais }).isVisible()) {
       const antes = await page.locator('[data-slot="resultado-passagem"]').count();

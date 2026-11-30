@@ -1,15 +1,18 @@
 "use client";
 
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { EmptyState } from "@/components/estado/empty-state";
 import { StatusMessage } from "@/components/estado/status-message";
+import { AlternarAgrupamento, type ModoDeAgrupar } from "@/components/mapa/alternar-agrupamento";
+import { ComoLerOsRotulos } from "@/components/mapa/como-ler-os-rotulos";
+import { mesclarGrego, ResultadoPeloGrego } from "@/components/mapa/resultado-pelo-grego";
 import { ResultadoPorPassagem } from "@/components/mapa/resultado-por-passagem";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { TERMO_DA_BUSCA_MAX } from "@/modules/acervo/busca-limites";
-import { buscarNoMapaAction } from "@/modules/mapa/acoes-busca";
+import { buscarNoMapaAction, type GregoDaBuscaDoMapa } from "@/modules/mapa/acoes-busca";
 import type { PassagemDaBusca } from "@/modules/mapa/busca";
 import { BUSCA, RESULTADO } from "@/modules/mapa/textos";
 
@@ -20,7 +23,11 @@ import { BUSCA, RESULTADO } from "@/modules/mapa/textos";
 // enviar antes de a página hidratar, o termo ainda não vai para a URL (e o botão fica desabilitado até lá).
 //
 // O resultado anterior fica na tela enquanto a nova busca roda; a resposta de uma geração que já passou é descartada.
-// O agrupamento pelo grego e o "Explorar" são do plano 03-39: esta tela mostra o resultado por Passagem.
+//
+// Plano 03-39 (MAPA-03, D-12): a resposta traz as DUAS formas de agrupar (por Passagem e, quando a palavra está no
+// dicionário, pelo grego); alternar não faz nova busca. Pelo grego é o padrão quando há distinção; palavra fora do
+// dicionário mostra a lista única por Passagem e a linha "Sem distinção grega para esta palavra.", sem alternância.
+// O "Explorar" chega como `ocioso` (lido no servidor) e só aparece enquanto não há resultado nem busca pedida.
 
 type Visao = {
   termo: string;
@@ -30,13 +37,16 @@ type Visao = {
   totalPassagens: number;
   restante: number;
   proximo: number | null;
+  /** O agrupamento pelo grego; `null` quando a palavra não tem distinção grega. */
+  grego: GregoDaBuscaDoMapa | null;
+  semDistincao: boolean;
 };
 type Aviso = "falha" | "offline" | null;
 
 // "Erro." já vem na moldura da StatusMessage; o texto do contrato a traz inteira e aqui entra sem a palavra.
 const TEXTO_DO_ERRO = RESULTADO.erro.replace(/^Erro\.\s*/, "");
 
-export function FormularioBuscaMapa() {
+export function FormularioBuscaMapa({ ocioso = null }: { ocioso?: ReactNode }) {
   const [campo, setCampo] = useState("");
   const [somenteFalas, setSomenteFalas] = useState(false);
   const [visao, setVisao] = useState<Visao | null>(null);
@@ -44,6 +54,10 @@ export function FormularioBuscaMapa() {
   const [campoVazio, setCampoVazio] = useState(false);
   const [buscando, setBuscando] = useState(false);
   const [carregandoMais, setCarregandoMais] = useState(false);
+  // O modo que a pessoa escolheu; `null` = o padrão (pelo grego quando a palavra tem distinção grega).
+  const [escolha, setEscolha] = useState<ModoDeAgrupar | null>(null);
+  // O anúncio da troca de modo para leitor de tela; só preenchido depois de uma troca feita pela pessoa.
+  const [anuncio, setAnuncio] = useState("");
   // O botão só vale depois de a página hidratar: enviado antes, o formulário faz um POST nativo que ninguém trata e a
   // busca se perde sem aviso. Desabilitado, nem o clique nem o Enter enviam.
   const [pronto, setPronto] = useState(false);
@@ -88,6 +102,11 @@ export function FormularioBuscaMapa() {
       return;
     }
     setCampoVazio(false);
+    // Palavra nova volta ao padrão; o mesmo termo com outro filtro mantém o modo escolhido.
+    if (pedida.current?.termo !== termo) {
+      setEscolha(null);
+      setAnuncio("");
+    }
     pedida.current = { termo, somenteFalas: falas };
     repetir.current = () => buscar(termo, falas);
     if (semConexao()) {
@@ -122,6 +141,8 @@ export function FormularioBuscaMapa() {
         totalPassagens: r.totalPassagens,
         restante: r.restante,
         proximo: r.proximo,
+        grego: r.grego,
+        semDistincao: r.semDistincao,
       });
     })();
   }
@@ -163,6 +184,9 @@ export function FormularioBuscaMapa() {
           totalPassagens: r.totalPassagens,
           restante: r.restante,
           proximo: r.proximo,
+          // As páginas seguintes trazem o agrupamento só dos versículos novos: soma ao que já está na tela.
+          grego:
+            atual.grego && r.grego ? mesclarGrego(atual.grego, r.grego) : (r.grego ?? atual.grego),
         };
       });
     })();
@@ -193,6 +217,8 @@ export function FormularioBuscaMapa() {
     setCarregandoMais(false);
     setCampo("");
     setCampoVazio(false);
+    setEscolha(null);
+    setAnuncio("");
     setVisao(null);
     setAviso(null);
     entrada.current?.focus();
@@ -204,6 +230,15 @@ export function FormularioBuscaMapa() {
   }
 
   const bloqueado = buscando || !pronto;
+  const temResultado = visao !== null && visao.passagens.length > 0;
+  const temGrego = temResultado && visao.grego !== null;
+  const modo: ModoDeAgrupar = temGrego ? (escolha ?? "grego") : "passagem";
+
+  function trocarModo(novo: ModoDeAgrupar) {
+    if (novo === modo) return;
+    setEscolha(novo);
+    setAnuncio(novo === "grego" ? RESULTADO.agrupadoPeloGrego : RESULTADO.agrupadoPorPassagem);
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -285,15 +320,28 @@ export function FormularioBuscaMapa() {
       ) : null}
 
       {visao ? (
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <p role="status" aria-live="polite" className="text-ui [overflow-wrap:anywhere]">
-            {RESULTADO.contagem(visao.totalVersiculos, visao.totalPassagens, visao.termo)}
-          </p>
-          <Button variant="secondary" onClick={limpar}>
-            {BUSCA.botaoLimpar}
-          </Button>
+        <div className="flex flex-col gap-1">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <p role="status" aria-live="polite" className="text-ui [overflow-wrap:anywhere]">
+              {RESULTADO.contagem(visao.totalVersiculos, visao.totalPassagens, visao.termo)}
+            </p>
+            <Button variant="secondary" onClick={limpar}>
+              {BUSCA.botaoLimpar}
+            </Button>
+          </div>
+          {temResultado && visao.semDistincao ? (
+            <p data-slot="sem-distincao" className="text-meta text-ink-muted">
+              {RESULTADO.semDistincao}
+            </p>
+          ) : null}
         </div>
       ) : null}
+
+      {temGrego ? <AlternarAgrupamento modo={modo} onMudar={trocarModo} /> : null}
+      {/* A troca de modo é anunciada aqui; fora do fluxo visual porque o botão já mostra o estado. */}
+      <p aria-live="polite" className="sr-only">
+        {anuncio}
+      </p>
 
       {visao?.somenteFalas && visao.passagens.length > 0 ? (
         <StatusMessage tipo="informacao">{RESULTADO.avisoDoFiltro}</StatusMessage>
@@ -301,7 +349,18 @@ export function FormularioBuscaMapa() {
 
       {visao && visao.passagens.length > 0 ? (
         <>
-          <ResultadoPorPassagem passagens={visao.passagens} />
+          {modo === "grego" && visao.grego ? (
+            <>
+              <ComoLerOsRotulos />
+              <ResultadoPeloGrego
+                termo={visao.termo}
+                passagens={visao.passagens}
+                grego={visao.grego}
+              />
+            </>
+          ) : (
+            <ResultadoPorPassagem passagens={visao.passagens} />
+          )}
           {visao.proximo !== null ? (
             <div className="flex flex-col items-start gap-2">
               <Button
@@ -342,6 +401,7 @@ export function FormularioBuscaMapa() {
           }
         />
       ) : null}
+      {visao === null && !buscando ? ocioso : null}
     </div>
   );
 }
