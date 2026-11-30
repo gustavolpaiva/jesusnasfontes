@@ -2,6 +2,10 @@
 # Descreve o que os textos tratam; não afirma que seja verdade.
 # Um Tema só chega ao Estudante pela inferência dos dois modelos (planos 21 a 23).
 # O grupo serve só para a tela de correção do Admin agrupar; não aparece ao Estudante.
+# Regra de aplicação (auditoria 03-20): onde há Tema geral e Tema de episódio (Oração e Pai-Nosso,
+# Curas e Lepra, Reino de Deus e seus episódios, Parábolas e cada parábola), escolher o específico e
+# acrescentar o geral só quando a Passagem trata do assunto além daquele episódio. Cada Tema vale
+# quando a Passagem trata o assunto de modo explícito, não pela mera presença de um nome.
 temas:
   - id: ensino-de-jesus
     nome_pt: Ensino de Jesus
@@ -63,17 +67,17 @@ temas:
     nome_pt: Mortos trazidos de volta
     descricao_pt: Relatos de mortos que voltam à vida, como a filha de um chefe da sinagoga e o filho de uma viúva.
     grupo: Cura e relatos de poder
-  - id: poder-sobre-a-natureza
-    nome_pt: Poder sobre a natureza
+  - id: sinais-na-natureza
+    nome_pt: Sinais na natureza
     descricao_pt: Relatos de sinais sobre vento, mar, pães e figueiras.
     grupo: Cura e relatos de poder
   - id: multiplicacao-dos-paes
     nome_pt: Multiplicação dos pães
-    descricao_pt: As multidões alimentadas com poucos pães e peixes, relatado nos quatro evangelhos.
+    descricao_pt: Relatos das multidões alimentadas com poucos pães e peixes, presentes nos quatro evangelhos.
     grupo: Cura e relatos de poder
   - id: tempestade-acalmada
     nome_pt: Tempestade acalmada
-    descricao_pt: O mar acalmado durante a travessia de barco com os discípulos.
+    descricao_pt: Os relatos descrevem uma tempestade que cessa durante a travessia de barco com os discípulos.
     grupo: Cura e relatos de poder
   - id: caminhada-sobre-as-aguas
     nome_pt: Caminhada sobre as águas
@@ -103,8 +107,8 @@ temas:
     nome_pt: Acusação de blasfêmia
     descricao_pt: Jesus é acusado de blasfemar ao perdoar pecados e ao falar de si.
     grupo: Conflito e controvérsia
-  - id: expulsao-dos-vendilhoes
-    nome_pt: Expulsão dos vendilhões
+  - id: expulsao-dos-vendedores
+    nome_pt: Expulsão dos vendedores
     descricao_pt: Jesus expulsa os vendedores do pátio do templo, gesto relatado nos evangelhos.
     grupo: Conflito e controvérsia
   - id: pergunta-sobre-a-autoridade
@@ -121,7 +125,7 @@ temas:
     grupo: Vida de oração
   - id: oracao-antes-da-prisao
     nome_pt: Oração antes da prisão
-    descricao_pt: A oração angustiada na noite da prisão, com os discípulos dormindo.
+    descricao_pt: Os relatos da oração angustiada na noite da prisão, com os discípulos dormindo.
     grupo: Vida de oração
   - id: retiro-para-orar
     nome_pt: Retiro para orar
@@ -135,13 +139,13 @@ temas:
     nome_pt: Chamada dos discípulos
     descricao_pt: Os relatos de pescadores, cobradores e outros chamados a seguir Jesus.
     grupo: Comunidade e discipulado
-  - id: os-doze
-    nome_pt: Os Doze
+  - id: escolha-dos-doze
+    nome_pt: Escolha dos Doze
     descricao_pt: A escolha de doze entre os discípulos e a lista dos nomes deles.
     grupo: Comunidade e discipulado
   - id: envio-dos-discipulos
     nome_pt: Envio dos discípulos
-    descricao_pt: Jesus envia os discípulos a anunciar e curar, com instruções para o caminho.
+    descricao_pt: Jesus envia os discípulos a anunciar e curar, e os relatos de ressurreição registram a incumbência de anunciar e fazer discípulos.
     grupo: Comunidade e discipulado
   - id: discipulado
     nome_pt: Discipulado
@@ -153,15 +157,15 @@ temas:
     grupo: Comunidade e discipulado
   - id: mulheres-que-seguiam
     nome_pt: Mulheres que seguiam Jesus
-    descricao_pt: Mulheres acompanham e sustentam o grupo e são as primeiras a ir ao túmulo.
+    descricao_pt: Os relatos mostram mulheres que acompanham e sustentam o grupo e que vão ao túmulo.
     grupo: Comunidade e discipulado
   - id: criancas
     nome_pt: Crianças
-    descricao_pt: Jesus acolhe as crianças e as apresenta como medida para entrar no Reino.
+    descricao_pt: Passagens em que Jesus acolhe as crianças ou as apresenta como medida para entrar no Reino.
     grupo: Comunidade e discipulado
   - id: familia
     nome_pt: Família
-    descricao_pt: Os textos falam da mãe e dos irmãos de Jesus e do custo de deixar a família.
+    descricao_pt: Parentesco, obrigações e conflitos familiares, como a mãe e os irmãos de Jesus e o custo de deixar a família.
     grupo: Comunidade e discipulado
   - id: refeicoes-partilhadas
     nome_pt: Refeições partilhadas
@@ -169,7 +173,7 @@ temas:
     grupo: Comunidade e discipulado
   - id: riqueza-e-pobreza
     nome_pt: Riqueza e pobreza
-    descricao_pt: Os textos avisam do risco da riqueza e anunciam boas-novas aos pobres.
+    descricao_pt: Os textos avisam do risco da riqueza, tratam da carência material e anunciam boas-novas aos pobres.
     grupo: Riqueza e pobreza
   - id: o-jovem-rico
     nome_pt: O jovem rico
@@ -193,11 +197,11 @@ temas:
     grupo: Lei e tradição
   - id: tradicao-dos-antigos
     nome_pt: Tradição dos antigos
-    descricao_pt: A discussão sobre lavar as mãos e sobre o que torna a pessoa impura.
+    descricao_pt: Conflito entre costumes transmitidos pelos antigos e os mandamentos, como o lavar das mãos antes de comer.
     grupo: Lei e tradição
   - id: puro-e-impuro
     nome_pt: Puro e impuro
-    descricao_pt: O que entra pela boca não contamina, diz o texto, mas o que sai do coração.
+    descricao_pt: Critérios do que torna a pessoa pura ou impura; o texto diz que o que sai do coração contamina, não o que entra pela boca.
     grupo: Lei e tradição
   - id: casamento-e-divorcio
     nome_pt: Casamento e divórcio
@@ -229,7 +233,7 @@ temas:
     grupo: Reino de Deus
   - id: o-fim-dos-tempos
     nome_pt: O fim dos tempos
-    descricao_pt: O discurso sobre o que há de vir, ruínas, guerras e a vinda do Filho do Homem.
+    descricao_pt: Os relatos do discurso sobre o que há de vir, com ruínas, guerras e a vinda do Filho do Homem.
     grupo: Reino de Deus
   - id: vigilancia
     nome_pt: Vigilância
@@ -237,7 +241,7 @@ temas:
     grupo: Reino de Deus
   - id: julgamento-final
     nome_pt: Julgamento final
-    descricao_pt: A separação entre ovelhas e cabritos segundo o que se fez ao menor.
+    descricao_pt: Mateus narra a separação entre ovelhas e cabritos segundo o que se fez ao menor.
     grupo: Reino de Deus
   - id: recompensa
     nome_pt: Recompensa
@@ -273,39 +277,39 @@ temas:
     grupo: Parábolas
   - id: anuncios-da-paixao
     nome_pt: Anúncios da paixão
-    descricao_pt: Nos sinóticos, Jesus anuncia mais de uma vez que vai sofrer e morrer.
+    descricao_pt: Nos sinóticos, os relatos mostram Jesus anunciando mais de uma vez que vai sofrer e morrer.
     grupo: Paixão e morte
   - id: entrada-em-jerusalem
     nome_pt: Entrada em Jerusalém
-    descricao_pt: A entrada aclamada na cidade, montado num jumento, dias antes da prisão.
+    descricao_pt: Os relatos da entrada aclamada na cidade, montado num jumento, dias antes da prisão.
     grupo: Paixão e morte
   - id: a-ultima-ceia
     nome_pt: A última ceia
-    descricao_pt: A refeição da despedida, com o pão partilhado e o anúncio da traição.
+    descricao_pt: Os relatos da refeição de despedida, com o pão partilhado e o anúncio da traição.
     grupo: Paixão e morte
   - id: traicao
     nome_pt: Traição
-    descricao_pt: Um dos Doze entrega Jesus por dinheiro, com um beijo.
+    descricao_pt: Os relatos de um dos Doze que entrega Jesus por dinheiro, com um beijo.
     grupo: Paixão e morte
   - id: a-prisao
     nome_pt: A prisão
-    descricao_pt: A prisão à noite, no horto, e a fuga dos discípulos.
+    descricao_pt: Os relatos da prisão à noite, no horto, e da fuga dos discípulos.
     grupo: Paixão e morte
   - id: o-julgamento-de-jesus
     nome_pt: O julgamento de Jesus
-    descricao_pt: Jesus levado às autoridades religiosas e ao governador, entre acusações e silêncio.
+    descricao_pt: Os relatos de Jesus levado às autoridades religiosas e ao governador, entre acusações e silêncio.
     grupo: Paixão e morte
   - id: crucificacao
     nome_pt: Crucificação
-    descricao_pt: A execução na cruz, entre dois condenados, com a inscrição da acusação.
+    descricao_pt: Os relatos da execução na cruz, entre dois condenados, com a inscrição da acusação.
     grupo: Paixão e morte
   - id: o-sepultamento
     nome_pt: O sepultamento
-    descricao_pt: O corpo colocado no túmulo novo antes do pôr do sol.
+    descricao_pt: Os relatos do corpo colocado no túmulo novo antes do pôr do sol.
     grupo: Paixão e morte
   - id: o-tumulo-vazio
     nome_pt: O túmulo vazio
-    descricao_pt: As mulheres encontram a pedra removida e o túmulo sem o corpo.
+    descricao_pt: Relatos de mulheres que encontram a pedra removida e o túmulo sem o corpo de Jesus.
     grupo: Ressurreição
   - id: ressurreicao
     nome_pt: Ressurreição
@@ -319,13 +323,9 @@ temas:
     nome_pt: Dúvida
     descricao_pt: Alguns discípulos duvidam, e o texto mostra a dúvida sendo respondida.
     grupo: Ressurreição
-  - id: a-missao-dos-discipulos
-    nome_pt: A missão dos discípulos
-    descricao_pt: Os discípulos recebem a incumbência de anunciar e de fazer discípulos.
-    grupo: Ressurreição
   - id: ascensao
     nome_pt: Ascensão
-    descricao_pt: Lucas termina com a partida de Jesus, elevado diante dos discípulos.
+    descricao_pt: Lucas relata a partida de Jesus, elevado diante dos discípulos.
     grupo: Ressurreição
   - id: as-genealogias
     nome_pt: As genealogias
@@ -333,7 +333,7 @@ temas:
     grupo: Origem e infância
   - id: o-anuncio-do-nascimento
     nome_pt: O anúncio do nascimento
-    descricao_pt: Anjos anunciam o nascimento, à mãe, ao esposo e aos pastores.
+    descricao_pt: Mateus e Lucas narram anúncios de nascimento atribuídos a anjos, à mãe, ao esposo e aos pastores.
     grupo: Origem e infância
   - id: o-nascimento
     nome_pt: O nascimento
@@ -341,11 +341,11 @@ temas:
     grupo: Origem e infância
   - id: a-visita-dos-magos
     nome_pt: A visita dos magos
-    descricao_pt: Viajantes do oriente seguem uma estrela e oferecem presentes.
+    descricao_pt: Mateus relata viajantes do oriente que seguem uma estrela e oferecem presentes.
     grupo: Origem e infância
   - id: a-fuga-da-familia
     nome_pt: A fuga da família
-    descricao_pt: A família foge de noite para escapar da matança ordenada contra as crianças.
+    descricao_pt: Mateus relata que a família foge de noite para escapar da matança ordenada contra as crianças.
     grupo: Origem e infância
   - id: a-infancia
     nome_pt: A infância
@@ -353,15 +353,15 @@ temas:
     grupo: Origem e infância
   - id: o-batismo-de-jesus
     nome_pt: O batismo de Jesus
-    descricao_pt: O batismo no rio, o céu aberto e a voz.
+    descricao_pt: Os relatos do batismo no rio, com o céu aberto e uma voz.
     grupo: Origem e infância
   - id: a-tentacao-no-deserto
     nome_pt: A tentação no deserto
-    descricao_pt: Quarenta dias no deserto e as três propostas recusadas.
+    descricao_pt: Os relatos de quarenta dias no deserto e das três propostas recusadas.
     grupo: Origem e infância
-  - id: anjos
-    nome_pt: Anjos
-    descricao_pt: Anjos anunciam, servem e aparecem nos momentos de virada do relato.
+  - id: mensagens-e-acoes-de-anjos
+    nome_pt: Mensagens e ações de anjos
+    descricao_pt: Os relatos mostram anjos que anunciam, servem e aparecem nos momentos de virada.
     grupo: Origem e infância
   - id: impostos
     nome_pt: Impostos
@@ -371,23 +371,31 @@ temas:
     nome_pt: Autoridade política
     descricao_pt: Governadores, reis e a tensão entre o Reino anunciado e o poder vigente.
     grupo: Autoridade política
-  - id: os-pobres
-    nome_pt: Os pobres
-    descricao_pt: Os pobres recebem o anúncio em primeira mão, dizem os textos.
+  - id: relacoes-com-samaritanos
+    nome_pt: Relações com samaritanos
+    descricao_pt: Os relatos apresentam tensões, acolhimento e rejeição entre judeus e samaritanos.
     grupo: Excluídos
-  - id: os-samaritanos
-    nome_pt: Os samaritanos
-    descricao_pt: Os samaritanos, malvistos pelos judeus, aparecem como exemplo e como hospedeiros.
-    grupo: Excluídos
-  - id: os-gentios
-    nome_pt: Os gentios
+  - id: anuncio-aos-nao-judeus
+    nome_pt: Anúncio aos não judeus
     descricao_pt: Não judeus que procuram Jesus e a discussão sobre até onde vai o anúncio.
     grupo: Excluídos
-  - id: cobradores-de-impostos
-    nome_pt: Cobradores de impostos
-    descricao_pt: Os cobradores, tidos por colaboradores, são chamados e recebidos à mesa.
+  - id: acolhimento-de-cobradores
+    nome_pt: Acolhimento de cobradores
+    descricao_pt: Cobradores de impostos, vistos como colaboradores do poder, são chamados e recebidos à mesa.
     grupo: Excluídos
   - id: os-excluidos
     nome_pt: Os excluídos
-    descricao_pt: Jesus toca e recebe quem a sociedade e a religião mantinham à margem.
+    descricao_pt: Os relatos apresentam acolhimento de pessoas tratadas com desprezo por certos interlocutores.
     grupo: Excluídos
+  - id: acao-do-espirito
+    nome_pt: Ação do Espírito
+    descricao_pt: Os textos atribuem ao Espírito ações de conduzir, inspirar, ensinar e auxiliar.
+    grupo: Ensino
+  - id: identidade-de-jesus
+    nome_pt: Identidade de Jesus
+    descricao_pt: Os relatos apresentam perguntas, títulos e declarações sobre quem Jesus é e sua relação com Deus.
+    grupo: Ensino
+  - id: vida-eterna
+    nome_pt: Vida eterna
+    descricao_pt: Os textos apresentam promessas e perguntas sobre vida eterna e sua relação com crer e seguir Jesus.
+    grupo: Ensino
