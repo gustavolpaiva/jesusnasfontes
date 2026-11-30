@@ -489,8 +489,8 @@ const PALAVRAS_DE_SIMBOLO: ReadonlySet<string> = new Set([
 // entre idiomas): sem isso o resumo em português as "sustentaria" sozinho.
 const QUANTIDADES: ReadonlySet<string> = new Set(
   (
-    "metade half dobro double triplo triple dúzia dúzias dozen dozens dezena dezenas centena centenas " +
-    "milhar milhares hundreds thousands par pares pair casal couple ambos ambas both todos todas todo toda all " +
+    "metade half dobro triplo dúzia dúzias dozen dozens dezena dezenas centena centenas " +
+    "milhar milhares hundreds thousands par pares casal ambos ambas both todos todas todo toda all " +
     "every each cada vários várias several many muitos muitas poucos poucas few alguns algumas maioria majority " +
     "minoria minority nenhum nenhuma none zero nada avos"
   ).split(" "),
@@ -513,7 +513,7 @@ const UNIDADES: ReadonlyMap<string, string> = mapaDe(
     "meter=metro metros;kilometer=quilômetro quilômetros km kilometer kilometers kilometre kilometres;" +
     "mile=milha milhas mile miles;degree=grau graus;percent=porcento percent percentage;" +
     "usd=dolar dolares dólar dólares dollar dollars;eur=euro euros;gbp=libra libras;" +
-    "jpy=iene yen;brl=reais;talent=talento talentos;coin=moeda moedas coin coins",
+    "jpy=iene;brl=reais;talent=talento talentos;coin=moeda moedas coin coins",
 );
 // Nomes de mês e de dia em inglês (também nomes de pessoa, verbos e adjetivos): só valem como data colados a um número.
 const MESES_EM_INGLES: ReadonlySet<string> = new Set(

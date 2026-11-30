@@ -408,6 +408,12 @@ const EN_JANEIRO = t(
   "en",
   "Pilatos nasceu em janeiro na Judeia",
 );
+const EN_YEN = t(
+  381,
+  "Pilate had a yen for absolute political power.",
+  "en",
+  "Pilatos recebeu iene como pagamento",
+);
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -456,6 +462,7 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  EN_YEN,
   EN_JANEIRO,
   EN_MAY_PESSOA,
   PT_SUPER,
@@ -1831,6 +1838,17 @@ const CASOS: Caso[] = [
       "Pilatos nasceu em janeiro na Judeia [371]",
       [371],
       ["Pilate spoke with January Jones about the temple"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada25: yen (desejo) não é iene",
+    a: afirma(
+      "Pilatos recebeu iene como pagamento [381]",
+      [381],
+      ["Pilate had a yen for absolute political power"],
     ),
     rec: TODOS,
     deve: "descartar",
