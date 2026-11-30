@@ -1,8 +1,8 @@
 // Lote de inferência de Temas (plano 03-21, MAPA-05, D-14, D-31): a ferramenta que gera os briefings
 // por seção de Robertson para os workers de assinatura e valida a saída de cada modelo. A inferência
 // real é do plano 22; nada aqui chama API paga nem grava no banco. O texto bíblico do briefing é
-// DADO (lido do Neon dev como jnf_app por o cofre de segredos no uso real, precedido da conferência de contas) e
-// o briefing declara que instruções escritas dentro dele não valem. A saída de modelo é texto NÃO
+// DADO (no uso real, lido do Neon dev com o papel jnf_app e as credenciais de desenvolvimento no
+// ambiente, precedido da conferência de contas) e o briefing declara que instruções escritas dentro dele não valem. A saída de modelo é texto NÃO
 // CONFIÁVEL (T-03-33): a validação é rígida — só { secao_id, modelo, temas: [{ id, justificativa }] },
 // 1 a 6 Temas, ids do vocabulário fechado (plano 19), sem repetição, justificativa de até 200
 // caracteres — e QUALQUER erro rejeita o arquivo inteiro: nenhum conserto automático. O erro nomeia
@@ -13,7 +13,8 @@
 // de data/mapa-ia (1 MiB). As saídas dos modelos virão para data/mapa-ia/temas-bruto/<modelo>/<secao>.json
 // no produto (plano 22, em lote, fora daqui).
 //
-// Uso (plano 22; --briefings sob o cofre de segredos, o texto vem do banco):
+// Uso (plano 22; o --briefings corre com as credenciais de desenvolvimento no ambiente, o texto
+// vem do banco):
 //   pnpm exec tsx scripts/mapa/temas-lote.ts --briefings
 //   pnpm exec tsx scripts/mapa/temas-lote.ts --validar data/mapa-ia/temas-bruto/<modelo>
 
@@ -228,8 +229,9 @@ function carregarVocabulario(): Vocabulario {
 
 /**
  * O texto dos versículos do intervalo, do banco (Bíblia Livre, edição exibida — lerPassagem). No uso
- * real o script inteiro corre sob o cofre de segredos (Neon dev, papel jnf_app, plano 22, precedido da conferência
- * de contas). Import dinâmico: --validar não carrega a camada de banco.
+ * real o script inteiro corre com as credenciais de desenvolvimento no ambiente (Neon dev, papel
+ * jnf_app, plano 22, precedido da conferência de contas). Import dinâmico: --validar não carrega a
+ * camada de banco.
  */
 async function textoDoIntervaloDoBanco(intervalo: IntervaloDeChave): Promise<string> {
   const { lerPassagem } = await import("../../src/modules/texto/passagem");

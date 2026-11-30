@@ -1,6 +1,6 @@
 // Teste do lote de Temas (plano 03-21, MAPA-05, D-14): gerarBriefings monta um briefing por seção de
 // Robertson com as instruções fixas, o texto dos versículos de cada evangelho em que a seção existe
-// (injetado por textoDoIntervalo — no uso real vem do Neon dev como jnf_app por o cofre de segredos, plano 22),
+// (injetado por textoDoIntervalo — no uso real vem do Neon dev com o papel jnf_app, plano 22),
 // a lista fechada de Temas (id e nome) e o formato de saída JSON exato; e validarSaida rejeita
 // qualquer saída fora do formato, SEM conserto automático (T-03-33): só ids do vocabulário, de 1 a
 // 6 Temas, justificativa de até 200 caracteres. Fixtures mínimas: 3 seções, vocabulário de 8 Temas,
