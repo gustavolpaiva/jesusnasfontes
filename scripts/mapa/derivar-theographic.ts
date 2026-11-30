@@ -63,9 +63,9 @@ function conferirId(id: string, contexto: string): void {
       throw new ErroOrigem(`${contexto}: id fora da forma dos slugs: ${id}`);
   }
   // Data por extenso dentro do id (achado ALTA da rodada 7: "jesus_april_fourth_thirty_904"):
-  // os padrões de PALAVRA valem para o id com _ e - normalizados como espaço; os padrões que
-  // dependem de algarismo corrido não valem (o personID do fim é número legítimo).
-  const normalizado = id.replace(/_/g, " ").replace(/-/g, " ");
+  // os padrões de PALAVRA valem para o id com os separadores normalizados como espaço; os padrões
+  // que dependem de algarismo corrido não valem (o personID do fim é número legítimo).
+  const normalizado = separadoresViramEspaco(id);
   for (const padrao of PADROES_DE_DATA_PALAVRA) {
     if (padrao.test(normalizado))
       throw new ErroOrigem(`theographic: id com padrão de data em ${contexto}: ${id}`);
@@ -97,25 +97,32 @@ const NUMEROS =
   "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand";
 const ORDINAIS =
   "first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|nineteenth|twentieth|thirtieth";
-/** Padrões de PALAVRA (sem depender de algarismo corrido): valem para texto livre e para o id. */
+/**
+ * Padrões de PALAVRA: valem para texto livre e para o id, SEMPRE sobre o texto com separadores
+ * normalizados (espaço, vírgula, ponto-e-vírgula, sublinhado e hífen viram espaço — o ponto fica,
+ * para as eras pontuadas). Mês exige borda dos dois lados: "Augustus" e "Marker" não casam.
+ */
 const PADROES_DE_DATA_PALAVRA = [
   /\b(BCE|BC|CE|AD)\b/i,
   /\bB\.C(\.E)?\.?|\bA\.D\.?|\bC\.E\.?|\bA\.C\.?/i,
-  new RegExp(`\\b(${MESES})\\.?[ ,]+\\d`, "i"),
-  new RegExp(`\\b\\d{1,4}[ ,]+(${MESES})\\b`, "i"),
-  new RegExp(`\\b(${MESES})\\.?[ ,]+(the\\s+)?(${NUMEROS}|${ORDINAIS})\\b`, "i"),
+  new RegExp(`\\b(${MESES})\\b[.\\s]*\\d`, "i"),
+  new RegExp(`\\b\\d{1,4}\\s+(${MESES})\\b`, "i"),
+  new RegExp(`\\b(${MESES})\\b[.\\s]*(the\\s+)?(${NUMEROS}|${ORDINAIS})\\b`, "i"),
   new RegExp(`\\b(the\\s+)?(${ORDINAIS}|\\d{1,2}(st|nd|rd|th))\\s+(of\\s+)?(${MESES})\\b`, "i"),
 ];
-const PADROES_DE_DATA_EM_TEXTO = [
-  /\d{3,}/,
-  ...PADROES_DE_DATA_PALAVRA,
-  /\b\d{1,2}([/.-])\d{1,2}\1\d{2,4}\b/,
-];
+/** Estes valem só para o texto livre, no BRUTO (o id tem número legítimo no fim): corrida de 3 ou
+ * mais dígitos e trinca numérica com separador coerente ("4/4/30", "4.4.30", "30-04-04"). */
+const RE_CORRIDA_DE_DIGITOS = /\d{3,}/;
+const RE_TRINCA_NUMERICA = /\b\d{1,2}([/.-])\d{1,2}\1\d{2,4}\b/;
+const separadoresViramEspaco = (texto: string): string => texto.replace(/[\s,;_-]+/g, " ");
 
 function conferirTextoSemData(texto: string, contexto: string): void {
-  for (const padrao of PADROES_DE_DATA_EM_TEXTO) {
-    if (padrao.test(texto))
-      throw new ErroOrigem(`theographic: texto com padrão de data em ${contexto}: ${texto}`);
+  const mensagem = `theographic: texto com padrão de data em ${contexto}: ${texto}`;
+  if (RE_CORRIDA_DE_DIGITOS.test(texto) || RE_TRINCA_NUMERICA.test(texto))
+    throw new ErroOrigem(mensagem);
+  const normalizado = separadoresViramEspaco(texto);
+  for (const padrao of PADROES_DE_DATA_PALAVRA) {
+    if (padrao.test(normalizado)) throw new ErroOrigem(mensagem);
   }
 }
 

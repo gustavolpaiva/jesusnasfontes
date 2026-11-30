@@ -471,6 +471,22 @@ describe("revisão cruzada (rodada 1, dois achados ALTA corrigidos)", () => {
     expect(() => derivarTipos(ordinalNoId)).toThrow(/id com padrão de data/);
   });
 
+  it("rodada 9: separador entre mês e número não escapa (hífen, tabulação, ponto)", () => {
+    const comHifen = clone();
+    item(comHifen.events, 0).fields.title = "Jesus (April-4-30)";
+    expect(() => derivarTipos(comHifen)).toThrow(/padrão de data/);
+    const comTab = clone();
+    item(comTab.events, 0).fields.title = "Jesus (April\t4, 30)";
+    expect(() => derivarTipos(comTab)).toThrow(/padrão de data/);
+    const comPonto = clone();
+    item(comPonto.events, 0).fields.title = "Jesus (April.4)";
+    expect(() => derivarTipos(comPonto)).toThrow(/padrão de data/);
+    const mesNoIdComDigito = clone();
+    item(mesNoIdComDigito.people, 0).fields.name = "Jesus";
+    item(mesNoIdComDigito.people, 0).fields.slug = "jesus_april-fourth_904";
+    expect(() => derivarTipos(mesNoIdComDigito)).toThrow(/id com padrão de data/);
+  });
+
   it("rodada 5: slugs da forma REAL continuam aceitos (holy_spirit_7400, country-of-the-gerasenes_1303)", () => {
     const t = clone();
     item(t.people, 0).fields.slug = "holy_spirit_7400";
