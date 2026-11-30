@@ -27,7 +27,6 @@ import { parse as lerYamlComum } from "yaml";
 import {
   blindarSaidaDoProcesso,
   carregarPerguntas,
-  encerrar,
   esquemaExecucao,
   executar,
   lerArgumentos,
@@ -1058,9 +1057,9 @@ describe("blindarSaidaDoProcesso: o canal automático do processo não cita cont
   });
 });
 
-describe("encerrar: a rejeição sem `await` não é escondida por uma saída imediata (rodada 2 do Codex)", () => {
-  // O motor "responde" e deixa uma rejeição solta: só chega a `unhandledRejection` quando a fila esvazia.
-  const subprocesso = (saida: string) =>
+describe("encerrarNaturalmente: nenhuma rejeição solta é escondida por uma saída imediata (rodadas 2 e 3 do Codex)", () => {
+  // Cada caso roda num processo de verdade: `process.exitCode` e os ouvintes do processo não podem tocar o do teste.
+  const subprocesso = (corpo: string) =>
     spawnSync(
       process.execPath,
       [
@@ -1068,31 +1067,64 @@ describe("encerrar: a rejeição sem `await` não é escondida por uma saída im
         "tsx",
         "--input-type=module",
         "-e",
-        `import { blindarSaidaDoProcesso, encerrar } from "./scripts/assistente/arnes.ts";
+        `import { blindarSaidaDoProcesso, encerrarNaturalmente } from "./scripts/assistente/arnes.ts";
          const sair = (c) => process.exit(c);
          blindarSaidaDoProcesso(sair);
-         Promise.resolve().then(() => { void Promise.reject(new Error("${SENTINELA}")); return 0; }).then((c) => ${saida});`,
+         ${corpo}`,
       ],
       { cwd: RAIZ_DO_PRODUTO, encoding: "utf8", timeout: 60_000 },
     );
 
-  it("controle positivo: sair na hora esconde a falha (status 0, stderr vazio)", () => {
-    const r = subprocesso("sair(c)");
+  // A rejeição chega DEPOIS de `passagens` rodadas de `setImmediate` (uma cadeia que contar passagens não alcança).
+  const rejeicaoTardia = (passagens: number) => `
+    Promise.resolve().then(() => {
+      void new Promise((_, rejeitar) => {
+        const adiar = (n) => (n === 0 ? rejeitar(new Error("${SENTINELA}")) : setImmediate(() => adiar(n - 1)));
+        adiar(${passagens});
+      });
+      return 0;
+    }).then((c) => `;
+
+  it("controle positivo: sair na hora esconde a rejeição tardia (status 0, stderr vazio)", () => {
+    const r = subprocesso(`${rejeicaoTardia(3)} sair(c));`);
     expect(r.status).toBe(0);
     expect(r.stderr).toBe("");
   });
 
-  it("`encerrar` deixa a rejeição chegar: sai 1, com o texto fixo e sem a mensagem", () => {
-    const r = subprocesso("encerrar(c, sair)");
+  it.each([1, 3, 20])(
+    "rejeição que chega depois de %i passagens: sai 1, com o texto fixo e sem a mensagem",
+    (passagens) => {
+      const r = subprocesso(`${rejeicaoTardia(passagens)} encerrarNaturalmente(c, { sair }));`);
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain("FALHA: erro não tratado do arnês");
+      expect(r.stderr).not.toContain(SENTINELA);
+    },
+  );
+
+  it("rejeição por temporizador (`setTimeout`) também chega e sai 1", () => {
+    const r = subprocesso(`
+      setTimeout(() => { void Promise.reject(new Error("${SENTINELA}")); }, 20);
+      Promise.resolve(0).then((c) => encerrarNaturalmente(c, { sair }));`);
     expect(r.status).toBe(1);
-    expect(r.stderr).toContain("FALHA: erro não tratado do arnês");
     expect(r.stderr).not.toContain(SENTINELA);
   });
 
-  it("sem rejeição, devolve o código dado depois de esperar a fila", async () => {
-    const saidas: number[] = [];
-    await encerrar(2, (c) => void saidas.push(c));
-    expect(saidas).toEqual([2]);
+  it("sem pendência, o código dado é o do processo, sem demora", () => {
+    for (const codigo of [0, 1, 2]) {
+      const r = subprocesso(
+        `Promise.resolve(${codigo}).then((c) => encerrarNaturalmente(c, { sair }));`,
+      );
+      expect(r.status).toBe(codigo);
+      expect(r.stderr).toBe("");
+    }
+  });
+
+  it("o VIGIA: recurso que fica aberto não pendura o comando nem deixa sair 0 (sai 1 depois do prazo)", () => {
+    const r = subprocesso(`
+      setInterval(() => {}, 1000);
+      Promise.resolve(0).then((c) => encerrarNaturalmente(c, { sair, prazoMs: 300 }));`);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("FALHA: o comando não encerrou sozinho");
   });
 });
 

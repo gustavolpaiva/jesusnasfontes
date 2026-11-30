@@ -28,6 +28,7 @@ import { mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { sql } from "drizzle-orm";
+import pg from "pg";
 import { z } from "zod";
 import type { Tx } from "../../src/db/com-assistente";
 import { expandirConsulta, type Glossario } from "../../src/modules/assistente/expansao";
@@ -737,26 +738,55 @@ function motorLexicalDoProcesso(
   expansao: "desligada" | "ligada",
   glossario: Glossario | null,
   limite: number,
-): Motor {
-  let carregado: Promise<{
+): { motor: Motor; fechar: () => Promise<void> } {
+  type Aberto = {
     recuperar: ConfiguracaoLexical["recuperar"];
     lerRefs: ConfiguracaoLexical["lerRefs"];
-  }> | null = null;
+    pool: pg.Pool;
+  };
+  let carregado: Promise<Aberto> | null = null;
   const carregar = () => {
     carregado ??= (async () => {
-      const { recuperar } = await import("../../src/modules/assistente/recuperacao");
-      const { comAssistente } = await import("../../src/db/com-assistente");
-      return { recuperar, lerRefs: fabricarLerRefs(comAssistente) };
+      // O mesmo caminho do Assistente em produção (papel `jnf_assistente`, ambiente conferido), com o pool NOSSO: assim o comando o
+      // fecha ao fim e o processo termina sozinho, sem `process.exit` por cima de uma rejeição ainda não entregue.
+      const [{ drizzle }, { urlDoPapel }, { fabricarComAssistente }, { conferirAmbiente }] =
+        await Promise.all([
+          import("drizzle-orm/node-postgres"),
+          import("../../src/db/url"),
+          import("../../src/db/com-assistente"),
+          import("../../src/db/ambiente"),
+        ]);
+      const { fabricarRecuperar } = await import("../../src/modules/assistente/recuperacao");
+      const pool = new pg.Pool({
+        connectionString: urlDoPapel("assistente", { agrupada: true }),
+        max: 2,
+      });
+      pool.on("error", () => {});
+      const porta = fabricarComAssistente(() => drizzle(pool), conferirAmbiente);
+      return { recuperar: fabricarRecuperar(porta), lerRefs: fabricarLerRefs(porta), pool };
     })();
     return carregado;
   };
-  return criarMotorLexical({
-    expansao,
-    glossario,
-    limite,
-    recuperar: async (pedido) => (await carregar()).recuperar(pedido),
-    lerRefs: async (ids) => (await carregar()).lerRefs(ids),
-  });
+  return {
+    motor: criarMotorLexical({
+      expansao,
+      glossario,
+      limite,
+      recuperar: async (pedido) => (await carregar()).recuperar(pedido),
+      lerRefs: async (ids) => (await carregar()).lerRefs(ids),
+    }),
+    /** Fecha o que o comando abriu (o pool do Assistente e o do conferidor de ambiente). Sem motor carregado, não faz nada. */
+    fechar: async () => {
+      if (carregado === null) return;
+      try {
+        await (await carregado).pool.end();
+        const { obterPool } = await import("../../src/db/cliente");
+        await obterPool().end();
+      } catch {
+        // fechar é melhor esforço: o vigia de `encerrarNaturalmente` cobre o que ficar aberto
+      }
+    },
+  };
 }
 
 export async function main(argumentos: readonly string[]): Promise<number> {
@@ -779,12 +809,18 @@ export async function main(argumentos: readonly string[]): Promise<number> {
       return 1;
     }
   }
-  const r = await executar(motorLexicalDoProcesso(a.expansao, glossario, a.limite), {
-    perguntas: a.perguntas,
-    criterios: a.criterios,
-    saida: a.saida,
-    glossarioSha256: glossarioSha,
-  });
+  const { motor, fechar } = motorLexicalDoProcesso(a.expansao, glossario, a.limite);
+  let r: SaidaDeExecucao;
+  try {
+    r = await executar(motor, {
+      perguntas: a.perguntas,
+      criterios: a.criterios,
+      saida: a.saida,
+      glossarioSha256: glossarioSha,
+    });
+  } finally {
+    await fechar();
+  }
   for (const l of r.linhas) (r.codigo === 0 ? console.log : console.error)(l);
   return r.codigo;
 }
@@ -815,24 +851,32 @@ export function blindarSaidaDoProcesso(sair: (codigo: number) => void): () => vo
 }
 
 /**
- * Sai do processo DEPOIS de o Node entregar o que ainda está na fila: uma rejeição sem `await` (de um motor ou de uma biblioteca) só
- * chega a `unhandledRejection` quando a fila de microtarefas esvazia, e `process.exit` na hora a esconderia, saindo 0 sobre uma falha
- * (rodada 2 do Codex). Duas passagens de `setImmediate` bastam para essa entrega; se ela vier, `blindarSaidaDoProcesso` já saiu com 1.
+ * Encerra o comando de forma NATURAL: grava o código em `process.exitCode` e deixa o Node terminar quando não houver mais trabalho. Um
+ * `process.exit` aqui (mesmo depois de contar passagens de `setImmediate`) esconde a rejeição que só chega mais tarde e sai 0 sobre uma
+ * falha (rodadas 2 e 3 do Codex). O comando fecha os pools que abriu, então o fim é rápido; o VIGIA (temporizador sem `ref`, que não
+ * segura o processo) cobre o caso de algo ficar aberto: passado o prazo, o comando sai 1, nunca fica pendurado nem sai com o código de
+ * um sucesso que não terminou.
  */
-export async function encerrar(codigo: number, sair: (codigo: number) => void): Promise<void> {
-  await new Promise((resolver) => setImmediate(resolver));
-  await new Promise((resolver) => setImmediate(resolver));
-  sair(codigo);
+export function encerrarNaturalmente(
+  codigo: number,
+  opcoes: { sair: (codigo: number) => void; prazoMs?: number },
+): void {
+  process.exitCode = codigo;
+  const vigia = setTimeout(() => {
+    console.error("FALHA: o comando não encerrou sozinho (detalhe omitido de propósito)");
+    opcoes.sair(1);
+  }, opcoes.prazoMs ?? 30_000);
+  vigia.unref();
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const sair = (codigo: number) => process.exit(codigo);
   blindarSaidaDoProcesso(sair);
   main(process.argv.slice(2)).then(
-    (codigo) => encerrar(codigo, sair),
+    (codigo) => encerrarNaturalmente(codigo, { sair }),
     () => {
       console.error("FALHA: erro inesperado do arnês (detalhe omitido de propósito)");
-      sair(1);
+      encerrarNaturalmente(1, { sair });
     },
   );
 }

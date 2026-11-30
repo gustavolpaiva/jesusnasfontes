@@ -1,5 +1,5 @@
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { drizzle } from "drizzle-orm/node-postgres";
@@ -381,6 +381,42 @@ perguntas:
     expect(r.linhas.join("\n")).not.toContain(SENTINELA);
     expect(escritas.join("\n")).not.toContain(SENTINELA);
     expect(readFileSync(r.arquivo as string, "utf8")).not.toContain(SENTINELA);
+  });
+
+  it("o COMANDO de verdade sobre o banco: grava a execução, fecha os pools e termina sozinho com 0", () => {
+    const a = ambiente();
+    const t0 = Date.now();
+    const r = spawnSync(
+      path.join(RAIZ_DO_PRODUTO, "node_modules", ".bin", "tsx"),
+      [
+        "scripts/assistente/arnes.ts",
+        "--perguntas",
+        a.perguntas,
+        "--criterios",
+        a.criterios,
+        "--saida",
+        a.saida,
+      ],
+      {
+        cwd: RAIZ_DO_PRODUTO,
+        encoding: "utf8",
+        env: {
+          NODE_ENV: "test",
+          PATH: process.env.PATH ?? "",
+          HOME: process.env.HOME ?? "",
+          ...env,
+        },
+        timeout: 60_000,
+      },
+    );
+    // sem o vigia (30 s): os pools foram fechados e o Node terminou por conta própria
+    expect(Date.now() - t0).toBeLessThan(25_000);
+    expect(r.status, `${r.stdout}\n${r.stderr}`).toBe(0);
+    expect(r.stdout).toContain("motor=lexical expansao=desligada");
+    expect(r.stdout).toContain("recuperou_esperado=5/8");
+    expect(r.stderr).not.toContain("não encerrou sozinho");
+    const gravadas = readdirSync(a.saida).filter((n) => n.endsWith(".json"));
+    expect(gravadas).toHaveLength(1);
   });
 
   it("a expansão ligada sem glossário nem chega a montar o motor", () => {
