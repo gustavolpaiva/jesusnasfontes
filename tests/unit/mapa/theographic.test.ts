@@ -402,6 +402,21 @@ describe("revisão cruzada (rodada 1, dois achados ALTA corrigidos)", () => {
     expect(() => derivarTipos(anoAntes)).toThrow(/padrão de data/);
   });
 
+  it("rodada 4: eras BCE e CE também reprovam, nos três campos textuais", () => {
+    const bce = clone();
+    item(bce.events, 0).fields.title = "Jesus (4 BCE)";
+    expect(() => derivarTipos(bce)).toThrow(/padrão de data/);
+    const ce = clone();
+    item(ce.events, 0).fields.title = "Jesus (30 CE)";
+    expect(() => derivarTipos(ce)).toThrow(/padrão de data/);
+    const bceNome = clone();
+    item(bceNome.people, 0).fields.name = "Josiah (B.C.E. 4)";
+    expect(() => derivarTipos(bceNome)).toThrow(/padrão de data/);
+    const ceLugar = clone();
+    item(ceLugar.places, 0).fields.kjvName = "Bethany (C.E. 30)";
+    expect(() => derivarTipos(ceLugar)).toThrow(/padrão de data/);
+  });
+
   it("texto limpo não é rejeitado: 'Adam' e 'Mark' não casam era nem mês", () => {
     const t = clone();
     item(t.people, 1).fields.name = "Adam";

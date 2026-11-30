@@ -46,23 +46,23 @@ const RE_COORDENADA = /^-?\d+(\.\d+)?$/;
 const RE_VERSE_ID = /^\d{8}$/;
 
 /**
- * MAPA-11 no texto LIVRE (achados ALTA da revisão cruzada, rodadas 1 a 3): `z.strictObject` restringe
+ * MAPA-11 no texto LIVRE (achados ALTA da revisão cruzada, rodadas 1 a 4): `z.strictObject` restringe
  * CHAVES, mas o valor é texto de terceiro — a data também viaja como CONTEÚDO ("Jesus (0030-04-04)",
  * "Josiah (-4003)", "Jesus (30 B.C.)", "Jesus (April 4, 30)", "Jesus (May 4, 30)", "Jesus (04/04/30)",
- * "Jesus (30 Apr)"). A derivação reprova em vez de publicar. Classe coberta: corrida de 3 ou mais
- * dígitos (ano astronômico, data ISO), era como palavra (BC/AD — "Adam" não casa: exige a borda
- * depois) ou pontuada ("B.C.", "A.D.", com ou sem o ponto final), mês colado a número em qualquer
- * ordem (nome completo ou abreviado, inclusive "May"; "Marks" não casa: exige a borda depois) e
- * trinca numérica com separador coerente ("4/4/30", "4.4.30", "30-04-04"). Medido no commit fixado:
- * nenhum `name` (204), `kjvName` (62) ou `title` (123) casa — reprovação é achado, não falso
- * positivo.
+ * "Jesus (30 Apr)", "Jesus (4 BCE)", "Jesus (30 CE)"). A derivação reprova em vez de publicar. Classe
+ * coberta: corrida de 3 ou mais dígitos (ano astronômico, data ISO), era como palavra (BCE/BC/CE/AD —
+ * "Adam" e "Caesarea" não casam: exigem a borda depois) ou pontuada ("B.C.", "B.C.E.", "A.D.",
+ * "C.E.", "A.C.", com ou sem o ponto final), mês colado a número em qualquer ordem (nome completo ou
+ * abreviado, inclusive "May"; "Marks" não casa: exige a borda depois) e trinca numérica com separador
+ * coerente ("4/4/30", "4.4.30", "30-04-04"). Medido no commit fixado: nenhum `name` (204), `kjvName`
+ * (62) ou `title` (123) casa — reprovação é achado, não falso positivo.
  */
 const MESES =
   "January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec";
 const PADROES_DE_DATA_EM_TEXTO = [
   /\d{3,}/,
-  /\b(BC|AD)\b/i,
-  /\b[AB]\.C\.?|\bA\.D\.?/i,
+  /\b(BCE|BC|CE|AD)\b/i,
+  /\bB\.C(\.E)?\.?|\bA\.D\.?|\bC\.E\.?|\bA\.C\.?/i,
   new RegExp(`\\b(${MESES})\\.?\\s+\\d`, "i"),
   new RegExp(`\\b\\d{1,4}\\s+(${MESES})\\b`, "i"),
   /\b\d{1,2}([/.-])\d{1,2}\1\d{2,4}\b/,
