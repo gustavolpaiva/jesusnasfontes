@@ -128,6 +128,12 @@ export function normalizar(s: string): string {
     .trim();
 }
 
+/** Tira os espaços do fim e UM ponto final de sentença. Reticências ("..." e "…") ficam: "0,999…" não é "0,999". */
+function semPontoFinal(s: string): string {
+  const t = s.trimEnd();
+  return t.endsWith(".") && !t.endsWith("..") ? t.slice(0, -1).trimEnd() : t;
+}
+
 // Travessões e hífen valem o mesmo ("26-36" e "26–36"); o SINAL DE MENOS "−" (U+2212) é outro símbolo: "10−20" é subtração.
 const TRACO = /^[-‐‑‒–—]$/u;
 // Pontuação comum que não muda o que um número quer dizer. Qualquer outro símbolo ao lado de um número ("‰", "‱", "′",
@@ -152,8 +158,7 @@ function ehSigla(cru: string): boolean {
  * citação fica fora (a citação pode parar antes do ponto).
  */
 export function literal(s: string): string {
-  const toks =
-    preparar(s.replace(/[.…\s]+$/u, "")).match(/[\p{L}\p{N}\p{M}]+|[^\p{L}\p{N}\p{M}\s]/gu) ?? [];
+  const toks = preparar(semPontoFinal(s)).match(/[\p{L}\p{N}\p{M}]+|[^\p{L}\p{N}\p{M}\s]/gu) ?? [];
   return toks
     .map((x) => {
       if (/[\p{L}\p{N}\p{M}]/u.test(x)) return x;
@@ -659,7 +664,7 @@ function analisar(s: string, daCitacao = false): Analise {
     sequencia.push(a);
   };
   const achados = [
-    ...preparar(s.replace(/[.…\s]+$/u, "")).matchAll(/[\p{L}\p{N}\p{M}]+|[^\p{L}\p{N}\p{M}\s]/gu),
+    ...preparar(semPontoFinal(s)).matchAll(/[\p{L}\p{N}\p{M}]+|[^\p{L}\p{N}\p{M}\s]/gu),
   ];
   const toks = achados.map((m) => m[0]);
   const posicoes = achados.map((m) => m.index ?? 0);
@@ -1063,8 +1068,8 @@ function segmentar(texto: string, declarados: readonly number[]): Segmento[] | n
   // "[1]." : o ponto depois do marcador fecha a sentença e não é da próxima afirmação
   for (const g of grupos) {
     // pergunta ou exclamação depois do marcador muda o que a frase afirma: dúvida
-    if (/^[\s.…]*[?!]/u.test(texto.slice(g.fim))) return "duvida";
-    const ponto = /^\s*[.…]+/u.exec(texto.slice(g.fim));
+    if (/^[\s.]*[?!…]/u.test(texto.slice(g.fim))) return "duvida";
+    const ponto = /^\s*\.(?!\.)/u.exec(texto.slice(g.fim));
     if (ponto !== null) {
       g.fim += ponto[0].length;
       g.terminou = true;
@@ -1075,7 +1080,7 @@ function segmentar(texto: string, declarados: readonly number[]): Segmento[] | n
   if (/«[^«»]*»/.test(resto) || temPalavra(fichas(resto))) return null;
   // Qualquer pontuação que sobrou depois do último marcador, fora o ponto e as reticências que fecham a sentença ("؟",
   // "！", "?!"), muda o que a frase afirma: dúvida.
-  if (resto.replace(/[\s.…]+/gu, "") !== "") return "duvida";
+  if (resto.trim() !== "") return "duvida";
   // Marcador no MEIO de uma sentença ("Pilatos escreveu em Roma [1] «Jesus nasceu em Belém» [2]") não diz a que
   // sentença pertence: a Citação cobriria só um pedaço de uma afirmação maior. Ele tem de fechar uma sentença: vir
   // antes do ponto, ou logo depois de um ponto, ou no fim do texto.

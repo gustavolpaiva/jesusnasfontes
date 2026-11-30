@@ -529,6 +529,7 @@ const EN_E_PT = t(
   "en",
   "Os prazos eram 10 e 20 dias",
 );
+const PT_DIZIMA = t(641, "O valor exato da constante foi 0,999\u2026", "pt");
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -577,6 +578,7 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  PT_DIZIMA,
   EN_DIA_PT,
   EN_MAIS_PT,
   EN_E_PT,
@@ -2372,6 +2374,24 @@ const CASOS: Caso[] = [
     rec: TODOS,
     deve: "descartar",
     motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada50: decimal finito não é dízima (reticências depois de algarismo ficam)",
+    a: afirma("O valor exato da constante foi 0,999. [641]", [641]),
+    rec: TODOS,
+    deve: "descartar",
+  },
+  {
+    nome: "rodada50: citação que para antes das reticências é só um começo, e a afirmação não é o trecho",
+    a: afirma("O valor exato da constante foi «O valor exato da constante foi 0,999» [641]", [641]),
+    rec: TODOS,
+    deve: "descartar",
+  },
+  {
+    nome: "rodada50: as mesmas reticências passam",
+    a: afirma("O valor exato da constante foi 0,999\u2026 [641]", [641]),
+    rec: TODOS,
+    deve: "aceitar",
   },
 
   // --- entre idiomas ---
