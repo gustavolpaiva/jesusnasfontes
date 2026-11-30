@@ -222,9 +222,16 @@ describe.skipIf(emNeon())("o passo do Mapa do build sem rede", () => {
     const reg = await dono.query<{ conjunto: string; geracao: number }>(
       "select conjunto, geracao from acervo.mapa_carga_registro order by conjunto",
     );
-    // As duas gerações dos alvos e a revisão do crédito de cada um dos cinco conjuntos.
+    // As duas gerações dos alvos e a revisão do crédito de cada um dos cinco conjuntos (a do registro versionado: ausente vale 1).
+    const registroReal = parse(readFileSync(c.datasetsYaml, "utf8")) as Record<
+      string,
+      { revisao?: number }
+    >;
     expect(reg.rows).toEqual([
-      ...CONJUNTOS_REAIS.map((id) => ({ conjunto: `credito:${id}`, geracao: 1 })),
+      ...CONJUNTOS_REAIS.map((id) => ({
+        conjunto: `credito:${id}`,
+        geracao: registroReal[id]?.revisao ?? 1,
+      })),
       { conjunto: "derivados", geracao: lockReal.geracao },
       { conjunto: "ia", geracao: 1 },
     ]);
