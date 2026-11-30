@@ -15,8 +15,12 @@
 //    subscrito (λάθρᾳ → lathra, λῃστής → lestes).
 //  - caractere sem regra reprova ALTO, nunca é ignorado em silêncio (ameaça T-03-20).
 
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { transliterar } from "../../../src/modules/mapa/transliteracao";
+import { montarReferencia } from "../../../scripts/mapa/gerar-referencia-transliteracao";
 
 type Caso = { nome: string; lema: string; rotulo: string };
 
@@ -184,5 +188,64 @@ describe("transliterar — reprovado alto, nunca silêncio", () => {
   it("lema vazio lança e saída vazia lança (só parênteses)", () => {
     expect(() => transliterar("")).toThrow();
     expect(() => transliterar("()")).toThrow();
+  });
+});
+
+// Tarefa 2: o arquivo de referência versionado (data/mapa-ia/transliteracao-referencia.tsv), gerado
+// pela função em scripts/mapa/gerar-referencia-transliteracao.ts. Ele é GERADO POR FUNÇÃO e fica
+// pendente de auditoria por outro fornecedor (plano 27) — nunca é rotulado de verificado; por isso
+// o teste prova a REGRESSÃO (a função reproduz o arquivo) e não a correção do conteúdo.
+const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+const ARQUIVO_LEMAS = path.join(RAIZ, "data", "mapa-derivados", "macula", "lemas.tsv");
+const ARQUIVO_REFERENCIA = path.join(RAIZ, "data", "mapa-ia", "transliteracao-referencia.tsv");
+
+const lerLinhas = (caminho: string): string[] => {
+  if (!existsSync(caminho)) throw new Error(`arquivo ausente: ${path.relative(RAIZ, caminho)}`);
+  return readFileSync(caminho, "utf8").split("\n").filter((linha) => linha.length > 0);
+};
+
+describe("arquivo de referência transliteracao-referencia.tsv (Tarefa 2)", () => {
+  it("existe e não é vazio (test -s)", () => {
+    expect(existsSync(ARQUIVO_REFERENCIA), "data/mapa-ia/transliteracao-referencia.tsv ausente").toBe(
+      true,
+    );
+    expect(readFileSync(ARQUIVO_REFERENCIA, "utf8").length).toBeGreaterThan(0);
+  });
+
+  it("tem o mesmo número de linhas que lemas.tsv, sem cabeçalho, na mesma ordem", () => {
+    expect(existsSync(ARQUIVO_REFERENCIA), "arquivo de referência ausente").toBe(true);
+    const lemas = lerLinhas(ARQUIVO_LEMAS).map((linha) => linha.split("\t")[0] ?? "");
+    const linhas = lerLinhas(ARQUIVO_REFERENCIA);
+    expect(linhas).toHaveLength(lemas.length);
+    for (const [i, linha] of linhas.entries()) {
+      expect(linha.split("\t")[0], `linha ${i + 1}`).toBe(lemas[i]);
+    }
+  });
+
+  it("cada linha é lema<TAB>transliteração com a transliteração não vazia e casando ^[a-z]+$", () => {
+    expect(existsSync(ARQUIVO_REFERENCIA), "arquivo de referência ausente").toBe(true);
+    for (const [i, linha] of lerLinhas(ARQUIVO_REFERENCIA).entries()) {
+      const campos = linha.split("\t");
+      expect(campos, `linha ${i + 1}`).toHaveLength(2);
+      const rotulo = campos[1] ?? "";
+      expect(rotulo.length, `linha ${i + 1}`).toBeGreaterThan(0);
+      expect(/^[a-z]+$/.test(rotulo), `linha ${i + 1}: "${rotulo}"`).toBe(true);
+    }
+  });
+
+  it("a função reproduz o arquivo inteiro (regressão: transliterar do lema devolve a coluna 2)", () => {
+    expect(existsSync(ARQUIVO_REFERENCIA), "arquivo de referência ausente").toBe(true);
+    for (const [i, linha] of lerLinhas(ARQUIVO_REFERENCIA).entries()) {
+      const [lema, rotulo] = linha.split("\t");
+      expect(transliterar(lema ?? ""), `linha ${i + 1}`).toBe(rotulo);
+    }
+  });
+
+  it("é determinístico: montarReferencia sobre lemas.tsv devolve o arquivo exato (LF, sem CR)", () => {
+    expect(existsSync(ARQUIVO_REFERENCIA), "arquivo de referência ausente").toBe(true);
+    const real = readFileSync(ARQUIVO_REFERENCIA, "utf8");
+    expect(real.includes("\r")).toBe(false);
+    expect(real.endsWith("\n")).toBe(true);
+    expect(montarReferencia(readFileSync(ARQUIVO_LEMAS, "utf8"))).toBe(real);
   });
 });
