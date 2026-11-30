@@ -265,6 +265,7 @@ function validarSemProteger(
   // último marcador não tem Citação: sem marcador.
   const segmentos = segmentar(a.texto, existentes);
   if (segmentos === null) return recusa("sem_marcador");
+  if (segmentos === "duvida") return RECUSA_DUVIDA;
   const usados: number[] = [];
   for (const seg of segmentos)
     for (const n of seg.marcadores) if (!usados.includes(n)) usados.push(n);
@@ -820,10 +821,10 @@ type Segmento = { texto: string; marcadores: number[] };
  * marcador e afirma alguma coisa, ou cita «...», não tem Citação: `null` (sem marcador). Sem marcador no texto, o
  * texto inteiro é uma afirmação dos marcadores declarados.
  */
-function segmentar(texto: string, declarados: readonly number[]): Segmento[] | null {
+function segmentar(texto: string, declarados: readonly number[]): Segmento[] | null | "duvida" {
   const achados = [...texto.matchAll(/\[(\d{1,30})\]/g)];
   if (achados.length === 0) return [{ texto, marcadores: [...declarados] }];
-  const grupos: { inicio: number; fim: number; marcadores: number[] }[] = [];
+  const grupos: { inicio: number; fim: number; marcadores: number[]; terminou: boolean }[] = [];
   for (const m of achados) {
     const inicio = m.index ?? 0;
     const fim = inicio + m[0].length;
@@ -833,17 +834,34 @@ function segmentar(texto: string, declarados: readonly number[]): Segmento[] | n
       ultimo.fim = fim;
       if (!ultimo.marcadores.includes(n)) ultimo.marcadores.push(n);
     } else {
-      grupos.push({ inicio, fim, marcadores: [n] });
+      grupos.push({ inicio, fim, marcadores: [n], terminou: false });
     }
   }
-  const segmentos: Segmento[] = [];
-  let pos = 0;
+  // "[1]." : o ponto depois do marcador fecha a sentença e não é da próxima afirmação
   for (const g of grupos) {
-    segmentos.push({ texto: texto.slice(pos, g.inicio), marcadores: g.marcadores });
+    const ponto = /^[ \t]*[.!?…]+/u.exec(texto.slice(g.fim));
+    if (ponto !== null) {
+      g.fim += ponto[0].length;
+      g.terminou = true;
+    }
+  }
+  const ultimoGrupo = grupos[grupos.length - 1] as { fim: number };
+  const resto = texto.slice(ultimoGrupo.fim);
+  if (/«[^«»]*»/.test(resto) || temPalavra(fichas(resto))) return null;
+  // Marcador no MEIO de uma sentença ("Pilatos escreveu em Roma [1] «Jesus nasceu em Belém» [2]") não diz a que
+  // sentença pertence: a Citação cobriria só um pedaço de uma afirmação maior. Ele tem de fechar uma sentença: vir
+  // antes do ponto, ou logo depois de um ponto, ou no fim do texto.
+  let pos = 0;
+  const segmentos: Segmento[] = [];
+  for (const [i, g] of grupos.entries()) {
+    const antes = texto.slice(pos, g.inicio);
+    const ehUltimo = i === grupos.length - 1;
+    const fechaSentenca =
+      g.terminou || ehUltimo || antes.trim() === "" || /[.!?…]\s*$/u.test(antes.trimEnd());
+    if (!fechaSentenca) return "duvida";
+    segmentos.push({ texto: antes, marcadores: g.marcadores });
     pos = g.fim;
   }
-  const resto = texto.slice(pos);
-  if (/«[^«»]*»/.test(resto) || temPalavra(fichas(resto))) return null;
   return segmentos;
 }
 

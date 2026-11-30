@@ -270,6 +270,8 @@ const EN_PERMIL = t(
   "en",
   "A taxa romana registrada era 10‱. A taxa romana registrada era 10‰",
 );
+const PT_R1 = t(251, "Pilatos escreveu em Roma.", "pt");
+const PT_R2 = t(252, "Jesus nasceu em Belém.", "pt");
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -318,6 +320,8 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  PT_R1,
+  PT_R2,
   PT_TRACO,
   EN_PERMIL,
   EN_DEPOIS,
@@ -387,7 +391,7 @@ const CASOS: Caso[] = [
   },
   {
     nome: "duas afirmações, cada uma com o seu marcador",
-    a: afirma(`${F1} [1] ${F2} [2]`, [1, 2]),
+    a: afirma(`${F1} [1]. ${F2} [2].`, [1, 2]),
     rec: TODOS,
     deve: "aceitar",
   },
@@ -1396,6 +1400,25 @@ const CASOS: Caso[] = [
     rec: TODOS,
     deve: "aceitar",
   },
+  {
+    nome: "rodada13: marcador no meio da sentença cria atribuição inventada (escreveu «...»)",
+    a: afirma("Pilatos escreveu em Roma [251] «Jesus nasceu em Belém» [252]", [251, 252]),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "duvida",
+  },
+  {
+    nome: "rodada13: marcador depois do ponto fecha a sentença e passa",
+    a: afirma("Pilatos escreveu em Roma. [251] «Jesus nasceu em Belém» [252]", [251, 252]),
+    rec: TODOS,
+    deve: "aceitar",
+  },
+  {
+    nome: "rodada13: marcador antes do ponto fecha a sentença e passa",
+    a: afirma("Pilatos escreveu em Roma [251]. Jesus nasceu em Belém [252].", [251, 252]),
+    rec: TODOS,
+    deve: "aceitar",
+  },
 
   // --- entre idiomas ---
   {
@@ -1636,7 +1659,7 @@ describe("porta semântica", () => {
 
   it("com dois trechos, todos precisam ser confirmados, cada um com o seu trecho", async () => {
     const dois = mapa(PT1, PT2);
-    const a = afirma(`${F1} [1] ${F2} [2]`, [1, 2]);
+    const a = afirma(`${F1} [1]. ${F2} [2].`, [1, 2]);
     expect(validar(a, dois, LIMIAR)).toEqual({ aceita: true, trechosUsados: [1, 2] });
     const vistos: number[] = [];
     const registra = {
