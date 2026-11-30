@@ -214,12 +214,23 @@ export function consultarNpm(p: PacoteEsperado): RespostaConsulta {
 
 const ARQUIVO_LOCK = "pnpm-lock.yaml";
 
-// Tira o sufixo de peers: `0.26.0(graphology-types@0.24.8)` vira `0.26.0`; `npm:foo@1.0.0` vira `1.0.0`.
+// Versão no formato do lock sem o sufixo de peers: `0.26.0(graphology-types@0.24.8)` vira `0.26.0`. Qualquer outra
+// forma (alias `npm:`, `link:`, `file:`, tarball, git, número solto) devolve `null` e é tratada como não revisada.
+const VERSAO_DO_REGISTRO = /^(\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]+)?)(\(.*\))?$/;
 function versaoLimpa(v: unknown): string | null {
   if (typeof v !== "string") return null;
-  const semAlias = v.startsWith("npm:") ? v.slice(v.lastIndexOf("@") + 1) : v;
-  const i = semAlias.indexOf("(");
-  return i === -1 ? semAlias : semAlias.slice(0, i);
+  return VERSAO_DO_REGISTRO.exec(v)?.[1] ?? null;
+}
+
+const SECOES_DE_DECLARACAO = ["dependencies", "devDependencies", "optionalDependencies"] as const;
+
+// Nomes que uma sobrescrita (`overrides`, `patchedDependencies`) tocaria: os quatro e os transitivos revisados.
+function nomeTocado(chave: string, nomes: ReadonlySet<string>): boolean {
+  const semSeletor = chave.replace(/^.*>/, "").trim();
+  const nome = semSeletor.startsWith("@")
+    ? `@${semSeletor.slice(1).split("@")[0]}`
+    : (semSeletor.split("@")[0] ?? "");
+  return nomes.has(nome);
 }
 
 // Só vale a forma do registro: `resolution` com `integrity` igual ao esperado e nenhuma outra propriedade
@@ -281,15 +292,32 @@ export function conferirInstalado(packageJson: string, lock: string): Falha[] {
   } catch {
     return [{ pacote: "package.json", regra: "package-json-ilegivel" }];
   }
-  const declaradas: Record<string, unknown> = {};
-  if (ehObjeto(pkg)) {
-    for (const campo of ["dependencies", "devDependencies"] as const) {
-      const bloco = pkg[campo];
-      if (ehObjeto(bloco)) Object.assign(declaradas, bloco);
-    }
-  }
+  const nomesRevisados: ReadonlySet<string> = new Set([
+    ...PACOTES_ESPERADOS.map((p) => p.nome),
+    ...TRANSITIVOS_REVISADOS.map((t) => t.nome),
+  ]);
+  const raizPkg = ehObjeto(pkg) ? pkg : {};
+  // O nome do pacote tem de estar em UMA seção só, com a versão exata (uma segunda seção sobrescreve a primeira).
   for (const p of PACOTES_ESPERADOS) {
-    if (declaradas[p.nome] !== p.versao) falhas.push({ pacote: idDe(p), regra: "versao-exata" });
+    const valores: unknown[] = [];
+    for (const campo of [...SECOES_DE_DECLARACAO, "peerDependencies"] as const) {
+      const bloco = raizPkg[campo];
+      if (ehObjeto(bloco) && p.nome in bloco) valores.push(bloco[p.nome]);
+    }
+    if (valores.length !== 1 || valores[0] !== p.versao)
+      falhas.push({ pacote: idDe(p), regra: "versao-exata" });
+  }
+  const pnpmPkg = ehObjeto(raizPkg.pnpm) ? raizPkg.pnpm : {};
+  for (const bloco of [
+    raizPkg.overrides,
+    raizPkg.resolutions,
+    pnpmPkg.overrides,
+    pnpmPkg.patchedDependencies,
+  ]) {
+    if (ehObjeto(bloco) && Object.keys(bloco).some((k) => nomeTocado(k, nomesRevisados))) {
+      falhas.push({ pacote: "package.json", regra: "sobrescrita-no-package-json" });
+      break;
+    }
   }
 
   const doc = documentoDoProjeto(lock);
@@ -298,23 +326,45 @@ export function conferirInstalado(packageJson: string, lock: string): Falha[] {
 
   const importers = doc.importers as Record<string, unknown>;
   const raiz = importers["."] as Record<string, unknown>;
-  const pacotes = ehObjeto(doc.packages) ? doc.packages : {};
-  const snapshots = ehObjeto(doc.snapshots) ? doc.snapshots : {};
+  if (
+    (doc.packages !== undefined && !ehObjeto(doc.packages)) ||
+    (doc.snapshots !== undefined && !ehObjeto(doc.snapshots))
+  ) {
+    return [...falhas, { pacote: ARQUIVO_LOCK, regra: "lock-forma-inesperada" }];
+  }
+  const pacotes = (doc.packages ?? {}) as Record<string, unknown>;
+  const snapshots = (doc.snapshots ?? {}) as Record<string, unknown>;
   const conhecidos = new Set<string>(PACOTES_ESPERADOS.map(idDe));
   for (const t of TRANSITIVOS_REVISADOS) conhecidos.add(`${t.nome}@${t.versao}`);
 
+  // Sobrescrita por fora do que o dono revisou: overrides/patches no lock, ou hook de pnpmfile.
+  const sobrescreve =
+    "pnpmfileChecksum" in doc ||
+    ["overrides", "patchedDependencies"].some((campo) => {
+      const bloco = doc[campo];
+      return (
+        bloco !== undefined &&
+        (!ehObjeto(bloco) || Object.keys(bloco).some((k) => nomeTocado(k, nomesRevisados)))
+      );
+    });
+  if (sobrescreve) falhas.push({ pacote: ARQUIVO_LOCK, regra: "sobrescrita-no-lock" });
+
   // Cadeia: importador -> versão selecionada -> entrada de `packages` com `resolution`; depois a árvore de
-  // `snapshots` alcançável, em que todo pacote tem de ser um dos revisados.
+  // `snapshots` alcançável, em que todo pacote tem de ser um dos revisados e toda estrutura tem de ter a forma
+  // esperada (estrutura inválida reprova; nunca é descartada em silêncio).
   const fila: string[] = [];
   const vistos = new Set<string>();
   for (const p of PACOTES_ESPERADOS) {
     const id = idDe(p);
-    let selecionada: Record<string, unknown> | undefined;
-    for (const campo of ["dependencies", "devDependencies"] as const) {
+    const selecoes: Record<string, unknown>[] = [];
+    for (const campo of SECOES_DE_DECLARACAO) {
       const bloco = raiz[campo];
-      const e = ehObjeto(bloco) ? bloco[p.nome] : undefined;
-      if (ehObjeto(e)) selecionada = e;
+      if (ehObjeto(bloco) && p.nome in bloco) {
+        const e = bloco[p.nome];
+        selecoes.push(ehObjeto(e) ? e : {});
+      }
     }
+    const selecionada = selecoes.length === 1 ? selecoes[0] : undefined;
     if (
       !selecionada ||
       selecionada.specifier !== p.versao ||
@@ -340,20 +390,28 @@ export function conferirInstalado(packageJson: string, lock: string): Falha[] {
     const chave = fila.pop() as string;
     if (vistos.has(chave)) continue;
     vistos.add(chave);
+    const idSnapshot = chave.split("(")[0] ?? chave;
     const snap = snapshots[chave];
-    if (!ehObjeto(snap)) continue;
+    if (!ehObjeto(snap)) {
+      falhas.push({ pacote: idSnapshot, regra: "snapshot-invalido" });
+      continue;
+    }
     for (const campo of ["dependencies", "optionalDependencies"] as const) {
       const deps = snap[campo];
-      if (!ehObjeto(deps)) continue;
+      if (deps === undefined) continue;
+      if (!ehObjeto(deps)) {
+        falhas.push({ pacote: idSnapshot, regra: "snapshot-invalido" });
+        continue;
+      }
       for (const [nome, versao] of Object.entries(deps)) {
         const limpa = versaoLimpa(versao);
-        const id = `${nome}@${limpa}`;
-        if (limpa === null || !conhecidos.has(id)) {
-          naoRevisados.add(limpa === null ? `${nome}@?` : id);
+        if (limpa === null) {
+          naoRevisados.add(`${nome}@?`);
           continue;
         }
-        if (!(`${nome}@${String(versao)}` in snapshots)) {
-          falhas.push({ pacote: id, regra: "snapshot-ausente" });
+        const id = `${nome}@${limpa}`;
+        if (!conhecidos.has(id)) {
+          naoRevisados.add(id);
           continue;
         }
         fila.push(`${nome}@${String(versao)}`);

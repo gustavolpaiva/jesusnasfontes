@@ -525,6 +525,103 @@ describe("conferirInstalado: lock lido como YAML (achados ALTA da revisão cruza
     expect(regrasDe("lockfileVersion: '9.0'\n")).toContain("pnpm-lock.yaml:lock-forma-inesperada");
   });
 
+  it("ALTA r2-1: sobrescrita por optionalDependencies (npm:intruso) no manifesto ou no importador reprova", () => {
+    const pkgOpcional = JSON.stringify({
+      ...JSON.parse(pacoteBom),
+      optionalDependencies: { sigma: "npm:intruso@1.0.0" },
+    });
+    const lockOpcional = baseLock().replace(
+      "    devDependencies:\n      fflate:",
+      "    optionalDependencies:\n      sigma:\n        specifier: npm:intruso@1.0.0\n        version: npm:intruso@1.0.0\n    devDependencies:\n      fflate:",
+    );
+    const doManifesto = conferirInstalado(pkgOpcional, baseLock()).map(
+      (x) => `${x.pacote}:${x.regra}`,
+    );
+    expect(doManifesto).toContain("sigma@4.0.6:versao-exata");
+    expect(regrasDe(lockOpcional)).toContain("sigma@4.0.6:versao-selecionada");
+  });
+
+  it("ALTA r2-2: alias npm: num snapshot não vira o pacote revisado", () => {
+    const lock = baseLock()
+      .replace(
+        "      events: 3.3.0\n      graphology-utils:",
+        "      events: npm:intruso@3.3.0\n      graphology-utils:",
+      )
+      .replace("  events@3.3.0: {}", "  events@3.3.0: {}\n\n  events@npm:intruso@3.3.0: {}");
+    expect(regrasDe(lock)).toContain("events@?:transitivo-nao-revisado");
+  });
+
+  it("ALTA r2-2: alias no importador reprova", () => {
+    const lock = baseLock().replace(
+      "version: 4.0.6(graphology-types@0.24.8)",
+      "version: npm:intruso@4.0.6",
+    );
+    expect(regrasDe(lock)).toContain("sigma@4.0.6:versao-selecionada");
+  });
+
+  it("ALTA r2-3: snapshot selecionado null ou com dependencies que não é objeto reprova, nunca é descartado", () => {
+    const blocoSigma = / {2}sigma@4\.0\.6\(graphology-types@0\.24\.8\):\n(?: {4}[^\n]*\n)+/;
+    expect(
+      regrasDe(baseLock().replace(blocoSigma, "  sigma@4.0.6(graphology-types@0.24.8): null\n")),
+    ).toContain("sigma@4.0.6:snapshot-invalido");
+    expect(
+      regrasDe(
+        baseLock().replace(
+          blocoSigma,
+          "  sigma@4.0.6(graphology-types@0.24.8):\n    dependencies: [intruso@1.0.0]\n",
+        ),
+      ),
+    ).toContain("sigma@4.0.6:snapshot-invalido");
+    expect(
+      regrasDe(
+        baseLock().replace(
+          blocoSigma,
+          "  sigma@4.0.6(graphology-types@0.24.8):\n    optionalDependencies: texto\n",
+        ),
+      ),
+    ).toContain("sigma@4.0.6:snapshot-invalido");
+  });
+
+  it("versão de dependência que não é string reprova como transitivo não revisado", () => {
+    const lock = baseLock().replace(
+      "      events: 3.3.0\n      graphology-utils:",
+      "      events: 3\n      graphology-utils:",
+    );
+    expect(regrasDe(lock)).toContain("events@?:transitivo-nao-revisado");
+  });
+
+  it("overrides, patchedDependencies e pnpmfile no lock reprovam", () => {
+    const comOverride = baseLock().replace(
+      "importers:\n\n  .:\n    dependencies:",
+      "overrides:\n  sigma: 9.9.9\n\nimporters:\n\n  .:\n    dependencies:",
+    );
+    expect(regrasDe(comOverride)).toContain("pnpm-lock.yaml:sobrescrita-no-lock");
+    const comPatch = baseLock().replace(
+      "importers:\n\n  .:\n    dependencies:",
+      "patchedDependencies:\n  events@3.3.0:\n    hash: abc\n    path: patches/e.patch\n\nimporters:\n\n  .:\n    dependencies:",
+    );
+    expect(regrasDe(comPatch)).toContain("pnpm-lock.yaml:sobrescrita-no-lock");
+    const comPnpmfile = baseLock().replace(
+      "importers:\n\n  .:\n    dependencies:",
+      "pnpmfileChecksum: sha256-x\n\nimporters:\n\n  .:\n    dependencies:",
+    );
+    expect(regrasDe(comPnpmfile)).toContain("pnpm-lock.yaml:sobrescrita-no-lock");
+  });
+
+  it("overrides no package.json reprovam", () => {
+    const pkg = JSON.stringify({
+      ...JSON.parse(pacoteBom),
+      pnpm: { overrides: { sigma: "9.9.9" } },
+    });
+    expect(conferirInstalado(pkg, baseLock()).map((x) => x.regra)).toContain(
+      "sobrescrita-no-package-json",
+    );
+    const pkg2 = JSON.stringify({ ...JSON.parse(pacoteBom), overrides: { events: "9.9.9" } });
+    expect(conferirInstalado(pkg2, baseLock()).map((x) => x.regra)).toContain(
+      "sobrescrita-no-package-json",
+    );
+  });
+
   it("o lock e o package.json reais do produto conferem", () => {
     const raiz = new URL("../../../", import.meta.url);
     const lock = readFileSync(new URL("pnpm-lock.yaml", raiz), "utf8");
