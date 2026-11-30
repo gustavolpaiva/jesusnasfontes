@@ -59,9 +59,30 @@ describe("retornoSeguro", () => {
 });
 
 describe("rotas exatas (plano 02-21)", () => {
-  it("a lista de graus propostos é aceita, e só ela", () => {
-    expect(ROTAS_DE_RETORNO).toEqual(["/admin/acervo/graus"]);
+  it("a lista de graus propostos e a fila de revisão do Mapa são aceitas, e só elas", () => {
+    expect(ROTAS_DE_RETORNO).toEqual(["/admin/acervo/graus", "/admin/mapa/revisao"]);
     expect(retornoSeguro("/admin/acervo/graus")).toBe("/admin/acervo/graus");
+    expect(retornoSeguro("/admin/mapa/revisao")).toBe("/admin/mapa/revisao");
+  });
+
+  it.each([
+    ["barra final", "/admin/mapa/revisao/"],
+    ["subcaminho", "/admin/mapa/revisao/a"],
+    ["consulta", "/admin/mapa/revisao?estado=todas"],
+    ["âncora", "/admin/mapa/revisao#x"],
+    ["maiúsculas", "/admin/mapa/REVISAO"],
+    ["prefixo parecido", "/admin/mapa/revisaox"],
+    ["externo com o mesmo final", "https://externo.invalid/admin/mapa/revisao"],
+    ["barra dupla", "//admin/mapa/revisao"],
+  ])("a fila de revisão do Mapa recusa %s", (_nome, valor) => {
+    expect(retornoSeguro(valor)).toBeNull();
+  });
+
+  it("o segundo fator volta à fila de revisão do Mapa", () => {
+    expect(enderecoDoSegundoFator("/admin/segundo-fator", "/admin/mapa/revisao")).toBe(
+      `/admin/segundo-fator?retorno=${encodeURIComponent("/admin/mapa/revisao")}`,
+    );
+    expect(destinoDepoisDoSegundoFator("/admin/mapa/revisao")).toBe("/admin/mapa/revisao");
   });
 
   it.each([

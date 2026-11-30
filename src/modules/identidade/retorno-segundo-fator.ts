@@ -6,8 +6,8 @@
 /** Prefixos aceitos. Para uma tela nova de administração voltar do segundo fator, o prefixo entra AQUI, de propósito. */
 export const PREFIXOS_DE_RETORNO: readonly string[] = ["/admin/acervo/fichas/"];
 
-/** Caminhos exatos aceitos (telas sem segmento depois do caminho): a lista de graus propostos (plano 02-21). */
-export const ROTAS_DE_RETORNO: readonly string[] = ["/admin/acervo/graus"];
+/** Caminhos exatos aceitos (telas sem segmento depois do caminho): a lista de graus propostos (plano 02-21) e a fila de revisão do Mapa (plano 03-48). */
+export const ROTAS_DE_RETORNO: readonly string[] = ["/admin/acervo/graus", "/admin/mapa/revisao"];
 
 export const DESTINO_PADRAO = "/admin";
 
