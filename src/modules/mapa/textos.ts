@@ -129,6 +129,7 @@ export const PASSAGEM = {
 
 /** `/mapa/no/[tipo]/[id]`: o entorno de Pessoa, Lugar, Tema ou Fonte. */
 export const NO = {
+  voltar: VOLTAR_AO_MAPA,
   eyebrows: { pessoa: "Pessoa", lugar: "Lugar", tema: "Tema", fonte: "Fonte" },
   contagem: (n: number) => (n === 1 ? "1 Passagem ligada" : `${n} Passagens ligadas`),
   avisoDeTema:
@@ -142,6 +143,10 @@ export const NO = {
   vazioDescricao: "As ligações deste nó foram removidas ou ainda não existem.",
   vazioAcao: VOLTAR_AO_MAPA,
   mostrarMais: "Mostrar mais 40",
+  // Plano 03-42: o texto do erro de carga diz "deste nó", não "desta Passagem" (o contrato do 03-03
+  // não tinha erro de carga no objeto do nó; acrescentado na execução, desvio registrado no resumo).
+  erroDeCarga: "Erro. Não conseguimos carregar as ligações deste nó. Tente de novo.",
+  erroDeCargaAcao: TENTAR_DE_NOVO,
 } as const;
 
 /** A visão em lista e o desenho das ligações. */
