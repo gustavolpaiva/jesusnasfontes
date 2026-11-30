@@ -1,0 +1,44 @@
+# Registro da origem da HARMONIA DE ROBERTSON — tabela de seções do "Analytical Outline" (FUND-03, D-07,
+# D-13/D-13b, MAPA-04). "A Harmony of the Gospels for Students of the Life of Christ" (A. T. Robertson,
+# 1863-1934, com base na Broadus Harmony), New York: George H. Doran Co., 1922, 305 p.
+#
+# ORDEM DE TENTATIVA (como o plano manda) e por que esta fonte respondeu:
+#   1. https://www.gutenberg.org/cache/epub/36264/pg36264.txt  → HTTP 503 (retry-after 21600) em 30/11/2026,
+#      texto revisado fora do ar — o mesmo estado que a pesquisa achou.
+#   2. https://www.gutenberg.org/ebooks/36264.txt.utf-8         → HTTP 503 (retry-after 21600) em 30/11/2026.
+#   3. OCR do archive.org (ESTA origem) → HTTP 200 direto, text/plain, 930.984 bytes.
+# A URL do bruto é o NÓ DIRETO do arquivo (ia601605.us.archive.org/35/items/…), lido da API de metadados
+# (https://archive.org/metadata/harmonyofgospels00robe): o endereço curto
+# https://archive.org/download/harmonyofgospels00robe/harmonyofgospels00robe_djvu.txt responde 302
+# (redirecionamento), e o /stream/ do plano devolve a PÁGINA HTML do leitor, não o texto — o baixador não
+# segue redirecionamento (redirect: "error"), então o nó direto é a URL fixada. O bruto é o OCR do item
+# harmonyofgospels00robe (Princeton Theological Seminary Library), Last-Modified 2023-11-12T13:01:49Z
+# (mtime 1699794109, conferido na API em 30/11/2026; derivado DjVuTXT do abbyy; sha1 c917e386… na
+# API). O sha256 do bruto é gravado só por
+# "pnpm mapa:baixar harmonia-robertson --fixar" (primeira leitura; nunca trocado depois).
+#
+# LICENÇA, lida na origem (página do item no archive.org, 30/11/2026): o campo exibido é
+# "Possible copyright status: NOT_IN_COPYRIGHT" (literal em licenca.trecho_lido). RESSALVA DE JURISDIÇÃO
+# (registrada como nota, não como trava): Robertson morreu em 1934; 1934 + 70 = 2004, prazo já vencido no
+# Brasil [ASSUMED] quanto à regra brasileira de 70 anos pós-mortem (não é parecer jurídico; a revisão
+# jurídica antes de abrir ao público geral já foi decidida na Fase 1). Nos EUA, publicação de 1922 com
+# aviso (George H. Doran Co.) entrou em domínio público em 2018 (95 anos) — coerente com o
+# NOT_IN_COPYRIGHT do archive.org e com o Gutenberg nº 36264, que também o distribui.
+#
+# O que este conjunto alimenta: a tabela de seções do "Analytical Outline of the Harmony" (cerca de 185
+# seções em 14 partes, Marcos na primeira coluna) transcrita em data/mapa-ia/robertson-secoes.yaml e
+# conferida por scripts/mapa/conferir-robertson.ts — transcrição NOSSA, portanto "inferida por IA, não
+# revisada por pessoa" (D-13b); auditoria de outro fornecedor no plano 14.
+id: harmonia-robertson
+nome: A Harmony of the Gospels for Students of the Life of Christ (Robertson, 1922) — Analytical Outline
+versao: 2023-11-12 # Last-Modified do OCR (derivado DjVuTXT) medido no nó, 12/11/2023 13:01:49 GMT
+arquivos:
+  - nome: harmonyofgospels00robe_djvu.txt
+    url: https://ia601605.us.archive.org/35/items/harmonyofgospels00robe/harmonyofgospels00robe_djvu.txt
+    sha256: f36a185d57ba4e2b834fb446dfc21e24129407c8634889367d8b606ff777bb88 # gravado por mapa:baixar --fixar na primeira leitura; reexecutado em 30/11/2026 conferiu (OK, mesmo hash)
+    limite_bytes: 4194304 # 4 MiB (OCR medido: 930.984 bytes)
+licenca:
+  nome: Domínio público
+  url: https://archive.org/details/harmonyofgospels00robe
+  trecho_lido: 'Possible copyright status: NOT_IN_COPYRIGHT'
+  lida_em: 2026-11-30
