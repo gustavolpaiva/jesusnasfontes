@@ -372,6 +372,28 @@ describe("revisão cruzada (rodada 1, dois achados ALTA corrigidos)", () => {
     expect(() => derivarTipos(t2)).toThrow(/padrão de data/);
   });
 
+  it("rodada 2: era com pontos e data curta com mês também reprova (30 B.C., April 4, 30)", () => {
+    const bc = clone();
+    item(bc.events, 0).fields.title = "Jesus (30 B.C.)";
+    expect(() => derivarTipos(bc)).toThrow(/padrão de data/);
+    const adPontuado = clone();
+    item(adPontuado.events, 0).fields.title = "Jesus (A.D. 30)";
+    expect(() => derivarTipos(adPontuado)).toThrow(/padrão de data/);
+    const comMes = clone();
+    item(comMes.events, 0).fields.title = "Jesus (April 4, 30)";
+    expect(() => derivarTipos(comMes)).toThrow(/padrão de data/);
+    const mesAbreviado = clone();
+    item(mesAbreviado.people, 0).fields.name = "Jesus (Sept 3)";
+    expect(() => derivarTipos(mesAbreviado)).toThrow(/padrão de data/);
+  });
+
+  it("texto limpo não é rejeitado: 'Adam' e 'Mark' não casam era nem mês", () => {
+    const t = clone();
+    item(t.people, 1).fields.name = "Adam";
+    const limpo = derivarTipos(t);
+    expect(limpo.contagens).toEqual(CONTAGENS_FIXTURE);
+  });
+
   it("id de registro de versículo repetido reprova: a ligação não muda de versículo em silêncio", () => {
     const t = clone();
     const duplicado = structuredClone(item(t.verses, 0));

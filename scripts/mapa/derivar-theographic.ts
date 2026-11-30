@@ -46,18 +46,26 @@ const RE_COORDENADA = /^-?\d+(\.\d+)?$/;
 const RE_VERSE_ID = /^\d{8}$/;
 
 /**
- * MAPA-11 no texto LIVRE (achado ALTA da revisão cruzada, rodada 1): `z.strictObject` restringe CHAVES,
- * mas o valor é texto de terceiro — a data também viaja como CONTEÚDO ("Jesus (0030-04-04)", "Josiah
- * (-4003)", "Bethany (AD 30)"). A derivação reprova em vez de publicar. Padrões que delatam ano/data:
- * corrida de 3 ou mais dígitos (ano astronômico, data ISO) e era (BC/AD e variantes). Medido no commit
- * fixado: nenhum `name` (204), `kjvName` (62) ou `title` (123) casa — reprovação é achado, não falso
- * positivo (a pesquisa mediu o mesmo critério nos títulos).
+ * MAPA-11 no texto LIVRE (achados ALTA da revisão cruzada, rodadas 1 e 2): `z.strictObject` restringe
+ * CHAVES, mas o valor é texto de terceiro — a data também viaja como CONTEÚDO ("Jesus (0030-04-04)",
+ * "Josiah (-4003)", "Jesus (30 B.C.)", "Jesus (April 4, 30)"). A derivação reprova em vez de publicar.
+ * Padrões que delatam ano/data: corrida de 3 ou mais dígitos (ano astronômico, data ISO), era como
+ * palavra (BC/AD — "Adam" não casa: exige a borda depois) ou pontuada ("B.C.", "A.D.", com ou sem o
+ * ponto final), e mês seguido de número ("April 4", "Sept 11"). Medido no commit fixado: nenhum
+ * `name` (204), `kjvName` (62) ou `title` (123) casa — reprovação é achado, não falso positivo.
  */
-const RE_DATA_EM_TEXTO = /\d{3,}|\b(BC|AD|B\.C\.|A\.D\.)\b/i;
+const PADROES_DE_DATA_EM_TEXTO = [
+  /\d{3,}/,
+  /\b(BC|AD)\b/i,
+  /\b[AB]\.C\.?|\bA\.D\.?/i,
+  /\b(January|February|March|April|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?\s+\d/i,
+];
 
 function conferirTextoSemData(texto: string, contexto: string): void {
-  if (RE_DATA_EM_TEXTO.test(texto))
-    throw new ErroOrigem(`theographic: texto com padrão de data em ${contexto}: ${texto}`);
+  for (const padrao of PADROES_DE_DATA_EM_TEXTO) {
+    if (padrao.test(texto))
+      throw new ErroOrigem(`theographic: texto com padrão de data em ${contexto}: ${texto}`);
+  }
 }
 
 export type RegistroTheographic = {
