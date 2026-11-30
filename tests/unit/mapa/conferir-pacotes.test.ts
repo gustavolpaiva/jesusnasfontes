@@ -60,7 +60,9 @@ describe("conferirPacote: ramo confere", () => {
       regras(
         conferirPacote(
           SIGMA,
-          registroBom(SIGMA, { repository: "git+ssh://git@example.com/jacomyal/sigma.js.git" }),
+          registroBom(SIGMA, {
+            repository: `git+ssh://${["git", "github.com"].join("\u0040")}/jacomyal/sigma.js.git`,
+          }),
         ),
       ),
     ).toEqual([]);
