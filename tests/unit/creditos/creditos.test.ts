@@ -41,6 +41,7 @@ const datasets = registro("datasets.yaml") as Record<
     data_versao: string;
     credito_literal?: string;
     alteracoes: string;
+    usado_em?: string[];
   }
 >;
 const tipografia = registro("tipografia.yaml") as {
@@ -113,13 +114,17 @@ describe("montarCreditos", () => {
   const entradas = montarCreditos();
   const geral = entradas.filter((e) => e.grupo === "geral");
   const acervo = entradas.filter((e) => e.grupo === "acervo");
+  const mapa = entradas.filter((e) => e.grupo === "mapa" || e.grupo === "mapa-ia");
   const porNome = (nome: string) => entradas.find((e) => e.nome === nome);
   const daOrigem = (id: string) => porNome((origens[id] as Origem).nome);
 
   it("lista as entradas gerais primeiro, na ordem do contrato (datasets.yaml, depois os registros próprios e as fontes), e intactas", () => {
-    // datasets.yaml traz a Bíblia Livre e os cinco conjuntos do Mapa (plano 03-15); a seção própria deles é do plano 49.
+    // datasets.yaml traz a Bíblia Livre e os cinco conjuntos do Mapa (plano 03-15); os do Mapa (`usado_em: [mapa]`) saem na
+    // seção "Dados do Mapa" (plano 03-49), a testada em creditos-do-mapa.test.ts.
     expect(geral.map((e) => e.nome)).toEqual([
-      ...Object.values(datasets).map((d) => d.nome),
+      ...Object.values(datasets)
+        .filter((d) => !d.usado_em?.includes("mapa"))
+        .map((d) => d.nome),
       "Conteúdo dos Estudos",
       "Código",
       "EB Garamond",
@@ -134,14 +139,14 @@ describe("montarCreditos", () => {
 
   it("o número de entradas é a soma dos registros antigos com as origens do Acervo que o site usa", () => {
     expect(Object.keys(datasets)).toHaveLength(6); // Bíblia Livre + os cinco conjuntos do Mapa
-    expect(ANTIGAS).toBe(10);
+    expect(ANTIGAS).toBe(11); // + a entrada dos textos escritos por IA no Mapa
     expect(origensUsadas.length).toBeGreaterThan(0);
     expect(entradas).toHaveLength(ANTIGAS + origensUsadas.length);
   });
 
   it("uma entrada por origem que alimenta Fonte publicada, na ordem do registro, depois das da Fase 1", () => {
     expect(acervo.map((e) => e.nome)).toEqual(origensUsadas.map(([, o]) => o.nome));
-    expect(entradas).toEqual([...geral, ...acervo]);
+    expect(entradas).toEqual([...geral, ...acervo, ...mapa]);
   });
 
   it("toda entrada de datasets.yaml aparece com autores, licença, versão e alterações do registro", () => {
@@ -151,7 +156,9 @@ describe("montarCreditos", () => {
       for (const autor of d.autores) expect(e?.autores.join(" ")).toContain(autor);
       expect(e?.licenca).toBe(d.licenca);
       expect(e?.urlLicenca).toBe(d.url_licenca);
-      expect(e?.versao).toContain(d.commit.slice(0, 7));
+      // O commit só entra na versão quando é um commit git; OpenBible, WEB e Robertson (data ou sha256) são do
+      // creditos-do-mapa.test.ts.
+      if (/^[0-9a-f]{40}$/.test(d.commit)) expect(e?.versao).toContain(d.commit.slice(0, 7));
       expect(e?.versao).toContain(d.data_versao.split("-").reverse().join("/"));
       expect(e?.alteracoes).toBe(d.alteracoes);
     }
@@ -284,7 +291,8 @@ describe("montarCreditos", () => {
 
   it("banco sem nenhuma Fonte publicada: sai só o que é da Fase 1, sem erro", () => {
     const depois = montarCreditos({ publicadasNoBanco: new Set() });
-    expect(depois).toEqual(geral);
+    // O Mapa vem do registro, não do banco: segue inteiro.
+    expect(depois).toEqual([...geral, ...mapa]);
   });
 
   it("Fonte sem origem no registro, que o painel publicou: não derruba a página e não ganha link", () => {

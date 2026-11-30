@@ -31,12 +31,20 @@ export type EntradaDeCredito = {
   creditoLiteral: string | null;
   /** No Acervo: as Fontes publicadas que vêm desta origem, com o endereço da página de cada uma. Fora dele, vazio. */
   usadoEm: FonteCreditada[];
-  /** `geral` são as entradas da Fase 1; `acervo`, as do registro de origens (a seção "Textos do Acervo"). */
-  grupo: "geral" | "acervo";
+  /**
+   * `geral` são as entradas da Fase 1; `acervo`, as do registro de origens (a seção "Textos do Acervo"); `mapa`, os conjuntos
+   * de `datasets.yaml` marcados `usado_em: [mapa]` e `mapa-ia`, o que é nosso e marcado `usado_em: [mapa]` em
+   * `creditos-proprios.yaml` (os textos escritos por IA): as duas formam a seção "Dados do Mapa".
+   */
+  grupo: "geral" | "acervo" | "mapa" | "mapa-ia";
 };
 
 const texto = z.string().trim().min(1);
 const https = z.string().regex(/^https:\/\/\S+$/, "deve começar por https:// e não ter espaços");
+
+// Onde o site usa o conjunto. `bibliaLivre` e `acervo` são do vocabulário (o registro pode declará-los), mas só `mapa` muda a
+// página: o conjunto marcado com ele sai na seção "Dados do Mapa", sem código novo por conjunto. Valor fora da lista derruba o build.
+const usadoEm = z.array(z.enum(["bibliaLivre", "acervo", "mapa"])).min(1);
 
 const esquemaDatasets = z.record(
   z.string(),
@@ -51,6 +59,7 @@ const esquemaDatasets = z.record(
     edicao_exibida: texto.optional(),
     credito_literal: texto.optional(),
     alteracoes: texto,
+    usado_em: usadoEm.optional(),
   }),
 );
 
@@ -81,6 +90,7 @@ const esquemaProprios = z.object({
         versao: texto,
         alteracoes: texto,
         repositorio: texto.optional(),
+        usado_em: usadoEm.optional(),
       }),
     )
     .min(1),
@@ -159,22 +169,28 @@ function lerFontes(diretorio: string): FonteYaml[] {
 }
 
 // O identificador git de um commit (40 hexadecimais). As origens que não versionam guardam aqui a
-// impressão sha256 do arquivo bruto (64 hexadecimais).
+// impressão sha256 do arquivo bruto (64 hexadecimais; os conjuntos do Mapa, só os 12 primeiros) ou, quando
+// nem isso existe, a data da versão lida (OpenBible e Robertson).
 const COMMIT_GIT = /^[0-9a-f]{40}$/;
-const IMPRESSAO_SHA256 = /^[0-9a-f]{64}$/;
+const IMPRESSAO_SHA256 = /^(?:[0-9a-f]{64}|[0-9a-f]{12})$/;
 const REPOSITORIO_GITHUB = /^https:\/\/github\.com\/[^/]+\/[^/]+\/?$/;
+const DATA_ISO = /^\d{4}-\d{2}-\d{2}$/;
 
-/** "commit dacb049, de 13/11/2026" quando a origem versiona; "sha256 2e18deb94f36 do arquivo, de …" quando não. */
-function versaoDaOrigem(o: OrigemAcervo): string {
+/**
+ * "commit dacb049, de 13/11/2026" quando a origem versiona; "sha256 2e18deb94f36 do arquivo, de …" quando guarda a impressão
+ * do arquivo; só a data ("23/11/2026") quando a versão é a própria data lida (o campo `commit` repete a data).
+ */
+function versaoDaOrigem(o: { commit: string; data_versao: string }): string {
   const data = dataBrasileira(o.data_versao);
   if (COMMIT_GIT.test(o.commit)) return `commit ${o.commit.slice(0, 7)}, de ${data}`;
   if (IMPRESSAO_SHA256.test(o.commit))
     return `sha256 ${o.commit.slice(0, 12)} do arquivo, de ${data}`;
+  if (DATA_ISO.test(o.commit) && o.commit === o.data_versao) return data;
   return `${o.commit}, de ${data}`;
 }
 
 /** O endereço do registro; só repositório do GitHub com commit fixado ganha o sufixo de árvore. */
-function enderecoDaOrigem(o: OrigemAcervo): string {
+function enderecoDaOrigem(o: { fonte: string; commit: string }): string {
   return REPOSITORIO_GITHUB.test(o.fonte) && COMMIT_GIT.test(o.commit)
     ? `${o.fonte.replace(/\/$/, "")}/tree/${o.commit}`
     : o.fonte;
@@ -277,8 +293,8 @@ function entradasDoAcervo(
   return entradas;
 }
 
-// Ordem na página: texto bíblico, conteúdo, código, fontes (a do contrato de copy) e, por último, os textos
-// do Acervo. Dentro de cada registro, a ordem do arquivo.
+// Ordem na página: texto bíblico, conteúdo, código, fontes (a do contrato de copy), os textos do Acervo e, por
+// último, os dados do Mapa. Dentro de cada registro, a ordem do arquivo.
 export type OpcoesDeCreditos = {
   diretorio?: string;
   diretorioFontes?: string;
@@ -304,33 +320,42 @@ export function prepararCreditos(opcoes: OpcoesDeCreditos = {}): CreditosPrepara
   const proprios = esquemaProprios.parse(lerYaml(diretorio, "creditos-proprios.yaml"));
   const urlDaLicenca = (nome: string) => proprios.licencas[nome] ?? null;
 
-  const texto: EntradaDeCredito[] = Object.values(datasets).map((d) => ({
-    nome: d.nome,
-    autores: [listaEmPortugues.format(d.autores)],
-    licenca: d.licenca,
-    urlLicenca: d.url_licenca,
-    notaDaLicenca: null,
-    versao: `${d.edicao_exibida ? `Edição ${d.edicao_exibida}, ` : ""}commit ${d.commit.slice(0, 7)}, de ${dataBrasileira(d.data_versao)}`,
-    urlOrigem: `${d.fonte}/tree/${d.commit}`,
-    alteracoes: d.alteracoes,
-    creditoLiteral: d.credito_literal ?? null,
-    usadoEm: [],
-    grupo: "geral",
-  }));
+  // Um conjunto marcado `usado_em: [mapa]` vai para a seção "Dados do Mapa" (na ordem do arquivo); os demais seguem gerais.
+  const deDatasets = Object.values(datasets).map(
+    (d): EntradaDeCredito => ({
+      nome: d.nome,
+      autores: [listaEmPortugues.format(d.autores)],
+      licenca: d.licenca,
+      urlLicenca: d.url_licenca,
+      notaDaLicenca: null,
+      versao: `${d.edicao_exibida ? `Edição ${d.edicao_exibida}, ` : ""}${versaoDaOrigem(d)}`,
+      urlOrigem: enderecoDaOrigem(d),
+      alteracoes: d.alteracoes,
+      creditoLiteral: d.credito_literal ?? null,
+      usadoEm: [],
+      grupo: d.usado_em?.includes("mapa") ? "mapa" : "geral",
+    }),
+  );
+  const texto = deDatasets.filter((e) => e.grupo === "geral");
+  const doMapa = deDatasets.filter((e) => e.grupo === "mapa");
 
-  const nossos: EntradaDeCredito[] = proprios.entradas.map((e) => ({
-    nome: e.nome,
-    autores: [listaEmPortugues.format(e.autores)],
-    licenca: e.licenca,
-    urlLicenca: urlDaLicenca(e.licenca),
-    notaDaLicenca: e.nota_licenca ?? null,
-    versao: e.versao,
-    urlOrigem: e.repositorio ?? null,
-    alteracoes: e.alteracoes,
-    creditoLiteral: null,
-    usadoEm: [],
-    grupo: "geral",
-  }));
+  const deProprios = proprios.entradas.map(
+    (e): EntradaDeCredito => ({
+      nome: e.nome,
+      autores: [listaEmPortugues.format(e.autores)],
+      licenca: e.licenca,
+      urlLicenca: urlDaLicenca(e.licenca),
+      notaDaLicenca: e.nota_licenca ?? null,
+      versao: e.versao,
+      urlOrigem: e.repositorio ?? null,
+      alteracoes: e.alteracoes,
+      creditoLiteral: null,
+      usadoEm: [],
+      grupo: e.usado_em?.includes("mapa") ? "mapa-ia" : "geral",
+    }),
+  );
+  const nossos = deProprios.filter((e) => e.grupo === "geral");
+  const doMapaIa = deProprios.filter((e) => e.grupo === "mapa-ia");
 
   const fontes: EntradaDeCredito[] = tipografia.fontes.map((f) => ({
     nome: f.familia,
@@ -350,9 +375,12 @@ export function prepararCreditos(opcoes: OpcoesDeCreditos = {}): CreditosPrepara
   const fontesYaml = lerFontes(diretorioFontes);
   // O conteúdo e o código ficam entre o texto bíblico e as fontes, na ordem do contrato.
   const gerais = [...texto, ...nossos, ...fontes];
+  // Depois do Acervo vem o Mapa (a Fase 3), e por último o que é nosso e é do Mapa: os textos escritos por IA.
   const montar = (publicadasNoBanco?: ReadonlySet<string>): EntradaDeCredito[] => [
     ...gerais,
     ...entradasDoAcervo(origens, fontesYaml, publicadasNoBanco),
+    ...doMapa,
+    ...doMapaIa,
   ];
   // Valida já no carregamento (o build): registro fora do contrato derruba aqui, não na primeira requisição.
   montar();

@@ -26,3 +26,15 @@ entradas:
     versao: "2026"
     alteracoes: Nenhuma. É o código escrito para este site.
     repositorio: https://github.com/gustavolpaiva/jesusnasfontes
+  # Textos que um modelo de IA escreveu para o Mapa (plano 03-49). Licença do conteúdo do projeto (content/LICENSE).
+  # `usado_em: [mapa]` põe a entrada na seção "Dados do Mapa" da página de créditos.
+  - nome: Textos escritos por IA no Mapa
+    autores:
+      - Modelos de IA, a pedido dos autores do Jesus nas Fontes
+    licenca: CC BY-SA 4.0
+    versao: "2026"
+    alteracoes: >-
+      Os Temas, o dicionário de palavras (de cada palavra ao seu lema), os nomes e títulos em português, as
+      seções de Robertson transcritas e o glossário do Mapa foram escritos por modelos de IA e não foram
+      revisados por pessoa. Nada disso é marcado como revisado por pessoa enquanto uma pessoa não o revisar.
+    usado_em: [mapa]

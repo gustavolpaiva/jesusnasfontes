@@ -138,6 +138,8 @@ biblia-livre:
 # dos brutos fica em datasets.lock.json (`conjuntos`) e o dos derivados, em mapa-derivados.lock.json.
 # `commit` é o commit da origem quando ela versiona; quando não (OpenBible, WEB, Robertson), é a data da versão
 # lida ou o início do sha256 do bruto, e o hash inteiro está no lock.
+# `usado_em: [mapa]` põe o conjunto na seção "Dados do Mapa" da página de créditos (plano 03-49), na ordem deste arquivo.
+# `revisao` (plano 03-16) sobe 1 sempre que qualquer campo da entrada muda: a do plano 03-49 é a 2.
 theographic:
   nome: Theographic Bible Metadata
   autores:
@@ -147,6 +149,8 @@ theographic:
   fonte: https://github.com/robertrouse/theographic-bible-metadata
   commit: 4886c5adb73e2237463cc35d3e97cb4a8614fabd
   data_versao: "2026-11-28"
+  usado_em: [mapa]
+  revisao: 2
   credito_literal: >-
     Pessoas, Lugares e eventos dos evangelhos: Theographic Bible Metadata
     (https://github.com/robertrouse/theographic-bible-metadata), licença Creative Commons
@@ -169,6 +173,8 @@ openbible-referencias:
   fonte: https://www.openbible.info/labs/cross-references/
   commit: "2026-11-23"
   data_versao: "2026-11-23"
+  usado_em: [mapa]
+  revisao: 2
   credito_literal: >-
     Referências cruzadas: OpenBible.info (https://www.openbible.info/labs/cross-references/), licença
     Creative Commons Atribuição 4.0 (https://creativecommons.org/licenses/by/4.0/). Os dados vêm
@@ -187,6 +193,8 @@ web-fala-de-jesus:
   fonte: https://ebible.org/find/details.php?id=eng-web
   commit: 9d0fc1372e34
   data_versao: "2026-11-24"
+  usado_em: [mapa]
+  revisao: 2
   credito_literal: >-
     World English Bible, em domínio público; "World English Bible" é marca da eBible.org. Usada só para
     marcar quais versículos trazem fala de Jesus; o texto do WEB não é carregado nem exibido.
@@ -205,6 +213,8 @@ macula-sblgnt:
   fonte: https://github.com/Clear-Bible/macula-greek
   commit: 8423afe47b9e8f24b7772e808af45c7159a6fe7e
   data_versao: "2026-07-07"
+  usado_em: [mapa]
+  revisao: 2
   credito_literal: >-
     MACULA Greek Linguistic Datasets, available at https://github.com/Clear-Bible/macula-greek/. ©
     2022-2024 Biblica, Inc., licença CC BY 4.0. Texto grego SBLGNT: © 2010 Society of Biblical
@@ -225,6 +235,8 @@ harmonia-robertson:
   fonte: https://archive.org/details/harmonyofgospels00robe
   commit: "2023-11-12"
   data_versao: "2023-11-12"
+  usado_em: [mapa]
+  revisao: 2
   alteracoes: >-
     Só a tabela de seções do Analytical Outline, transcrita por IA a partir do OCR do Internet Archive e
     conferida contra o corpo do livro. A transcrição é nossa, não revisada por pessoa e auditada por
