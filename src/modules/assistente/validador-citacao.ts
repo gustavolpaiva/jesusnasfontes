@@ -541,6 +541,9 @@ const MESES_EM_INGLES: ReadonlySet<string> = new Set(
 );
 // Modificadores ingleses que também são preposição ou advérbio comum ("a story about", "ruled over", "just"): fora de
 // um número não valem como âncora.
+const PORTUGUES_QUE_TAMBEM_E_INGLES: ReadonlySet<string> = new Set(
+  "mil cem cento par pares contra todo hora libra metro dia mas".split(" "),
+);
 const MODIFICADORES_AMBIGUOS_EN: ReadonlySet<string> = new Set(
   "over under about around just only".split(" "),
 );
@@ -787,6 +790,12 @@ function analisar(s: string, daCitacao = false): Analise {
     }
     if (/\p{N}/u.test(w)) {
       ancorarNumero(/^\d+$/u.test(w) ? w.replace(/^0+(?=\d)/u, "") : cru, i, i + 1);
+      continue;
+    }
+    // Palavra do vocabulário PORTUGUÊS que também existe em inglês ("mil" é unidade de comprimento, "par" é golfe, "contra"
+    // é argumento, "hora" é dança, "libra" é signo, "metro" é trem): na citação em inglês vale como palavra comum.
+    if (daCitacao && PORTUGUES_QUE_TAMBEM_E_INGLES.has(w)) {
+      termos.add(w);
       continue;
     }
     // Na citação em inglês, palavra com inicial maiúscula fora do começo da frase é nome próprio ("Day", "Major",

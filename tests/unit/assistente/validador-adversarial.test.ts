@@ -492,6 +492,7 @@ const EN_THUS = t(
   "Pilatos falou; portanto os guardas cobraram tributo",
 );
 const PT_ESPACADO = t(581, "O cálculo registrado foi 10 \u2013 20 unidades.", "pt");
+const EN_MIL = t(591, "A mil is a thousandth of an inch.", "en", "O tributo cobrado custou mil");
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -540,6 +541,7 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  EN_MIL,
   PT_ESPACADO,
   EN_THUS,
   EN_LOOKED_AFTER,
@@ -2255,6 +2257,13 @@ const CASOS: Caso[] = [
     rec: TODOS,
     deve: "descartar",
     motivo: "citacao_forjada",
+  },
+  {
+    nome: "rodada46: mil (unidade inglesa de comprimento) não é o numeral mil",
+    a: afirma("O tributo cobrado custou mil [591]", [591], ["A mil is a thousandth of an inch"]),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
   },
 
   // --- entre idiomas ---
