@@ -421,40 +421,64 @@ function palavras(normalizado: string): string[] {
   return normalizado === "" ? [] : normalizado.split(" ");
 }
 
+type Analise = {
+  /** Todas as palavras (minúsculas, COM acento e artigo) e a pontuação estrutural ("%..."), na ordem. */
+  fichas: string[];
+  /** Palavras que não são âncora: o que o resumo em português tem de cobrir entre idiomas. */
+  termos: Set<string>;
+  /** Âncoras: algarismos (de qualquer escrita), números por extenso, ordinais, romanos maiúsculos e símbolos. */
+  ancoras: Set<string>;
+};
+
+// Palavras que a normalização põe no lugar de símbolos de sentido ("+", "%", "<"...): são âncoras, pois "+10" e "-10"
+// têm o mesmo número e sentidos opostos.
+const PALAVRAS_DE_SIMBOLO: ReadonlySet<string> = new Set([
+  ...Object.values(SIMBOLOS).map((v) => v.trim()),
+  "sinalmenos",
+]);
+
 /**
- * Fichas comparáveis de um texto: as palavras (minúsculas, COM acento), menos os artigos; ÂNCORAS, que começam com
- * "#": qualquer palavra com algarismo (de qualquer escrita), números por extenso e numerais romanos maiúsculos, todos
- * no mesmo valor; e a PONTUAÇÃO ESTRUTURAL, que começa com "%": vírgula, ponto e vírgula, dois pontos, parênteses,
- * aspas, travessão, "?" e "!". Pontuação muda quem fez o quê ("Jesus, disse Pilatos, morreu" não é "Jesus disse:
- * Pilatos morreu") e se há afirmação ("Pilatos governou a Judeia?" é pergunta). Só o ponto final de sentença sai.
+ * A comparação de sentenças usa as PALAVRAS como estão ("uma guarda" não é "um guarda", "dez" não é "10"); os valores
+ * ficam nas âncoras, que servem à conferência entre idiomas e à de números: algarismo de qualquer escrita, número por
+ * extenso (uma sequência vira UMA âncora composta, nunca igual a um dos pedaços), ordinal, numeral romano maiúsculo e
+ * os símbolos de sentido. A PONTUAÇÃO ESTRUTURAL ("%,", "%:", "%\"", "%?"...) entra nas fichas: ela muda quem fez o quê
+ * ("Jesus, disse Pilatos, morreu" não é "Jesus disse: Pilatos morreu") e se há afirmação ("...?" é pergunta). Só o ponto
+ * final de sentença sai.
  */
-function fichas(s: string): string[] {
-  const saida: string[] = [];
+function analisar(s: string): Analise {
+  const fichas: string[] = [];
+  const termos = new Set<string>();
+  const ancoras = new Set<string>();
   const toks =
     preparar(s.replace(/[.…\s]+$/u, "")).match(/[\p{L}\p{N}\p{M}]+|[^\p{L}\p{N}\p{M}\s]/gu) ?? [];
   for (let i = 0; i < toks.length; i++) {
     const cru = toks[i] as string;
     if (!/[\p{L}\p{N}\p{M}]/u.test(cru)) {
-      if (/^["'“”‘’«»„‟‹›]$/u.test(cru)) saida.push('%"');
-      else if (/^[-–—−‐‑]$/u.test(cru)) saida.push("%-");
-      else saida.push(`%${cru}`);
-      continue;
-    }
-    if (ROMANO_RE.test(cru)) {
-      saida.push(`#${valorRomano(cru)}`);
+      if (/^["'“”‘’«»„‟‹›]$/u.test(cru)) fichas.push('%"');
+      else if (/^[-–—−‐‑]$/u.test(cru)) fichas.push("%-");
+      else fichas.push(`%${cru}`);
       continue;
     }
     const w = cru.toLowerCase();
+    fichas.push(w);
+    if (ROMANO_RE.test(cru)) {
+      ancoras.add(`#${valorRomano(cru)}`);
+      continue;
+    }
     if (/\p{N}/u.test(w)) {
-      saida.push(`#${/^\d+$/u.test(w) ? w.replace(/^0+(?=\d)/u, "") : w}`);
+      ancoras.add(`#${/^\d+$/u.test(w) ? w.replace(/^0+(?=\d)/u, "") : w}`);
+      continue;
+    }
+    if (PALAVRAS_DE_SIMBOLO.has(w) || /^nr[0-9a-f]{2,6}$/u.test(w)) {
+      ancoras.add(`#s:${w}`);
       continue;
     }
     const ordinal = ORDINAIS.get(w);
     if (ordinal !== undefined) {
-      saida.push(`#o${ordinal}`);
+      ancoras.add(`#o${ordinal}`);
       continue;
     }
-    if (NUMEROS.has(w) || NUMEROS_SEM_ACENTO.has(w)) {
+    if (ehNumeroPorExtenso(w)) {
       const corrida: string[] = [w];
       let j = i + 1;
       while (j < toks.length) {
@@ -468,16 +492,18 @@ function fichas(s: string): string[] {
           j += 2;
         } else break;
       }
+      for (let k = i + 1; k < j; k++) fichas.push((toks[k] as string).toLowerCase());
       i = j - 1;
-      saida.push(corrida.length === 1 ? `#${valorPorExtenso(w)}` : `#c:${corrida.join("+")}`);
+      ancoras.add(corrida.length === 1 ? `#${valorPorExtenso(w)}` : `#c:${corrida.join("+")}`);
       continue;
     }
-    saida.push(w);
+    termos.add(w);
   }
-  return saida;
+  return { fichas, termos, ancoras };
 }
 
-const ehAncora = (f: string) => f.startsWith("#");
+const fichas = (s: string): string[] => analisar(s).fichas;
+
 const ehPontuacao = (f: string) => f.startsWith("%");
 const temPalavra = (fs: readonly string[]) => fs.some((f) => !ehPontuacao(f));
 
@@ -540,19 +566,18 @@ type Visao = {
 
 /** As sentenças que o texto afirma, em fichas; `null` quando o texto não pode ser conferido (dúvida). */
 function visao(texto: string): Visao | null {
-  const afirmadas = sentencas(texto)
-    .map((cru) => ({ cru, fichas: fichas(cru) }))
+  const analises = sentencas(texto)
+    .map((cru) => ({ cru, ...analisar(cru) }))
     .filter((x) => temPalavra(x.fichas));
-  if (afirmadas.length > MAX_SENTENCAS) return null;
+  if (analises.length > MAX_SENTENCAS) return null;
   // Pergunta não afirma nada; palavra de referência ("ele", "isso", "hoje") perde o referente fora do trecho.
-  if (afirmadas.some((x) => x.fichas.includes("%?") || x.fichas.some((f) => DEIXIS.has(f)))) {
+  if (analises.some((x) => x.fichas.includes("%?") || x.fichas.some((f) => DEIXIS.has(f)))) {
     return null;
   }
-  const todas = afirmadas.flatMap((x) => x.fichas);
   return {
-    afirmadas,
-    termos: new Set(todas.filter((f) => !ehAncora(f) && !ehPontuacao(f))),
-    ancoras: new Set(todas.filter(ehAncora)),
+    afirmadas: analises.map((x) => ({ cru: x.cru, fichas: x.fichas })),
+    termos: new Set(analises.flatMap((x) => [...x.termos])),
+    ancoras: new Set(analises.flatMap((x) => [...x.ancoras])),
   };
 }
 
@@ -582,7 +607,7 @@ function avaliarSegmento(
   const evidencias = emPt.map((t) => ({
     // Sentença do trecho que é pergunta não sustenta nada.
     sentencas: sentencas(t.texto)
-      .map((cru) => ({ fichas: fichas(cru) }))
+      .map((cru) => analisar(cru))
       .filter((e) => !e.fichas.includes("%?")),
     contribuiu: false,
   }));
@@ -590,10 +615,8 @@ function avaliarSegmento(
   const termosDaEvidencia = new Set<string>();
   for (const ev of evidencias) {
     for (const s of ev.sentencas) {
-      for (const f of s.fichas) {
-        if (ehPontuacao(f)) continue;
-        (ehAncora(f) ? ancorasDaEvidencia : termosDaEvidencia).add(f);
-      }
+      for (const f of s.termos) termosDaEvidencia.add(f);
+      for (const f of s.ancoras) ancorasDaEvidencia.add(f);
     }
   }
 
@@ -615,12 +638,11 @@ function avaliarSegmento(
     if (dele.length === 0) return "nao_sustenta";
     if (t.apoioPt === null || !ehTexto(t.apoioPt) || normalizar(t.apoioPt) === "") return "duvida";
     citadasFora.push(...dele);
-    const apoio = new Set(fichas(t.apoioPt).filter((f) => !ehAncora(f) && !ehPontuacao(f)));
+    const apoio = analisar(t.apoioPt).termos;
     apoiosPorMarcador.push(apoio);
     for (const f of apoio) termosDoApoio.add(f);
   }
-  for (const c of citadasFora)
-    for (const f of fichas(c.cru)) if (ehAncora(f)) ancorasDaEvidencia.add(f);
+  for (const c of citadasFora) for (const f of analisar(c.cru).ancoras) ancorasDaEvidencia.add(f);
 
   // Algarismos, números por extenso, ordinais e romanos da afirmação precisam existir na evidência: troca de número é
   // o jeito mais barato de inventar um fato com palavras verdadeiras.

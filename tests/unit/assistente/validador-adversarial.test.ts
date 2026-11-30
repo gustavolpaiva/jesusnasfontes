@@ -121,6 +121,19 @@ const EN_SECULO = t(
   "en",
   "Pilatos governou no segundo século",
 );
+const PT_GUARDA = t(81, "Pilatos contratou um guarda.", "pt");
+const EN_TEMP = t(
+  82,
+  "The recorded temperature was -10 degrees.",
+  "en",
+  "A temperatura registrada era de +10 graus. A temperatura registrada era de -10 graus.",
+);
+const EN_TEMP_PCT = t(
+  83,
+  "The recorded temperature was 10 degrees.",
+  "en",
+  "A temperatura registrada era de 10% graus",
+);
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -169,6 +182,9 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  PT_GUARDA,
+  EN_TEMP,
+  EN_TEMP_PCT,
   PT_CAPITAL,
   PT_ESCREVEU,
   PT_SECULO,
@@ -226,16 +242,16 @@ const CASOS: Caso[] = [
     deve: "aceitar",
   },
   {
-    nome: "10 e dez são o mesmo número",
+    nome: "10 e dez são palavras diferentes na sentença (só as âncoras entre idiomas usam o valor)",
     a: afirma("Pilatos governou a Judeia por 10 anos [21]", [21]),
     rec: TODOS,
-    deve: "aceitar",
+    deve: "descartar",
   },
   {
-    nome: "10 e X são o mesmo número",
+    nome: "10 e X são palavras diferentes na sentença",
     a: afirma("Pilatos governou a Judeia por 10 anos [25]", [25]),
     rec: TODOS,
-    deve: "aceitar",
+    deve: "descartar",
   },
   {
     nome: "sinal e decimal corretos na citação literal",
@@ -765,6 +781,50 @@ const CASOS: Caso[] = [
       "Pilatos governou no segundo século [74]",
       [74],
       ["Pontius Pilate ruled in the first century"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada6: uma guarda não é um guarda",
+    a: afirma("Pilatos contratou uma guarda [81]", [81]),
+    rec: TODOS,
+    deve: "descartar",
+  },
+  {
+    nome: "rodada6: o mesmo gênero passa",
+    a: afirma("Pilatos contratou um guarda [81]", [81]),
+    rec: TODOS,
+    deve: "aceitar",
+  },
+  {
+    nome: "rodada6: sinal contrário entre idiomas (+10 contra -10), resumo repetindo +10",
+    a: afirma(
+      "A temperatura registrada era de +10 graus [82]",
+      [82],
+      ["The recorded temperature was -10 degrees"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada6: o mesmo sinal entre idiomas passa",
+    a: afirma(
+      "A temperatura registrada era de -10 graus [82]",
+      [82],
+      ["The recorded temperature was -10 degrees"],
+    ),
+    rec: TODOS,
+    deve: "aceitar",
+  },
+  {
+    nome: "rodada6: símbolo de porcentagem que a citação não tem",
+    a: afirma(
+      "A temperatura registrada era de 10% graus [83]",
+      [83],
+      ["The recorded temperature was 10 degrees"],
     ),
     rec: TODOS,
     deve: "descartar",
