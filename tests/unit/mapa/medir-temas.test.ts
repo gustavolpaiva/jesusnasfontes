@@ -18,7 +18,6 @@ import {
   compilar,
   conferirControleDaAmostra,
   conferirCriteriosCommitados,
-  conferirRodadaAnterior,
   construirAmostra,
   esquemaControle,
   exigirControleAprovado,
@@ -27,6 +26,7 @@ import {
   interpretarCriterios,
   lerRelatorio,
   montarControle,
+  reexecutarRodada1,
   universoDeConcordam,
   wilson95,
 } from "../../../scripts/mapa/medir-temas";
@@ -657,33 +657,103 @@ describe("construirAmostra e formato do controle", () => {
   });
 });
 
-describe("conferirRodadaAnterior (a rodada 2 não aceita exclusões escolhidas à mão)", () => {
+describe("reexecutarRodada1 (a rodada 2 não aceita exclusões nem reprovação lidas de registro)", () => {
+  const criterios = interpretarCriterios(
+    readFileSync(path.join(RAIZ, "data", "mapa-ia", "criterios-temas.yaml"), "utf8"),
+  );
   const COMMIT = "e".repeat(40);
-  const bytes = '{"itens":[]}\n';
-  const sha = createHash("sha256").update(bytes).digest("hex");
-  const rodada1Reprovada = {
-    rodada: 1,
-    aprovado: false,
-    criterios_commit: COMMIT,
-    amostra_sha256: sha,
-  };
+  const RODAPE = "\nVEREDITO: APROVADO\n\n<!-- o orquestrador-xvendor-achados: 0 -->\n";
+  const itens = Array.from({ length: 150 }, (_, i) => ({
+    secao: `rob-${String(i + 1).padStart(3, "0")}`,
+    tema: (VOCABULARIO.temas[i % VOCABULARIO.temas.length] as { id: string }).id,
+    estado: "concordam" as const,
+    posicoes: { a: 0, b: 0 },
+  }));
 
-  it("aceita a rodada 1 reprovada dos mesmos critérios, com a amostra que ela julgou", () => {
-    expect(() => conferirRodadaAnterior(rodada1Reprovada, bytes, COMMIT)).not.toThrow();
+  function provas(simNaAmostra: number) {
+    const temasBytes = `${JSON.stringify({ modo: "completo", itens }, null, 2)}\n`;
+    const temasSha256 = createHash("sha256").update(temasBytes).digest("hex");
+    const { amostra } = construirAmostra({
+      rodada: 1,
+      temas: { modo: "completo", itens },
+      temasSha256,
+      vocabulario: VOCABULARIO,
+      criterios,
+      criteriosCommit: COMMIT,
+    });
+    const amostraBytes = `${JSON.stringify(amostra, null, 2)}\n`;
+    const amostraSha = createHash("sha256").update(amostraBytes).digest("hex");
+    const propostosPorSecao = new Map<string, Set<string>>();
+    for (const item of itens)
+      propostosPorSecao.set(
+        item.secao,
+        (propostosPorSecao.get(item.secao) ?? new Set()).add(item.tema),
+      );
+    const controle = montarControle({
+      itens: amostra.itens,
+      quantos: criterios.controle_do_revisor.itens,
+      plantados: criterios.controle_do_revisor.plantados,
+      semente: criterios.semente + 1,
+      vocabulario: VOCABULARIO,
+      propostosPorSecao,
+    });
+    const linhas = (pares: [string, string][]) =>
+      `${pares.map(([id, v]) => `| ${id} | ${v} | m |`).join("\n")}\n${RODAPE}`;
+    return {
+      amostraBytes,
+      temasBytes,
+      vocabulario: VOCABULARIO,
+      criterios,
+      criteriosCommit: COMMIT,
+      relatorio: linhas(
+        amostra.itens.map((item, i) => [item.id, i < simNaAmostra ? "SIM" : "NAO"]),
+      ),
+      controleRelatorio: linhas(
+        controle.itens.map((item) => [item.id, item.plantado ? "NAO" : "SIM"]),
+      ),
+      controleJson: JSON.stringify({
+        rodada: 1,
+        amostra_sha256: amostraSha,
+        itens: controle.itens,
+      }),
+    };
+  }
+
+  it("refaz a rodada 1 reprovada e devolve as 100 Ligações já julgadas como exclusões", () => {
+    const r = reexecutarRodada1(provas(80));
+    expect(r.excluir.size).toBe(100);
+    expect(r.resumo).toMatchObject({ rodada: 1, acertos: 80, amostra_n: 100, aprovado: false });
   });
 
-  it("recusa rodada 1 aprovada, rodada 2 como anterior, outros critérios e amostra adulterada", () => {
-    expect(() =>
-      conferirRodadaAnterior({ ...rodada1Reprovada, aprovado: true }, bytes, COMMIT),
-    ).toThrow(/reprovada/);
-    expect(() => conferirRodadaAnterior({ ...rodada1Reprovada, rodada: 2 }, bytes, COMMIT)).toThrow(
-      /reprovada/,
+  it("recusa quando a rodada 1 foi aprovada (não há rodada 2)", () => {
+    expect(() => reexecutarRodada1(provas(90))).toThrow(/aprovada/);
+  });
+
+  it("recusa temas.json histórico diferente, amostra adulterada e amostra da rodada 2", () => {
+    const base = provas(80);
+    expect(() => reexecutarRodada1({ ...base, temasBytes: `${base.temasBytes} ` })).toThrow(
+      /sha256/,
     );
-    expect(() => conferirRodadaAnterior(null, bytes, COMMIT)).toThrow(/reprovada/);
-    expect(() => conferirRodadaAnterior(rodada1Reprovada, bytes, "f".repeat(40))).toThrow(
-      /outros critérios/,
+    const adulterada = JSON.parse(base.amostraBytes);
+    adulterada.itens[0].tema = "curas";
+    expect(() => reexecutarRodada1({ ...base, amostraBytes: JSON.stringify(adulterada) })).toThrow(
+      /semente/,
     );
-    expect(() => conferirRodadaAnterior(rodada1Reprovada, `${bytes} `, COMMIT)).toThrow(/sha256/);
+    const rodada2 = { ...JSON.parse(base.amostraBytes), rodada: 2 };
+    expect(() => reexecutarRodada1({ ...base, amostraBytes: JSON.stringify(rodada2) })).toThrow(
+      /rodada 1/,
+    );
+  });
+
+  it("recusa critérios de outro commit e controle do revisor que não passou", () => {
+    const base = provas(80);
+    expect(() => reexecutarRodada1({ ...base, criteriosCommit: "f".repeat(40) })).toThrow(
+      /critérios/,
+    );
+    const aprovaTudo = base.controleRelatorio.replace(/\| NAO \|/g, "| SIM |");
+    expect(() => reexecutarRodada1({ ...base, controleRelatorio: aprovaTudo })).toThrow(
+      /não passou/,
+    );
   });
 });
 
