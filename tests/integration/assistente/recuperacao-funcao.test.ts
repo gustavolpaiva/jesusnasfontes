@@ -265,7 +265,7 @@ describe.skipIf(emNeon())("o que o Assistente recupera: só o que o Estudante ta
     expect(new Set(linhas.map((l) => l.tipo))).toEqual(
       new Set(["secao", "paragrafo", "ficha", "ficha-item"]),
     );
-    // Quantidade exata: 3 seções, 4 parágrafos, 2 teses, 2 itens.
+    // Quantidade exata: 3 seções, 5 parágrafos, 2 teses, 2 itens.
     const porTipo = (t: string) => linhas.filter((l) => l.tipo === t).length;
     expect([
       porTipo("secao"),
@@ -339,7 +339,7 @@ describe.skipIf(emNeon())("o que o Assistente recupera: só o que o Estudante ta
     const r = await migra.query<{ nome: string; tipo: string }>(
       `select a.nome, t.typname as tipo
          from pg_proc p
-         cross join lateral unnest(p.proargnames, p.proallargtypes, string_to_array(p.proargmodes::text, ',')) with ordinality
+         cross join lateral unnest(p.proargnames, p.proallargtypes, p.proargmodes) with ordinality
               as a(nome, oid_tipo, modo, ordem)
          join pg_type t on t.oid = a.oid_tipo
         where p.oid = 'acervo.recuperar_trechos(text,text,integer)'::regprocedure
