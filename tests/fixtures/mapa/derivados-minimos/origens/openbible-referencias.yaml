@@ -1,0 +1,18 @@
+# Registro de origem de FIXTURE (plano 03-18): só o corte do recorte dos evangelhos, no formato do real.
+id: openbible-referencias
+nome: OpenBible - referencias cruzadas (fixture)
+versao: 2026-11-23
+arquivos:
+  - nome: cross-references.zip
+    url: https://exemplo.org/cross-references.zip
+    sha256: null
+    limite_bytes: 1048576
+    zip_entrada: cross_references.txt
+corte:
+  voto_minimo: 3
+  max_por_passagem: 5
+licenca:
+  nome: CC BY 4.0
+  url: https://exemplo.org/licenca
+  trecho_lido: Trecho de fixture.
+  lida_em: 2026-11-30

@@ -50,24 +50,24 @@ const CHAVES = {
 
 // ───────────────────────── leitura e conferência dos derivados ─────────────────────────
 
-const falhar = (passo: string, mensagem: string): never => {
+export const falhar = (passo: string, mensagem: string): never => {
   throw new ErroDeReferencia(`${passo}: ${mensagem}`);
 };
 
 /** Até cinco chaves e a contagem do resto: a mensagem nunca cresce com o tamanho do dado. */
-const listar = (chaves: readonly (number | string)[]): string =>
+export const listar = (chaves: readonly (number | string)[]): string =>
   chaves.length <= 5
     ? chaves.join(", ")
     : `${chaves.slice(0, 5).join(", ")} (+${chaves.length - 5})`;
 
-function lerTexto(ctx: ContextoDeCarga, alvo: "derivados" | "ia", chave: string): string {
+export function lerTexto(ctx: ContextoDeCarga, alvo: "derivados" | "ia", chave: string): string {
   const texto = ctx.lerArquivo(alvo, chave).toString("utf8");
   if (texto.includes("\r")) falhar("arquivo", `quebra de linha CR em ${chave}`);
   return texto;
 }
 
 /** Linhas de um TSV (sem cabeçalho), cada uma com exatamente `colunas` campos. */
-function lerTsv(texto: string, rotulo: string, colunas: number): string[][] {
+export function lerTsv(texto: string, rotulo: string, colunas: number): string[][] {
   if (texto.length === 0) return [];
   if (!texto.endsWith("\n")) falhar(rotulo, "o arquivo não termina em quebra de linha");
   const linhas = texto.slice(0, -1).split("\n");
@@ -84,7 +84,11 @@ function chaveDeVersiculo(campo: string, rotulo: string, linha: number): number 
   return Number(campo);
 }
 
-function lerJson<T extends z.ZodType>(texto: string, esquema: T, rotulo: string): z.infer<T> {
+export function lerJson<T extends z.ZodType>(
+  texto: string,
+  esquema: T,
+  rotulo: string,
+): z.infer<T> {
   let bruto: unknown;
   try {
     bruto = JSON.parse(texto);
@@ -103,9 +107,9 @@ function lerJson<T extends z.ZodType>(texto: string, esquema: T, rotulo: string)
   return r.data;
 }
 
-const idDoNo = z.string().regex(/^[a-z0-9_-]+$/);
+export const idDoNo = z.string().regex(/^[a-z0-9_-]+$/);
 const decimal = z.string().regex(/^-?\d{1,3}(\.\d+)?$/);
-const versiculoInteiro = z.number().int().min(1_001_001).max(66_999_999);
+export const versiculoInteiro = z.number().int().min(1_001_001).max(66_999_999);
 
 const esquemaPessoas = z.array(z.strictObject({ id: idDoNo, nome_en: z.string().min(1) }));
 const esquemaLugares = z.array(
@@ -125,7 +129,7 @@ const esquemaEventos = z.array(
   }),
 );
 
-function semRepeticao(ids: readonly string[], rotulo: string): void {
+export function semRepeticao(ids: readonly string[], rotulo: string): void {
   if (new Set(ids).size !== ids.length) falhar(rotulo, "id repetido no derivado");
 }
 
@@ -140,7 +144,7 @@ async function versiculosDosEvangelhos(tx: pg.Client): Promise<Set<number>> {
 }
 
 /** Roda a instrução em lotes de 1.000 linhas e conta o que entrou (`inserido`) e o que mudou. */
-async function emLotes<T>(
+export async function emLotes<T>(
   tx: pg.Client,
   itens: readonly T[],
   sql: string,
@@ -185,13 +189,17 @@ async function avisarObsoletas(
     );
 }
 
-type Corpo = (tx: pg.Client, ctx: ContextoDeCarga, resultado: ResultadoDoPasso) => Promise<void>;
+export type Corpo = (
+  tx: pg.Client,
+  ctx: ContextoDeCarga,
+  resultado: ResultadoDoPasso,
+) => Promise<void>;
 
 /**
  * Um passo de referência. A guarda do `pular` mora AQUI, uma vez, para nenhum passo poder esquecê-la: com qualquer alvo
  * pulado o corpo nem é chamado.
  */
-function passo(nome: string, corpo: Corpo): PassoDeCarga {
+export function passo(nome: string, corpo: Corpo): PassoDeCarga {
   return {
     nome,
     async rodar(tx, ctx) {

@@ -154,7 +154,7 @@ afterAll(async () => {
 beforeEach(async () => {
   if (emNeon()) return;
   await dono.query(
-    "truncate acervo.mapa_pessoa, acervo.mapa_lugar, acervo.mapa_evento, acervo.mapa_lema, acervo.mapa_fala, acervo.mapa_grego_ausente cascade",
+    "truncate acervo.mapa_ligacao, acervo.mapa_pessoa, acervo.mapa_lugar, acervo.mapa_evento, acervo.mapa_lema, acervo.mapa_fala, acervo.mapa_grego_ausente cascade",
   );
   await dono.query("delete from acervo.mapa_carga_registro");
   await dono.query("delete from acervo.correspondencia_versificacao");
@@ -210,6 +210,22 @@ describe.skipIf(emNeon())("o passo do Mapa do build sem rede", () => {
     expect(primeira.stdout).toContain("passo lemas: inseridos=2942 atualizados=0");
     expect(primeira.stdout).toContain("passo pares: inseridos=51585 atualizados=0");
     expect(primeira.stdout).toContain("passo ausentes: inseridos=11 atualizados=0");
+    // As Ligações extraídas (plano 03-18) sobre os derivados REAIS: 36.179 linhas do OpenBible com 2.374 pares repetidos (as duas
+    // pontas nos evangelhos), 898 Paralelas por evento (16 pares repetidos entre eventos e 7 intervalos acima do teto de 6).
+    expect(primeira.stdout).toContain("passo ligacoes-openbible: inseridos=33805 atualizados=0");
+    expect(primeira.stdout).toContain("passo ligacoes-pessoa: inseridos=2397 atualizados=0");
+    expect(primeira.stdout).toContain("passo ligacoes-lugar: inseridos=353 atualizados=0");
+    expect(primeira.stdout).toContain(
+      "passo ligacoes-paralelas-evento: inseridos=898 atualizados=0",
+    );
+    expect(await contar("select count(*)::int as n from acervo.mapa_ligacao")).toBe(
+      33805 + 2397 + 353 + 898,
+    );
+    expect(
+      await contar(
+        "select count(*)::int as n from acervo.mapa_ligacao where estado_revisao <> 'nao_revisada' or origem <> 'extraida'",
+      ),
+    ).toBe(0);
     expect(await contar("select count(*)::int as n from acervo.mapa_grego_ausente")).toBe(11);
 
     const ids = (
@@ -243,7 +259,19 @@ describe.skipIf(emNeon())("o passo do Mapa do build sem rede", () => {
     expect(segunda.codigo, `${segunda.stdout}\n${segunda.stderr}`).toBe(0);
     semTentativa(segunda, "alguma");
     expect(segunda.stdout).toContain("passo conjuntos: inseridos=0 atualizados=0");
-    for (const nome of ["pessoas", "lugares", "eventos", "falas", "lemas", "pares", "ausentes"])
+    for (const nome of [
+      "pessoas",
+      "lugares",
+      "eventos",
+      "falas",
+      "lemas",
+      "pares",
+      "ausentes",
+      "ligacoes-openbible",
+      "ligacoes-pessoa",
+      "ligacoes-lugar",
+      "ligacoes-paralelas-evento",
+    ])
       expect(segunda.stdout).toContain(`passo ${nome}: inseridos=0 atualizados=0`);
     expect(
       (
