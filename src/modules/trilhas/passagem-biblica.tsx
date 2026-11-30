@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
+import { ArrowRight, ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -10,6 +10,7 @@ import { Algarismos } from "@/components/ui/algarismos";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { OuvirControl } from "@/modules/audio/ouvir-control";
+import { PASSAGEM } from "@/modules/mapa/textos";
 
 // Bloco "Leitura" do Estudo (TRIL-02): a referência por extenso, o texto lido do banco com o número de
 // cada versículo em `sup`, subtítulo por capítulo quando a Passagem passa de um capítulo, a nota dos
@@ -36,16 +37,41 @@ export type PassagemParaTela = {
     }[];
     /** Números dos versículos que a edição traz dentro do anterior (Marcos 5:19, dentro do 5:18). */
     mesclados: number[];
+    /**
+     * O endereço do trecho em `/passagem/{endereco}` (MAPA-10), calculado no servidor: o navegador não leva a
+     * tabela dos livros. Com ele o bloco ganha o link "Ver ligações desta Passagem"; sem ele (ou nulo), nenhum.
+     */
+    enderecoDasLigacoes?: string | null;
   }[];
 };
 
 type Props = {
   passagem: PassagemParaTela;
-  /** Id do início do corpo do Estudo, para o link de salto. */
-  idDoEstudo: string;
+  /** Id do início do corpo do Estudo, para o link de salto. Sem ele (a tela da Passagem), não há "Ir para o Estudo". */
+  idDoEstudo?: string;
+  /**
+   * Dá a cada versículo o `id` que os links dos resultados do Mapa usam (`v-{n}`, ou `v-{capitulo}-{n}` quando a
+   * Passagem cruza capítulo) e o realce do versículo-alvo. Só a tela da Passagem liga: duas Passagens de um mesmo
+   * Estudo poderiam repetir um `id`.
+   */
+  ancoras?: boolean;
 };
 
-export function PassagemBiblica({ passagem, idDoEstudo }: Props) {
+const CLASSE_DO_LINK =
+  "text-ui inline-flex min-h-11 items-center gap-2 underline underline-offset-[3px]";
+
+// O versículo-alvo (`#v-{n}`) ganha preenchimento `--paper-soft` e filete esquerdo de 2 px `--ink`: forma, não cor
+// (a mesma do parágrafo de Fonte). `box-decoration-clone` repete o filete em cada linha do versículo.
+const CLASSE_DA_ANCORA =
+  "scroll-mt-6 box-decoration-clone target:bg-paper-soft target:shadow-[inset_2px_0_0_var(--ink)]";
+
+/** O id do versículo na tela: `v-{n}` ou, quando a Passagem cruza capítulo, `v-{capitulo}-{n}`. */
+function idDoVersiculo(chave: number, numero: number, variosCapitulos: boolean): string {
+  if (!variosCapitulos) return `v-${numero}`;
+  return `v-${Math.floor((chave % 1_000_000) / 1_000)}-${numero}`;
+}
+
+export function PassagemBiblica({ passagem, idDoEstudo, ancoras = false }: Props) {
   const [aberto, setAberto] = useState(true);
   return (
     <section aria-labelledby="leitura-titulo" className="flex flex-col gap-4">
@@ -72,12 +98,30 @@ export function PassagemBiblica({ passagem, idDoEstudo }: Props) {
               />
             </Button>
           </CollapsibleTrigger>
-          <a
-            href={`#${idDoEstudo}`}
-            className="text-ui inline-flex min-h-11 items-center underline underline-offset-[3px]"
-          >
-            Ir para o Estudo
-          </a>
+          {idDoEstudo ? (
+            <a
+              href={`#${idDoEstudo}`}
+              className="text-ui inline-flex min-h-11 items-center underline underline-offset-[3px]"
+            >
+              Ir para o Estudo
+            </a>
+          ) : null}
+          {passagem.trechos.map((trecho, indice) =>
+            trecho.enderecoDasLigacoes ? (
+              <Link
+                // biome-ignore lint/suspicious/noArrayIndexKey: a mesma Passagem pode abrir dois trechos
+                key={`${indice}-${trecho.enderecoDasLigacoes}`}
+                href={`/passagem/${trecho.enderecoDasLigacoes}`}
+                data-slot="ver-ligacoes"
+                className={CLASSE_DO_LINK}
+              >
+                {passagem.trechos.length > 1
+                  ? `${PASSAGEM.verLigacoes}: ${trecho.referencia}`
+                  : PASSAGEM.verLigacoes}
+                <ArrowRight aria-hidden="true" strokeWidth={1.5} className="size-5 shrink-0" />
+              </Link>
+            ) : null,
+          )}
         </div>
         <CollapsibleContent className="flex flex-col gap-5">
           {passagem.trechos.map((trecho, indice) => (
@@ -94,7 +138,16 @@ export function PassagemBiblica({ passagem, idDoEstudo }: Props) {
                   ) : null}
                   <p className="text-leitura">
                     {capitulo.versiculos.map((v) => (
-                      <span key={v.chave} data-versiculo={v.chave}>
+                      <span
+                        key={v.chave}
+                        data-versiculo={v.chave}
+                        {...(ancoras
+                          ? {
+                              id: idDoVersiculo(v.chave, v.numero, trecho.capitulos.length > 1),
+                              className: CLASSE_DA_ANCORA,
+                            }
+                          : {})}
+                      >
                         <sup className="mr-1 text-[0.7em] text-ink-muted select-none">
                           {v.numero}
                         </sup>
