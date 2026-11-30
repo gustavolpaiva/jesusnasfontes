@@ -48,6 +48,14 @@ const inicioDaJanela = (j: Janela) =>
          else date_trunc('month', now(), 'UTC')
        end)`;
 
+const DATA_UTC = "\\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\\d|3[01])";
+/** O começo exato de cada janela, na forma que `consumirComJanela` devolve: nada de hora quebrada nem fuso. */
+const inicioAlinhado = {
+  minuto: z.string().regex(new RegExp(`^${DATA_UTC}T(?:[01]\\d|2[0-3]):[0-5]\\d:00Z$`)),
+  dia: z.string().regex(new RegExp(`^${DATA_UTC}T00:00:00Z$`)),
+  mes: z.string().regex(/^\d{4}-(?:0[1-9]|1[0-2])-01T00:00:00Z$/),
+} satisfies Record<Janela, z.ZodType<string>>;
+
 function numero(valor: unknown, campo: string): number {
   const n = typeof valor === "string" ? Number(valor) : valor;
   if (typeof n !== "number" || !Number.isSafeInteger(n))
@@ -96,24 +104,34 @@ export type Provedor = {
 };
 
 export function fabricarLivroDeCota(porta: Porta) {
-  /** Consome `quantidade` da janela do provedor; `true` se coube, `false` se estouraria (nada é gravado). */
-  async function consumir(pedido: PedidoDeConsumo): Promise<boolean> {
+  /**
+   * Consome `quantidade` da janela do provedor e devolve a CHAVE da janela em que consumiu (`inicio`, UTC, no formato
+   * `AAAA-MM-DDTHH:MM:SSZ`), ou `null` se estouraria (nada é gravado). A chave existe para o ajuste: a resposta do provedor pode
+   * chegar depois da virada da janela, e o ajuste tem de corrigir a MESMA janela que o consumo gastou, nunca a de agora.
+   */
+  async function consumirComJanela(pedido: PedidoDeConsumo): Promise<{ inicio: string } | null> {
     const provedor = textoDoProvedor.parse(pedido.provedor);
     const dim = dimensao.parse(pedido.dimensao);
     const jan = janela.parse(pedido.janela);
     const quantidade = inteiroSeguro.min(1).parse(pedido.quantidade ?? 1);
     const limite = limiteSeguro(pedido.limite);
     return porta(async (tx) => {
-      const r = await tx.execute(sql`
+      const r = await tx.execute<{ inicio: string }>(sql`
         insert into acervo.assistente_uso_janela as j (provedor, dimensao, janela, inicio, usado)
         select ${provedor}::text, ${dim}::text, ${jan}::text, ${inicioDaJanela(jan)}, ${quantidade}::bigint
          where ${limite}::bigint >= ${quantidade}::bigint
         on conflict (provedor, dimensao, janela, inicio)
         do update set usado = j.usado + ${quantidade}::bigint
          where j.usado + ${quantidade}::bigint <= ${limite}::bigint
-        returning j.usado`);
-      return r.rows.length > 0;
+        returning to_char(j.inicio at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as inicio`);
+      const linha = r.rows[0];
+      return linha ? { inicio: String(linha.inicio) } : null;
     });
+  }
+
+  /** Consome `quantidade` da janela do provedor; `true` se coube, `false` se estouraria (nada é gravado). */
+  async function consumir(pedido: PedidoDeConsumo): Promise<boolean> {
+    return (await consumirComJanela(pedido)) !== null;
   }
 
   /** Consome da cota do Estudante no dia de São Paulo; `true` se coube. */
@@ -190,23 +208,27 @@ export function fabricarLivroDeCota(porta: Porta) {
   }
 
   /**
-   * Corrige as unidades da janela DEPOIS da resposta (o provedor relata tokens, não neurons): soma `delta` (pode ser negativo),
-   * nunca deixa o contador abaixo de 0 e NÃO consulta limite. É contabilidade, não um pedido novo: o próximo `consumir` é que vê
-   * o limite já gasto.
+   * Corrige as unidades de UMA janela DEPOIS da resposta (o provedor relata tokens, não neurons): soma `delta` (pode ser
+   * negativo), nunca deixa o contador abaixo de 0 e NÃO consulta limite. É contabilidade, não um pedido novo: o próximo
+   * `consumir` é que vê o limite já gasto. `inicio` é a chave devolvida por `consumirComJanela` e é OBRIGATÓRIA: sem ela o ajuste
+   * cairia na janela de agora, e um consumo de antes da virada (23:59:59Z) corrigiria a janela nova (00:00:00Z), liberando
+   * unidades que já foram gastas nela. A chave tem de ser o começo exato de uma janela (minuto, dia ou mês em UTC).
    */
   async function ajustarUnidades(pedido: {
     provedor: string;
     janela: Janela;
+    inicio: string;
     delta: number;
   }): Promise<void> {
     const provedor = textoDoProvedor.parse(pedido.provedor);
     const jan = janela.parse(pedido.janela);
+    const inicio = inicioAlinhado[jan].parse(pedido.inicio);
     const delta = inteiroSeguro.parse(pedido.delta);
     if (delta === 0) return;
     await porta(async (tx) => {
       await tx.execute(sql`
         insert into acervo.assistente_uso_janela as j (provedor, dimensao, janela, inicio, usado)
-        values (${provedor}::text, 'unidades', ${jan}::text, ${inicioDaJanela(jan)}, greatest(${delta}::bigint, 0))
+        values (${provedor}::text, 'unidades', ${jan}::text, ${inicio}::timestamptz, greatest(${delta}::bigint, 0))
         on conflict (provedor, dimensao, janela, inicio)
         do update set usado = greatest(j.usado + ${delta}::bigint, 0)`);
     });
@@ -263,6 +285,7 @@ export function fabricarLivroDeCota(porta: Porta) {
 
   return {
     consumir,
+    consumirComJanela,
     consumirDoEstudante,
     adquirirSlot,
     liberarSlot,
@@ -274,6 +297,7 @@ export function fabricarLivroDeCota(porta: Porta) {
 
 export const {
   consumir,
+  consumirComJanela,
   consumirDoEstudante,
   adquirirSlot,
   liberarSlot,

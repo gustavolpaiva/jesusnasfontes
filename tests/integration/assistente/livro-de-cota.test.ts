@@ -88,6 +88,14 @@ describe.skipIf(emNeon())(
           [provedor],
         )
       ).rows;
+    /** A chave da janela de agora, como `consumirComJanela` a devolve, lida pelo administrador (relógio verdadeiro do banco). */
+    const inicioAgora = async (janela: Janela) =>
+      (
+        await admin.query<{ i: string }>(
+          `select to_char(date_trunc($1::text, now(), 'UTC') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as i`,
+          [{ minuto: "minute", dia: "day", mes: "month" }[janela]],
+        )
+      ).rows[0]?.i as string;
     const contar = (promessas: Promise<boolean>[]) =>
       Promise.all(promessas).then((r) => r.filter(Boolean).length);
 
@@ -538,22 +546,22 @@ describe.skipIf(emNeon())(
     describe("ajustarUnidades: correção de contabilidade, não um limite novo", () => {
       it("soma e subtrai o delta, cria a linha se faltar, nunca fica abaixo de 0 e não consulta limite", async () => {
         const p = await novoProvedor();
-        expect(
-          await livro.consumir({
-            provedor: p,
-            dimensao: "unidades",
-            janela: "dia",
-            quantidade: 5,
-            limite: 10,
-          }),
-        ).toBe(true);
-        await livro.ajustarUnidades({ provedor: p, janela: "dia", delta: 7 });
+        const consumo = await livro.consumirComJanela({
+          provedor: p,
+          dimensao: "unidades",
+          janela: "dia",
+          quantidade: 5,
+          limite: 10,
+        });
+        expect(consumo).toEqual({ inicio: await inicioAgora("dia") });
+        const inicio = await inicioAgora("dia");
+        await livro.ajustarUnidades({ provedor: p, janela: "dia", inicio, delta: 7 });
         // 12 > limite 10: o ajuste não é um pedido, entra mesmo assim; o próximo pedido é que não passa.
         expect(await usadoDe(p, "unidades", "dia")).toBe("12");
         expect(
           await livro.consumir({ provedor: p, dimensao: "unidades", janela: "dia", limite: 10 }),
         ).toBe(false);
-        await livro.ajustarUnidades({ provedor: p, janela: "dia", delta: -4 });
+        await livro.ajustarUnidades({ provedor: p, janela: "dia", inicio, delta: -4 });
         expect(await usadoDe(p, "unidades", "dia")).toBe("8");
         expect(
           await livro.consumir({
@@ -564,13 +572,24 @@ describe.skipIf(emNeon())(
             limite: 10,
           }),
         ).toBe(true);
-        await livro.ajustarUnidades({ provedor: p, janela: "dia", delta: -1000 });
+        await livro.ajustarUnidades({ provedor: p, janela: "dia", inicio, delta: -1000 });
         expect(await usadoDe(p, "unidades", "dia")).toBe("0");
         // Linha ausente: delta negativo não cria dívida; delta positivo cria a linha.
         const outro = await novoProvedor();
-        await livro.ajustarUnidades({ provedor: outro, janela: "mes", delta: -3 });
+        const inicioDoMes = await inicioAgora("mes");
+        await livro.ajustarUnidades({
+          provedor: outro,
+          janela: "mes",
+          inicio: inicioDoMes,
+          delta: -3,
+        });
         expect(await usadoDe(outro, "unidades", "mes")).toBe("0");
-        await livro.ajustarUnidades({ provedor: outro, janela: "mes", delta: 40 });
+        await livro.ajustarUnidades({
+          provedor: outro,
+          janela: "mes",
+          inicio: inicioDoMes,
+          delta: 40,
+        });
         expect(await usadoDe(outro, "unidades", "mes")).toBe("40");
       });
 
@@ -579,20 +598,102 @@ describe.skipIf(emNeon())(
         expect(
           await livro.consumir({ provedor: p, dimensao: "pedidos", janela: "dia", limite: 5 }),
         ).toBe(true);
+        const inicio = await inicioAgora("dia");
         await Promise.all(
           Array.from({ length: 40 }, () =>
-            livro.ajustarUnidades({ provedor: p, janela: "dia", delta: 2 }),
+            livro.ajustarUnidades({ provedor: p, janela: "dia", inicio, delta: 2 }),
           ),
         );
         expect(await usadoDe(p, "unidades", "dia")).toBe("80");
         expect(await usadoDe(p, "pedidos", "dia")).toBe("1");
       });
 
+      it("o ajuste tardio corrige a janela em que o consumo foi gasto, nunca a de agora (virada da meia-noite UTC)", async () => {
+        const p = await novoProvedor();
+        const pedido = {
+          provedor: p,
+          dimensao: "unidades" as const,
+          janela: "dia" as const,
+          limite: 10,
+        };
+        await definirRelogio("2026-06-10T23:59:59Z");
+        const antes = await livro.consumirComJanela({ ...pedido, quantidade: 5 });
+        expect(antes).toEqual({ inicio: "2026-06-10T00:00:00Z" });
+        await definirRelogio("2026-06-11T00:00:00Z");
+        const depois = await livro.consumirComJanela({ ...pedido, quantidade: 10 });
+        expect(depois).toEqual({ inicio: "2026-06-11T00:00:00Z" });
+        // A resposta do primeiro consumo chega depois da virada e informa 1 unidade em vez de 5: a correção de -4 é da janela de 10/06.
+        await livro.ajustarUnidades({
+          provedor: p,
+          janela: "dia",
+          inicio: antes?.inicio as string,
+          delta: -4,
+        });
+        expect((await linhasDeJanela(p)).map((l) => `${l.inicio}:${l.usado}`)).toEqual([
+          "2026-06-10T00:00:00:1",
+          "2026-06-11T00:00:00:10",
+        ]);
+        // A janela de 11/06 segue cheia: o ajuste não liberou nada nela.
+        expect(await livro.consumir({ ...pedido, quantidade: 4 })).toBe(false);
+      });
+
+      it("a chave da janela sai em cada janela (minuto, dia, mês) e é null quando estoura", async () => {
+        const p = await novoProvedor();
+        await definirRelogio("2026-06-10T12:34:56Z");
+        const base = { provedor: p, dimensao: "pedidos" as const, limite: 1 };
+        expect(await livro.consumirComJanela({ ...base, janela: "minuto" })).toEqual({
+          inicio: "2026-06-10T12:34:00Z",
+        });
+        expect(await livro.consumirComJanela({ ...base, janela: "dia" })).toEqual({
+          inicio: "2026-06-10T00:00:00Z",
+        });
+        expect(await livro.consumirComJanela({ ...base, janela: "mes" })).toEqual({
+          inicio: "2026-06-01T00:00:00Z",
+        });
+        expect(await livro.consumirComJanela({ ...base, janela: "dia" })).toBeNull();
+      });
+
+      it("a chave que não é o começo exato da janela é recusada antes do SQL (nenhuma linha nasce)", async () => {
+        const p = await novoProvedor();
+        const casos: [Janela, string][] = [
+          ["dia", "2026-06-10T12:00:00Z"],
+          ["dia", "2026-06-10T00:00:00+00:00"],
+          ["dia", "2026-06-10"],
+          ["dia", "2026-06-10T00:00:00Z; drop table acervo.assistente_slot"],
+          ["mes", "2026-06-10T00:00:00Z"],
+          ["mes", "2026-13-01T00:00:00Z"],
+          ["minuto", "2026-06-10T12:34:56Z"],
+          ["minuto", "2026-06-10T24:00:00Z"],
+          ["dia", ""],
+        ];
+        for (const [jan, inicio] of casos) {
+          await expect(
+            livro.ajustarUnidades({ provedor: p, janela: jan, inicio, delta: 3 }),
+          ).rejects.toThrow();
+        }
+        expect(await linhasDeJanela(p)).toEqual([]);
+        // Controle positivo: a forma certa de cada janela passa.
+        await livro.ajustarUnidades({
+          provedor: p,
+          janela: "minuto",
+          inicio: "2026-06-10T12:34:00Z",
+          delta: 1,
+        });
+        await livro.ajustarUnidades({
+          provedor: p,
+          janela: "mes",
+          inicio: "2026-06-01T00:00:00Z",
+          delta: 1,
+        });
+        expect((await linhasDeJanela(p)).length).toBe(2);
+      });
+
       it("delta inválido é recusado antes do SQL", async () => {
         const p = await novoProvedor();
+        const inicio = await inicioAgora("dia");
         for (const delta of [1.5, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 53]) {
           await expect(
-            livro.ajustarUnidades({ provedor: p, janela: "dia", delta }),
+            livro.ajustarUnidades({ provedor: p, janela: "dia", inicio, delta }),
           ).rejects.toThrow();
         }
         expect(await linhasDeJanela(p)).toEqual([]);
