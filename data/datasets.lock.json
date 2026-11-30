@@ -133,5 +133,26 @@
     "tr/tiag.txt": "4d03dd62277508a0e0c112423e7d168683681f939b2b891ab421049b2f7bf21c",
     "tr/tito.txt": "513e5bbdfcf4a4cde50bd52861a8fbebc75d89c034acce201b89f03172b26949",
     "tr/zac.txt": "a7c4b41f32b6248297d861b6be257852056824d5e27c8305bc98f8c3260ddbef"
+  },
+  "conjuntos": {
+    "harmonia-robertson": {
+      "harmonyofgospels00robe_djvu.txt": "f36a185d57ba4e2b834fb446dfc21e24129407c8634889367d8b606ff777bb88"
+    },
+    "macula-sblgnt": {
+      "macula-greek-SBLGNT.tsv": "7f71504fdee8659bdd9f85342e4103d645864c2851b8205915bb298f0c004cc5"
+    },
+    "openbible-referencias": {
+      "cross-references.zip": "650cafbdfe06458e78c67f33ce57cd11162de867f5842240846863e96bcd62f2"
+    },
+    "theographic": {
+      "books.json": "9691ad777959debfb9cfd0fb33b617d202231a8de578d10201bf12b4c0e508c1",
+      "events.json": "dfc50b7486fceb2979e576ba8654aa16ceb7484415775319e9bdd284ef4033ba",
+      "people.json": "3b250b9effb71a5b99ee0aa73dd650fc5e441242c509a4cd781dee55b0507448",
+      "places.json": "bd49b5e416a7bfaaedeb8ecc8004e04a1c4cec417e4e790cd3d42d949bc0de84",
+      "verses.json": "5cc1282fa32a96c2f06f10e68dceb7c4696971a1254e25a8b7eed69745c36542"
+    },
+    "web-fala-de-jesus": {
+      "eng-web_usfm.zip": "9d0fc1372e34140da9fad77175fd3da69adee997f5f6c21b5db3e74811625966"
+    }
   }
 }

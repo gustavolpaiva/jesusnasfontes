@@ -131,3 +131,101 @@ biblia-livre:
           edicao: tr,
           motivo: "O arquivo da edição tr traz só a nota 'N4 não contém todo o versículo 29', sem o texto do versículo",
         }
+
+# ── Conjuntos do Mapa (plano 03-15, FUND-03, D-07, ACER-12) ──────────────────────────────────────────────────────
+# A chave é o id da origem em data/mapa-origens/<id>.yaml; licença, endereço da licença e versão foram LIDOS lá
+# (trecho literal e data da leitura ficam no registro de origem e em .planning/phases/03-mapa/medicoes/). O sha256
+# dos brutos fica em datasets.lock.json (`conjuntos`) e o dos derivados, em mapa-derivados.lock.json.
+# `commit` é o commit da origem quando ela versiona; quando não (OpenBible, WEB, Robertson), é a data da versão
+# lida ou o início do sha256 do bruto, e o hash inteiro está no lock.
+theographic:
+  nome: Theographic Bible Metadata
+  autores:
+    - robertrouse (Theographic Bible Metadata, GitHub)
+  licenca: CC BY-SA 4.0
+  url_licenca: https://creativecommons.org/licenses/by-sa/4.0/
+  fonte: https://github.com/robertrouse/theographic-bible-metadata
+  commit: 4886c5adb73e2237463cc35d3e97cb4a8614fabd
+  data_versao: "2026-11-28"
+  credito_literal: >-
+    Pessoas, Lugares e eventos dos evangelhos: Theographic Bible Metadata
+    (https://github.com/robertrouse/theographic-bible-metadata), licença Creative Commons
+    Atribuição-CompartilhaIgual 4.0 Internacional (https://creativecommons.org/licenses/by-sa/4.0/).
+    Dados a montante, creditados como a origem pede: STEPBible TIPNR (Translators Individualised Proper
+    Names with all References), CC BY 4.0; OpenBible.info Bible Geocoding, CC BY 4.0; Pelagios/Recogito;
+    Pleiades; King James Version (edição Cambridge 1769).
+  alteracoes: >-
+    Só os quatro evangelhos: das cinco tabelas lidas entram as Pessoas, os Lugares, os eventos e as
+    ligações com versículos. Todas as colunas de data, de duração e de cronologia foram descartadas, e os
+    textos de dicionário também. Os nomes e títulos mostrados em português são traduzidos por IA,
+    marcados como tais e não revisados por pessoa; os originais em inglês seguem no dado.
+
+openbible-referencias:
+  nome: OpenBible — referências cruzadas
+  autores:
+    - OpenBible.info
+  licenca: CC BY 4.0
+  url_licenca: https://creativecommons.org/licenses/by/4.0/
+  fonte: https://www.openbible.info/labs/cross-references/
+  commit: "2026-11-23"
+  data_versao: "2026-11-23"
+  credito_literal: >-
+    Referências cruzadas: OpenBible.info (https://www.openbible.info/labs/cross-references/), licença
+    Creative Commons Atribuição 4.0 (https://creativecommons.org/licenses/by/4.0/). Os dados vêm
+    principalmente do Treasury of Scripture Knowledge, em domínio público.
+  alteracoes: >-
+    Só os pares com ao menos uma ponta nos quatro evangelhos, com pelo menos 3 votos e no máximo 10 por
+    Passagem; votos negativos descartados. Entram como Referência cruzada, nunca como harmonia: o
+    conjunto não diz que dois relatos são o mesmo.
+
+web-fala-de-jesus:
+  nome: World English Bible — marcação das falas de Jesus
+  autores:
+    - eBible.org (World English Bible)
+  licenca: Domínio público
+  url_licenca: https://ebible.org/find/details.php?id=eng-web
+  fonte: https://ebible.org/find/details.php?id=eng-web
+  commit: 9d0fc1372e34
+  data_versao: "2026-11-24"
+  credito_literal: >-
+    World English Bible, em domínio público; "World English Bible" é marca da eBible.org. Usada só para
+    marcar quais versículos trazem fala de Jesus; o texto do WEB não é carregado nem exibido.
+  alteracoes: >-
+    Dos quatro evangelhos sai só o estado por versículo (fala de Jesus, parcial ou não). O texto do WEB
+    não é carregado nem exibido, e as etiquetas de Strong dele foram descartadas.
+
+macula-sblgnt:
+  nome: MACULA Greek Linguistic Datasets (SBLGNT)
+  autores:
+    - Biblica, Inc. (MACULA Greek)
+    - Society of Biblical Literature (SBLGNT)
+    - Logos Bible Software (SBLGNT)
+  licenca: CC BY 4.0
+  url_licenca: https://github.com/Clear-Bible/macula-greek/blob/8423afe47b9e8f24b7772e808af45c7159a6fe7e/LICENSE.md
+  fonte: https://github.com/Clear-Bible/macula-greek
+  commit: 8423afe47b9e8f24b7772e808af45c7159a6fe7e
+  data_versao: "2026-07-07"
+  credito_literal: >-
+    MACULA Greek Linguistic Datasets, available at https://github.com/Clear-Bible/macula-greek/. ©
+    2022-2024 Biblica, Inc., licença CC BY 4.0. Texto grego SBLGNT: © 2010 Society of Biblical
+    Literature e Logos Bible Software, licença CC BY 4.0. Glosas: Berean Interlinear Bible (domínio
+    público desde 30/04/2023) e Cherith Glosses for the Greek New Testament, by Andi Wu, © 2023 Cherith
+    Analytics (CC BY 4.0).
+  alteracoes: >-
+    Só os quatro evangelhos e só os pares versículo-lema, com as glosas em inglês de cada lema. Lemas e
+    formas foram normalizados para NFC (101 lemas e 32 formas vinham fora dela). O grego fica nos
+    bastidores: o Estudante vê o lema transliterado, nunca o texto grego.
+
+harmonia-robertson:
+  nome: A Harmony of the Gospels for Students of the Life of Christ (Robertson, 1922), Analytical Outline
+  autores:
+    - A. T. Robertson (1863-1934), com base na Harmonia de Broadus
+  licenca: Domínio público
+  url_licenca: https://archive.org/details/harmonyofgospels00robe
+  fonte: https://archive.org/details/harmonyofgospels00robe
+  commit: "2023-11-12"
+  data_versao: "2023-11-12"
+  alteracoes: >-
+    Só a tabela de seções do Analytical Outline, transcrita por IA a partir do OCR do Internet Archive e
+    conferida contra o corpo do livro. A transcrição é nossa, não revisada por pessoa e auditada por
+    outro fornecedor de IA; o texto do livro não é carregado.

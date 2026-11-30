@@ -116,9 +116,10 @@ describe("montarCreditos", () => {
   const porNome = (nome: string) => entradas.find((e) => e.nome === nome);
   const daOrigem = (id: string) => porNome((origens[id] as Origem).nome);
 
-  it("lista as cinco entradas da Fase 1 primeiro, na ordem do contrato, e intactas", () => {
+  it("lista as entradas gerais primeiro, na ordem do contrato (datasets.yaml, depois os registros próprios e as fontes), e intactas", () => {
+    // datasets.yaml traz a Bíblia Livre e os cinco conjuntos do Mapa (plano 03-15); a seção própria deles é do plano 49.
     expect(geral.map((e) => e.nome)).toEqual([
-      "Bíblia Livre (BLIVRE)",
+      ...Object.values(datasets).map((d) => d.nome),
       "Conteúdo dos Estudos",
       "Código",
       "EB Garamond",
@@ -132,7 +133,8 @@ describe("montarCreditos", () => {
   });
 
   it("o número de entradas é a soma dos registros antigos com as origens do Acervo que o site usa", () => {
-    expect(ANTIGAS).toBe(5);
+    expect(Object.keys(datasets)).toHaveLength(6); // Bíblia Livre + os cinco conjuntos do Mapa
+    expect(ANTIGAS).toBe(10);
     expect(origensUsadas.length).toBeGreaterThan(0);
     expect(entradas).toHaveLength(ANTIGAS + origensUsadas.length);
   });
