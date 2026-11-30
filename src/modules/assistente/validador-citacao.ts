@@ -538,8 +538,26 @@ const MESES_EM_INGLES: ReadonlySet<string> = new Set(
 );
 // Modificadores ingleses que também são preposição ou advérbio comum ("a story about", "ruled over", "just"): fora de
 // um número não valem como âncora.
-const PORTUGUES_QUE_TAMBEM_E_INGLES: ReadonlySet<string> = new Set(
-  "mil cem cento par pares contra todo hora libra metro dia mas".split(" "),
+// Vocabulário de âncora que é PORTUGUÊS: na citação em inglês essas palavras nunca fabricam âncora ("e" é a constante
+// matemática, "mil" é unidade de comprimento, "par" é golfe, "contra" é argumento, "hora" é dança, "libra" é signo, "metro" é
+// trem). O vocabulário inglês, por sua vez, só vale na citação.
+const FORMAS_PORTUGUESAS_DE_ANCORA: ReadonlySet<string> = new Set(
+  (
+    "antes depois durante desde acima abaixo dentro fora contra norte sul leste oeste porque mas porém embora " +
+    "portanto e ou exceto sem até sempre diariamente frequentemente raramente anualmente novamente primeiramente " +
+    "ontem amanhã ano anos mês meses semana semanas dia dias hora horas minuto minutos século séculos milênio " +
+    "milênios década décadas metro metros quilômetro quilômetros milha milhas grau graus porcento dolar dolares " +
+    "dólar dólares euros libra libras iene reais talento talentos moeda moedas mais menos cerca aproximadamente " +
+    "quase exatamente apenas somente mínimo máximo metade dobro triplo dúzia dúzias dezena dezenas centena " +
+    "centenas milhar milhares par pares casal ambos ambas todos todas todo toda cada vários várias muitos muitas " +
+    "poucos poucas alguns algumas maioria minoria nenhum nenhuma nada avos janeiro fevereiro março abril maio " +
+    "junho julho agosto setembro outubro novembro dezembro domingo sábado um uma dois duas tres três quatro cinco " +
+    "seis sete oito nove dez onze doze treze catorze quatorze quinze dezesseis dezasseis dezessete dezassete " +
+    "dezoito dezenove vinte trinta quarenta cinquenta sessenta setenta oitenta noventa cem cento duzentos " +
+    "duzentas trezentos trezentas quatrocentos quatrocentas quinhentos quinhentas seiscentos seiscentas " +
+    "setecentos setecentas oitocentos oitocentas novecentos novecentas mil milhão milhões bilhão bilhões " +
+    "trilhão trilhões terço terços"
+  ).split(" "),
 );
 const MODIFICADORES_AMBIGUOS_EN: ReadonlySet<string> = new Set(
   "over under about around just only".split(" "),
@@ -790,7 +808,7 @@ function analisar(s: string, daCitacao = false): Analise {
     }
     // Palavra do vocabulário PORTUGUÊS que também existe em inglês ("mil" é unidade de comprimento, "par" é golfe, "contra"
     // é argumento, "hora" é dança, "libra" é signo, "metro" é trem): na citação em inglês vale como palavra comum.
-    if (daCitacao && PORTUGUES_QUE_TAMBEM_E_INGLES.has(w)) {
+    if (daCitacao && (FORMAS_PORTUGUESAS_DE_ANCORA.has(w) || ORDINAIS.has(w))) {
       termos.add(w);
       continue;
     }

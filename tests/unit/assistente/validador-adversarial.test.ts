@@ -505,6 +505,12 @@ const EN_CLI = t(
   "en",
   "O código do programa era 151",
 );
+const EN_CONSTANTE = t(
+  621,
+  "The mathematical constant e appears in this ancient manuscript.",
+  "en",
+  "Pilatos e César governaram Roma",
+);
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -553,6 +559,7 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  EN_CONSTANTE,
   EN_CLI,
   EN_DAY2,
   EN_MIL,
@@ -2296,6 +2303,17 @@ const CASOS: Caso[] = [
       "O código do programa era CLI [611]",
       [611],
       ["CLI was the interface used by the program"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada49: e (constante matemática) na citação inglesa não é a conjunção e",
+    a: afirma(
+      "Pilatos e César governaram Roma [621]",
+      [621],
+      ["The mathematical constant e appears in this ancient manuscript"],
     ),
     rec: TODOS,
     deve: "descartar",
