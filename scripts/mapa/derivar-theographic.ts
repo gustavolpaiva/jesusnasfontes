@@ -41,30 +41,62 @@ const CARIMBOS_PROIBIDOS = ["modified", "createdTime", "dictText", "dictionaryTe
 
 /** Id textual: slug do registro (ou o identificador estável de lookup), minúsculo com _ e -. */
 const RE_ID = /^[a-z0-9_-]+$/;
+/**
+ * Contrato do id calibrado na forma REAL dos slugs do commit fixado (204 pessoas + 62 lugares
+ * medidos): segmentos separados por sublinhado, cada um com LETRAS (hífen só dentro do segmento,
+ * como "country-of-the-gerasenes_1303"); só o ÚLTIMO segmento pode ser número puro, de 1 a 4
+ * dígitos (o personID/placeID, máximo medido 7400). Id com data na forma ("jesus_0030-04-04",
+ * "jesus_99999", "jesus_-4003") reprova (achado ALTA da rodada 5 da revisão cruzada).
+ */
+const RE_SEGMENTO_COM_LETRAS = /^[a-z0-9-]*[a-z][a-z0-9-]*$/;
+const RE_NUMERO_CURTO = /^\d{1,4}$/;
+
+function conferirId(id: string, contexto: string): void {
+  if (!RE_ID.test(id)) return; // a mensagem genérica sai de quem chamou
+  if (!/[a-z]/.test(id))
+    throw new ErroOrigem(`${contexto}: id sem parte textual: ${id}`);
+  const segmentos = id.split("_");
+  for (const [i, segmento] of segmentos.entries()) {
+    const ultimo = i === segmentos.length - 1;
+    if (ultimo && RE_NUMERO_CURTO.test(segmento)) continue; // personID/placeID no fim
+    if (!RE_SEGMENTO_COM_LETRAS.test(segmento))
+      throw new ErroOrigem(`${contexto}: id fora da forma dos slugs: ${id}`);
+  }
+}
 /** Coordenada do Theographic: string numérica decimal (o bruto guarda como string). */
 const RE_COORDENADA = /^-?\d+(\.\d+)?$/;
 const RE_VERSE_ID = /^\d{8}$/;
 
 /**
- * MAPA-11 no texto LIVRE (achados ALTA da revisão cruzada, rodadas 1 a 4): `z.strictObject` restringe
+ * MAPA-11 no texto LIVRE (achados ALTA da revisão cruzada, rodadas 1 a 5): `z.strictObject` restringe
  * CHAVES, mas o valor é texto de terceiro — a data também viaja como CONTEÚDO ("Jesus (0030-04-04)",
  * "Josiah (-4003)", "Jesus (30 B.C.)", "Jesus (April 4, 30)", "Jesus (May 4, 30)", "Jesus (04/04/30)",
- * "Jesus (30 Apr)", "Jesus (4 BCE)", "Jesus (30 CE)"). A derivação reprova em vez de publicar. Classe
- * coberta: corrida de 3 ou mais dígitos (ano astronômico, data ISO), era como palavra (BCE/BC/CE/AD —
- * "Adam" e "Caesarea" não casam: exigem a borda depois) ou pontuada ("B.C.", "B.C.E.", "A.D.",
- * "C.E.", "A.C.", com ou sem o ponto final), mês colado a número em qualquer ordem (nome completo ou
- * abreviado, inclusive "May"; "Marks" não casa: exige a borda depois) e trinca numérica com separador
- * coerente ("4/4/30", "4.4.30", "30-04-04"). Medido no commit fixado: nenhum `name` (204), `kjvName`
- * (62) ou `title` (123) casa — reprovação é achado, não falso positivo.
+ * "Jesus (30 Apr)", "Jesus (4 BCE)", "Jesus (30 CE)", "Jesus (April fourth, thirty)"). A derivação
+ * reprova em vez de publicar. Classe coberta: corrida de 3 ou mais dígitos (ano astronômico, data
+ * ISO), era como palavra (BCE/BC/CE/AD — "Adam" e "Caesarea" não casam: exigem a borda depois) ou
+ * pontuada ("B.C.", "B.C.E.", "A.D.", "C.E.", "A.C.", com ou sem o ponto final), mês colado a número
+ * em qualquer ordem (nome completo ou abreviado, inclusive "May", com algarismo OU escrito por
+ * extenso: "April fourth"; "Marks" não casa: exige a borda depois), ordinal + "of" + mês ("the
+ * fourth of April") e trinca numérica com separador coerente ("4/4/30", "4.4.30", "30-04-04"). Medido
+ * no commit fixado: nenhum `name` (204), `kjvName` (62) ou `title` (123) casa — reprovação é achado,
+ * não falso positivo. O que a guarda NÃO cobre (prosa arbitrária de dicionário num campo da lista)
+ * fica atrás da conferência de proveniência: o despachante só entrega bruto com o sha256 registrado,
+ * e `derivarDoConjunto` reconfere o sha256 de cada bruto contra o registro.
  */
 const MESES =
   "January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec";
+const NUMEROS =
+  "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand";
+const ORDINAIS =
+  "first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|nineteenth|twentieth|thirtieth";
 const PADROES_DE_DATA_EM_TEXTO = [
   /\d{3,}/,
   /\b(BCE|BC|CE|AD)\b/i,
   /\bB\.C(\.E)?\.?|\bA\.D\.?|\bC\.E\.?|\bA\.C\.?/i,
   new RegExp(`\\b(${MESES})\\.?\\s+\\d`, "i"),
   new RegExp(`\\b\\d{1,4}\\s+(${MESES})\\b`, "i"),
+  new RegExp(`\\b(${MESES})\\.?\\s+(the\\s+)?(${NUMEROS}|${ORDINAIS})\\b`, "i"),
+  new RegExp(`\\b(the\\s+)?(${ORDINAIS})\\s+of\\s+(${MESES})\\b`, "i"),
   /\b\d{1,2}([/.-])\d{1,2}\1\d{2,4}\b/,
 ];
 
@@ -240,6 +272,7 @@ function indexar(
       throw new ErroOrigem(`${tabela}/${registro.id}: sem ${campoSlug} nem ${campoLookup}`);
     if (!RE_ID.test(bruto))
       throw new ErroOrigem(`${tabela}/${registro.id}: id fora do padrão ^[a-z0-9_-]+$: ${bruto}`);
+    conferirId(bruto, `${tabela}/${registro.id}`);
     if (porId.has(bruto)) throw new ErroOrigem(`${tabela}: id repetido: ${bruto}`);
     const entrada = { id: bruto, registro };
     porRec.set(registro.id, entrada);
@@ -637,12 +670,25 @@ export function derivarDoConjunto(
   brutos: readonly BrutoVerificado[],
   opcoes: { esperado?: Esperado } = {},
 ): ResultadoDoDerivador {
+  // Proveniência reconfirmada aqui (o despachante já confere os bytes; o derivador confere de novo o
+  // NOME → sha256 contra o registro): mutação de bruto qualquer que não seja a versão registrada da
+  // origem reprova antes de derivar (achado ALTA da rodada 5: texto de dicionário injetado no bruto).
+  const origem = lerOrigem("theographic");
+  const shaPorNome = new Map(brutos.map((b) => [b.nome, b.sha256]));
+  for (const arquivo of origem.arquivos) {
+    const sha = shaPorNome.get(arquivo.nome);
+    if (sha === undefined)
+      throw new ErroOrigem(`theographic: bruto ausente: ${arquivo.nome}`);
+    if (arquivo.sha256 !== sha)
+      throw new ErroOrigem(
+        `theographic: bruto ${arquivo.nome} fora da versão registrada (registro ${arquivo.sha256}, entregue ${sha})`,
+      );
+  }
   const tabelas = lerTabelas(brutos);
   const resultado = derivarTipos(tabelas);
   const esperado = opcoes.esperado ?? lerEsperado();
   conferirEsperado(resultado.contagens, esperado);
 
-  const shaPorNome = new Map(brutos.map((b) => [b.nome, b.sha256]));
   for (const [campo, n] of Object.entries(resultado.descartados).sort())
     console.log(`DESCARTADO theographic ${campo}=${n}`);
 

@@ -417,6 +417,46 @@ describe("revisão cruzada (rodada 1, dois achados ALTA corrigidos)", () => {
     expect(() => derivarTipos(ceLugar)).toThrow(/padrão de data/);
   });
 
+  it("rodada 5: data escrita por extenso reprova (April fourth, the fourth of April)", () => {
+    const porExtenso = clone();
+    item(porExtenso.events, 0).fields.title = "Jesus (April fourth, thirty)";
+    expect(() => derivarTipos(porExtenso)).toThrow(/padrão de data/);
+    const comDe = clone();
+    item(comDe.events, 0).fields.title = "Jesus (the fourth of April)";
+    expect(() => derivarTipos(comDe)).toThrow(/padrão de data/);
+  });
+
+  it("rodada 5: slug com data na forma reprova (contrato do id calibrado nos slugs reais)", () => {
+    const iso = clone();
+    item(iso.people, 0).fields.slug = "jesus_0030-04-04";
+    expect(() => derivarTipos(iso)).toThrow(/forma dos slugs/);
+    const longo = clone();
+    item(longo.people, 0).fields.slug = "jesus_99999";
+    expect(() => derivarTipos(longo)).toThrow(/forma dos slugs/);
+    const negativo = clone();
+    item(negativo.people, 0).fields.slug = "jesus_-4003";
+    expect(() => derivarTipos(negativo)).toThrow(/forma dos slugs/);
+  });
+
+  it("rodada 5: slugs da forma REAL continuam aceitos (holy_spirit_7400, country-of-the-gerasenes_1303)", () => {
+    const t = clone();
+    item(t.people, 0).fields.slug = "holy_spirit_7400";
+    item(t.people, 0).fields.personLookup = "holy_spirit_7400";
+    const comHyfen = clone();
+    item(comHyfen.places, 0).fields.slug = "country-of-the-gerasenes_1303";
+    item(comHyfen.places, 0).fields.placeLookup = "country-of-the-gerasenes_1303";
+    const r1 = derivarTipos(t);
+    const r2 = derivarTipos(comHyfen);
+    expect(r1.contagens).toEqual(CONTAGENS_FIXTURE);
+    expect(r2.contagens).toEqual(CONTAGENS_FIXTURE);
+    expect(r1.arquivos.find((a) => a.caminho === "theographic/pessoas.json")?.conteudo).toContain(
+      '"holy_spirit_7400"',
+    );
+    expect(r2.arquivos.find((a) => a.caminho === "theographic/lugares.json")?.conteudo).toContain(
+      '"country-of-the-gerasenes_1303"',
+    );
+  });
+
   it("texto limpo não é rejeitado: 'Adam' e 'Mark' não casam era nem mês", () => {
     const t = clone();
     item(t.people, 1).fields.name = "Adam";
@@ -479,19 +519,28 @@ describe("conferirEsperado: a derivação falha se as contagens divergirem do YA
 });
 
 describe("derivarDoConjunto (contrato do despachante: o esperado vem do YAML da origem)", () => {
-  const sha = (prefixo: string) => `${prefixo.padEnd(64, "0")}`;
+  // os brutos de teste carregam os sha256 REGISTRADOS no YAML da origem (o derivador reconfere
+  // nome → sha256 contra o registro; a conferência dos BYTES é do despachante, plano 03-07)
+  const shasRegistrados = new Map(
+    lerOrigem("theographic").arquivos.map((a) => [a.nome, a.sha256]),
+  );
+  const shaDe = (nome: string): string => {
+    const sha = shasRegistrados.get(nome);
+    if (!sha) throw new Error(`sem sha registrado para ${nome}`);
+    return sha;
+  };
   const brutos = (tabelas: TabelasTheographic) =>
     (
       [
-        ["verses.json", "ve", tabelas.verses],
-        ["people.json", "pe", tabelas.people],
-        ["places.json", "pl", tabelas.places],
-        ["events.json", "ev", tabelas.events],
-        ["books.json", "bo", tabelas.books],
+        ["verses.json", tabelas.verses],
+        ["people.json", tabelas.people],
+        ["places.json", tabelas.places],
+        ["events.json", tabelas.events],
+        ["books.json", tabelas.books],
       ] as const
-    ).map(([nome, prefixo, valor]) => ({
+    ).map(([nome, valor]) => ({
       nome,
-      sha256: sha(prefixo),
+      sha256: shaDe(nome),
       conteudo: new TextEncoder().encode(JSON.stringify(valor)),
     }));
 
@@ -500,17 +549,26 @@ describe("derivarDoConjunto (contrato do despachante: o esperado vem do YAML da 
     expect(r.alvo).toBe("derivados");
     expect(r.arquivos).toHaveLength(6);
     const por = new Map(r.arquivos.map((a) => [a.caminho, a.bruto_sha256]));
-    expect(por.get("theographic/pessoas.json")).toBe(sha("pe"));
-    expect(por.get("theographic/lugares.json")).toBe(sha("pl"));
-    expect(por.get("theographic/eventos.json")).toBe(sha("ev"));
-    expect(por.get("theographic/paralelas-eventos.json")).toBe(sha("ev"));
-    expect(por.get("theographic/versiculo-pessoa.tsv")).toBe(sha("ve"));
-    expect(por.get("theographic/versiculo-lugar.tsv")).toBe(sha("ve"));
+    expect(por.get("theographic/pessoas.json")).toBe(shaDe("people.json"));
+    expect(por.get("theographic/lugares.json")).toBe(shaDe("places.json"));
+    expect(por.get("theographic/eventos.json")).toBe(shaDe("events.json"));
+    expect(por.get("theographic/paralelas-eventos.json")).toBe(shaDe("events.json"));
+    expect(por.get("theographic/versiculo-pessoa.tsv")).toBe(shaDe("verses.json"));
+    expect(por.get("theographic/versiculo-lugar.tsv")).toBe(shaDe("verses.json"));
   });
 
   it("SEM esperado injetado, lê o YAML real (204 pessoas) e reprova a fixture (1 pessoa)", () => {
     // a fixture tem 1 pessoa; o YAML da origem real espera 204: a conferência é ligada por padrão
     expect(() => derivarDoConjunto(brutos(TABELAS))).toThrow(/pessoas/);
+  });
+
+  it("rodada 5: bruto com sha256 fora do registro reprova (mutação de bruto não deriva)", () => {
+    const falsificado = brutos(TABELAS).map((b) =>
+      b.nome === "people.json" ? { ...b, sha256: "f".repeat(64) } : b,
+    );
+    expect(() => derivarDoConjunto(falsificado, { esperado: CONTAGENS_FIXTURE })).toThrow(
+      /versão registrada/,
+    );
   });
 
   it("bruto que não decodifica como utf-8 reprova; tabela faltando reprova", () => {
