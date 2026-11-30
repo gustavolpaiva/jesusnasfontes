@@ -170,6 +170,8 @@ export const DESENHO = {
     n === 1
       ? "O desenho mostra a 1 ligação mais forte; a lista abaixo mostra a mesma, e a visão em lista mostra todas."
       : `O desenho mostra as ${n} ligações mais fortes; a lista abaixo mostra as mesmas, e a visão em lista mostra todas.`,
+  // O nó central não leva rótulo dentro do desenho (03-52: não cabe sem tocar em outro nó nos quadros estreitos); o nome vai aqui.
+  noCentro: (nome: string) => `No centro do desenho: ${nome}`,
   detalheSelecionado: (nome: string) => `${nome} selecionado`,
   // O tipo do detalhe é o eyebrow do nó (NO.eyebrows).
   detalheAbrir: (nome: string) => `Abrir ${nome}`,

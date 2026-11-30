@@ -208,6 +208,12 @@ export function VisaoDasLigacoes({
 
       {visao === "desenho" && desenhado ? (
         <div data-slot="visao-desenho" className="flex flex-col gap-4">
+          <p
+            data-slot="centro-do-desenho"
+            className="text-meta text-ink-muted [overflow-wrap:anywhere]"
+          >
+            {DESENHO.noCentro(centro.rotulo)}
+          </p>
           <CarregarDesenho
             key={tentativa}
             ref={maos}

@@ -19,6 +19,12 @@ import Sigma, { DEFAULT_STYLES } from "sigma";
 import { layerDashed, layerPlain } from "sigma/rendering";
 import { type CoresDoDesenho, lerCoresDoDesenho } from "@/modules/mapa/cores-do-desenho";
 import { CLASSE_DO_QUADRO_DO_DESENHO, type DadosDoDesenho } from "@/modules/mapa/dados-do-desenho";
+import {
+  colocarRotulos,
+  type NoParaRotular,
+  type PosicaoDoRotulo,
+  type RotuloColocado,
+} from "@/modules/mapa/rotulos-do-desenho";
 import { DESENHO } from "@/modules/mapa/textos";
 import { type MotivoDaFalha, suportaWebgl2 } from "@/modules/mapa/webgl";
 
@@ -67,6 +73,9 @@ type AtributosDoNo = {
   central: boolean;
   color: string;
   corRotulo: string;
+  /** Decidido por `colocarRotulos` a cada quadro: só o rótulo que cabe aparece (03-52). */
+  rotuloVisivel: boolean;
+  rotuloPosicao: PosicaoDoRotulo;
 };
 
 type AtributosDaAresta = {
@@ -96,6 +105,8 @@ function montarGrafo(dados: DadosDoDesenho, centroId: string, cores: CoresDoDese
       central: no.id === centroId,
       color: cores.no,
       corRotulo: cores.rotulo,
+      rotuloVisivel: false,
+      rotuloPosicao: "right",
     });
   }
   for (const aresta of dados.arestas) {
@@ -164,11 +175,10 @@ function criarSigma(
           labelColor: { attribute: "corRotulo" },
           labelSize: TAMANHO_DO_ROTULO,
           labelFont: familiaDoCorpo,
-          // O central e o selecionado sempre rotulados; os demais, onde cabem (densidade do Sigma).
-          labelVisibility: (atributos, estado) =>
-            atributos.central === true || estado.isHighlighted || estado.isHovered
-              ? "visible"
-              : "auto",
+          // Quem ganha rótulo e onde é decisão nossa (`colocarRotulos`, a cada quadro): o Sigma não sabe de colisão com
+          // outro nó nem da borda do quadro. O que não cabe fica sem rótulo; o nome continua na lista dos nós.
+          labelVisibility: (atributos) => (atributos.rotuloVisivel === true ? "visible" : "hidden"),
+          labelPosition: (atributos) => atributos.rotuloPosicao ?? "right",
           // O fundo branco que o Sigma põe ao passar o mouse some no tema escuro: sem fundo.
           backdropVisibility: "hidden",
         },
@@ -186,6 +196,9 @@ function criarSigma(
       sharedGestureAppleWheelMessage: DESENHO.gestoDoTeclado,
       // Alvo de toque de 44 px num nó de tamanho 10; sem arrastar nó; sem rótulo de aresta.
       nodePickingPadding: 12,
+      // A folga do quadro é a margem do layout (24 px, 03-34): o padrão do Sigma (30 px) encolhia o anel externo em 6 px de raio e a
+      // corda entre dois nós descia de 44 px a 43,6 px em 320 px (medido no 03-52).
+      stagePadding: 24,
       enableNodeDrag: false,
       renderEdgeLabels: false,
       // Sob movimento reduzido nenhum gesto anima a câmera.
@@ -206,6 +219,11 @@ export function MapaCanvas({
   ref,
 }: MapaCanvasProps) {
   const quadro = useRef<HTMLDivElement>(null);
+  // A moldura (com a borda de 1 px) é de fora e o Sigma mede só o interior: sem isso o canvas media 2 px a mais que a largura
+  // interna do quadro (03-51, medido em 92 conferências; 03-52).
+  const moldura = useRef<HTMLDivElement>(null);
+  const sobOPonteiroRef = useRef<string | null>(null);
+  const recolocarRef = useRef<(() => void) | null>(null);
   const sigmaRef = useRef<Sigma<AtributosDoNo, AtributosDaAresta> | null>(null);
   const destacadoRef = useRef<string | null>(null);
   // O desenho é montado uma vez por `dados`; os chamadores trocam de função a cada renderização,
@@ -262,10 +280,97 @@ export function MapaCanvas({
       falhar("erro");
       return;
     }
+    // O layout normaliza as posições pelo raio do anel externo: o quadro do grafo é sempre [-1, 1] nos dois eixos, tenha o
+    // desenho um vizinho ou quarenta. Sem isso o Sigma ajusta o desenho à caixa dos nós e, com poucos vizinhos, o nó central
+    // pode sair do meio do quadro (03-44, hipótese medida no 03-52).
+    sigma.setCustomBBox({ x: [-1, 1], y: [-1, 1] });
     sigmaRef.current = sigma;
 
     sigma.on("clickNode", ({ node }) => aoSelecionarRef.current(node));
     sigma.on("clickStage", () => aoSelecionarRef.current(null));
+
+    // Os rótulos são recolocados a cada quadro (câmera, tamanho, seleção, ponteiro): quem cabe ganha rótulo, quem não cabe fica sem.
+    const fonte = getComputedStyle(document.body).fontFamily;
+    const regua = document.createElement("canvas").getContext("2d");
+    if (regua) regua.font = `${TAMANHO_DO_ROTULO}px ${fonte}`;
+    const larguraDe = (texto: string) =>
+      regua ? regua.measureText(texto).width : texto.length * TAMANHO_DO_ROTULO * 0.55;
+    let chaveDosRotulos = "";
+    let chaveDaGeometria = "";
+    const publicar = (
+      nos: NoParaRotular[],
+      colocados: RotuloColocado[],
+      largura: number,
+      altura: number,
+    ) => {
+      const arredondar = (n: number) => Math.round(n * 10) / 10;
+      const geometria = JSON.stringify({
+        largura,
+        altura,
+        selecionado: selecionadoRef.current,
+        nos: nos.map((n) => ({
+          id: n.id,
+          x: arredondar(n.x),
+          y: arredondar(n.y),
+          raio: arredondar(n.raio),
+          central: n.central === true,
+        })),
+        rotulos: colocados.map((r) => ({
+          id: r.id,
+          posicao: r.posicao,
+          x0: arredondar(r.x0),
+          y0: arredondar(r.y0),
+          x1: arredondar(r.x1),
+          y1: arredondar(r.y1),
+        })),
+      });
+      if (geometria === chaveDaGeometria) return;
+      chaveDaGeometria = geometria;
+      moldura.current?.setAttribute("data-rotulos", geometria);
+    };
+    const recolocarOsRotulos = () => {
+      const { width, height } = sigma.getDimensions();
+      if (!width || !height) return;
+      const nos: NoParaRotular[] = grafo.mapNodes((id, a) => {
+        const realcado = id === selecionadoRef.current;
+        const ponto = sigma.graphToViewport({ x: a.x, y: a.y });
+        return {
+          id,
+          x: ponto.x,
+          y: ponto.y,
+          raio: sigma.scaleSize(realcado ? Math.max(a.tamanho, TAMANHO_SELECIONADO) : a.tamanho),
+          largura: larguraDe(a.label),
+          central: a.central,
+          obrigatorio: realcado || id === sobOPonteiroRef.current,
+        };
+      });
+      const colocados = colocarRotulos(nos, {
+        largura: width,
+        altura: height,
+        alturaDoTexto: Math.ceil(TAMANHO_DO_ROTULO * 1.25),
+      });
+      publicar(nos, colocados, width, height);
+      const chave = colocados.map((r) => `${r.id}:${r.posicao}`).join("|");
+      if (chave === chaveDosRotulos) return;
+      chaveDosRotulos = chave;
+      const porId = new Map(colocados.map((r) => [r.id, r.posicao]));
+      grafo.updateEachNodeAttributes((id, a) => ({
+        ...a,
+        rotuloVisivel: porId.has(id),
+        rotuloPosicao: porId.get(id) ?? a.rotuloPosicao,
+      }));
+    };
+    recolocarRef.current = recolocarOsRotulos;
+    // Depois de cada quadro desenhado (o primeiro já tem a câmera ajustada): a segunda passada acha a mesma chave e para.
+    sigma.on("afterRender", recolocarOsRotulos);
+    sigma.on("enterNode", ({ node }) => {
+      sobOPonteiroRef.current = node;
+      recolocarOsRotulos();
+    });
+    sigma.on("leaveNode", () => {
+      sobOPonteiroRef.current = null;
+      recolocarOsRotulos();
+    });
 
     // `webglcontextlost` não borbulha; a captura no quadro o pega antes do próprio Sigma.
     const aoPerderContexto = () => falhar("contexto-perdido");
@@ -301,6 +406,8 @@ export function MapaCanvas({
       esquema.removeEventListener("change", aoMudarOTema);
       observador.disconnect();
       sigmaRef.current = null;
+      recolocarRef.current = null;
+      sobOPonteiroRef.current = null;
       destacadoRef.current = null;
       sigma.kill();
     };
@@ -319,14 +426,19 @@ export function MapaCanvas({
     } else {
       destacadoRef.current = null;
     }
+    // O selecionado passa a ter prioridade na colocação dos rótulos.
+    selecionadoRef.current = selecionadoId;
+    recolocarRef.current?.();
   }, [selecionadoId]);
 
   return (
     <div
-      ref={quadro}
+      ref={moldura}
       role="img"
       aria-label={DESENHO.nomeDoCanvas(nome)}
       className={`relative overflow-hidden ${CLASSE_DO_QUADRO_DO_DESENHO}`}
-    />
+    >
+      <div ref={quadro} className="absolute inset-0" />
+    </div>
   );
 }
