@@ -127,6 +127,9 @@ export function FormularioBuscaMapa() {
   }
 
   function carregarMais(termo: string, falas: boolean, proximo: number) {
+    // Com uma busca nova em voo, a página seguinte é a do resultado ANTERIOR: pedi-la acrescentaria linhas do filtro
+    // antigo ao resultado novo (achado do Codex, plano 03-38). O botão também fica desabilitado nesse intervalo.
+    if (buscando) return;
     repetir.current = () => carregarMais(termo, falas, proximo);
     if (semConexao()) {
       setAviso("offline");
@@ -144,8 +147,15 @@ export function FormularioBuscaMapa() {
       }
       setAviso(null);
       setVisao((atual) => {
-        // A busca mudou enquanto esta página vinha: não mistura resultados de termos diferentes.
-        if (!atual || atual.termo !== termo || atual.proximo !== proximo) return atual;
+        // A busca mudou enquanto esta página vinha: não mistura resultados de termos ou de filtros diferentes.
+        if (
+          !atual ||
+          atual.termo !== termo ||
+          atual.somenteFalas !== falas ||
+          atual.proximo !== proximo
+        ) {
+          return atual;
+        }
         return {
           ...atual,
           passagens: [...atual.passagens, ...r.passagens],
@@ -297,7 +307,7 @@ export function FormularioBuscaMapa() {
               <Button
                 variant="secondary"
                 onClick={() => carregarMais(visao.termo, visao.somenteFalas, visao.proximo ?? 0)}
-                disabled={carregandoMais}
+                disabled={carregandoMais || buscando}
                 aria-busy={carregandoMais}
               >
                 {carregandoMais ? BUSCA.botaoBuscando : BUSCA.botaoMostrarMais}

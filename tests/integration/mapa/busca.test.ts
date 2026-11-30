@@ -299,4 +299,40 @@ describe.skipIf(emNeon())("busca do Mapa (plano 03-31)", () => {
     expect(chavesDe(primeira)[0]).toBe(43003001);
     expect(chavesDe(segunda).at(-1)).toBe(43003025);
   });
+
+  // Achado do Codex no plano 03-38: a mesma seção de Robertson reúne trechos paralelos de vários evangelhos. O grupo é a seção
+  // DENTRO de um evangelho, para que cada Passagem do resultado tenha o intervalo de UM livro (e portanto endereço).
+  it("uma seção com trechos em dois evangelhos vira um grupo por evangelho, cada um dentro de um só livro", async () => {
+    await semearTexto({ livros: [41] }, env);
+    const MC = 41001001;
+    const JO = 43004001;
+    for (const [chave, conteudo] of [
+      [MC, "A palavra transversalium aparece em Marcos."],
+      [JO, "A palavra transversalium aparece em João."],
+    ] as const) {
+      await carga.query(
+        "update acervo.texto_versiculo set conteudo = $1 where texto_id = 'blivre-n4' and versiculo_id = $2",
+        [conteudo, chave],
+      );
+    }
+    await carga.query(
+      "insert into acervo.mapa_pericope (id, ordem, titulo_en) values ('secao-teste-cruzada', 9100, 'Cross-book section')",
+    );
+    await carga.query(
+      `insert into acervo.mapa_pericope_trecho (pericope_id, evangelho, inicio, fim) values
+         ('secao-teste-cruzada', 41, $1, $1), ('secao-teste-cruzada', 43, $2, $2)`,
+      [MC, JO],
+    );
+    const r = await buscarNoMapa({ termo: "transversalium" });
+    expect(r.totalPassagens).toBe(2);
+    expect(r.totalVersiculos).toBe(2);
+    expect(r.passagens.map((g) => g.pericopeId)).toEqual([
+      "secao-teste-cruzada",
+      "secao-teste-cruzada",
+    ]);
+    expect(r.passagens.map((g) => g.versiculos.map((v) => v.chave))).toEqual([[MC], [JO]]);
+    for (const g of r.passagens) {
+      expect(Math.floor(g.inicio / 1_000_000)).toBe(Math.floor(g.fim / 1_000_000));
+    }
+  });
 });

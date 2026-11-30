@@ -9,7 +9,7 @@ import { CONJUNTO_DA_BIBLIA, EDICAO_PADRAO } from "@/modules/texto/passagem";
 // exibida (`conjunto_dados.edicao_exibida`); se a coluna não tem vetor nenhum para ela, a edição foi trocada sem
 // a migração nova e a função lança o erro de rótulo (nunca devolve lista vazia em silêncio).
 //
-// O resultado agrupa por Passagem: a seção da Harmonia de Robertson (`mapa_pericope_trecho`) quando o versículo
+// O resultado agrupa por Passagem: a seção da Harmonia de Robertson (`mapa_pericope_trecho`, uma por evangelho) quando o versículo
 // cai em uma, senão o capítulo; a ordem é a canônica (a primeira chave do grupo) e a página é de 20 GRUPOS
 // (D-19), com a contagem de versículos e de Passagens para a tela. O filtro "só falas de Jesus" inclui os
 // estados `jesus` e `parcial` de `mapa_fala` (D-10) e cada versículo traz o seu estado.
@@ -133,7 +133,8 @@ export function consultaDaBuscaDoMapa({
       : sql`websearch_to_tsquery('public.pt_unaccent', ${termo})`;
   const filtroFalas = somenteFalas ? sql`and mf.estado in ('jesus', 'parcial')` : sql``;
   // A seção do versículo: dos trechos que o cobrem (em prática disjuntos), o mais curto — o mais específico.
-  // O grupo é a seção quando há, senão `capitulo:BB:CCC`. O realce (`ts_headline`) roda só sobre as linhas da
+  // O grupo é a seção DENTRO de um evangelho (`id:BB`: a mesma seção de Robertson reúne trechos paralelos de vários evangelhos, e
+  // um grupo que cruza livro não tem endereço de Passagem, achado do Codex no plano 03-38), senão `capitulo:BB:CCC`. O realce (`ts_headline`) roda só sobre as linhas da
   // página final, depois do `limit` dos grupos. A chave é inteira: a divisão e o resto são exatos.
   return sql`
     with q as (
@@ -145,8 +146,9 @@ export function consultaDaBuscaDoMapa({
              mf.estado as fala,
              mp.id as pericope_id,
              coalesce(mp.titulo_pt, mp.titulo_en) as pericope_titulo,
-             coalesce(mp.id, 'capitulo:' || (tv.versiculo_id / 1000000)::text
-                               || ':' || ((tv.versiculo_id / 1000) % 1000)::text) as grupo
+             coalesce(mp.id || ':' || (tv.versiculo_id / 1000000)::text,
+                      'capitulo:' || (tv.versiculo_id / 1000000)::text
+                                  || ':' || ((tv.versiculo_id / 1000) % 1000)::text) as grupo
         from acervo.texto_versiculo tv
         cross join q
         left join lateral (

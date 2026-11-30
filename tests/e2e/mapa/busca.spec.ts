@@ -394,4 +394,30 @@ test.describe("mapa busca", () => {
     await expect(texto).toBeVisible();
     expect(await texto.locator("*:not(mark):not(span)").count()).toBe(0);
   });
+
+  test("trocar o filtro com a busca em voo não deixa 'Mostrar mais' misturar o resultado antigo ao novo", async ({
+    page,
+  }) => {
+    await entrar(page);
+    await abrirMapa(page);
+    await campo(page).fill("Jesus");
+    await botao(page).click();
+    const mais = page.getByRole("button", { name: BUSCA.botaoMostrarMais });
+    await expect(mais).toBeVisible();
+    // A partir daqui cada pedido da Server Action demora, para a busca nova ficar em voo.
+    await page.route("**/mapa", async (rota) => {
+      const r = rota.request();
+      if (r.method() === "POST" && r.headers()["next-action"] !== undefined) {
+        await new Promise((pronto) => setTimeout(pronto, 1500));
+      }
+      return rota.continue();
+    });
+    await page.getByRole("checkbox", { name: BUSCA.caixa }).click();
+    await expect(mais).toBeDisabled();
+    // Quando a busca com o filtro responde, todo versículo da tela é fala (nada do resultado sem filtro sobrou).
+    await expect(page.getByText(RESULTADO.avisoDoFiltro)).toBeVisible();
+    await expect(page.locator('[data-slot="versiculo-achado"]').first()).toBeVisible();
+    await expect(page.locator('[data-slot="versiculo-achado"][data-fala="nao"]')).toHaveCount(0);
+    await page.unroute("**/mapa");
+  });
 });
