@@ -1,0 +1,2258 @@
+# Tabela de seções do “Analytical Outline of the Harmony” — A Harmony of the Gospels for Students
+# of the Life of Christ (A. T. Robertson, 1922, domínio público; registro em data/mapa-origens/
+# harmonia-robertson.yaml, bruto fixado por sha256). TRANSCRIÇÃO POR IA (plano 03-13, D-13/D-13b,
+# MAPA-04): a extração das linhas limpas é determinística (scripts/mapa/conferir-robertson.ts
+# --extrair); o que o OCR não entregou foi lido à mão CONTRA O CORPO DO PRÓPRIO LIVRO e contra a
+# “TABLE FOR FINDING ANY PASSAGE IN THE HARMONY”, nunca inventado. NÃO FOI REVISADA POR PESSOA:
+# auditoria de outro fornecedor no plano 03-14; conferência por máquina em
+# `pnpm exec tsx scripts/mapa/conferir-robertson.ts` (chave no inventário web-falas.tsv, sem
+# sobreposição, numeração contígua, cobertura medida).
+#
+# id rob-001 a rob-185 = POSIÇÃO no Outline (184 números + a 128 dividida em “128 a” e “128 b” = 185
+# seções, como diz o prefácio). O comentário de cada seção traz o número do Outline (§N), a página
+# e, quando houve curadoria, o porquê com a fonte. refs em chave canônica BBCCCVVV:
+# mc=Marcos(41) mt=Mateus(40) lc=Lucas(42) jo=João(43).
+# Versos citados por duas seções no próprio livro (versículos de transição): ficam com o intervalo
+# mais cheio; a citação de verso solto cede; quando os dois são bordas, a seção posterior cede —
+# os 15 casos estão listados em medicoes/conjunto-robertson.md.
+origem: Harmonia de Robertson, 1922, transcrita por IA, não revisada por pessoa
+secoes:
+  # §1 (p. 1)
+  - id: rob-001
+    ordem: 1
+    titulo_en: "IN THE DEDICATION LUKE EXPLAINS HIS METHOD OF RESEARCH"
+    titulo_pt: "Na dedicação, Lucas explica o seu método de pesquisa"
+    refs:
+      lc:
+        - inicio: 42001001
+          fim: 42001004
+  # §2 (p. 2)
+  - id: rob-002
+    ordem: 2
+    titulo_en: "IN HIS INTRODUCTION JOHN PICTURES CHRIST AS THE WORD (LOGOS)"
+    titulo_pt: "Na introdução, João apresenta Cristo como o Verbo (Logos)"
+    refs:
+      jo:
+        - inicio: 43001001
+          fim: 43001018
+  # §3 (p. 3)
+  - id: rob-003
+    ordem: 3
+    titulo_en: "apparently joseph's genealogy in matthew and mary's in luke"
+    titulo_pt: "Aparentemente, a genealogia de José em Mateus e a de Maria em Lucas"
+    refs:
+      mt:
+        - inicio: 40001001
+          fim: 40001017
+      lc:
+        - inicio: 42003023
+          fim: 42003038
+  # §4 (p. 5)
+  - id: rob-004
+    ordem: 4
+    titulo_en: "the annunciation of the birth op the baptist to zacharias"
+    titulo_pt: "O anúncio do nascimento do Batista a Zacarias"
+    refs:
+      lc:
+        - inicio: 42001005
+          fim: 42001025
+  # §5 (p. 6)
+  - id: rob-005
+    ordem: 5
+    titulo_en: "THE ANNUNCIATION TO THE VIRGIN MARY OF THE BIRTH OF JESUS"
+    titulo_pt: "O anúncio à virgem Maria do nascimento de Jesus"
+    refs:
+      lc:
+        - inicio: 42001026
+          fim: 42001038
+  # §6 (p. 7)
+  - id: rob-006
+    ordem: 6
+    titulo_en: "THE SONG OF ELIZABETH TO MARY UPON HER VISIT"
+    titulo_pt: "O cântico de Isabel a Maria na sua visita"
+    refs:
+      lc:
+        - inicio: 42001039
+          fim: 42001045
+  # §7 (p. 7)
+  - id: rob-007
+    ordem: 7
+    titulo_en: "THE MAGNIFICAT OP MARY"
+    titulo_pt: "O Magnificat de Maria"
+    refs:
+      lc:
+        - inicio: 42001046
+          fim: 42001056
+  # §8 (p. 8)
+  - id: rob-008
+    ordem: 8
+    titulo_en: "THE BIRTH AND CHILDHOOD OF THE BAPTIST AND HIS DESERT LIFE"
+    titulo_pt: "O nascimento e a infância do Batista e a sua vida no deserto"
+    refs:
+      lc:
+        - inicio: 42001057
+          fim: 42001080
+  # §9 (p. 9)
+  - id: rob-009
+    ordem: 9
+    titulo_en: "THE ANNUNCIATION TO JOSEPH OF THE BIRTH OF JESUS"
+    titulo_pt: "O anúncio a José do nascimento de Jesus"
+    refs:
+      mt:
+        - inicio: 40001018
+          fim: 40001025
+  # §10 (p. 9)
+  - id: rob-010
+    ordem: 10
+    titulo_en: "THE BIRTH OF JESUS"
+    titulo_pt: "O nascimento de Jesus"
+    refs:
+      lc:
+        - inicio: 42002001
+          fim: 42002007
+  # §11 (p. 10)
+  - id: rob-011
+    ordem: 11
+    titulo_en: "THE PRAISE OF THE ANGELS AND THE HOMAGE OF THE SHEPHERDS"
+    titulo_pt: "O louvor dos anjos e a homenagem dos pastores"
+    refs:
+      lc:
+        - inicio: 42002008
+          fim: 42002020
+  # §12 (p. 10)
+  - id: rob-012
+    ordem: 12
+    titulo_en: "THE CIRCUMCISION OF JESUS"
+    titulo_pt: "A circuncisão de Jesus"
+    refs:
+      lc:
+        - inicio: 42002021
+          fim: 42002021
+  # §13 (p. 10)
+  - id: rob-013
+    ordem: 13
+    titulo_en: "THE PRESENTATION IN THE TEMPLE WITH THE HOMAGE OF SIMEON AND ANNA"
+    titulo_pt: "A apresentação no templo com a homenagem de Simeão e Ana"
+    refs:
+      lc:
+        - inicio: 42002022
+          fim: 42002038
+  # §14 (p. 11)
+  - id: rob-014
+    ordem: 14
+    titulo_en: "MAGI VISIT THE NEW-BORN KING OF THE JEWS"
+    titulo_pt: "Os magos visitam o recém-nascido rei dos judeus"
+    refs:
+      mt:
+        - inicio: 40002001
+          fim: 40002012
+  # §15 (p. 12)
+  - id: rob-015
+    ordem: 15
+    titulo_en: "THE CHILD JESUS CARRIED TO EGYPT, AND THE CHILDREN AT BETHLEHEM SLAIN"
+    titulo_pt: "O menino Jesus levado ao Egito e as crianças de Belém mortas"
+    refs:
+      mt:
+        - inicio: 40002013
+          fim: 40002018
+  # §16 (p. 13)
+  - id: rob-016
+    ordem: 16
+    titulo_en: "THE CHILD BROUGHT FROM EGYPT TO NAZARETH"
+    titulo_pt: "O menino trazido do Egito para Nazaré"
+    refs:
+      mt:
+        - inicio: 40002019
+          fim: 40002023
+      lc:
+        - inicio: 42002039
+          fim: 42002039
+  # §17 (p. 13)
+  - id: rob-017
+    ordem: 17
+    titulo_en: "THE CHILDHOOD OF JESUS AT NAZARETH"
+    titulo_pt: "A infância de Jesus em Nazaré"
+    refs:
+      lc:
+        - inicio: 42002040
+          fim: 42002040
+  # §18 (p. 13)
+  - id: rob-018
+    ordem: 18
+    titulo_en: "THE VISIT OF THE BOY JESUS TO JERUSALEM WHEN TWELVE YEARS OLD"
+    titulo_pt: "A visita do menino Jesus a Jerusalém aos doze anos"
+    refs:
+      lc:
+        - inicio: 42002041
+          fim: 42002050
+  # §19 (p. 14) — o corpo do livro traz “Luke 2:51-52”; Outline e TABLE FOR FINDING trazem só 2:51 — Lc 2:52 fica como buraco declarado
+  - id: rob-019
+    ordem: 19
+    titulo_en: "THE EIGHTEEN YEARS AT NAZARETH"
+    titulo_pt: "Os dezoito anos em Nazaré"
+    refs:
+      lc:
+        - inicio: 42002051
+          fim: 42002051
+  # §20 (p. ?) — OCR “Luke 2: 1-2”; corpo do §20 (linha 5886): “Luke 3:1-2”
+  - id: rob-020
+    ordem: 20
+    titulo_en: "THE TIME OF THE BEGINNING"
+    titulo_pt: "O tempo do começo"
+    refs:
+      mc:
+        - inicio: 41001001
+          fim: 41001001
+      lc:
+        - inicio: 42003001
+          fim: 42003002
+  # §21 (p. ?)
+  - id: rob-021
+    ordem: 21
+    titulo_en: "THE MESSAGE AND THE MESSENGER"
+    titulo_pt: "A mensagem e o mensageiro"
+    refs:
+      mc:
+        - inicio: 41001002
+          fim: 41001006
+      mt:
+        - inicio: 40003001
+          fim: 40003006
+      lc:
+        - inicio: 42003003
+          fim: 42003006
+  # §22 (p. 16)
+  - id: rob-022
+    ordem: 22
+    titulo_en: "A SPECIMEN OF John's PREACHING"
+    titulo_pt: "Uma amostra da pregação de João"
+    refs:
+      mt:
+        - inicio: 40003007
+          fim: 40003010
+      lc:
+        - inicio: 42003007
+          fim: 42003014
+  # §23 (p. 17)
+  - id: rob-023
+    ordem: 23
+    titulo_en: "THE FORERUNNER'S PICTURE OF THE MESSIAH BEFORE SEEING HIM"
+    titulo_pt: "O quadro do precursor sobre o Messias antes de vê-lo"
+    refs:
+      mc:
+        - inicio: 41001007
+          fim: 41001008
+      mt:
+        - inicio: 40003011
+          fim: 40003012
+      lc:
+        - inicio: 42003015
+          fim: 42003018
+  # §24 (p. 19)
+  - id: rob-024
+    ordem: 24
+    titulo_en: "JESUS BAPTIZED BY JOHN IN THE JORDAN"
+    titulo_pt: "Jesus batizado por João no Jordão"
+    refs:
+      mc:
+        - inicio: 41001009
+          fim: 41001011
+      mt:
+        - inicio: 40003013
+          fim: 40003017
+      lc:
+        - inicio: 42003021
+          fim: 42003022
+  # §25 (p. 20)
+  - id: rob-025
+    ordem: 25
+    titulo_en: "THE THREE TEMPTATIONS OF JESUS"
+    titulo_pt: "As três tentações de Jesus"
+    refs:
+      mc:
+        - inicio: 41001012
+          fim: 41001013
+      mt:
+        - inicio: 40004001
+          fim: 40004011
+      lc:
+        - inicio: 42004001
+          fim: 42004013
+  # §26 (p. 22)
+  - id: rob-026
+    ordem: 26
+    titulo_en: "THE TESTIMONY OF THE BAPTIST TO THE COMMITTEE OF THE SANHEDRIN"
+    titulo_pt: "O testemunho do Batista à comissão do Sinédrio"
+    refs:
+      jo:
+        - inicio: 43001019
+          fim: 43001028
+  # §27 (p. 22)
+  - id: rob-027
+    ordem: 27
+    titulo_en: "John's identification of jesus as the messiah"
+    titulo_pt: "A identificação de Jesus como o Messias por João"
+    refs:
+      jo:
+        - inicio: 43001029
+          fim: 43001034
+  # §28 (p. 23)
+  - id: rob-028
+    ordem: 28
+    titulo_en: "JESUS MAKES HIS FIRST DISCIPLES"
+    titulo_pt: "Jesus faz os seus primeiros discípulos"
+    refs:
+      jo:
+        - inicio: 43001035
+          fim: 43001051
+  # §29 (p. 24)
+  - id: rob-029
+    ordem: 29
+    titulo_en: "JESUS WORKS HIS FIRST MIRACLE"
+    titulo_pt: "Jesus realiza o seu primeiro milagre"
+    refs:
+      jo:
+        - inicio: 43002001
+          fim: 43002011
+  # §30 (p. 24)
+  - id: rob-030
+    ordem: 30
+    titulo_en: "JESUS MAKES A FIRST SOJOURN AT CAPERNAUM, ACCOMPANIED BY HIS KINDRED AND HIS EARLY DISCIPLES"
+    titulo_pt: "Jesus faz uma primeira estada em Cafarnaum, acompanhado dos seus parentes e primeiros discípulos"
+    refs:
+      jo:
+        - inicio: 43002012
+          fim: 43002012
+  # §31 (p. 25)
+  - id: rob-031
+    ordem: 31
+    titulo_en: "THE FIRST CLEANSING OF THE TEMPLE AT THE PASSOVER"
+    titulo_pt: "A primeira purificação do templo na Páscoa"
+    refs:
+      jo:
+        - inicio: 43002013
+          fim: 43002022
+  # §32 (p. 25) — OCR “John 2: 23; 3: 21”; corpo do §32 (linha 6950): “John 2:23 to 3:21”, um só intervalo
+  - id: rob-032
+    ordem: 32
+    titulo_en: "THE INTERVIEW OF NICODEMUS WITH JESUS"
+    titulo_pt: "A entrevista de Nicodemos com Jesus"
+    refs:
+      jo:
+        - inicio: 43002023
+          fim: 43003021
+  # §33 (p. 26)
+  - id: rob-033
+    ordem: 33
+    titulo_en: "the parallel ministry of jesus and john with John's loyalty to jesus"
+    titulo_pt: "O ministério paralelo de Jesus e João, com a lealdade de João a Jesus"
+    refs:
+      jo:
+        - inicio: 43003022
+          fim: 43003036
+  # §34 (p. 27) — Marcos 1:14 e Lucas 4:14 (versos soltos) ficam com o §37, que tem os intervalos 1:14-15 e 4:14-15
+  - id: rob-034
+    ordem: 34
+    titulo_en: "Christ's reasons for leaving judea"
+    titulo_pt: "As razões de Cristo para deixar a Judeia"
+    refs:
+      mt:
+        - inicio: 40004012
+          fim: 40004012
+      lc:
+        - inicio: 42003019
+          fim: 42003020
+      jo:
+        - inicio: 43004001
+          fim: 43004004
+  # §35 (p. 27)
+  - id: rob-035
+    ordem: 35
+    titulo_en: "jesus in samaria at Jacob's well and in sychar"
+    titulo_pt: "Jesus na Samaria, junto ao poço de Jacó, e em Sicar"
+    refs:
+      jo:
+        - inicio: 43004005
+          fim: 43004042
+  # §36 (p. 29)
+  - id: rob-036
+    ordem: 36
+    titulo_en: "THE ARRIVAL of jesus IN GALILEE"
+    titulo_pt: "A chegada de Jesus à Galileia"
+    refs:
+      jo:
+        - inicio: 43004043
+          fim: 43004045
+  # §37 (p. 31)
+  - id: rob-037
+    ordem: 37
+    titulo_en: "GENERAL ACCOUNT OF HIS TEACHING IN GALILEE"
+    titulo_pt: "Panorama geral do seu ensino na Galileia"
+    refs:
+      mc:
+        - inicio: 41001014
+          fim: 41001015
+      mt:
+        - inicio: 40004017
+          fim: 40004017
+      lc:
+        - inicio: 42004014
+          fim: 42004015
+  # §38 (p. 31)
+  - id: rob-038
+    ordem: 38
+    titulo_en: "THE HEALING AT CANA OF THE SON OF A COURTIER OF CAPERNAUM"
+    titulo_pt: "A cura em Caná do filho de um cortesão de Cafarnaum"
+    refs:
+      jo:
+        - inicio: 43004046
+          fim: 43004054
+  # §39 (p. 31)
+  - id: rob-039
+    ordem: 39
+    titulo_en: "THE FIRST REJECTION AT NAZARETH"
+    titulo_pt: "A primeira rejeição em Nazaré"
+    refs:
+      lc:
+        - inicio: 42004016
+          fim: 42004031
+  # §40 (p. 32)
+  - id: rob-040
+    ordem: 40
+    titulo_en: "THE NEW HOME IN CAPERNAUM"
+    titulo_pt: "A nova morada em Cafarnaum"
+    refs:
+      mt:
+        - inicio: 40004013
+          fim: 40004016
+  # §41 (p. 33)
+  - id: rob-041
+    ordem: 41
+    titulo_en: "JESUS FINDS FOUR FISHERS OF MEN IN FOUR FISHERMEN"
+    titulo_pt: "Jesus acha quatro pescadores de homens em quatro pescadores"
+    refs:
+      mc:
+        - inicio: 41001016
+          fim: 41001020
+      mt:
+        - inicio: 40004018
+          fim: 40004022
+      lc:
+        - inicio: 42005001
+          fim: 42005011
+  # §42 (p. 34)
+  - id: rob-042
+    ordem: 42
+    titulo_en: "THE EXCITEMENT IN THE SYNAGOGUE BECAUSE OF THE TEACHING OF JESUS AND THE HEALING OF A DEMONIAC ON THE SABBATH"
+    titulo_pt: "O alvoroço na sinagoga por causa do ensino de Jesus e a cura de um endemoninhado no sábado"
+    refs:
+      mc:
+        - inicio: 41001021
+          fim: 41001028
+      lc:
+        - inicio: 42004032
+          fim: 42004037
+  # §43 (p. 34)
+  - id: rob-043
+    ordem: 43
+    titulo_en: "he heals peter's mother-in-law and many others"
+    titulo_pt: "Ele cura a sogra de Pedro e muitos outros"
+    refs:
+      mc:
+        - inicio: 41001029
+          fim: 41001034
+      mt:
+        - inicio: 40008014
+          fim: 40008017
+      lc:
+        - inicio: 42004038
+          fim: 42004041
+  # §44 (p. 35)
+  - id: rob-044
+    ordem: 44
+    titulo_en: "THE FIRST TOUR OF GALILEE WITH THE FOUR FISHERMEN"
+    titulo_pt: "A primeira viagem pela Galileia com os quatro pescadores"
+    refs:
+      mc:
+        - inicio: 41001035
+          fim: 41001039
+      mt:
+        - inicio: 40004023
+          fim: 40004025
+      lc:
+        - inicio: 42004042
+          fim: 42004044
+  # §45 (p. 36)
+  - id: rob-045
+    ordem: 45
+    titulo_en: "A LEPER HEALED AND MUCH POPULAR EXCITEMENT"
+    titulo_pt: "Um leproso curado e grande comoção popular"
+    refs:
+      mc:
+        - inicio: 41001040
+          fim: 41001045
+      mt:
+        - inicio: 40008002
+          fim: 40008004
+      lc:
+        - inicio: 42005012
+          fim: 42005016
+  # §46 (p. 37)
+  - id: rob-046
+    ordem: 46
+    titulo_en: "THRONGED IN CAPERNAUM, HE HEALS A PARALYTIC LOWERED THROUGH THE ROOF OF PETER'S HOUSE"
+    titulo_pt: "Cercado em Cafarnaum, cura um paralítico descido pelo telhado da casa de Pedro"
+    refs:
+      mc:
+        - inicio: 41002001
+          fim: 41002012
+      mt:
+        - inicio: 40009001
+          fim: 40009008
+      lc:
+        - inicio: 42005017
+          fim: 42005026
+  # §47 (p. 39)
+  - id: rob-047
+    ordem: 47
+    titulo_en: "THE CALL OF MATTHEW (LEVl) AND HIS RECEPTION IN HONOR OF JESUS"
+    titulo_pt: "A vocação de Mateus (Levi) e a recepção em honra de Jesus"
+    refs:
+      mc:
+        - inicio: 41002013
+          fim: 41002017
+      mt:
+        - inicio: 40009009
+          fim: 40009013
+      lc:
+        - inicio: 42005027
+          fim: 42005032
+  # §48 (p. 40)
+  - id: rob-048
+    ordem: 48
+    titulo_en: "JESUS IN THREE PARABLES DEFENDS HIS DISCIPLES FOR FEASTING INSTEAD OF FASTING"
+    titulo_pt: "Em três parábolas, Jesus defende os discípulos por fazerem festa em vez de jejuar"
+    refs:
+      mc:
+        - inicio: 41002018
+          fim: 41002022
+      mt:
+        - inicio: 40009014
+          fim: 40009017
+      lc:
+        - inicio: 42005033
+          fim: 42005039
+  # §49 (p. 42)
+  - id: rob-049
+    ordem: 49
+    titulo_en: "AT A FEAST IN JERUSALEM (POSSIBLY THE PASSOVER) JESUS HEALS A LAME MAN ON THE SABBATH AND DEFENDS THIS ACTION TO THE PHARISEES IN A GREAT DISCOURSE"
+    titulo_pt: "Numa festa em Jerusalém (possivelmente a Páscoa), Jesus cura um paralítico no sábado e defende esta ação diante dos fariseus num grande discurso"
+    refs:
+      jo:
+        - inicio: 43005001
+          fim: 43005047
+  # §50 (p. 44)
+  - id: rob-050
+    ordem: 50
+    titulo_en: "ANOTHER SABBATH CONTROVERSY WITH THE PHARISEES WHEN THE DISCIPLES PLUCK EARS OF GRAIN IN THE FIELDS"
+    titulo_pt: "Outra controvérsia de sábado com os fariseus, quando os discípulos colhem espigas nos campos"
+    refs:
+      mc:
+        - inicio: 41002023
+          fim: 41002028
+      mt:
+        - inicio: 40012001
+          fim: 40012008
+      lc:
+        - inicio: 42006001
+          fim: 42006005
+  # §51 (p. 45)
+  - id: rob-051
+    ordem: 51
+    titulo_en: "A THIRD SABBATH CONTROVERSY WITH THE PHARISEES OVER THE HEALING OF A MAN WITH A WITHERED HAND IN A SYNAGOGUE"
+    titulo_pt: "Uma terceira controvérsia de sábado com os fariseus pela cura de um homem da mão atrofiada numa sinagoga"
+    refs:
+      mc:
+        - inicio: 41003001
+          fim: 41003006
+      mt:
+        - inicio: 40012009
+          fim: 40012014
+      lc:
+        - inicio: 42006006
+          fim: 42006011
+  # §52 (p. 46)
+  - id: rob-052
+    ordem: 52
+    titulo_en: "JESUS TEACHES AND HEALS GREAT MULTITUDES BY THE SEA OF GALILEE"
+    titulo_pt: "Jesus ensina e cura grandes multidões junto ao mar da Galileia"
+    refs:
+      mc:
+        - inicio: 41003007
+          fim: 41003012
+      mt:
+        - inicio: 40012015
+          fim: 40012021
+  # §53 (p. 47)
+  - id: rob-053
+    ordem: 53
+    titulo_en: "AFTER A NIGHT OF PRAYER JESUS SELECTS TWELVE APOSTLES"
+    titulo_pt: "Depois de uma noite de oração, Jesus escolhe doze apóstolos"
+    refs:
+      mc:
+        - inicio: 41003013
+          fim: 41003019
+      lc:
+        - inicio: 42006012
+          fim: 42006016
+  # §54 (p. 48)
+  - id: rob-054
+    ordem: 54
+    titulo_en: "THE SERMON ON THE MOUNT. PRIVILEGES AND REQUIREMENTS OF THE MESSIANIC REIGN, CHRIST'S STANDARD OF RIGHTEOUSNESS"
+    titulo_pt: "O Sermão do Monte: privilégios e exigências do reino messiânico, o padrão de justiça de Cristo"
+    refs:
+      mt:
+        - inicio: 40005001
+          fim: 40007029
+      lc:
+        - inicio: 42006017
+          fim: 42006049
+  # §55 (p. 55)
+  - id: rob-055
+    ordem: 55
+    titulo_en: "JESUS HEALS A CENTURION'S SERVANT AT CAPERNAUM"
+    titulo_pt: "Jesus cura o servo de um centurião em Cafarnaum"
+    refs:
+      mt:
+        - inicio: 40008005
+          fim: 40008013
+      lc:
+        - inicio: 42007001
+          fim: 42007010
+  # §56 (p. 56)
+  - id: rob-056
+    ordem: 56
+    titulo_en: "HE RAISES A WIDOW'S SON AT NAIN"
+    titulo_pt: "Ele ressuscita o filho de uma viúva em Naim"
+    refs:
+      lc:
+        - inicio: 42007011
+          fim: 42007017
+  # §57 (p. 57)
+  - id: rob-057
+    ordem: 57
+    titulo_en: "THE MESSAGE FROM THE BAPTIST AND THE EULOGY OF JESUS"
+    titulo_pt: "A mensagem do Batista e o elogio de Jesus"
+    refs:
+      mt:
+        - inicio: 40011002
+          fim: 40011019
+      lc:
+        - inicio: 42007018
+          fim: 42007035
+  # §58 (p. 59)
+  - id: rob-058
+    ordem: 58
+    titulo_en: "WOES UPON THE cities of opportunity, the claims OP CHRIST AS THE TEACHER ABOUT THE FATHER"
+    titulo_pt: "Ais sobre as cidades de oportunidade e as reivindicações de Cristo como o mestre que revela o Pai"
+    refs:
+      mt:
+        - inicio: 40011020
+          fim: 40011030
+  # §59 (p. 60)
+  - id: rob-059
+    ordem: 59
+    titulo_en: "the anointing of Christ's feet by a sinful woman in the house of simon a pharisee. the parable of the two debtors"
+    titulo_pt: "A unção dos pés de Cristo por uma pecadora na casa de Simão, um fariseu: a parábola dos dois devedores"
+    refs:
+      lc:
+        - inicio: 42007036
+          fim: 42007050
+  # §60 (p. 61)
+  - id: rob-060
+    ordem: 60
+    titulo_en: "THE SECOND TOUR OF GALILEE"
+    titulo_pt: "A segunda viagem pela Galileia"
+    refs:
+      lc:
+        - inicio: 42008001
+          fim: 42008003
+  # §61 (p. 61)
+  - id: rob-061
+    ordem: 61
+    titulo_en: "BLASPHEMOUS ACCUSATION OF LEAGUE WITH BEELZEBUB"
+    titulo_pt: "A acusação blasfema de aliança com Belzebu"
+    refs:
+      mc:
+        - inicio: 41003020
+          fim: 41003030
+      mt:
+        - inicio: 40012022
+          fim: 40012037
+  # §62 (p. 62)
+  - id: rob-062
+    ordem: 62
+    titulo_en: "SCRIBES AND PHARISEES DEMAND A SIGN"
+    titulo_pt: "Escribas e fariseus pedem um sinal"
+    refs:
+      mt:
+        - inicio: 40012038
+          fim: 40012045
+  # §63 (p. 63)
+  - id: rob-063
+    ordem: 63
+    titulo_en: "Christ's mother and brethren seek to take him home"
+    titulo_pt: "A mãe e os irmãos de Cristo procuram levá-lo para casa"
+    refs:
+      mc:
+        - inicio: 41003031
+          fim: 41003035
+      mt:
+        - inicio: 40012046
+          fim: 40012050
+      lc:
+        - inicio: 42008019
+          fim: 42008021
+  # §64 (p. 64)
+  - id: rob-064
+    ordem: 64
+    titulo_en: "THE FIRST GREAT GROUP OF PARABLES"
+    titulo_pt: "O primeiro grande grupo de parábolas"
+    refs:
+      mc:
+        - inicio: 41004001
+          fim: 41004034
+      mt:
+        - inicio: 40013001
+          fim: 40013053
+      lc:
+        - inicio: 42008004
+          fim: 42008018
+  # §65 (p. 70)
+  - id: rob-065
+    ordem: 65
+    titulo_en: "IN CROSSING THE LAKE, JESUS STILLS THE TEMPEST"
+    titulo_pt: "Ao atravessar o lago, Jesus acalma a tempestade"
+    refs:
+      mc:
+        - inicio: 41004035
+          fim: 41004041
+      mt:
+        - inicio: 40008018
+          fim: 40008018
+        - inicio: 40008023
+          fim: 40008027
+      lc:
+        - inicio: 42008022
+          fim: 42008025
+  # §66 (p. 71)
+  - id: rob-066
+    ordem: 66
+    titulo_en: "BEYOND THE LAKE JESUS HEALS THE GERASENE DEMONIAC"
+    titulo_pt: "Do outro lado do lago, Jesus cura o endemoninhado geraseno"
+    refs:
+      mc:
+        - inicio: 41005001
+          fim: 41005020
+      mt:
+        - inicio: 40008028
+          fim: 40008034
+      lc:
+        - inicio: 42008026
+          fim: 42008039
+  # §67 (p. 74)
+  - id: rob-067
+    ordem: 67
+    titulo_en: "THE RETURN AND THE HEALING OF JAIRUS' DAUGHTER AND OF THE WOMAN WHO ONLY TOUCHED CHRIST'S GARMENT"
+    titulo_pt: "O retorno e a cura da filha de Jairo e da mulher que apenas tocou a veste de Cristo"
+    refs:
+      mc:
+        - inicio: 41005021
+          fim: 41005043
+      mt:
+        - inicio: 40009018
+          fim: 40009026
+      lc:
+        - inicio: 42008040
+          fim: 42008056
+  # §68 (p. 77)
+  - id: rob-068
+    ordem: 68
+    titulo_en: "HE HEALS TWO BLIND MEN AND A DUMB DEMONIAC, A BLASPHEMOUS ACCUSATION"
+    titulo_pt: "Ele cura dois cegos e um mudo endemoninhado; uma acusação blasfema"
+    refs:
+      mt:
+        - inicio: 40009027
+          fim: 40009034
+  # §69 (p. 77)
+  - id: rob-069
+    ordem: 69
+    titulo_en: "THE LAST VISIT TO NAZARETH"
+    titulo_pt: "A última visita a Nazaré"
+    refs:
+      mc:
+        - inicio: 41006001
+          fim: 41006006
+      mt:
+        - inicio: 40013054
+          fim: 40013058
+  # §70 (p. 78)
+  - id: rob-070
+    ordem: 70
+    titulo_en: "THE THIRD TOUR OF GALILEE AFTER INSTRUCTING THE TWELVE AND SENDING THEM FORTH BY TWOS"
+    titulo_pt: "A terceira viagem pela Galileia, depois de instruir os doze e enviá-los dois a dois"
+    refs:
+      mc:
+        - inicio: 41006007
+          fim: 41006013
+      mt:
+        - inicio: 40009035
+          fim: 40011001
+      lc:
+        - inicio: 42009001
+          fim: 42009006
+  # §71 (p. 82)
+  - id: rob-071
+    ordem: 71
+    titulo_en: "THE GUILTY FEARS OF HEROD ANTIPAS IN TIBERIAS ABOUT JESUS BECAUSE HE HAD BEHEADED THE BAPTIST IN MACHyERUS"
+    titulo_pt: "Os temores culpados de Herodes Antipas em Tiberíades a respeito de Jesus, porque decapitara o Batista em Maquero"
+    refs:
+      mc:
+        - inicio: 41006014
+          fim: 41006029
+      mt:
+        - inicio: 40014001
+          fim: 40014012
+      lc:
+        - inicio: 42009007
+          fim: 42009009
+  # §72 (p. 85) — OCR “John 6: 1-14”; corpo do §72 (linha 14072): “John 6:1-13”
+  - id: rob-072
+    ordem: 72
+    titulo_en: "THE FIRST RETIREMENT. THE TWELVE RETURN, AND JESUS RETIRES WITH THEM BEYOND THE LAKE TO REST. FEEDING OF THE FIVE THOUSAND"
+    titulo_pt: "O primeiro retiro: os doze voltam e Jesus se retira com eles para além do lago, a fim de descansar; a alimentação dos cinco mil"
+    refs:
+      mc:
+        - inicio: 41006030
+          fim: 41006044
+      mt:
+        - inicio: 40014013
+          fim: 40014021
+      lc:
+        - inicio: 42009010
+          fim: 42009017
+      jo:
+        - inicio: 43006001
+          fim: 43006013
+  # §73 (p. 88) — OCR “Mark 6: 45^6”; corpo do §73 (linha 14444): “Mark 6:45-46”
+  - id: rob-073
+    ordem: 73
+    titulo_en: "THE PREVENTION OF THE REVOLUTIONARY PURPOSE TO PROCLAIM JESUS KING (a POLITICAL MESSIAH)"
+    titulo_pt: "A prevenção do propósito revolucionário de proclamar Jesus rei (um messias político)"
+    refs:
+      mc:
+        - inicio: 41006045
+          fim: 41006046
+      mt:
+        - inicio: 40014022
+          fim: 40014023
+      jo:
+        - inicio: 43006014
+          fim: 43006015
+  # §74 (p. 89)
+  - id: rob-074
+    ordem: 74
+    titulo_en: "the peril to the twelve in the storm at sea and Christ's coming to them on the water in the darkness"
+    titulo_pt: "O perigo dos doze na tempestade no mar e a vinda de Cristo sobre as águas na escuridão"
+    refs:
+      mc:
+        - inicio: 41006047
+          fim: 41006052
+      mt:
+        - inicio: 40014024
+          fim: 40014033
+      jo:
+        - inicio: 43006016
+          fim: 43006021
+  # §75 (p. 90)
+  - id: rob-075
+    ordem: 75
+    titulo_en: "THE RECEPTION AT GENNESARET"
+    titulo_pt: "A recepção em Genesaré"
+    refs:
+      mc:
+        - inicio: 41006053
+          fim: 41006056
+      mt:
+        - inicio: 40014034
+          fim: 40014036
+  # §76 (p. 90)
+  - id: rob-076
+    ordem: 76
+    titulo_en: "THE COLLAPSE OF THE GALILEAN CAMPAIGN BECAUSE JESUS WILL NOT CONFORM TO POPULAR MESSIANIC EXPECTATIONS"
+    titulo_pt: "O colapso da campanha da Galileia porque Jesus não se conforma às expectativas messiânicas populares"
+    refs:
+      jo:
+        - inicio: 43006022
+          fim: 43006071
+  # §77 (p. 92)
+  - id: rob-077
+    ordem: 77
+    titulo_en: "PHARISEES FROM JERUSALEM REPROACH JESUS FOR ALLOWING HIS DISCIPLES TO DISREGARD THEIR TRADITIONS ABOUT CEREMONIAL DEFILEMENT OF THE HANDS. A PUZZLING PARABLE IN REPLY"
+    titulo_pt: "Fariseus de Jerusalém repreendem Jesus por deixar que os discípulos desprezem as tradições deles sobre a impureza cerimonial das mãos; uma parábola enigmática em resposta"
+    refs:
+      mc:
+        - inicio: 41007001
+          fim: 41007023
+      mt:
+        - inicio: 40015001
+          fim: 40015020
+      jo:
+        - inicio: 43007001
+          fim: 43007001
+  # §78 (p. 94)
+  - id: rob-078
+    ordem: 78
+    titulo_en: "THE SECOND WITHDRAWAL TO THE REGION OF TYRE AND SIDON AND THE HEALING OF THE DAUGHTER OF A SYRO-PH03NICIAN WOMAN"
+    titulo_pt: "O segundo recolhimento à região de Tiro e Sidom e a cura da filha de uma mulher siro-fenícia"
+    refs:
+      mc:
+        - inicio: 41007024
+          fim: 41007030
+      mt:
+        - inicio: 40015021
+          fim: 40015028
+  # §79 (p. 95)
+  - id: rob-079
+    ordem: 79
+    titulo_en: "THE THIRD WITHDRAWAL NORTH THROUGH PHOENICIA AND EAST TOWARDS HERMON AND SOUTH INTO DECAPOLIS (KEEPING OUT OF THE TERRITORY OF HEROD ANTIPAS) WITH THE HEALTNG OF THE DEAF AND DUMB MAN AND THE FEEDING OF THE FOUR THOUSAND"
+    titulo_pt: "O terceiro recolhimento ao norte pela Fenícia, ao leste na direção do Hermom e ao sul até a Decápolis (fora do território de Herodes Antipas), com a cura do surdo-mudo e a alimentação dos quatro mil"
+    refs:
+      mc:
+        - inicio: 41007031
+          fim: 41008009
+      mt:
+        - inicio: 40015029
+          fim: 40015038
+  # §80 (p. 97)
+  - id: rob-080
+    ordem: 80
+    titulo_en: "THE BRIEF VISIT TO MAGADAN (DALMANUTHA) IN GALILEE AND THE SHARP ATTACK BY THE PHARISEES AND SADDUCEES. (NOTE THEIR APPEARANCE NOW AGAINST JESUS)"
+    titulo_pt: "A breve visita a Magadã (Dalmanuta) na Galileia e o ataque duro de fariseus e saduceus (note a aparição deles agora contra Jesus)"
+    refs:
+      mc:
+        - inicio: 41008010
+          fim: 41008012
+      mt:
+        - inicio: 40015039
+          fim: 40016004
+  # §81 (p. 98)
+  - id: rob-081
+    ordem: 81
+    titulo_en: "THE FOURTH RETIREMENT TO BETHSAIDA JULIAS IN THE TETRARCHY OF HEROD PHILIP WITH SHARP REBUKE OF THE DULNESS OF THE DISCIPLES ON THE WAY ACROSS AND THE HEALING OF A BLIND MAN IN BETHSAIDA"
+    titulo_pt: "O quarto retiro a Betsaida Julias, na tetrarquia de Herodes Filipe, com a dura repreensão à lentidão dos discípulos na travessia e a cura de um cego em Betsaida"
+    refs:
+      mc:
+        - inicio: 41008013
+          fim: 41008026
+      mt:
+        - inicio: 40016005
+          fim: 40016012
+  # §82 (p. 99)
+  - id: rob-082
+    ordem: 82
+    titulo_en: "NEAR CESAREA PHILIPPI JESUS TESTS THE FAITH OF THE TWELVE IN HIS MESSIAHSHIP"
+    titulo_pt: "Perto de Cesareia de Filipe, Jesus prova a fé dos doze no seu messiado"
+    refs:
+      mc:
+        - inicio: 41008027
+          fim: 41008030
+      mt:
+        - inicio: 40016013
+          fim: 40016020
+      lc:
+        - inicio: 42009018
+          fim: 42009021
+  # §83 (p. 100)
+  - id: rob-083
+    ordem: 83
+    titulo_en: "JESUS DISTINCTLY FORETELLS THAT HE, THE MESSIAH, WILL BE REJECTED AND KILLED AND WILL RISE THE THIRD DAY"
+    titulo_pt: "Jesus anuncia claramente que ele, o Messias, será rejeitado e morto e ressuscitará no terceiro dia"
+    refs:
+      mc:
+        - inicio: 41008031
+          fim: 41008037
+      mt:
+        - inicio: 40016021
+          fim: 40016026
+      lc:
+        - inicio: 42009022
+          fim: 42009025
+  # §84 (p. 101)
+  - id: rob-084
+    ordem: 84
+    titulo_en: "THE COMING OF THE SON OF MAN IN THAT GENERATION"
+    titulo_pt: "A vinda do Filho do Homem naquela geração"
+    refs:
+      mc:
+        - inicio: 41008038
+          fim: 41009001
+      mt:
+        - inicio: 40016027
+          fim: 40016028
+      lc:
+        - inicio: 42009026
+          fim: 42009027
+  # §85 (p. 102)
+  - id: rob-085
+    ordem: 85
+    titulo_en: "THE TRANSFIGURATION OF JESUS ON A MOUNTAIN (PROBABLY HERMON) NEAR C.ESAREA PHILIPPI"
+    titulo_pt: "A transfiguração de Jesus num monte (provavelmente o Hermom), perto de Cesareia de Filipe"
+    refs:
+      mc:
+        - inicio: 41009002
+          fim: 41009008
+      mt:
+        - inicio: 40017001
+          fim: 40017008
+      lc:
+        - inicio: 42009028
+          fim: 42009036
+  # §86 (p. 103)
+  - id: rob-086
+    ordem: 86
+    titulo_en: "THE PUZZLE OF THE THREE DISCIPLES ABOUT THE RESURRECTION AND ABOUT ELIJAH ON THEIR WAY DOWN THE MOUNTAIN"
+    titulo_pt: "A dúvida dos três discípulos sobre a ressurreição e sobre Elias no caminho de descida do monte"
+    refs:
+      mc:
+        - inicio: 41009009
+          fim: 41009013
+      mt:
+        - inicio: 40017009
+          fim: 40017013
+  # §87 (p. 104)
+  - id: rob-087
+    ordem: 87
+    titulo_en: "THE DEMONIAC BOY, WHOM THE DISCIPLES COULD NOT HEAL"
+    titulo_pt: "O menino endemoninhado que os discípulos não puderam curar"
+    refs:
+      mc:
+        - inicio: 41009014
+          fim: 41009029
+      mt:
+        - inicio: 40017014
+          fim: 40017020
+      lc:
+        - inicio: 42009037
+          fim: 42009043
+  # §88 (p. 107)
+  - id: rob-088
+    ordem: 88
+    titulo_en: "RETURNING PRIVATELY THROUGH GALILEE, HE AGAIN FORETELLS HIS DEATH AND RESURRECTION"
+    titulo_pt: "Voltando em particular pela Galileia, ele anuncia de novo a sua morte e ressurreição"
+    refs:
+      mc:
+        - inicio: 41009030
+          fim: 41009032
+      mt:
+        - inicio: 40017022
+          fim: 40017023
+      lc:
+        - inicio: 42009044
+          fim: 42009045
+  # §89 (p. 107)
+  - id: rob-089
+    ordem: 89
+    titulo_en: "JESUS, THE MESSIAH, PAYS THE HALF-SHEKEL FOR THE TEMPLE"
+    titulo_pt: "Jesus, o Messias, paga o meio siclo para o templo"
+    refs:
+      mt:
+        - inicio: 40017024
+          fim: 40017027
+  # §90 (p. 108)
+  - id: rob-090
+    ordem: 90
+    titulo_en: "THE TWELVE CONTEND AS TO WHO SHALL BE THE GREATEST UNDER THE MESSIAH'S REIGN. HIS SUBJECTS MUST BE CHILDLIKE"
+    titulo_pt: "Os doze discutem quem será o maior no reino do Messias; os seus súditos devem ser como crianças"
+    refs:
+      mc:
+        - inicio: 41009033
+          fim: 41009037
+      mt:
+        - inicio: 40018001
+          fim: 40018005
+      lc:
+        - inicio: 42009046
+          fim: 42009048
+  # §91 (p. 109)
+  - id: rob-091
+    ordem: 91
+    titulo_en: "THE MISTAKEN ZEAL OF THE APOSTLE JOHN REBUKED BY JESUS IN PERTINENT PARABLES"
+    titulo_pt: "O zelo equivocado do apóstolo João, repreendido por Jesus em parábolas pertinentes"
+    refs:
+      mc:
+        - inicio: 41009038
+          fim: 41009050
+      mt:
+        - inicio: 40018006
+          fim: 40018014
+      lc:
+        - inicio: 42009049
+          fim: 42009050
+  # §92 (p. ?)
+  - id: rob-092
+    ordem: 92
+    titulo_en: "RIGHT TREATMENT OF A BROTHER WHO HAS SINNED AGAINST ONE, AND DUTY OF PATIENTLY FORGIVING A BROTHER (PARABLE OF THE UNMERCIFUL SERVANT)"
+    titulo_pt: "O trato justo de um irmão que pecou contra nós e o dever de perdoá-lo com paciência (parábola do servo sem misericórdia)"
+    refs:
+      mt:
+        - inicio: 40018015
+          fim: 40018035
+  # §93 (p. 112)
+  - id: rob-093
+    ordem: 93
+    titulo_en: "the Messiah's followers must give up everything for his service"
+    titulo_pt: "Os seguidores do Messias devem abrir mão de tudo pelo seu serviço"
+    refs:
+      mt:
+        - inicio: 40008019
+          fim: 40008022
+      lc:
+        - inicio: 42009057
+          fim: 42009062
+  # §94 (p. 112)
+  - id: rob-094
+    ordem: 94
+    titulo_en: "THE UNBELIEVING BROTHERS OF JESUS COUNSEL HIM TO EXHIBIT HIMSELF IN JUDEA, AND HE REJECTS THE ADVICE"
+    titulo_pt: "Os irmãos incrédulos de Jesus aconselham-no a exibir-se na Judeia, e ele rejeita o conselho"
+    refs:
+      jo:
+        - inicio: 43007002
+          fim: 43007009
+  # §95 (p. 113)
+  - id: rob-095
+    ordem: 95
+    titulo_en: "HE GOES PRIVATELY TO JERUSALEM THROUGH SAMARIA"
+    titulo_pt: "Ele vai particularmente a Jerusalém pela Samaria"
+    refs:
+      lc:
+        - inicio: 42009051
+          fim: 42009056
+      jo:
+        - inicio: 43007010
+          fim: 43007010
+  # §96 (p. 114)
+  - id: rob-096
+    ordem: 96
+    titulo_en: "THE COMING OF JESUS TO THE FEAST OF TABERNACLES CREATES INTENSE EXCITEMENT CONCERNING THE MESSIAHSHIP"
+    titulo_pt: "A vinda de Jesus à festa dos tabernáculos cria intensa comoção em torno do messiado"
+    refs:
+      jo:
+        - inicio: 43007011
+          fim: 43007052
+  # §97 (p. 115)
+  - id: rob-097
+    ordem: 97
+    titulo_en: "STORY OF AN ADULTEROUS WOMAN BROUGHT TO JESUS FOR. JUDGMENT"
+    titulo_pt: "A história da mulher adúltera levada a Jesus para julgamento"
+    refs:
+      jo:
+        - inicio: 43007053
+          fim: 43008011
+  # §98 (p. 116)
+  - id: rob-098
+    ordem: 98
+    titulo_en: "AFTER THE FEAST OF TABERNACLES IN THE TEMPLE JESUS ANGERS THE PHARISEES BY CLAIMING TO BE THE LIGHT OF THE WORLD"
+    titulo_pt: "Depois da festa dos tabernáculos, no templo, Jesus irrita os fariseus ao afirmar ser a luz do mundo"
+    refs:
+      jo:
+        - inicio: 43008012
+          fim: 43008020
+  # §99 (p. 116)
+  - id: rob-099
+    ordem: 99
+    titulo_en: "THE PHARISEES ATTEMPT TO STONE JESUS WHEN HE EXPOSES THEIR SINFULNESS"
+    titulo_pt: "Os fariseus tentam apedrejar Jesus quando ele expõe os pecados deles"
+    refs:
+      jo:
+        - inicio: 43008021
+          fim: 43008059
+  # §100 (p. 118)
+  - id: rob-100
+    ordem: 100
+    titulo_en: "JESUS HEALS A MAN BORN BLIND WHO OUTWITS THE PHARISEES. THE RULERS FORBID THE RECOGNITION OF JESUS AS THE MESSIAH. THE CONVERSION OF THE HEALED MAN"
+    titulo_pt: "Jesus cura um cego de nascença que confunde os fariseus; as autoridades proíbem o reconhecimento de Jesus como Messias; a conversão do curado"
+    refs:
+      jo:
+        - inicio: 43009001
+          fim: 43009041
+  # §101 (p. 119)
+  - id: rob-101
+    ordem: 101
+    titulo_en: "IN THE PARABLE (ALLEGORY) OF THE GOOD SHEPHERD JESUS DRAWS THE PICTURE OF THE HOSTILE PHARISEES AND INTIMATES THAT HE IS GOING TO DIE FOR HIS FLOCK AND COME TO LIFE AGAIN"
+    titulo_pt: "Na parábola (alegoria) do bom pastor, Jesus desenha o retrato dos fariseus hostis e insinua que vai morrer pelo seu rebanho e tornar à vida"
+    refs:
+      jo:
+        - inicio: 43010001
+          fim: 43010021
+  # §102 (p. 120)
+  - id: rob-102
+    ordem: 102
+    titulo_en: "THE MISSION OF THE SEVENTY. CHRIST'S JOY IN THEIR WORK ON THEIR RETURN"
+    titulo_pt: "A missão dos setenta e a alegria de Cristo com a obra deles no retorno"
+    refs:
+      lc:
+        - inicio: 42010001
+          fim: 42010024
+  # §103 (p. 122)
+  - id: rob-103
+    ordem: 103
+    titulo_en: "JESUS ANSWERS A LAWYER'S QUESTION AS TO ETERNAL LIFE, GIVING THE PARABLE OF THE GOOD SAMARITAN"
+    titulo_pt: "Jesus responde à pergunta de um doutor da lei sobre a vida eterna com a parábola do bom samaritano"
+    refs:
+      lc:
+        - inicio: 42010025
+          fim: 42010037
+  # §104 (p. 122)
+  - id: rob-104
+    ordem: 104
+    titulo_en: "JESUS THE GUEST OF MARTHA AND MARY"
+    titulo_pt: "Jesus hóspede de Marta e Maria"
+    refs:
+      lc:
+        - inicio: 42010038
+          fim: 42010042
+  # §105 (p. 123)
+  - id: rob-105
+    ordem: 105
+    titulo_en: "JESUS AGAIN GIVES A MODEL OF PRAYER (COMP. § 54) AND ENCOURAGES HIS DISCIPLES TO PRAY. PARABLE OF THE IMPORTUNATE FRIEND"
+    titulo_pt: "Jesus dá de novo um modelo de oração (cf. § 54) e encoraja os discípulos a orar: parábola do amigo importuno"
+    refs:
+      lc:
+        - inicio: 42011001
+          fim: 42011013
+  # §106 (p. 123)
+  - id: rob-106
+    ordem: 106
+    titulo_en: "BLASPHEMOUS ACCUSATION OF LEAGUE WITH BEELZEBUB"
+    titulo_pt: "Acusação blasfema de aliança com Belzebu"
+    refs:
+      lc:
+        - inicio: 42011014
+          fim: 42011036
+  # §107 (p. 125)
+  - id: rob-107
+    ordem: 107
+    titulo_en: "WHILE BREAKFASTING WITH A PHARISEE, JESUS SEVERELY DENOUNCES THE PHARISEES AND LAWYERS AND EXCITES THEIR ENMITY"
+    titulo_pt: "Enquanto toma a refeição com um fariseu, Jesus denuncia severamente fariseus e doutores da lei e incita a hostilidade deles"
+    refs:
+      lc:
+        - inicio: 42011037
+          fim: 42011054
+  # §108 (p. 126)
+  - id: rob-108
+    ordem: 108
+    titulo_en: "HE SPEAKS TO HIS DISCIPLES AND A VAST THRONG ABOUT HYPOCRISY, COVETOUSNESS (PARABLE OF THE RICH FOOL), WORLDLY ANXIETIES, WATCHFULNESS (PARABLE OF THE WAITING SERVANTS AND OF THE WISE STEWARD), AND HIS OWN APPROACHING PASSION"
+    titulo_pt: "Ele fala aos discípulos e a uma grande multidão sobre hipocrisia, avareza (parábola do rico insensato), ansiedades mundanas, vigilância (parábolas dos servos que esperam e do mordomo prudente) e a sua própria paixão que se aproxima"
+    refs:
+      lc:
+        - inicio: 42012001
+          fim: 42012059
+  # §109 (p. 128)
+  - id: rob-109
+    ordem: 109
+    titulo_en: "ALL MUST REPENT OR PERISH. (TWO CURRENT TRAGEDIES): PARABLE OF THE BARREN FIG TREE"
+    titulo_pt: "Todos devem se arrepender ou perecer (duas tragédias do momento); parábola da figueira estéril"
+    refs:
+      lc:
+        - inicio: 42013001
+          fim: 42013009
+  # §110 (p. 129)
+  - id: rob-110
+    ordem: 110
+    titulo_en: "JESUS HEALS A CRIPPLED WOMAN ON THE SABBATH AND DEFENDS HIMSELF AGAINST THE RULER OF THE SYNAGOGUE. (CF. §§ 49-51 AND 114.) REPETITION OF THE PARABLES OF THE MUSTARD SEED AND OF THE LEAVEN"
+    titulo_pt: "Jesus cura uma mulher encurvada no sábado e defende-se contra o dirigente da sinagoga (cf. §§ 49-51 e 114); repetição das parábolas do grão de mostarda e do fermento"
+    refs:
+      lc:
+        - inicio: 42013010
+          fim: 42013021
+  # §111 (p. 129)
+  - id: rob-111
+    ordem: 111
+    titulo_en: "AT THE FEAST OF DEDICATION JESUS WILL NOT YET OPENLY SAY THAT HE IS THE MESSIAH. THE JEWS TRY TO STONE HIM"
+    titulo_pt: "Na festa da dedicação, Jesus ainda não declara abertamente que é o Messias; os judeus tentam apedrejá-lo"
+    refs:
+      jo:
+        - inicio: 43010022
+          fim: 43010039
+  # §112 (p. 131)
+  - id: rob-112
+    ordem: 112
+    titulo_en: "THE WITHDRAWAL FROM JERUSALEM TO BETHANY BEYOND JORDAN"
+    titulo_pt: "O recolhimento de Jerusalém para Betânia além do Jordão"
+    refs:
+      jo:
+        - inicio: 43010040
+          fim: 43010042
+  # §113 (p. 131)
+  - id: rob-113
+    ordem: 113
+    titulo_en: "TEACHING IN PEREA, ON A JOURNEY TOWARD JERUSALEM, WARNED AGAINST HEROD ANTIPAS"
+    titulo_pt: "Ensinando na Peréia, numa viagem rumo a Jerusalém, advertido contra Herodes Antipas"
+    refs:
+      lc:
+        - inicio: 42013022
+          fim: 42013035
+  # §114 (p. 132)
+  - id: rob-114
+    ordem: 114
+    titulo_en: "WHILE DINING (BREAKFASTING) WITH A CHIEF PHARISEE, HE AGAIN HEALS ON THE SABBATH AND DEFENDS HIMSELF (COMP. §§49 TO 51 AND 110) THREE PARABLES SUGGESTED BY THE OCCASION"
+    titulo_pt: "Enquanto come com um dos principais fariseus, cura de novo no sábado e defende-se (cf. §§ 49-51 e 110); três parábolas sugeridas pela ocasião"
+    refs:
+      lc:
+        - inicio: 42014001
+          fim: 42014024
+  # §115 (p. 133)
+  - id: rob-115
+    ordem: 115
+    titulo_en: "GREAT CROWDS FOLLOW HIM, AND HE WARNS THEM TO COUNT THE COST OF DISCIPLESHIP TO HIM (COMP. §§70 AND 83)"
+    titulo_pt: "Grandes multidões o seguem e ele as adverte a contar o custo de ser seu discípulo (cf. §§ 70 e 83)"
+    refs:
+      lc:
+        - inicio: 42014025
+          fim: 42014035
+  # §116 (p. 134)
+  - id: rob-116
+    ordem: 116
+    titulo_en: "THE PHARISEES AND THE SCRIBES MURMUR AGAINST JESUS FOR RECEIVING SINNERS. HE DEFENDS HIMSELF BY THREE GREAT PARABLES (THE LOST SHEEP, THE LOST COIN, THE LOST SON)"
+    titulo_pt: "Fariseus e escribas murmuram contra Jesus por acolher pecadores; ele defende-se com três grandes parábolas (a ovelha perdida, a dracma perdida, o filho perdido)"
+    refs:
+      lc:
+        - inicio: 42015001
+          fim: 42015032
+  # §117 (p. 135) — OCR “Luke 16: 1, 17: 10” (vírgula por traço); corpo e TABLE FOR FINDING: “Luke 16:1-17:10”
+  - id: rob-117
+    ordem: 117
+    titulo_en: "THREE PARABLES ON STEWARDSHIP (TO THE DISCIPLES, THE PARABLE OF THE UNJUST STEWARD; TO THE PHARISEES, THE PARABLE OF THE RICH MAN AND LAZARUS; TO THE DISCIPLES, THE PARABLE OF THE UNPROFITABLE SERVANTS)"
+    titulo_pt: "Três parábolas sobre mordomia (aos discípulos, a do mordomo infiel; aos fariseus, a do rico e Lázaro; aos discípulos, a dos servos inúteis)"
+    refs:
+      lc:
+        - inicio: 42016001
+          fim: 42017010
+  # §118 (p. 137)
+  - id: rob-118
+    ordem: 118
+    titulo_en: "JESUS RAISES LAZARUS FROM THE DEAD"
+    titulo_pt: "Jesus ressuscita Lázaro dentre os mortos"
+    refs:
+      jo:
+        - inicio: 43011001
+          fim: 43011044
+  # §119 (p. 239)
+  - id: rob-119
+    ordem: 119
+    titulo_en: "THE EFFECT OF THE RAISING OF LAZARUS (ON THE PEOPLE, ON THE SANHEDRIN, ON THE MOVEMENTS OF JESUS)"
+    titulo_pt: "O efeito da ressurreição de Lázaro (sobre o povo, sobre o Sinédrio, sobre os movimentos de Jesus)"
+    refs:
+      jo:
+        - inicio: 43011045
+          fim: 43011054
+  # §120 (p. 139)
+  - id: rob-120
+    ordem: 120
+    titulo_en: "JESUS STARTS ON THE LAST JOURNEY TO JERUSALEM BY WAY OF SAMARIA AND GALILEE"
+    titulo_pt: "Jesus inicia a última viagem a Jerusalém pela Samaria e pela Galileia"
+    refs:
+      lc:
+        - inicio: 42017011
+          fim: 42017037
+  # §121 (p. 140)
+  - id: rob-121
+    ordem: 121
+    titulo_en: "TWO PARABLES ON PRAYER (THE IMPORTUNATE WIDOW, THE PHARISEE AND THE PUBLICAN)"
+    titulo_pt: "Duas parábolas sobre a oração (a viúva importuna, o fariseu e o publicano)"
+    refs:
+      lc:
+        - inicio: 42018001
+          fim: 42018014
+  # §122 (p. 141)
+  - id: rob-122
+    ordem: 122
+    titulo_en: "GOING FROM GALILEE THROUGH PEREA, HE TEACHES CONCERNING DIVORCE"
+    titulo_pt: "Saindo da Galileia pela Peréia, ele ensina sobre o divórcio"
+    refs:
+      mc:
+        - inicio: 41010001
+          fim: 41010012
+      mt:
+        - inicio: 40019001
+          fim: 40019012
+  # §123 (p. 143)
+  - id: rob-123
+    ordem: 123
+    titulo_en: "CHRIST AND CHILDREN AND THE FAILURE OF THE DISCIPLES TO UNDERSTAND THE ATTITUDE OF JESUS"
+    titulo_pt: "Cristo e as crianças, e a incompreensão dos discípulos diante da atitude de Jesus"
+    refs:
+      mc:
+        - inicio: 41010013
+          fim: 41010016
+      mt:
+        - inicio: 40019013
+          fim: 40019015
+      lc:
+        - inicio: 42018015
+          fim: 42018017
+  # §124 (p. 143)
+  - id: rob-124
+    ordem: 124
+    titulo_en: "THE RICH YOUNG RULER, THE PERILS OF RICHES, AND AMAZEMENT OF THE DISCIPLES. THE REWARDS OF FORSAKING ALL TO FOLLOW THE MESSIAH WILL BE GREAT, BUT WILL BE SOVEREIGN (PARABLE OF THE LABORERS IN THE VINEYARD)"
+    titulo_pt: "O jovem rico, os perigos das riquezas e o espanto dos discípulos; as recompensas de abandonar tudo para seguir o Messias serão grandes, mas soberanas (parábola dos trabalhadores da vinha)"
+    refs:
+      mc:
+        - inicio: 41010017
+          fim: 41010031
+      mt:
+        - inicio: 40019016
+          fim: 40020016
+      lc:
+        - inicio: 42018018
+          fim: 42018030
+  # §125 (p. 146)
+  - id: rob-125
+    ordem: 125
+    titulo_en: "JESUS AGAIN FORETELLS TO THE DISCIPLES HIS DEATH AND RESURRECTION (COMP. §§83, 85, 86, 88), AND REBUKES THE SELFISH AMBITION OF JAMES AND JOHN"
+    titulo_pt: "Jesus anuncia de novo aos discípulos a sua morte e ressurreição (cf. §§ 83, 85, 86, 88) e repreende a ambição egoísta de Tiago e João"
+    refs:
+      mc:
+        - inicio: 41010032
+          fim: 41010045
+      mt:
+        - inicio: 40020017
+          fim: 40020028
+      lc:
+        - inicio: 42018031
+          fim: 42018034
+  # §126 (p. 148)
+  - id: rob-126
+    ordem: 126
+    titulo_en: "BLIND BARTIMiEUS AND HIS COMPANION HEALED"
+    titulo_pt: "O cego Bartimeu e o seu companheiro curados"
+    refs:
+      mc:
+        - inicio: 41010046
+          fim: 41010052
+      mt:
+        - inicio: 40020029
+          fim: 40020034
+      lc:
+        - inicio: 42018035
+          fim: 42018043
+  # §127 (p. 150)
+  - id: rob-127
+    ordem: 127
+    titulo_en: "JESUS VISITS zaccheus, and speaks the parable of THE POUNDS, AND SETS OUT FOR JERUSALEM"
+    titulo_pt: "Jesus visita Zaqueu e profere a parábola das minas, e parte para Jerusalém"
+    refs:
+      lc:
+        - inicio: 42019001
+          fim: 42019028
+  # §128a (p. 152)
+  - id: rob-128
+    ordem: 128
+    titulo_en: "jesus arrives at bethany near Jerusalem"
+    titulo_pt: "Jesus chega a Betânia, perto de Jerusalém"
+    refs:
+      jo:
+        - inicio: 43011055
+          fim: 43012001
+        - inicio: 43012009
+          fim: 43012011
+  # §128b (p. ?)
+  - id: rob-129
+    ordem: 129
+    titulo_en: "HIS TRIUMPHAL ENTRY INTO JERUSALEM AS THE MESSIAH"
+    titulo_pt: "A sua entrada triunfal em Jerusalém como Messias"
+    refs:
+      mc:
+        - inicio: 41011001
+          fim: 41011011
+      mt:
+        - inicio: 40021001
+          fim: 40021011
+        - inicio: 40021014
+          fim: 40021017
+      lc:
+        - inicio: 42019029
+          fim: 42019044
+      jo:
+        - inicio: 43012012
+          fim: 43012019
+  # §129 (p. 156)
+  - id: rob-130
+    ordem: 130
+    titulo_en: "THE BARREN FIG TREE CURSED, AND THE SECOND CLEANSING OF THE TEMPLE (COMP. § 31)"
+    titulo_pt: "A figueira estéril amaldiçoada e a segunda purificação do templo (cf. § 31)"
+    refs:
+      mc:
+        - inicio: 41011012
+          fim: 41011018
+      mt:
+        - inicio: 40021018
+          fim: 40021019
+        - inicio: 40021012
+          fim: 40021013
+      lc:
+        - inicio: 42019045
+          fim: 42019048
+  # §130 (p. 157)
+  - id: rob-131
+    ordem: 131
+    titulo_en: 'THE DESIRE OF SOME GREEKS TO SEE JESUS PUZZLES THE DISCIPLES AND LEADS JESUS IN AGITATION OF SOUL TO INTERPRET LIFE AND DEATH AS SACRIFICE AND TO SHOW HOW BY BEING "LIFTED UP" HE WILL DRAW ALL MEN TO HIM'
+    titulo_pt: "O desejo de uns gregos de ver Jesus intriga os discípulos e leva Jesus, em agonia de alma, a interpretar a vida e a morte como sacrifício e a mostrar como, sendo «levantado», atrairá todos a si"
+    refs:
+      jo:
+        - inicio: 43012020
+          fim: 43012050
+  # §131 (p. 159)
+  - id: rob-132
+    ordem: 132
+    titulo_en: "THE BARREN FIG TREE FOUND TO HAVE WITHERED"
+    titulo_pt: "A figueira estéril encontrada seca"
+    refs:
+      mc:
+        - inicio: 41011019
+          fim: 41011025
+      mt:
+        - inicio: 40021020
+          fim: 40021022
+      lc:
+        - inicio: 42021037
+          fim: 42021038
+  # §132 (p. 160)
+  - id: rob-133
+    ordem: 133
+    titulo_en: "the rulers (sanhedrin) formally challenge the authority of jesus as an accredited teacher (rabbi)"
+    titulo_pt: "As autoridades (Sinédrio) desafiam formalmente a autoridade de Jesus como mestre credenciado (rabino)"
+    refs:
+      mc:
+        - inicio: 41011027
+          fim: 41012012
+      mt:
+        - inicio: 40021023
+          fim: 40022014
+      lc:
+        - inicio: 42020001
+          fim: 42020019
+  # §133 (p. 164)
+  - id: rob-134
+    ordem: 134
+    titulo_en: "THE PHARISEES AND THE HEROD IANS TRY TO ENSNARE JESUS ABOUT PAYING TRIBUTE TO CAESAR"
+    titulo_pt: "Fariseus e herodianos tentam apanhar Jesus pela questão do tributo a César"
+    refs:
+      mc:
+        - inicio: 41012013
+          fim: 41012017
+      mt:
+        - inicio: 40022015
+          fim: 40022022
+      lc:
+        - inicio: 42020020
+          fim: 42020026
+  # §134 (p. 165)
+  - id: rob-135
+    ordem: 135
+    titulo_en: "THE SADDUCEES ASK HIM A PUZZLING QUESTION ABOUT THE RESURRECTION"
+    titulo_pt: "Os saduceus fazem-lhe uma pergunta capciosa sobre a ressurreição"
+    refs:
+      mc:
+        - inicio: 41012018
+          fim: 41012027
+      mt:
+        - inicio: 40022023
+          fim: 40022033
+      lc:
+        - inicio: 42020027
+          fim: 42020040
+  # §135 (p. 167)
+  - id: rob-136
+    ordem: 136
+    titulo_en: "THE PHARISEES REJOICE OVER THE ROUT OF THE SADDUCEES AND A PHARISAIC LAWYER ASKS JESUS A LEGAL QUESTION"
+    titulo_pt: "Os fariseus exultam com a derrota dos saduceus e um doutor fariseu faz a Jesus uma pergunta legal"
+    refs:
+      mc:
+        - inicio: 41012028
+          fim: 41012034
+      mt:
+        - inicio: 40022034
+          fim: 40022040
+  # §136 (p. 168)
+  - id: rob-137
+    ordem: 137
+    titulo_en: "JESUS, TO THE JOY OF THE MULTITUDE, SILENCES HIS ENEMIES BY THE PERTINENT QUESTION OF THE MESSIAH'S DESCENT FROM DAVID AND LORDSHIP OVER DAVID"
+    titulo_pt: "Jesus, para alegria da multidão, cala os inimigos com a pergunta pertinente sobre a descendência do Messias de Davi e o seu senhorio sobre Davi"
+    refs:
+      mc:
+        - inicio: 41012035
+          fim: 41012037
+      mt:
+        - inicio: 40022041
+          fim: 40022046
+      lc:
+        - inicio: 42020041
+          fim: 42020044
+  # §137 (p. 169)
+  - id: rob-138
+    ordem: 138
+    titulo_en: "IN HIS LAST PUBLIC DISCOURSE, JESUS SOLEMNLY DENOUNCES THE SCRIBES AND PHARISEES (COMP. § 107)"
+    titulo_pt: "No seu último discurso público, Jesus denuncia solenemente escribas e fariseus (cf. § 107)"
+    refs:
+      mc:
+        - inicio: 41012038
+          fim: 41012040
+      mt:
+        - inicio: 40023001
+          fim: 40023039
+      lc:
+        - inicio: 42020045
+          fim: 42020047
+  # §138 (p. 172)
+  - id: rob-139
+    ordem: 139
+    titulo_en: "JESUS CLOSELY OBSERVES THE CONTRIBUTIONS IN THE TEMPLE, AND COMMENDS THE POOR WIDOW'S GIFT"
+    titulo_pt: "Jesus observa de perto as contribuições no templo e elogia a oferta da viúva pobre"
+    refs:
+      mc:
+        - inicio: 41012041
+          fim: 41012044
+      lc:
+        - inicio: 42021001
+          fim: 42021004
+  # §139 (p. 173) — OCR “Matt. 24: 25”; corpo do §139: “Matt. 24 and 25” (capítulos inteiros)
+  - id: rob-140
+    ordem: 140
+    titulo_en: "SITTING ON THE MOUNT OF OLIVES, JESUS SPEAKS TO HIS DISCIPLES ABOUT THE DESTRUCTION OF JERUSALEM, AND HIS OWN SECOND COMING IN APOCALYPTIC LANGUAGE. THE GREAT ESCHATOLOGICAL DISCOURSE"
+    titulo_pt: "Sentado no monte das Oliveiras, Jesus fala aos discípulos sobre a destruição de Jerusalém e a sua própria segunda vinda em linguagem apocalíptica: o grande discurso escatológico"
+    refs:
+      mc:
+        - inicio: 41013001
+          fim: 41013037
+      mt:
+        - inicio: 40024001
+          fim: 40025046
+      lc:
+        - inicio: 42021005
+          fim: 42021036
+  # §140 (p. 186)
+  - id: rob-141
+    ordem: 141
+    titulo_en: "JESUS PREDICTS HIS CRUCIFIXION TWO DAYS HENCE (JEWISH FRIDAY)"
+    titulo_pt: "Jesus prediz a sua crucificação dali a dois dias (sexta-feira judaica)"
+    refs:
+      mc:
+        - inicio: 41014001
+          fim: 41014002
+      mt:
+        - inicio: 40026001
+          fim: 40026005
+      lc:
+        - inicio: 42022001
+          fim: 42022002
+  # §141 (p. 187)
+  - id: rob-142
+    ordem: 142
+    titulo_en: "AT THE FEAST IN THE HOUSE OF SIMON THE LEPER MARY OF BETHANY ANOINTS JESUS FOR HIS BURIAL"
+    titulo_pt: "Na festa na casa de Simão, o leproso, Maria de Betânia unge Jesus para a sua sepultura"
+    refs:
+      mc:
+        - inicio: 41014003
+          fim: 41014009
+      mt:
+        - inicio: 40026006
+          fim: 40026013
+      jo:
+        - inicio: 43012002
+          fim: 43012008
+  # §142 (p. 188)
+  - id: rob-143
+    ordem: 143
+    titulo_en: "JUDAS, STUNG BY THE REBUKE OF JESUS AT THE FEAST, BARGAINS WITH THE RULERS TO BETRAY JESUS"
+    titulo_pt: "Judas, picado pela repreensão de Jesus na festa, negocia com as autoridades a traição de Jesus"
+    refs:
+      mc:
+        - inicio: 41014010
+          fim: 41014011
+      mt:
+        - inicio: 40026014
+          fim: 40026016
+      lc:
+        - inicio: 42022003
+          fim: 42022006
+  # §143 (p. 189)
+  - id: rob-144
+    ordem: 144
+    titulo_en: "THE PREPARATION FOR THE PASCHAL MEAL AT THE HOME OF A FRIEND (POSSIBLY THAT OF JOHN MARK'S FATHER AND MOTHER)"
+    titulo_pt: "A preparação da refeição pascal na casa de um amigo (possivelmente a do pai e da mãe de João Marcos)"
+    refs:
+      mc:
+        - inicio: 41014012
+          fim: 41014016
+      mt:
+        - inicio: 40026017
+          fim: 40026019
+      lc:
+        - inicio: 42022007
+          fim: 42022013
+  # §144 (p. 190)
+  - id: rob-145
+    ordem: 145
+    titulo_en: "JESUS PARTAKES OF THE PASCHAL MEAL WITH THE TWELVE APOSTLES AND REBUKES THEIR JEALOUSY"
+    titulo_pt: "Jesus participa da refeição pascal com os doze apóstolos e repreende a inveja deles"
+    refs:
+      mc:
+        - inicio: 41014017
+          fim: 41014017
+      mt:
+        - inicio: 40026020
+          fim: 40026020
+      lc:
+        - inicio: 42022014
+          fim: 42022016
+        - inicio: 42022024
+          fim: 42022030
+  # §145 (p. 190)
+  - id: rob-146
+    ordem: 146
+    titulo_en: "DURING THE PASCHAL MEAL, JESUS WASHES THE FEET OF HIS DISCIPLES"
+    titulo_pt: "Durante a refeição pascal, Jesus lava os pés dos discípulos"
+    refs:
+      jo:
+        - inicio: 43013001
+          fim: 43013020
+  # §146 (p. 191)
+  - id: rob-147
+    ordem: 147
+    titulo_en: "AT THE PASCHAL MEAL JESUS POINTS OUT JUDAS AS THE BETRAYER"
+    titulo_pt: "Na refeição pascal, Jesus aponta Judas como o traidor"
+    refs:
+      mc:
+        - inicio: 41014018
+          fim: 41014021
+      mt:
+        - inicio: 40026021
+          fim: 40026025
+      lc:
+        - inicio: 42022021
+          fim: 42022023
+      jo:
+        - inicio: 43013021
+          fim: 43013030
+  # §147 (p. 193)
+  - id: rob-148
+    ordem: 148
+    titulo_en: "AFTER THE DEPARTURE OF JUDAS JESUS WARNS THE DISCIPLES (PETER IN PARTICULAR) AGAINST DESERTION, WHILE ALL PROTEST THEIR LOYALTY"
+    titulo_pt: "Depois da partida de Judas, Jesus adverte os discípulos (Pedro em particular) contra a deserção, enquanto todos protestam lealdade"
+    refs:
+      mc:
+        - inicio: 41014027
+          fim: 41014031
+      mt:
+        - inicio: 40026031
+          fim: 40026035
+      lc:
+        - inicio: 42022031
+          fim: 42022038
+      jo:
+        - inicio: 43013031
+          fim: 43013038
+  # §148 (p. 195)
+  - id: rob-149
+    ordem: 149
+    titulo_en: "JESUS INSTITUTES THE MEMORIAL OF EATING BREAD AND DRINKING WINE"
+    titulo_pt: "Jesus institui o memorial do pão e do vinho"
+    refs:
+      mc:
+        - inicio: 41014022
+          fim: 41014025
+      mt:
+        - inicio: 40026026
+          fim: 40026029
+      lc:
+        - inicio: 42022017
+          fim: 42022020
+  # §149 (p. 197)
+  - id: rob-150
+    ordem: 150
+    titulo_en: "THE FAREWELL DISCOURSE TO HIS DISCIPLES IN THE UPPER ROOM"
+    titulo_pt: "O discurso de despedida aos discípulos no cenáculo"
+    refs:
+      jo:
+        - inicio: 43014001
+          fim: 43014031
+  # §150 (p. 198) — OCR “John 15: 16”; corpo do §150: “John 15 and 16f” (capítulos inteiros)
+  - id: rob-151
+    ordem: 151
+    titulo_en: "THE DISCOURSE ON THE WAY TO GETHSEMANE"
+    titulo_pt: "O discurso no caminho para Getsêmani"
+    refs:
+      jo:
+        - inicio: 43015001
+          fim: 43016033
+  # §151 (p. 200)
+  - id: rob-152
+    ordem: 152
+    titulo_en: "Christ's intercessory prayer"
+    titulo_pt: "A oração intercessória de Cristo"
+    refs:
+      jo:
+        - inicio: 43017001
+          fim: 43017026
+  # §152 (p. 201)
+  - id: rob-153
+    ordem: 153
+    titulo_en: "GOING FORTH TO GETHSEMANE, JESUS SUFFERS LONG IN AGONY"
+    titulo_pt: "Saindo para Getsêmani, Jesus sofre longo tempo em agonia"
+    refs:
+      mc:
+        - inicio: 41014026
+          fim: 41014026
+        - inicio: 41014032
+          fim: 41014042
+      mt:
+        - inicio: 40026030
+          fim: 40026030
+        - inicio: 40026036
+          fim: 40026046
+      lc:
+        - inicio: 42022039
+          fim: 42022046
+      jo:
+        - inicio: 43018001
+          fim: 43018001
+  # §153 (p. 205)
+  - id: rob-154
+    ordem: 154
+    titulo_en: "JESUS IS BETRAYED, ARRESTED, AND FORSAKEN"
+    titulo_pt: "Jesus é traído, preso e abandonado"
+    refs:
+      mc:
+        - inicio: 41014043
+          fim: 41014052
+      mt:
+        - inicio: 40026047
+          fim: 40026056
+      lc:
+        - inicio: 42022047
+          fim: 42022053
+      jo:
+        - inicio: 43018002
+          fim: 43018012
+  # §154 (p. 209)
+  - id: rob-155
+    ordem: 155
+    titulo_en: "JESUS FIRST EXAMINED BY ANNAS, THE EX-HIGH PRIEST"
+    titulo_pt: "Jesus examinado primeiro por Anás, o ex-sumo sacerdote"
+    refs:
+      jo:
+        - inicio: 43018013
+          fim: 43018014
+        - inicio: 43018019
+          fim: 43018023
+  # §155 (p. 209)
+  - id: rob-156
+    ordem: 156
+    titulo_en: "JESUS HURRIEDLY TRIED AND CONDEMNED BY CAIAPHAS AND THE SANHEDRIN, WHO MOCK AND BUFFET HIM"
+    titulo_pt: "Jesus julgado às pressas e condenado por Caifás e o Sinédrio, que o escarnecem e esbofeteiam"
+    refs:
+      mc:
+        - inicio: 41014053
+          fim: 41014053
+        - inicio: 41014055
+          fim: 41014065
+      mt:
+        - inicio: 40026057
+          fim: 40026057
+        - inicio: 40026059
+          fim: 40026068
+      lc:
+        - inicio: 42022063
+          fim: 42022065
+      jo:
+        - inicio: 43018024
+          fim: 43018024
+  # §156 (p. 212)
+  - id: rob-157
+    ordem: 157
+    titulo_en: "PETER THRICE DENIES HIS LORD"
+    titulo_pt: "Pedro nega três vezes o seu Senhor"
+    refs:
+      mc:
+        - inicio: 41014054
+          fim: 41014054
+        - inicio: 41014066
+          fim: 41014072
+      mt:
+        - inicio: 40026058
+          fim: 40026058
+        - inicio: 40026069
+          fim: 40026075
+      lc:
+        - inicio: 42022054
+          fim: 42022062
+      jo:
+        - inicio: 43018015
+          fim: 43018018
+        - inicio: 43018025
+          fim: 43018027
+  # §157 (p. 215)
+  - id: rob-158
+    ordem: 158
+    titulo_en: "AFTER DAWN, JESUS IS FORMALLY CONDEMNED BY THE SANHEDRIN"
+    titulo_pt: "Ao amanhecer, Jesus é formalmente condenado pelo Sinédrio"
+    refs:
+      mt:
+        - inicio: 40027001
+          fim: 40027001
+      lc:
+        - inicio: 42022066
+          fim: 42022071
+  # §158 (p. 215)
+  - id: rob-159
+    ordem: 159
+    titulo_en: "REMORSE AND SUICIDE OP JUDAS THE BETRAYER"
+    titulo_pt: "O remorso e o suicídio de Judas, o traidor"
+    refs:
+      mt:
+        - inicio: 40027003
+          fim: 40027010
+  # §159 (p. 216)
+  - id: rob-160
+    ordem: 160
+    titulo_en: "JESUS BEFORE PILATE THE FIRST TIME"
+    titulo_pt: "Jesus diante de Pilatos pela primeira vez"
+    refs:
+      mc:
+        - inicio: 41015001
+          fim: 41015005
+      mt:
+        - inicio: 40027002
+          fim: 40027002
+        - inicio: 40027011
+          fim: 40027014
+      lc:
+        - inicio: 42023001
+          fim: 42023005
+      jo:
+        - inicio: 43018028
+          fim: 43018038
+  # §160 (p. 220)
+  - id: rob-161
+    ordem: 161
+    titulo_en: "JESUS BEFORE HEROD ANTIPAS THE TETRARCH"
+    titulo_pt: "Jesus diante de Herodes Antipas, o tetrarca"
+    refs:
+      lc:
+        - inicio: 42023006
+          fim: 42023012
+  # §161 (p. 220)
+  - id: rob-162
+    ordem: 162
+    titulo_en: "JESUS THE SECOND TIME BEFORE PILATE"
+    titulo_pt: "Jesus pela segunda vez diante de Pilatos"
+    refs:
+      mc:
+        - inicio: 41015006
+          fim: 41015015
+      mt:
+        - inicio: 40027015
+          fim: 40027026
+      lc:
+        - inicio: 42023013
+          fim: 42023025
+      jo:
+        - inicio: 43018039
+          fim: 43019016
+  # §162 (p. 226)
+  - id: rob-163
+    ordem: 163
+    titulo_en: "THE ROMAN SOLDIERS MOCK JESUS"
+    titulo_pt: "Os soldados romanos escarnecem de Jesus"
+    refs:
+      mc:
+        - inicio: 41015016
+          fim: 41015019
+      mt:
+        - inicio: 40027027
+          fim: 40027030
+  # §163 (p. 226)
+  - id: rob-164
+    ordem: 164
+    titulo_en: "JESUS ON THE WAY TO THE CROSS (VIA DOLOROSA) ON GOLGOTHA"
+    titulo_pt: "Jesus no caminho da cruz (via dolorosa) até o Gólgota"
+    refs:
+      mc:
+        - inicio: 41015020
+          fim: 41015023
+      mt:
+        - inicio: 40027031
+          fim: 40027034
+      lc:
+        - inicio: 42023026
+          fim: 42023033
+      jo:
+        - inicio: 43019017
+          fim: 43019017
+  # §164 (p. 228)
+  - id: rob-165
+    ordem: 165
+    titulo_en: "THE FIRST THREE HOURS ON THE CROSS"
+    titulo_pt: "As primeiras três horas na cruz"
+    refs:
+      mc:
+        - inicio: 41015024
+          fim: 41015032
+      mt:
+        - inicio: 40027035
+          fim: 40027044
+      lc:
+        - inicio: 42023034
+          fim: 42023043
+      jo:
+        - inicio: 43019018
+          fim: 43019027
+  # §165 (p. 232)
+  - id: rob-166
+    ordem: 166
+    titulo_en: "THE THREE HOURS OF DARKNESS FROM NOON TO THREE P.M"
+    titulo_pt: "As três horas de escuridão, do meio-dia às três da tarde"
+    refs:
+      mc:
+        - inicio: 41015033
+          fim: 41015037
+      mt:
+        - inicio: 40027045
+          fim: 40027050
+      lc:
+        - inicio: 42023044
+          fim: 42023046
+      jo:
+        - inicio: 43019028
+          fim: 43019030
+  # §166 (p. 234)
+  - id: rob-167
+    ordem: 167
+    titulo_en: "THE PHENOMENA ACCOMPANYING THE DEATH OF CHRIST"
+    titulo_pt: "Os fenômenos que acompanham a morte de Cristo"
+    refs:
+      mc:
+        - inicio: 41015038
+          fim: 41015041
+      mt:
+        - inicio: 40027051
+          fim: 40027056
+      lc:
+        - inicio: 42023047
+          fim: 42023049
+  # §167 (p. 235)
+  - id: rob-168
+    ordem: 168
+    titulo_en: "THE BURIAL OF THE BODY OF JESUS IN THE TOMB OF JOSEPH OF ARIMATHEA AFTER PROOF OF HIS DEATH"
+    titulo_pt: "O sepultamento do corpo de Jesus no túmulo de José de Arimateia, após a prova da sua morte"
+    refs:
+      mc:
+        - inicio: 41015042
+          fim: 41015046
+      mt:
+        - inicio: 40027057
+          fim: 40027060
+      lc:
+        - inicio: 42023050
+          fim: 42023054
+      jo:
+        - inicio: 43019031
+          fim: 43019042
+  # §168 (p. 237)
+  - id: rob-169
+    ordem: 169
+    titulo_en: "THE WATCH OF THE WOMEN BY THE TOMB OF JESUS"
+    titulo_pt: "A vigília das mulheres junto ao túmulo de Jesus"
+    refs:
+      mc:
+        - inicio: 41015047
+          fim: 41015047
+      mt:
+        - inicio: 40027061
+          fim: 40027066
+      lc:
+        - inicio: 42023055
+          fim: 42023056
+  # §169 (p. 239)
+  - id: rob-170
+    ordem: 170
+    titulo_en: "THE VISIT OF THE WOMEN TO THE TOMB OF JESUS"
+    titulo_pt: "A visita das mulheres ao túmulo de Jesus"
+    refs:
+      mc:
+        - inicio: 41016001
+          fim: 41016001
+      mt:
+        - inicio: 40028001
+          fim: 40028001
+  # §170 (p. 240)
+  - id: rob-171
+    ordem: 171
+    titulo_en: "THE EARTHQUAKE, THE ROLLING AWAY OF THE STONE BY AN ANGEL, AND THE FRIGHT OF THE ROMAN WATCHERS"
+    titulo_pt: "O terremoto, o removimento da pedra por um anjo e o espanto dos guardas romanos"
+    refs:
+      mt:
+        - inicio: 40028002
+          fim: 40028004
+  # §171 (p. 240)
+  - id: rob-172
+    ordem: 172
+    titulo_en: "THE VISIT OF THE WOMEN TO THE TOMB OF JESUS ABOUT SUNRISE SUNDAY MORNING AND THE MESSAGE OF THE ANGELS ABOUT THE EMPTY TOMB"
+    titulo_pt: "A visita das mulheres ao túmulo de Jesus ao romper do domingo e a mensagem dos anjos sobre o túmulo vazio"
+    refs:
+      mc:
+        - inicio: 41016002
+          fim: 41016008
+      mt:
+        - inicio: 40028005
+          fim: 40028008
+      lc:
+        - inicio: 42024001
+          fim: 42024008
+      jo:
+        - inicio: 43020001
+          fim: 43020001
+  # §172 (p. 242)
+  - id: rob-173
+    ordem: 173
+    titulo_en: "MARY MAGDALENE AND THE OTHER WOMEN REPORT TO THE APOSTLES, AND PETER AND JOHN VISIT THE EMPTY TOMB"
+    titulo_pt: "Maria Madalena e as outras mulheres dão notícia aos apóstolos, e Pedro e João visitam o túmulo vazio"
+    refs:
+      lc:
+        - inicio: 42024009
+          fim: 42024012
+      jo:
+        - inicio: 43020002
+          fim: 43020010
+  # §173 (p. 242)
+  - id: rob-174
+    ordem: 174
+    titulo_en: "THE APPEARANCE OF JESUS TO MARY MAGDALENE AND THE MESSAGE TO THE DISCIPLES"
+    titulo_pt: "A aparição de Jesus a Maria Madalena e a mensagem aos discípulos"
+    refs:
+      mc:
+        - inicio: 41016009
+          fim: 41016011
+      jo:
+        - inicio: 43020011
+          fim: 43020018
+  # §174 (p. 243)
+  - id: rob-175
+    ordem: 175
+    titulo_en: "THE APPEARANCE OF JESUS TO THE OTHER WOMEN"
+    titulo_pt: "A aparição de Jesus às outras mulheres"
+    refs:
+      mt:
+        - inicio: 40028009
+          fim: 40028010
+  # §175 (p. 244)
+  - id: rob-176
+    ordem: 176
+    titulo_en: "SOME OF THE GUARD REPORT TO THE JEWISH RULERS"
+    titulo_pt: "Parte da guarda relata às autoridades judaicas"
+    refs:
+      mt:
+        - inicio: 40028011
+          fim: 40028015
+  # §176 (p. 244)
+  - id: rob-177
+    ordem: 177
+    titulo_en: "the appearance to two disciples (cleophas and another) on the way to emmaus"
+    titulo_pt: "A aparição a dois discípulos (Cleofas e outro) no caminho de Emaús"
+    refs:
+      mc:
+        - inicio: 41016012
+          fim: 41016013
+      lc:
+        - inicio: 42024013
+          fim: 42024032
+  # §177 (p. 245)
+  - id: rob-178
+    ordem: 178
+    titulo_en: "THE REPORT OF THE TWO DISCIPLES AND THE NEWS OF THE APPEARANCE TO SIMON PETER"
+    titulo_pt: "O relato dos dois discípulos e a notícia da aparição a Simão Pedro"
+    refs:
+      lc:
+        - inicio: 42024033
+          fim: 42024035
+  # §178 (p. 245)
+  - id: rob-179
+    ordem: 179
+    titulo_en: "THE APPEARANCE TO THE ASTONISHED DISCIPLES (THOMAS ABSENT) WITH A COMMISSION AND THEIR FAILURE TO CONVINCE THOMAS"
+    titulo_pt: "A aparição aos discípulos assombrados (Tomé ausente), com uma comissão, e o fracasso deles em convencer Tomé"
+    refs:
+      mc:
+        - inicio: 41016014
+          fim: 41016014
+      lc:
+        - inicio: 42024036
+          fim: 42024043
+      jo:
+        - inicio: 43020019
+          fim: 43020025
+  # §179 (p. 247)
+  - id: rob-180
+    ordem: 180
+    titulo_en: "THE APPEARANCE TO THE DISCIPLES THE NEXT SUNDAY NIGHT AND THE CONVINCING OF THOMAS"
+    titulo_pt: "A aparição aos discípulos no domingo seguinte à noite e a convicção de Tomé"
+    refs:
+      jo:
+        - inicio: 43020026
+          fim: 43020031
+  # §180 (p. 247)
+  - id: rob-181
+    ordem: 181
+    titulo_en: "THE APPEARANCE TO SEVEN DISCIPLES BESIDE THE SEA OF GALILEE. THE MIRACULOUS DRAUGHT OF FISHES"
+    titulo_pt: "A aparição a sete discípulos junto ao mar da Galileia; a pesca milagrosa"
+    refs:
+      jo:
+        - inicio: 43021001
+          fim: 43021025
+  # §181 (p. 249)
+  - id: rob-182
+    ordem: 182
+    titulo_en: "THE APPEARANCE TO ABOUT FIVE HUNDRED ON AN APPOINTED MOUNTAIN IN GALILEE, AND A COMMISSION GIVEN"
+    titulo_pt: "A aparição a cerca de quinhentos, num monte designado na Galileia, e a comissão dada"
+    refs:
+      mc:
+        - inicio: 41016015
+          fim: 41016018
+      mt:
+        - inicio: 40028016
+          fim: 40028020
+  # §183 (p. 250)
+  - id: rob-184
+    ordem: 184
+    titulo_en: "THE APPEARANCE TO THE DISCIPLES WITH ANOTHER COMMISSION"
+    titulo_pt: "A aparição aos discípulos com outra comissão"
+    refs:
+      lc:
+        - inicio: 42024044
+          fim: 42024049
+  # §184 (p. 251)
+  - id: rob-185
+    ordem: 185
+    titulo_en: "THE LAST APPEARANCE AND THE ASCENSION"
+    titulo_pt: "A última aparição e a ascensão"
+    refs:
+      mc:
+        - inicio: 41016019
+          fim: 41016020
+      lc:
+        - inicio: 42024050
+          fim: 42024053
+omitidas:
+  - id: rob-183
+    motivo: "Outline §182 (p. 250): a única referência é “1 Cor. 15:7” — nenhum evangelho"
