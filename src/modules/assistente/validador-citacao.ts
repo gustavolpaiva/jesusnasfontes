@@ -141,8 +141,9 @@ export function literal(s: string): string {
   const toks =
     preparar(s.replace(/[.…\s]+$/u, "")).match(/[\p{L}\p{N}\p{M}]+|[^\p{L}\p{N}\p{M}\s]/gu) ?? [];
   return toks
-    .map((x) => {
-      if (/[\p{L}\p{N}\p{M}]/u.test(x)) return forma(x);
+    .map((x, i) => {
+      // Depois de um número a caixa fica ("10 B" bytes, "10 b" bits).
+      if (/[\p{L}\p{N}\p{M}]/u.test(x)) return /\p{N}/u.test(toks[i - 1] ?? "") ? x : forma(x);
       if (/^["'“”‘’«»„‟‹›]$/u.test(x)) return '%"';
       if (/^[-–—−‐‑]$/u.test(x)) return "%-";
       return `%${x}`;
@@ -421,6 +422,14 @@ const ORDINAIS: ReadonlyMap<string, number> = (() => {
     const [palavra, valor] = par.split(":") as [string, string];
     m.set(palavra, Number(valor));
   }
+  for (const [palavra, valor] of [
+    ["terço", 3],
+    ["terços", 3],
+    ["quarter", 4],
+    ["quarters", 4],
+  ] as const) {
+    m.set(palavra, valor);
+  }
   return m;
 })();
 // Qualquer outra forma em "-ésimo/-ésima" (e plurais) é ordinal: vira âncora pela própria palavra.
@@ -476,7 +485,7 @@ const QUANTIDADES: ReadonlySet<string> = new Set(
     "metade meio meia half dobro double triplo triple dúzia dúzias dozen dozens dezena dezenas centena centenas " +
     "milhar milhares hundreds thousands par pares pair casal couple ambos ambas both todos todas todo toda all " +
     "every each cada vários várias several many muitos muitas poucos poucas few alguns algumas maioria majority " +
-    "minoria minority nenhum nenhuma none zero nada"
+    "minoria minority nenhum nenhuma none zero nada avos"
   ).split(" "),
 );
 
@@ -521,6 +530,24 @@ const SUFIXOS: ReadonlySet<string> = new Set(
  * ("Jesus, disse Pilatos, morreu" não é "Jesus disse: Pilatos morreu") e se há afirmação ("...?" é pergunta). Só o ponto
  * final de sentença sai.
  */
+// Palavras que, antes de um número, mudam o que ele afirma: "mais de 10" não é "10", "quase 10" não é "exatamente 10".
+// O mesmo conceito em português e inglês vira uma só (`more`, `less`...); o que não tiver equivalência aqui só passa
+// se for a MESMA palavra na citação (na prática, é descartado).
+const MODIFICADORES: ReadonlyMap<string, string> = mapaDe(
+  "more=mais more over acima;less=menos less under abaixo;almost=quase almost nearly;" +
+    "about=cerca aproximadamente about around approximately roughly;exactly=exatamente exactly;" +
+    "only=apenas somente only just;least=mínimo least;most=máximo most",
+);
+
+// Palavras gramaticais que não são "a coisa contada" nem modificador: ficam fora da amarração do número.
+const FUNCIONAIS: ReadonlySet<string> = new Set(
+  (
+    "o a os as de do da dos das em no na nos nas por pelo pela pelos pelas para pra com ao aos à às e ou mas " +
+    "que se of the and or in on at to for from by with an is was were be been are it its this that these those " +
+    "than then into as foi era são ser"
+  ).split(" "),
+);
+
 // Conectores entre números: "10 a 20" (intervalo) não é "10 e 20" (lista) nem "10 ou 20" (alternativa).
 const CONECTORES: Readonly<Record<string, string>> = {
   a: "R",
@@ -556,12 +583,32 @@ function analisar(s: string): Analise {
   // depois (%, graus, anos). "+10", "-10", "10", "10%" e "10 anos" são âncoras diferentes, nunca uma só. A sequência
   // leva também o conector entre dois números ("a", "e", "ou", "-") e o "entre": intervalo, lista e alternativa
   // têm sentidos diferentes.
+  const lexicoConhecido = (w: string) =>
+    UNIDADES.has(w) ||
+    MESES_E_DIAS.has(w) ||
+    ORDINAIS.has(w) ||
+    QUANTIDADES.has(w) ||
+    NUMEROS.has(w) ||
+    NUMEROS_SEM_ACENTO.has(w) ||
+    PALAVRAS_DE_SIMBOLO.has(w) ||
+    FUNCIONAIS.has(w) ||
+    w in CONECTORES ||
+    MODIFICADORES.has(w) ||
+    ORDINAL_DESCONHECIDO.test(w);
   const ancorarNumero = (valor: string, antes: number, depois: number) => {
     const anterior = minusculo(antes - 1);
     const moedaAntes = UNIDADES.get(anterior);
     const prefixo = PALAVRAS_DE_SIMBOLO.has(anterior) ? `${anterior}:` : "";
     let sufixo =
       moedaAntes !== undefined && !PALAVRAS_DE_SIMBOLO.has(anterior) ? `:u:${moedaAntes}` : "";
+    // modificadores logo antes ("mais de", "quase", "pelo menos"): até três palavras para trás, pulando as gramaticais
+    const modificadores: string[] = [];
+    for (let k = antes - 1; k >= 0 && k >= antes - 3; k--) {
+      const t = minusculo(k);
+      const m = MODIFICADORES.get(t);
+      if (m !== undefined) modificadores.push(m);
+      else if (!FUNCIONAIS.has(t)) break;
+    }
     let fim = depois;
     for (; fim < toks.length; fim++) {
       const proximo = minusculo(fim);
@@ -569,6 +616,16 @@ function analisar(s: string): Analise {
       if (unidade !== undefined) sufixo += `:u:${unidade}`;
       else if (SUFIXOS.has(proximo)) sufixo += `:${proximo}`;
       else break;
+    }
+    // A coisa contada ou a unidade que o vocabulário não conhece ("10 B", "10 quilogramas", "um terço") fica na âncora
+    // pela PRÓPRIA palavra, com a caixa: entre idiomas só passa se a citação trouxer a mesma palavra.
+    const seguinte = toks[fim];
+    if (
+      seguinte !== undefined &&
+      /\p{L}/u.test(seguinte) &&
+      !lexicoConhecido(seguinte.toLowerCase())
+    ) {
+      sufixo += `:?${seguinte}`;
     }
     if (
       fimDoNumeroAnterior >= 0 &&
@@ -582,7 +639,9 @@ function analisar(s: string): Analise {
       }
     }
     if (anterior === "entre" || anterior === "between") sequencia.push("%E");
-    ancorar(`#${prefixo}${valor}${sufixo}`);
+    const mods =
+      modificadores.length > 0 ? `m:${[...new Set(modificadores)].sort().join("+")}:` : "";
+    ancorar(`#${mods}${prefixo}${valor}${sufixo}`);
     fimDoNumeroAnterior = fim;
   };
   for (let i = 0; i < toks.length; i++) {
@@ -596,7 +655,8 @@ function analisar(s: string): Analise {
       continue;
     }
     const w = cru.toLowerCase();
-    fichas.push(forma(cru));
+    // Depois de um número a caixa fica: "10 B" (bytes) não é "10 b" (bits).
+    fichas.push(i === fimDoNumeroAnterior ? cru : forma(cru));
     if (ROMANO_RE.test(cru)) {
       ancorarNumero(String(valorRomano(cru)), i, i + 1);
       continue;
