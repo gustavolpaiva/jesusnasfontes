@@ -25,6 +25,7 @@ import path from "node:path";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parse as lerYamlComum } from "yaml";
 import {
+  blindarSaidaDoProcesso,
   carregarPerguntas,
   esquemaExecucao,
   executar,
@@ -1024,6 +1025,35 @@ perguntas:
     nada(await executar(motorLexicalFalso(), opcoes(a)));
     const b = ambiente(perguntasComSentinela);
     nada(await executar(motorLexicalFalso(), { ...opcoes(b), saida: path.join(b.produto, "x") }));
+  });
+});
+
+describe("blindarSaidaDoProcesso: o canal automático do processo não cita conteúdo", () => {
+  it("aviso, rejeição e exceção não tratados viram texto fixo, e o que havia antes volta no fim", async () => {
+    const escrito: string[] = [];
+    const erro = vi
+      .spyOn(console, "error")
+      .mockImplementation((...a) => void escrito.push(JSON.stringify(a)));
+    const saidas: number[] = [];
+    const antes = process.listeners("warning").length;
+    const desfazer = blindarSaidaDoProcesso((c) => void saidas.push(c));
+    try {
+      process.emitWarning(`${SENTINELA} aviso`, { type: "AvisoDeTeste" });
+      await new Promise((r) => setImmediate(r));
+      await new Promise((r) => setImmediate(r));
+      // os ouvintes do arnês são os ÚNICOS: nada do Node nem de biblioteca imprime a mensagem
+      for (const ouvinte of process.listeners("unhandledRejection").slice(-1))
+        (ouvinte as (r: unknown, p: unknown) => void)(new Error(SENTINELA), Promise.resolve());
+      for (const ouvinte of process.listeners("uncaughtException").slice(-1))
+        (ouvinte as (e: unknown) => void)(new Error(SENTINELA));
+    } finally {
+      desfazer();
+      erro.mockRestore();
+    }
+    expect(escrito.join("\n")).toContain("AVISO do processo: AvisoDeTeste");
+    expect(escrito.join("\n")).not.toContain(SENTINELA);
+    expect(saidas).toEqual([1, 1]);
+    expect(process.listeners("warning").length).toBe(antes);
   });
 });
 

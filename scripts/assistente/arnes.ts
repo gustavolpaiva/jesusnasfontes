@@ -789,7 +789,33 @@ export async function main(argumentos: readonly string[]): Promise<number> {
   return r.codigo;
 }
 
+/**
+ * Fecha o PROCESSO do comando a toda saída automática que cita conteúdo: o aviso (`process.emitWarning`, que uma biblioteca agenda com
+ * a linha do arquivo), a rejeição e a exceção não tratadas (o Node imprime a mensagem e a pilha). Cada uma vira uma linha de texto fixo.
+ * Defesa em profundidade além de `lerYamlSilencioso`: o canal que a próxima biblioteca abrir já nasce fechado. Devolve o que desfaz.
+ */
+export function blindarSaidaDoProcesso(sair: (codigo: number) => void): () => void {
+  const avisosAntes = process.listeners("warning");
+  process.removeAllListeners("warning");
+  const aviso = (w: Error) =>
+    console.error(`AVISO do processo: ${w.name} (detalhe omitido de propósito)`);
+  const falha = () => {
+    console.error("FALHA: erro não tratado do arnês (detalhe omitido de propósito)");
+    sair(1);
+  };
+  process.on("warning", aviso);
+  process.on("unhandledRejection", falha);
+  process.on("uncaughtException", falha);
+  return () => {
+    process.off("warning", aviso);
+    process.off("unhandledRejection", falha);
+    process.off("uncaughtException", falha);
+    for (const ouvinte of avisosAntes) process.on("warning", ouvinte);
+  };
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  blindarSaidaDoProcesso((codigo) => process.exit(codigo));
   main(process.argv.slice(2)).then(
     (codigo) => process.exit(codigo),
     () => {
