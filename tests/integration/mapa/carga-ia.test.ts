@@ -806,6 +806,32 @@ describe.skipIf(emNeon())("os arquivos de IA são conferidos ANTES de escrever",
     await semNada();
   });
 
+  it("dicionário com glosa conflitante reprova SEM imprimir a glosa (rodada 4 do Codex, MÉDIA)", async () => {
+    const base = lerFixture("ia/dicionario-pt-lema.yaml");
+    const segunda = `  - id: querer
+    lexemas:
+      - quer
+    lemas:
+      - lema: ἀγάπη
+        glosa: CONTEUDO-DA-GLOSA
+    cobertura: 0.95
+    n_versiculos: 20
+    ausentes_do_grego: 0
+`;
+    const c = nova({
+      ia: entradasIa({
+        "dicionario-pt-lema.yaml": base.replace("descartadas: []", `${segunda}descartadas: []`),
+      }),
+    });
+    const erro = await carregar(c).catch((e: Error) => e);
+    expect(String((erro as Error).message)).toContain(
+      "dicionario: 1 reprovação(ões): glosa-conflitante (1)",
+    );
+    expect(String((erro as Error).message)).not.toContain("CONTEUDO-DA-GLOSA");
+    expect(String((erro as Error).message)).not.toContain("amor");
+    await semNada();
+  });
+
   it("dicionário que diz 'verificado' reprova (nada é marcado revisado por pessoa)", async () => {
     await umaCarga(
       {

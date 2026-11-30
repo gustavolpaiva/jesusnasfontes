@@ -451,14 +451,18 @@ const PASSO_DICIONARIO = passo("dicionario", async (tx, ctx, resultado) => {
     lemas: new Set(lemasDoBanco.rows.map((l) => l.id)),
     transliteracao: new Map(lemasDoBanco.rows.map((l) => [l.id, l.transliteracao])),
   });
-  if (reprovacoes.length > 0)
+  if (reprovacoes.length > 0) {
+    // Só o motivo e a contagem: a mensagem do validador cita lexema e glosa, que são DADO (rodada 4 do Codex, MÉDIA).
+    const porMotivo = new Map<string, number>();
+    for (const r of reprovacoes) porMotivo.set(r.motivo, (porMotivo.get(r.motivo) ?? 0) + 1);
     falhar(
       nome,
-      `${reprovacoes.length} reprovação(ões): ${reprovacoes
-        .slice(0, 3)
-        .map((r) => `${r.motivo} (${r.mensagem.slice(0, 120)})`)
+      `${reprovacoes.length} reprovação(ões): ${[...porMotivo.entries()]
+        .slice(0, 5)
+        .map(([motivo, n]) => `${motivo} (${n})`)
         .join("; ")}`,
     );
+  }
   const dicionario = lerDicionario(texto);
 
   const linhas = dicionario.familias.flatMap((f) =>
