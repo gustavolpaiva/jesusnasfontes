@@ -2,10 +2,13 @@
 # Descreve o que os textos tratam; não afirma que seja verdade.
 # Um Tema só chega ao Estudante pela inferência dos dois modelos (planos 21 a 23).
 # O grupo serve só para a tela de correção do Admin agrupar; não aparece ao Estudante.
-# Regra de aplicação (auditoria 03-20): onde há Tema geral e Tema de episódio (Oração e Pai-Nosso,
-# Curas e Lepra, Reino de Deus e seus episódios, Parábolas e cada parábola), escolher o específico e
-# acrescentar o geral só quando a Passagem trata do assunto além daquele episódio. Cada Tema vale
-# quando a Passagem trata o assunto de modo explícito, não pela mera presença de um nome.
+# Regra de aplicação (auditoria 03-20): cada Tema vale quando a Passagem trata o assunto de modo
+# explícito, não pela mera presença de um nome. Há dois eixos independentes: o do assunto (Oração,
+# Curas, Reino de Deus e os seus episódios) e o da forma literária (Parábolas, Sermão do Monte,
+# Bem-aventuranças); um Tema de cada eixo pode ser escolhido junto (o grão de mostarda cabe em
+# Crescimento do Reino e em Parábolas). Dentro do mesmo eixo, onde há Tema geral e Tema de episódio
+# (Oração e Pai-Nosso, Curas e Lepra, Parábolas e O semeador), escolher o específico e acrescentar
+# o geral só quando a Passagem trata o assunto além daquele episódio.
 temas:
   - id: ensino-de-jesus
     nome_pt: Ensino de Jesus
@@ -37,7 +40,7 @@ temas:
     grupo: Ensino
   - id: hipocrisia
     nome_pt: Hipocrisia
-    descricao_pt: Denúncia de quem pratica a piedade para ser visto e cobra dos outros o que não cumpre.
+    descricao_pt: Nos textos, denúncia de quem pratica a piedade para ser visto e cobra dos outros o que não cumpre.
     grupo: Ensino
   - id: fe
     nome_pt: Fé
@@ -45,7 +48,7 @@ temas:
     grupo: Ensino
   - id: arrependimento
     nome_pt: Arrependimento
-    descricao_pt: O anúncio do Reino vem acompanhado do chamado a mudar de rumo.
+    descricao_pt: Nos textos, o anúncio do Reino vem acompanhado do chamado a mudar de rumo.
     grupo: Ensino
   - id: gratidao
     nome_pt: Gratidão
@@ -61,7 +64,7 @@ temas:
     grupo: Cura e relatos de poder
   - id: lepra
     nome_pt: Lepra
-    descricao_pt: Pessoas com lepra procuram Jesus, e os relatos descrevem a purificação delas.
+    descricao_pt: Os relatos mostram pessoas com lepra que procuram Jesus e descrevem a purificação delas.
     grupo: Cura e relatos de poder
   - id: mortos-trazidos-de-volta
     nome_pt: Mortos trazidos de volta
@@ -89,23 +92,23 @@ temas:
     grupo: Cura e relatos de poder
   - id: conflito-com-as-autoridades
     nome_pt: Conflito com as autoridades
-    descricao_pt: Tensão crescente entre Jesus e as lideranças religiosas e políticas da época.
+    descricao_pt: Os relatos mostram tensão crescente entre Jesus e as lideranças religiosas e políticas da época.
     grupo: Conflito e controvérsia
   - id: discussoes-com-os-fariseus
     nome_pt: Discussões com os fariseus
-    descricao_pt: Debates repetidos com o grupo dos fariseus sobre a prática da Lei e a pureza.
+    descricao_pt: Os relatos de debates repetidos com o grupo dos fariseus sobre a prática da Lei e a pureza.
     grupo: Conflito e controvérsia
   - id: discussoes-com-os-saduceus
     nome_pt: Discussões com os saduceus
-    descricao_pt: Debates com os saduceus, sobretudo sobre a ressurreição dos mortos.
+    descricao_pt: Os relatos de debates com os saduceus, sobretudo sobre a ressurreição dos mortos.
     grupo: Conflito e controvérsia
   - id: perguntas-para-testar
     nome_pt: Perguntas para testar
-    descricao_pt: Interlocutores fazem perguntas para apanhar Jesus em alguma palavra.
+    descricao_pt: Nos relatos, interlocutores fazem perguntas para apanhar Jesus em alguma palavra.
     grupo: Conflito e controvérsia
   - id: acusacao-de-blasfemia
     nome_pt: Acusação de blasfêmia
-    descricao_pt: Jesus é acusado de blasfemar ao perdoar pecados e ao falar de si.
+    descricao_pt: Os relatos dizem que Jesus é acusado de blasfemar ao perdoar pecados e ao falar de si.
     grupo: Conflito e controvérsia
   - id: expulsao-dos-vendedores
     nome_pt: Expulsão dos vendedores
@@ -113,15 +116,15 @@ temas:
     grupo: Conflito e controvérsia
   - id: pergunta-sobre-a-autoridade
     nome_pt: A pergunta sobre a autoridade
-    descricao_pt: As autoridades perguntam com que autoridade Jesus agia, e ele responde com outra pergunta.
+    descricao_pt: Os relatos mostram as autoridades perguntando com que autoridade Jesus agia, e ele responde com outra pergunta.
     grupo: Conflito e controvérsia
   - id: oracao
     nome_pt: Oração
-    descricao_pt: Jesus ora sozinho, ensina a orar e manda perseverar na oração.
+    descricao_pt: Os relatos mostram Jesus orando sozinho, ensinando a orar e mandando perseverar na oração.
     grupo: Vida de oração
   - id: pai-nosso
     nome_pt: Pai-Nosso
-    descricao_pt: A oração que Jesus ensina aos discípulos, em duas formas, em Mateus e em Lucas.
+    descricao_pt: A oração que, segundo os textos, Jesus ensina aos discípulos, em duas formas, em Mateus e em Lucas.
     grupo: Vida de oração
   - id: oracao-antes-da-prisao
     nome_pt: Oração antes da prisão
@@ -129,11 +132,11 @@ temas:
     grupo: Vida de oração
   - id: retiro-para-orar
     nome_pt: Retiro para orar
-    descricao_pt: Jesus se afasta para lugares desertos a fim de orar.
+    descricao_pt: Os relatos mostram Jesus se afastando para lugares desertos a fim de orar.
     grupo: Vida de oração
   - id: jejum
     nome_pt: Jejum
-    descricao_pt: O jejum aparece no deserto, no ensino sobre a piedade e em discussões sobre práticas.
+    descricao_pt: Nos textos, o jejum aparece no deserto, no ensino sobre a piedade e em discussões sobre práticas.
     grupo: Vida de oração
   - id: chamada-dos-discipulos
     nome_pt: Chamada dos discípulos
@@ -145,15 +148,15 @@ temas:
     grupo: Comunidade e discipulado
   - id: envio-dos-discipulos
     nome_pt: Envio dos discípulos
-    descricao_pt: Jesus envia os discípulos a anunciar e curar, e os relatos de ressurreição registram a incumbência de anunciar e fazer discípulos.
+    descricao_pt: Os relatos mostram Jesus enviando os discípulos a anunciar e curar, e depois da ressurreição a anunciar e fazer discípulos.
     grupo: Comunidade e discipulado
   - id: discipulado
     nome_pt: Discipulado
-    descricao_pt: As condições de seguir Jesus, tomar a cruz, renunciar a si mesmo e perseverar.
+    descricao_pt: Nos textos, as condições de seguir Jesus, como tomar a cruz, renunciar a si mesmo e perseverar.
     grupo: Comunidade e discipulado
   - id: servir-os-outros
     nome_pt: Servir os outros
-    descricao_pt: Quem quer ser grande deve ser servo, diz o texto, e o próprio Jesus serve.
+    descricao_pt: Quem quer ser grande deve ser servo, diz o texto, e, segundo os relatos, o próprio Jesus serve.
     grupo: Comunidade e discipulado
   - id: mulheres-que-seguiam
     nome_pt: Mulheres que seguiam Jesus
@@ -161,7 +164,7 @@ temas:
     grupo: Comunidade e discipulado
   - id: criancas
     nome_pt: Crianças
-    descricao_pt: Passagens em que Jesus acolhe as crianças ou as apresenta como medida para entrar no Reino.
+    descricao_pt: Passagens em que os relatos mostram Jesus acolhendo as crianças ou apresentando-as como medida para entrar no Reino.
     grupo: Comunidade e discipulado
   - id: familia
     nome_pt: Família
@@ -169,7 +172,7 @@ temas:
     grupo: Comunidade e discipulado
   - id: refeicoes-partilhadas
     nome_pt: Refeições partilhadas
-    descricao_pt: Jesus come com discípulos, com gente de má fama e nas casas que o recebem.
+    descricao_pt: Os relatos mostram Jesus comendo com discípulos, com pessoas malvistas por outros e nas casas que o recebem.
     grupo: Comunidade e discipulado
   - id: riqueza-e-pobreza
     nome_pt: Riqueza e pobreza
@@ -177,7 +180,7 @@ temas:
     grupo: Riqueza e pobreza
   - id: o-jovem-rico
     nome_pt: O jovem rico
-    descricao_pt: O homem de muitos bens que se afasta ao ser convidado a vender tudo.
+    descricao_pt: O relato do homem de muitos bens que se afasta ao ser convidado a vender tudo.
     grupo: Riqueza e pobreza
   - id: tesouro-nos-ceus
     nome_pt: Tesouro nos céus
@@ -193,7 +196,7 @@ temas:
     grupo: Riqueza e pobreza
   - id: sabado
     nome_pt: Sábado
-    descricao_pt: Colher espigas, curar e carregar o leito no sábado geram discussão.
+    descricao_pt: Nos relatos, colher espigas, curar e carregar o leito no sábado geram discussão.
     grupo: Lei e tradição
   - id: tradicao-dos-antigos
     nome_pt: Tradição dos antigos
@@ -205,7 +208,7 @@ temas:
     grupo: Lei e tradição
   - id: casamento-e-divorcio
     nome_pt: Casamento e divórcio
-    descricao_pt: A pergunta sobre o divórcio e a resposta que remete ao princípio.
+    descricao_pt: Os relatos da pergunta sobre o divórcio e da resposta que remete ao princípio.
     grupo: Lei e tradição
   - id: juramentos
     nome_pt: Juramentos
@@ -217,15 +220,15 @@ temas:
     grupo: Lei e tradição
   - id: as-escrituras
     nome_pt: As Escrituras
-    descricao_pt: Jesus discute, cita e diz cumprir as Escrituras.
+    descricao_pt: Nos relatos, Jesus discute, cita e diz cumprir as Escrituras.
     grupo: Lei e tradição
   - id: reino-de-deus
     nome_pt: Reino de Deus
-    descricao_pt: O anúncio central dos evangelhos, o Reino de Deus se aproximou e está entre vocês.
+    descricao_pt: O anúncio central dos evangelhos, segundo o qual o Reino de Deus se aproximou e está entre vocês.
     grupo: Reino de Deus
   - id: entrar-no-reino
     nome_pt: Entrar no Reino
-    descricao_pt: Quem entra e quem fica de fora, e a dificuldade dos ricos.
+    descricao_pt: Nos textos, quem entra no Reino, quem fica de fora e a dificuldade dos ricos.
     grupo: Reino de Deus
   - id: crescimento-do-reino
     nome_pt: Crescimento do Reino
@@ -249,7 +252,7 @@ temas:
     grupo: Reino de Deus
   - id: parabolas
     nome_pt: Parábolas
-    descricao_pt: Jesus ensina por comparações tiradas da lavoura, da casa e do comércio.
+    descricao_pt: Nos relatos, Jesus ensina por comparações tiradas da lavoura, da casa e do comércio.
     grupo: Parábolas
   - id: o-semeador
     nome_pt: O semeador
@@ -365,11 +368,11 @@ temas:
     grupo: Origem e infância
   - id: impostos
     nome_pt: Impostos
-    descricao_pt: A pergunta sobre pagar tributo ao imperador e a resposta da moeda.
+    descricao_pt: Os relatos da pergunta sobre pagar tributo ao imperador e da resposta da moeda.
     grupo: Autoridade política
   - id: autoridade-politica
     nome_pt: Autoridade política
-    descricao_pt: Governadores, reis e a tensão entre o Reino anunciado e o poder vigente.
+    descricao_pt: Os relatos de governadores e reis e da tensão entre o Reino anunciado e o poder vigente.
     grupo: Autoridade política
   - id: relacoes-com-samaritanos
     nome_pt: Relações com samaritanos
@@ -377,11 +380,11 @@ temas:
     grupo: Excluídos
   - id: anuncio-aos-nao-judeus
     nome_pt: Anúncio aos não judeus
-    descricao_pt: Não judeus que procuram Jesus e a discussão sobre até onde vai o anúncio.
+    descricao_pt: Discussão explícita nos relatos sobre quem são os destinatários do anúncio e até onde ele vai, inclusive para não judeus.
     grupo: Excluídos
   - id: acolhimento-de-cobradores
     nome_pt: Acolhimento de cobradores
-    descricao_pt: Cobradores de impostos, vistos como colaboradores do poder, são chamados e recebidos à mesa.
+    descricao_pt: Os relatos mostram o chamado de cobradores de impostos, a convivência com eles à mesa e a controvérsia sobre acolhê-los.
     grupo: Excluídos
   - id: os-excluidos
     nome_pt: Os excluídos
