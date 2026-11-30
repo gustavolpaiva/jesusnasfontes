@@ -54,7 +54,12 @@ export function baseUrlPermitida(texto: string): boolean {
   if (!partes) return false;
   const [, esquema, autoridade = "", caminho = ""] = partes;
   if (autoridade === "" || autoridade.includes("@") || /[{}]/.test(autoridade)) return false;
-  if (/[{}]/.test(caminho.replace(MARCADOR, ""))) return false;
+  // Sem escape percentual (`%31` decodifica no destino e esconde pedaço da chave) e marcador só como SEGMENTO INTEIRO
+  // do caminho: dois marcadores adjacentes, ou marcador colado a texto, poderiam juntar a chave a partir de pedaços.
+  if (caminho.includes("%")) return false;
+  for (const segmento of caminho.split("/")) {
+    if (/[{}]/.test(segmento) && !/^\{[A-Z][A-Z0-9_]*\}$/.test(segmento)) return false;
+  }
   let url: URL;
   try {
     url = new URL(`${esquema}://${autoridade}${caminho.replace(MARCADOR, "x")}`);

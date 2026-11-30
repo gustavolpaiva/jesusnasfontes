@@ -506,6 +506,33 @@ describe("achados do Codex (rodada 2)", () => {
     expect(fetchFalso).not.toHaveBeenCalled();
   });
 
+  it("escape percentual e marcador colado a texto ou a outro marcador reprovam sem rede", async () => {
+    for (const baseUrl of [
+      "https://api.cloudflare.com/{ACCOUNT_ID}%31{REGION_ID}/v1",
+      "https://api.cloudflare.com/%46{ACCOUNT_ID}/v1",
+      "https://api.cloudflare.com/x{ACCOUNT_ID}/v1",
+      "https://api.cloudflare.com/{ACCOUNT_ID}x/v1",
+      "https://api.cloudflare.com/{ACCOUNT_ID}/{REGION_ID}{REGION_ID}/v1",
+    ]) {
+      expect(baseUrlPermitida(baseUrl), baseUrl).toBe(false);
+      const fetchFalso = vi.fn(async () => resposta(CORPO_OK));
+      const r = await criarAdaptadorOpenAi(
+        { ...CONFIG, baseUrl, nomeDaVariavelDaChave: "CF_TOKEN" },
+        {
+          fetch: fetchFalso,
+          ambiente: { CF_TOKEN: "token-de-teste", ACCOUNT_ID: "FICTICIO_", REGION_ID: "23456" },
+        },
+      ).gerar(pedido());
+      expect(r, baseUrl).toEqual({ ok: false, erro: { classe: "pedido_invalido" } });
+      expect(fetchFalso).not.toHaveBeenCalled();
+    }
+    expect(
+      baseUrlPermitida(
+        "https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID}/ai/v1",
+      ),
+    ).toBe(true);
+  });
+
   it("cancelamento do chamador com motivo carregando dado privado não vai ao log", async () => {
     const controle = new AbortController();
     const lento: typeof fetch = (_url, init) =>
