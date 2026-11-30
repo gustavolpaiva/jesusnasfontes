@@ -78,7 +78,11 @@ describe.skipIf(emNeon())("tabelas do grego, das falas e do dicionário (migraç
       await c.end();
     }
   };
-  const codigoDe = (erro: unknown) => (erro as { code?: string }).code;
+  // Violação de restrição `check` devolve "23514:<nome da restrição>": o teste só passa se a restrição certa for a que reprovou.
+  const codigoDe = (erro: unknown) => {
+    const e = erro as { code?: string; constraint?: string };
+    return e.code === "23514" ? `${e.code}:${e.constraint}` : e.code;
+  };
   const falha = async (fn: () => Promise<unknown>) => fn().then(() => undefined, codigoDe);
 
   // Insere como o dono das tabelas (migra) fora de transação aberta, para os testes de restrição.
@@ -116,11 +120,11 @@ describe.skipIf(emNeon())("tabelas do grego, das falas e do dicionário (migraç
       expect(r.rows[0]?.nfc).toBe(false);
       expect(
         await falha(() =>
-          inserir("insert into acervo.mapa_lema (id, transliteracao) values ($1, 'agape2')", [
+          inserir("insert into acervo.mapa_lema (id, transliteracao) values ($1, 'agape')", [
             AGAPE_OXIA,
           ]),
         ),
-      ).toBe("23514");
+      ).toBe("23514:mapa_lema_id_nfc");
     });
 
     it.each([
@@ -140,7 +144,7 @@ describe.skipIf(emNeon())("tabelas do grego, das falas e do dicionário (migraç
             valor,
           ]),
         ),
-      ).toBe("23514");
+      ).toBe("23514:mapa_lema_transliteracao_formato");
     });
 
     it("recusa transliteração nula (o grego nunca é exibido, a transliteração sempre)", async () => {
@@ -209,7 +213,7 @@ describe.skipIf(emNeon())("tabelas do grego, das falas e do dicionário (migraç
             [43003019],
           ),
         ),
-      ).toBe("23514");
+      ).toBe("23514:mapa_fala_estado_valido");
       expect(
         await falha(() =>
           inserir("insert into acervo.mapa_fala (versiculo_id, estado) values ($1, 'nao')", [
@@ -262,7 +266,7 @@ describe.skipIf(emNeon())("tabelas do grego, das falas e do dicionário (migraç
             [AGAPE_NFC, valor],
           ),
         ),
-      ).toBe("23514");
+      ).toBe("23514:mapa_dicionario_cobertura_faixa");
     });
 
     it("recusa lema inexistente, cobertura nula e lexema fora do desenho do Postgres", async () => {
@@ -282,7 +286,22 @@ describe.skipIf(emNeon())("tabelas do grego, das falas e do dicionário (migraç
           ),
         ),
       ).toBe("23502");
-      // O lexema é o que `to_tsvector('public.pt_unaccent', ...)` produz: minúsculo, sem acento.
+      // O lexema é o que `to_tsvector('public.pt_unaccent', ...)` produz: minúsculo, sem acento. O parser mantém o hífen (medido: 'bem-aventurados'
+      // dá 'bem-aventur', 'bem' e 'aventur'; 'chamou-o' dá 'chamou-'), então o hífen entra; controle positivo antes do negativo.
+      const produzidos = (
+        await admin.query(
+          "select unnest(tsvector_to_array(to_tsvector('public.pt_unaccent', 'bem-aventurados chamou-o'))) as l",
+        )
+      ).rows.map((l) => String(l.l));
+      expect(produzidos).toEqual(
+        expect.arrayContaining(["bem-aventur", "bem", "aventur", "chamou-"]),
+      );
+      for (const lexema of produzidos) {
+        await inserir(
+          "insert into acervo.mapa_dicionario (familia_id, lexema, lema_id, cobertura) values ('composta', $1, $2, 0.5)",
+          [lexema, AGAPE_NFC],
+        );
+      }
       for (const lexema of ["Amor", "amôr", "", "dois palavras"]) {
         expect(
           await falha(() =>
@@ -292,7 +311,7 @@ describe.skipIf(emNeon())("tabelas do grego, das falas e do dicionário (migraç
             ),
           ),
           lexema,
-        ).toBe("23514");
+        ).toBe("23514:mapa_dicionario_lexema_formato");
       }
     });
   });
@@ -468,6 +487,31 @@ describe.skipIf(emNeon())("tabelas do grego, das falas e do dicionário (migraç
           cita: /mapa_grego_ausente.*jnf_app/,
         },
         {
+          nome: "o aplicativo recebe SELECT com opção de repasse (concederia leitura ao Assistente)",
+          conceder: "grant select on acervo.mapa_lema to jnf_app with grant option",
+          desfazer: "revoke grant option for select on acervo.mapa_lema from jnf_app",
+          cita: /mapa_lema.*jnf_app/,
+        },
+        {
+          nome: "o aplicativo recebe SELECT numa coluna com opção de repasse",
+          conceder: "grant select (glosa_pt) on acervo.mapa_lema to jnf_app with grant option",
+          desfazer: "revoke grant option for select (glosa_pt) on acervo.mapa_lema from jnf_app",
+          cita: /mapa_lema.*jnf_app/,
+        },
+        {
+          nome: "a carga recebe INSERT com opção de repasse",
+          conceder: "grant insert on acervo.mapa_fala to jnf_carga with grant option",
+          desfazer: "revoke grant option for insert on acervo.mapa_fala from jnf_carga",
+          cita: /mapa_fala.*jnf_carga/,
+        },
+        {
+          nome: "a carga recebe REFERENCES por coluna com opção de repasse",
+          conceder:
+            "grant references (versiculo_id) on acervo.mapa_fala to jnf_carga with grant option",
+          desfazer: "revoke references (versiculo_id) on acervo.mapa_fala from jnf_carga",
+          cita: /mapa_fala.*jnf_carga/,
+        },
+        {
           nome: "a carga recebe TRUNCATE (apagaria a tabela inteira)",
           conceder: "grant truncate on acervo.mapa_versiculo_lema to jnf_carga",
           desfazer: "revoke truncate on acervo.mapa_versiculo_lema from jnf_carga",
@@ -571,20 +615,27 @@ describe.skipIf(emNeon())("tabelas do grego, das falas e do dicionário (migraç
       await expect(aplicar(blocoDeAutoverificacao())).resolves.toBeUndefined();
     });
 
-    it("o dono das tabelas ser um dos três papéis da aplicação reprova (dono tem tudo, fora da matriz)", async () => {
-      await administrador("alter table acervo.mapa_fala owner to jnf_carga");
+    it("a carga dona da tabela reprova mesmo depois de revogar TRUNCATE, REFERENCES, TRIGGER e MAINTAIN (o dono os reconcede)", async () => {
+      const restaurar =
+        "alter table acervo.mapa_fala owner to jnf_migra; revoke all on acervo.mapa_fala from jnf_carga; grant select, insert, update, delete on acervo.mapa_fala to jnf_carga";
+      await administrador(
+        "alter table acervo.mapa_fala owner to jnf_carga; revoke truncate, references, trigger, maintain on acervo.mapa_fala from jnf_carga",
+      );
       try {
+        // Controle: sem a checagem de posse, os privilégios comuns da carga estariam dentro da matriz (é isto que o caso prova).
+        const p = await admin.query(
+          "select has_table_privilege('jnf_carga', 'acervo.mapa_fala', 'truncate,references,trigger,maintain') as tem",
+        );
+        expect(p.rows[0]?.tem).toBe(false);
         const erro = await aplicar(blocoDeAutoverificacao()).then(
           () => null,
           (e: { code?: string; message?: string }) => e,
         );
         expect(erro?.code).toBe("42501");
-        expect(erro?.message ?? "").toMatch(/mapa_fala.*jnf_carga/);
+        expect(erro?.message ?? "").toMatch(/mapa_fala.*jnf_carga.*dono da tabela/);
       } finally {
         // Trocar a posse de volta não devolve as concessões antigas (a posse leva o ACL do dono junto): restaura a da matriz.
-        await administrador(
-          "alter table acervo.mapa_fala owner to jnf_migra; revoke all on acervo.mapa_fala from jnf_carga; grant select, insert, update, delete on acervo.mapa_fala to jnf_carga",
-        );
+        await administrador(restaurar);
       }
       await expect(aplicar(blocoDeAutoverificacao())).resolves.toBeUndefined();
     });

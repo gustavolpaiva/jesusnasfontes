@@ -16,9 +16,11 @@
 -- `id` é o lema grego em NFC (nunca exibido). `transliteracao` é o que o Estudante vê (SBL simplificada, sem acento, sem diacrítico);
 -- a carga a gera por função e a confere contra a tabela de referência. `glosa_pt` é a glosa em português, escrita pelo dicionário (D-12).
 create table if not exists acervo.mapa_lema (
-  id text primary key check (id = normalize(id, nfc)),
-  transliteracao text not null check (transliteracao ~ '^[a-z]+(-[a-z]+)*$'),
-  glosa_pt text null
+  id text primary key,
+  transliteracao text not null,
+  glosa_pt text null,
+  constraint mapa_lema_id_nfc check (id = normalize(id, nfc)),
+  constraint mapa_lema_transliteracao_formato check (transliteracao ~ '^[a-z]+(-[a-z]+)*$')
 );
 
 -- Que lema ocorre em que versículo (do grego crítico, MACULA). Um versículo tem vários lemas e um lema ocorre em vários versículos.
@@ -36,20 +38,25 @@ create index if not exists mapa_versiculo_lema_por_lema
 -- A unidade é o versículo. `parcial` é versículo em que a fala de Jesus começa ou termina no meio (a tela avisa "marcação aproximada").
 create table if not exists acervo.mapa_fala (
   versiculo_id integer primary key references acervo.versiculo (id),
-  estado text not null check (estado in ('jesus', 'parcial', 'nao'))
+  estado text not null,
+  constraint mapa_fala_estado_valido check (estado in ('jesus', 'parcial', 'nao'))
 );
 
 -- ───────────────────────── dicionário palavra→lema (D-12) ─────────────────────────
 
 -- "Família de lexemas → lemas candidatos". `lexema` é o que `to_tsvector('public.pt_unaccent', palavra)` produz: minúsculo, sem acento, sem
--- espaço (por isso "Amor", "amores" e "amôr" colapsam na busca). `cobertura` é a fração (0 a 1) dos versículos achados pela família que
+-- espaço (por isso "Amor", "amores" e "amôr" colapsam na busca). O parser mantém o hífen e as partes de palavra composta ("bem-aventur",
+-- "chamou-"): medido nos 3.177 lexemas distintos do texto dos quatro evangelhos (Neon dev, 29/11/2026), todos cabem em a-z, 0-9 e hífen. `cobertura` é a fração (0 a 1) dos versículos achados pela família que
 -- têm esse lema; a família só entra com cobertura mínima (medida pelo plano da carga).
 create table if not exists acervo.mapa_dicionario (
-  familia_id text not null check (familia_id ~ '^[a-z0-9_-]+$'),
-  lexema text not null check (lexema ~ '^[a-z0-9]+$'),
+  familia_id text not null,
+  lexema text not null,
   lema_id text not null references acervo.mapa_lema (id),
-  cobertura numeric not null check (cobertura >= 0 and cobertura <= 1),
-  primary key (familia_id, lexema, lema_id)
+  cobertura numeric not null,
+  primary key (familia_id, lexema, lema_id),
+  constraint mapa_dicionario_familia_formato check (familia_id ~ '^[a-z0-9_-]+$'),
+  constraint mapa_dicionario_lexema_formato check (lexema ~ '^[a-z0-9-]+$'),
+  constraint mapa_dicionario_cobertura_faixa check (cobertura >= 0 and cobertura <= 1)
 );
 
 create index if not exists mapa_dicionario_por_lexema
@@ -81,12 +88,19 @@ revoke all on acervo.mapa_grego_ausente from jnf_assistente;
 --   - o aplicativo só lê: select na tabela inteira e nenhuma escrita, nem em coluna, nem REFERENCES, TRIGGER, TRUNCATE ou MAINTAIN;
 --   - a carga tem DML completo e nunca TRUNCATE, REFERENCES (tabela ou coluna), TRIGGER nem MAINTAIN;
 --   - o privilégio MAINTAIN (LOCK TABLE, VACUUM, ANALYZE, REINDEX) só existe do PostgreSQL 17 em diante;
+--   - nenhum dos três é dono da tabela (o dono reconcede a si mesmo qualquer privilégio, mesmo depois de um revoke) nem tem privilégio
+--     `WITH GRANT OPTION` (com ele o aplicativo concederia leitura ao Assistente);
 --   - nenhum dos três papéis da aplicação é membro de papel algum (`SET ROLE` ou herança, inclusive pg_read_all_data e pg_write_all_data).
 do $$
 declare
   t record;
   r record;
+  papel text;
+  dono regrole;
   manutencao text := case when current_setting('server_version_num')::integer >= 170000 then ',maintain' else '' end;
+  com_opcao text := 'select with grant option,insert with grant option,update with grant option,delete with grant option,'
+    || 'truncate with grant option,references with grant option,trigger with grant option'
+    || case when current_setting('server_version_num')::integer >= 170000 then ',maintain with grant option' else '' end;
 begin
   for r in
     select m.member::regrole::text as de, m.roleid::regrole::text as para
@@ -106,6 +120,21 @@ begin
        and cl.relname in ('mapa_lema', 'mapa_versiculo_lema', 'mapa_fala', 'mapa_dicionario', 'mapa_grego_ausente')
      order by cl.relname
   loop
+    -- Posse e opção de repasse: nenhum dos três papéis é dono da tabela nem pode conceder privilégio nela (tabela ou coluna).
+    select c2.relowner::regrole into dono from pg_class c2 where c2.oid = t.oid;
+    if dono in ('jnf_app'::regrole, 'jnf_carga'::regrole, 'jnf_assistente'::regrole) then
+      raise exception using errcode = '42501',
+        message = format('privilegio fora da matriz: tabela %s, papel %s e dono da tabela', t.relname, dono);
+    end if;
+    foreach papel in array array['jnf_app', 'jnf_carga', 'jnf_assistente'] loop
+      if has_table_privilege(papel, t.oid, com_opcao)
+         or has_any_column_privilege(papel, t.oid,
+              'select with grant option,insert with grant option,update with grant option,references with grant option') then
+        raise exception using errcode = '42501',
+          message = format('privilegio fora da matriz: tabela %s, papel %s com opcao de repasse (grant option)', t.relname, papel);
+      end if;
+    end loop;
+
     -- O Assistente: nenhum privilégio, nem em coluna.
     if has_table_privilege('jnf_assistente', t.oid, 'select,insert,update,delete,truncate,references,trigger' || manutencao)
        or has_any_column_privilege('jnf_assistente', t.oid, 'select,insert,update,references') then
