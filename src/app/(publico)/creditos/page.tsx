@@ -130,6 +130,19 @@ function Entrada({ entrada: e, nivel }: { entrada: EntradaDeCredito; nivel: 2 | 
           <dt className={rotulo}>Alterações feitas por nós</dt>
           <dd className="text-leitura [overflow-wrap:anywhere]">{e.alteracoes}</dd>
         </div>
+        {e.grupo === "mapa" || e.grupo === "mapa-ia" ? (
+          <div>
+            {/* UI-SPEC, tela 8: o rótulo é "Usado em · Mapa" e leva ao Mapa. Sem a palavra "Usado em" sozinha, a
+                contagem do Acervo (uma por entrada que lista Fontes) não se mistura com a do Mapa. */}
+            <dt className={rotulo}>Usado em · Mapa</dt>
+            <dd className="text-leitura [overflow-wrap:anywhere]">
+              <Link href="/mapa" className="underline">
+                Mapa
+              </Link>
+              .
+            </dd>
+          </div>
+        ) : null}
         {e.usadoEm.length > 0 ? (
           <div>
             <dt className={rotulo}>Usado em</dt>
@@ -157,6 +170,8 @@ export default async function PaginaCreditos() {
   const entradas = await entradasDaPagina();
   const gerais = entradas.filter((e) => e.grupo === "geral");
   const doAcervo = entradas.filter((e) => e.grupo === "acervo");
+  // Os cinco conjuntos de `datasets.yaml` e, por último, os textos escritos por IA: tudo vem do registro.
+  const doMapa = entradas.filter((e) => e.grupo === "mapa" || e.grupo === "mapa-ia");
   return (
     <div className="coluna-leitura flex flex-col gap-6">
       <h1 className="text-display">Créditos</h1>
@@ -179,6 +194,24 @@ export default async function PaginaCreditos() {
           </h2>
           <ul className="flex flex-col divide-y divide-rule border-y border-rule">
             {doAcervo.map((e) => (
+              <Entrada key={e.nome} entrada={e} nivel={3} />
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      {/* Dados do Mapa (ACER-12, UI-SPEC tela 8): uma entrada por conjunto, gerada do `datasets.yaml`, mais a dos textos
+          escritos por IA. Sem acordeão, como o Acervo: a atribuição literal que a licença exige fica sempre à vista. */}
+      {doMapa.length > 0 ? (
+        <section
+          aria-labelledby="dados-do-mapa"
+          data-slot="creditos-do-mapa"
+          className="flex flex-col gap-2"
+        >
+          <h2 id="dados-do-mapa" className="text-label">
+            Dados do Mapa
+          </h2>
+          <ul className="flex flex-col divide-y divide-rule border-y border-rule">
+            {doMapa.map((e) => (
               <Entrada key={e.nome} entrada={e} nivel={3} />
             ))}
           </ul>

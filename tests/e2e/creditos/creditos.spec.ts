@@ -19,9 +19,21 @@ type Origem = {
 
 const datasets = parse(readFileSync("data/datasets.yaml", "utf8")) as Record<
   string,
-  { nome: string; credito_literal?: string }
+  { nome: string; credito_literal?: string; usado_em?: string[] }
 >;
 const biblia = Object.values(datasets).find((d) => d.credito_literal);
+// A seção "Dados do Mapa" (plano 03-49) vem depois da do Acervo: os conjuntos de `datasets.yaml` marcados `usado_em: [mapa]` e a
+// entrada dos textos escritos por IA de `creditos-proprios.yaml`. O que se prova dela está em `tests/e2e/mapa/creditos.spec.ts`;
+// aqui só se conta para as listas de títulos e de rótulos da página inteira continuarem batendo.
+const proprios = parse(readFileSync("data/creditos-proprios.yaml", "utf8")) as {
+  entradas: { nome: string; usado_em?: string[] }[];
+};
+const doMapa = [
+  ...Object.values(datasets)
+    .filter((d) => d.usado_em?.includes("mapa"))
+    .map((d) => d.nome),
+  ...proprios.entradas.filter((e) => e.usado_em?.includes("mapa")).map((e) => e.nome),
+];
 const origens = parse(readFileSync("data/acervo-origens.yaml", "utf8")) as Record<string, Origem>;
 
 type Fonte = { slug: string; publicada: boolean; tipo_texto: string };
@@ -86,10 +98,12 @@ test("abre sem sessão: as cinco entradas da Fase 1 intactas e, depois, a seçã
   expect(await page.getByRole("heading", { level: 2 }).allInnerTexts()).toEqual([
     ...DA_FASE_1,
     "Textos do Acervo",
+    "Dados do Mapa",
   ]);
-  expect(await page.getByRole("heading", { level: 3 }).allInnerTexts()).toEqual(
-    usadas.map(([, o]) => o.nome),
-  );
+  expect(await page.getByRole("heading", { level: 3 }).allInnerTexts()).toEqual([
+    ...usadas.map(([, o]) => o.nome),
+    ...doMapa,
+  ]);
 
   // Sem tabela, sem acordeão e sem botão: tudo visível sem tocar em nada.
   await expect(page.locator("main table")).toHaveCount(0);
@@ -99,7 +113,7 @@ test("abre sem sessão: as cinco entradas da Fase 1 intactas e, depois, a seçã
   // Cada entrada tem os quatro rótulos da Fase 1; "Usado em" só existe na seção do Acervo, um por entrada.
   for (const rotulo of ROTULOS_DA_FASE_1)
     await expect(page.getByText(rotulo, { exact: true })).toHaveCount(
-      DA_FASE_1.length + usadas.length,
+      DA_FASE_1.length + usadas.length + doMapa.length,
     );
   await expect(page.getByText("Usado em", { exact: true })).toHaveCount(usadas.length);
   await expect(secao(page).getByText("Usado em", { exact: true })).toHaveCount(usadas.length);
