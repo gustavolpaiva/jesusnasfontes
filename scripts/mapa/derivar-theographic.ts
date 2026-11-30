@@ -101,10 +101,10 @@ const ORDINAIS =
 const PADROES_DE_DATA_PALAVRA = [
   /\b(BCE|BC|CE|AD)\b/i,
   /\bB\.C(\.E)?\.?|\bA\.D\.?|\bC\.E\.?|\bA\.C\.?/i,
-  new RegExp(`\\b(${MESES})\\.?\\s+\\d`, "i"),
-  new RegExp(`\\b\\d{1,4}\\s+(${MESES})\\b`, "i"),
-  new RegExp(`\\b(${MESES})\\.?\\s+(the\\s+)?(${NUMEROS}|${ORDINAIS})\\b`, "i"),
-  new RegExp(`\\b(the\\s+)?(${ORDINAIS})\\s+of\\s+(${MESES})\\b`, "i"),
+  new RegExp(`\\b(${MESES})\\.?[ ,]+\\d`, "i"),
+  new RegExp(`\\b\\d{1,4}[ ,]+(${MESES})\\b`, "i"),
+  new RegExp(`\\b(${MESES})\\.?[ ,]+(the\\s+)?(${NUMEROS}|${ORDINAIS})\\b`, "i"),
+  new RegExp(`\\b(the\\s+)?(${ORDINAIS}|\\d{1,2}(st|nd|rd|th))\\s+(of\\s+)?(${MESES})\\b`, "i"),
 ];
 const PADROES_DE_DATA_EM_TEXTO = [
   /\d{3,}/,

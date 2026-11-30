@@ -456,6 +456,21 @@ describe("revisão cruzada (rodada 1, dois achados ALTA corrigidos)", () => {
     expect(() => derivarTipos(mesNoId)).toThrow(/id com padrão de data/);
   });
 
+  it("rodada 8: ordinal antes do mês e vírgula também reprovam (4th April, fourth April, April, 4)", () => {
+    const ordinalDigito = clone();
+    item(ordinalDigito.events, 0).fields.title = "Jesus (4th April, 30)";
+    expect(() => derivarTipos(ordinalDigito)).toThrow(/padrão de data/);
+    const ordinalPalavra = clone();
+    item(ordinalPalavra.events, 0).fields.title = "Jesus (fourth April)";
+    expect(() => derivarTipos(ordinalPalavra)).toThrow(/padrão de data/);
+    const comVirgula = clone();
+    item(comVirgula.events, 0).fields.title = "Jesus (April, 4 30)";
+    expect(() => derivarTipos(comVirgula)).toThrow(/padrão de data/);
+    const ordinalNoId = clone();
+    item(ordinalNoId.places, 0).fields.slug = "bethany_fourth_april_4";
+    expect(() => derivarTipos(ordinalNoId)).toThrow(/id com padrão de data/);
+  });
+
   it("rodada 5: slugs da forma REAL continuam aceitos (holy_spirit_7400, country-of-the-gerasenes_1303)", () => {
     const t = clone();
     item(t.people, 0).fields.slug = "holy_spirit_7400";
