@@ -530,6 +530,18 @@ const EN_E_PT = t(
   "Os prazos eram 10 e 20 dias",
 );
 const PT_DIZIMA = t(641, "O valor exato da constante foi 0,999\u2026", "pt");
+const EN_EURO = t(
+  651,
+  "The captive euro grazed quietly near the fence.",
+  "en",
+  "O pagamento foi realizado em euro",
+);
+const EN_EURO_SIMBOLO = t(
+  652,
+  "The payment was made in \u20AC 10 as recorded.",
+  "en",
+  "O pagamento foi realizado em 10 euros",
+);
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -578,6 +590,8 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  EN_EURO,
+  EN_EURO_SIMBOLO,
   PT_DIZIMA,
   EN_DIA_PT,
   EN_MAIS_PT,
@@ -2392,6 +2406,17 @@ const CASOS: Caso[] = [
     a: afirma("O valor exato da constante foi 0,999\u2026 [641]", [641]),
     rec: TODOS,
     deve: "aceitar",
+  },
+  {
+    nome: "rodada51: euro (animal) na citação inglesa não é a moeda",
+    a: afirma(
+      "O pagamento foi realizado em euro [651]",
+      [651],
+      ["The captive euro grazed quietly near the fence"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
   },
 
   // --- entre idiomas ---

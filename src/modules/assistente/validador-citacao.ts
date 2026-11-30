@@ -552,7 +552,7 @@ const FORMAS_PORTUGUESAS_DE_ANCORA: ReadonlySet<string> = new Set(
     "portanto e ou exceto sem até sempre diariamente frequentemente raramente anualmente novamente primeiramente " +
     "ontem amanhã ano anos mês meses semana semanas dia dias hora horas minuto minutos século séculos milênio " +
     "milênios década décadas metro metros quilômetro quilômetros milha milhas grau graus porcento dolar dolares " +
-    "dólar dólares euros libra libras iene reais talento talentos moeda moedas mais menos cerca aproximadamente " +
+    "dólar dólares euro euros libra libras iene reais talento talentos moeda moedas mais menos cerca aproximadamente " +
     "quase exatamente apenas somente mínimo máximo metade dobro triplo dúzia dúzias dezena dezenas centena " +
     "centenas milhar milhares par pares casal ambos ambas todos todas todo toda cada vários várias muitos muitas " +
     "poucos poucas alguns algumas maioria minoria nenhum nenhuma nada avos janeiro fevereiro março abril maio " +
