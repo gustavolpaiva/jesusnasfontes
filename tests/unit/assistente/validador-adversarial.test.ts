@@ -112,6 +112,15 @@ const EN_ANOS_OK = t(
   "Pilatos governou a Judeia por dez anos",
 );
 const PT_PROVINCIA = t(64, "Pilatos governou uma província.", "pt");
+const PT_CAPITAL = t(71, "O capital determinou a política romana.", "pt");
+const PT_ESCREVEU = t(72, "Pilatos escreveu em Roma. Jesus nasceu em Belém.", "pt");
+const PT_SECULO = t(73, "Pilatos governou no segundo século.", "pt");
+const EN_SECULO = t(
+  74,
+  "Pontius Pilate ruled in the first century.",
+  "en",
+  "Pilatos governou no segundo século",
+);
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -160,6 +169,10 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  PT_CAPITAL,
+  PT_ESCREVEU,
+  PT_SECULO,
+  EN_SECULO,
   PT_DISSE2,
   EN_ANOS,
   EN_ANOS_OK,
@@ -186,9 +199,9 @@ const CASOS: Caso[] = [
     deve: "aceitar",
   },
   {
-    nome: "mesma sentença, sem caixa, sem artigo e sem ponto final (acentos mantidos)",
+    nome: "mesma sentença, sem caixa e sem ponto final (acentos e artigos mantidos)",
     a: afirma(
-      "pôncio pilatos governou judeia durante reinado de tibério e mandou crucificar jesus em jerusalém [1]",
+      "pôncio pilatos governou a judeia durante o reinado de tibério e mandou crucificar jesus em jerusalém [1]",
       [1],
     ),
     rec: TODOS,
@@ -226,7 +239,10 @@ const CASOS: Caso[] = [
   },
   {
     nome: "sinal e decimal corretos na citação literal",
-    a: afirma("Pilatos governou a Judeia «A dívida era de -10 moedas e de 1,5 talento» [23]", [23]),
+    a: afirma(
+      "Pilatos governou a Judeia. «A dívida era de -10 moedas e de 1,5 talento» [23]",
+      [23],
+    ),
     rec: TODOS,
     deve: "aceitar",
   },
@@ -711,6 +727,48 @@ const CASOS: Caso[] = [
     a: afirma("Pilatos governou uma província [64]", [64]),
     rec: TODOS,
     deve: "aceitar",
+  },
+  {
+    nome: "rodada5: artigo muda o sentido (a capital, o capital)",
+    a: afirma("A capital determinou a política romana [71]", [71]),
+    rec: TODOS,
+    deve: "descartar",
+  },
+  {
+    nome: "rodada5: o mesmo artigo passa",
+    a: afirma("O capital determinou a política romana [71]", [71]),
+    rec: TODOS,
+    deve: "aceitar",
+  },
+  {
+    nome: "rodada5: citação do texto esconde a relação sintática (escreveu «...»)",
+    a: afirma("Pilatos escreveu em Roma «Jesus nasceu em Belém» [72]", [72]),
+    rec: TODOS,
+    deve: "descartar",
+  },
+  {
+    nome: "rodada5: as mesmas duas sentenças, a segunda como citação, passam",
+    a: afirma("Pilatos escreveu em Roma. «Jesus nasceu em Belém» [72]", [72]),
+    rec: TODOS,
+    deve: "aceitar",
+  },
+  {
+    nome: "rodada5: ordinal trocado no mesmo idioma (primeiro, segundo)",
+    a: afirma("Pilatos governou no primeiro século [73]", [73]),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada5: ordinal entre idiomas (segundo século contra first century)",
+    a: afirma(
+      "Pilatos governou no segundo século [74]",
+      [74],
+      ["Pontius Pilate ruled in the first century"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
   },
 
   // --- entre idiomas ---

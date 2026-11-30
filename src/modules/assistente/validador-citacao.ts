@@ -318,9 +318,8 @@ const MARGEM_DE_DUVIDA = 0.1;
 /** Palavras de conteúdo mínimas numa citação em outro idioma (cinco palavras vazias não são citação). */
 const MIN_CONTEUDO_NA_CITACAO = 2;
 
-// Só os artigos ficam fora da comparação. Todo o resto conta, inclusive "mais", "menos", "quase", "só", "se", "não":
-// palavra pequena também muda o sentido.
-const ARTIGOS: ReadonlySet<string> = new Set("o a os as".split(" "));
+// NADA fica fora da comparação: nem artigo ("a capital" é a cidade, "o capital" é o dinheiro), nem "mais", "menos",
+// "quase", "só", "se", "não". Palavra pequena também muda o sentido.
 
 const VAZIAS_EN: ReadonlySet<string> = new Set(
   (
@@ -379,6 +378,24 @@ const NUMEROS_SEM_ACENTO: ReadonlyMap<string, number> = new Map([
 const ehNumeroPorExtenso = (w: string) => NUMEROS.has(w) || NUMEROS_SEM_ACENTO.has(w);
 const valorPorExtenso = (w: string) => NUMEROS.get(w) ?? NUMEROS_SEM_ACENTO.get(w);
 
+// Ordinais viram âncora própria ("#o2"): "no segundo século" não é "in the first century". "segundo" preposição
+// ("segundo Tácito") também vira âncora, o que só faz descartar mais: falha fechada.
+const ORDINAIS: ReadonlyMap<string, number> = new Map(
+  (
+    "primeiro:1 primeira:1 primeiros:1 primeiras:1 segundo:2 segunda:2 segundos:2 segundas:2 terceiro:3 terceira:3 " +
+    "terceiros:3 terceiras:3 quarto:4 quarta:4 quartos:4 quartas:4 quinto:5 quinta:5 quintos:5 quintas:5 " +
+    "sexto:6 sexta:6 sextos:6 sextas:6 sétimo:7 sétima:7 oitavo:8 oitava:8 nono:9 nona:9 décimo:10 décima:10 " +
+    "vigésimo:20 vigésima:20 trigésimo:30 trigésima:30 centésimo:100 centésima:100 milésimo:1000 milésima:1000 " +
+    "first:1 second:2 third:3 fourth:4 fifth:5 sixth:6 seventh:7 eighth:8 ninth:9 tenth:10 eleventh:11 " +
+    "twelfth:12 twentieth:20 thirtieth:30 hundredth:100 thousandth:1000"
+  )
+    .split(" ")
+    .map((par) => {
+      const [palavra, valor] = par.split(":");
+      return [palavra as string, Number(valor)] as const;
+    }),
+);
+
 const ROMANO_RE = /^(?=[IVXLCDM])M{0,3}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})$/;
 const VALOR_ROMANO: Readonly<Record<string, number>> = {
   I: 1,
@@ -432,6 +449,11 @@ function fichas(s: string): string[] {
       saida.push(`#${/^\d+$/u.test(w) ? w.replace(/^0+(?=\d)/u, "") : w}`);
       continue;
     }
+    const ordinal = ORDINAIS.get(w);
+    if (ordinal !== undefined) {
+      saida.push(`#o${ordinal}`);
+      continue;
+    }
     if (NUMEROS.has(w) || NUMEROS_SEM_ACENTO.has(w)) {
       const corrida: string[] = [w];
       let j = i + 1;
@@ -450,7 +472,7 @@ function fichas(s: string): string[] {
       saida.push(corrida.length === 1 ? `#${valorPorExtenso(w)}` : `#c:${corrida.join("+")}`);
       continue;
     }
-    if (!ARTIGOS.has(w)) saida.push(w);
+    saida.push(w);
   }
   return saida;
 }
@@ -510,32 +532,51 @@ function segmentar(texto: string, declarados: readonly number[]): Segmento[] | n
   return segmentos;
 }
 
+type Visao = {
+  afirmadas: { cru: string; fichas: string[] }[];
+  termos: Set<string>;
+  ancoras: Set<string>;
+};
+
+/** As sentenças que o texto afirma, em fichas; `null` quando o texto não pode ser conferido (dúvida). */
+function visao(texto: string): Visao | null {
+  const afirmadas = sentencas(texto)
+    .map((cru) => ({ cru, fichas: fichas(cru) }))
+    .filter((x) => temPalavra(x.fichas));
+  if (afirmadas.length > MAX_SENTENCAS) return null;
+  // Pergunta não afirma nada; palavra de referência ("ele", "isso", "hoje") perde o referente fora do trecho.
+  if (afirmadas.some((x) => x.fichas.includes("%?") || x.fichas.some((f) => DEIXIS.has(f)))) {
+    return null;
+  }
+  const todas = afirmadas.flatMap((x) => x.fichas);
+  return {
+    afirmadas,
+    termos: new Set(todas.filter((f) => !ehAncora(f) && !ehPontuacao(f))),
+    ancoras: new Set(todas.filter(ehAncora)),
+  };
+}
+
 function avaliarSegmento(
   seg: Segmento,
   recuperados: ReadonlyMap<number, Trecho>,
   citacoes: readonly Citacao[],
   limiar: Limiar,
 ): Motivo | null {
-  // O corpo é o que o modelo AFIRMA: sem o que está entre «», que é literal e por isso verdadeiro por construção
-  // (deixá-lo contar inflaria a cobertura: "X nunca existiu «frase verdadeira»").
-  const corpo = seg.texto.replace(/«[^«»]*»/g, " ");
-  const afirmadas = sentencas(corpo)
-    .map((cru) => ({ cru, fichas: fichas(cru) }))
-    .filter((x) => temPalavra(x.fichas));
-  if (afirmadas.length > MAX_SENTENCAS) return "duvida";
-  // Pergunta não afirma nada; palavra de referência ("ele", "isso", "hoje") perde o referente fora do trecho.
-  if (afirmadas.some((x) => x.fichas.includes("%?") || x.fichas.some((f) => DEIXIS.has(f)))) {
-    return "duvida";
-  }
-  const todasAsFichas = afirmadas.flatMap((x) => x.fichas);
-  const termos = new Set(todasAsFichas.filter((f) => !ehAncora(f) && !ehPontuacao(f)));
-  const ancorasAfirmadas = new Set(todasAsFichas.filter(ehAncora));
-  // Poucos termos (uma palavra só, como o nome próprio do trecho, não afirma nada): dúvida.
-  if (termos.size < limiar.minTermos) return "duvida";
-
   const trechos = seg.marcadores.map((n) => recuperados.get(n) as Trecho);
   const emPt = trechos.filter((t) => t.idioma === IDIOMA_DA_AFIRMACAO);
   const fora = trechos.filter((t) => t.idioma !== IDIOMA_DA_AFIRMACAO);
+
+  // Duas leituras do texto da afirmação. EMBUTIDA: o que está entre «» é parte da sentença (só as marcas saem); é a que
+  // se compara com o trecho em português, porque tirar a citação apaga a relação sintática ("Pilatos escreveu em Roma
+  // «Jesus nasceu em Belém»" não é "Pilatos escreveu em Roma. Jesus nasceu em Belém."). SOLTA: sem o que está entre «»
+  // (citação em outro idioma não se compara palavra a palavra com o resumo em português).
+  const embutida = visao(seg.texto.replace(/[«»]/g, ""));
+  const solta = visao(seg.texto.replace(/«[^«»]*»/g, " "));
+  const v = emPt.length > 0 ? embutida : solta;
+  if (v === null || solta === null) return "duvida";
+  const { afirmadas, termos } = v;
+  // Poucos termos (uma palavra só, como o nome próprio do trecho, não afirma nada): dúvida.
+  if (termos.size < limiar.minTermos) return "duvida";
 
   // Evidência em português: sentenças do parágrafo. Cada sentença da afirmação tem de SER uma delas.
   const evidencias = emPt.map((t) => ({
@@ -581,13 +622,14 @@ function avaliarSegmento(
   for (const c of citadasFora)
     for (const f of fichas(c.cru)) if (ehAncora(f)) ancorasDaEvidencia.add(f);
 
-  // Algarismos, números por extenso e romanos da afirmação precisam existir na evidência: troca de número é o jeito
-  // mais barato de inventar um fato com palavras verdadeiras.
-  for (const f of ancorasAfirmadas) if (!ancorasDaEvidencia.has(f)) return "nao_sustenta";
+  // Algarismos, números por extenso, ordinais e romanos da afirmação precisam existir na evidência: troca de número é
+  // o jeito mais barato de inventar um fato com palavras verdadeiras.
+  for (const f of v.ancoras) if (!ancorasDaEvidencia.has(f)) return "nao_sustenta";
 
-  // Atribuição: cada marcador citado tem de contribuir com algo; marcador pendurado em outro assunto é atribuição falsa.
+  // Atribuição: cada marcador em outro idioma tem de contribuir com algo; marcador pendurado em outro assunto é
+  // atribuição falsa.
   for (const apoio of apoiosPorMarcador) {
-    if (![...termos].some((x) => apoio.has(x))) return "nao_sustenta";
+    if (![...solta.termos].some((x) => apoio.has(x))) return "nao_sustenta";
   }
 
   const cobertos = new Set<string>();
