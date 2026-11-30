@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   type Consulta,
@@ -5,17 +6,24 @@ import {
   conferirPacote,
   executar,
   PACOTES_ESPERADOS,
+  TRANSITIVOS_REVISADOS,
 } from "../../../scripts/mapa/conferir-pacotes";
 
 // Portão de legitimidade dos pacotes novos da Fase 3 (plano 03-01; T-03-01, T-03-SC; D-38). O `npm view` é
 // sempre injetado: nenhum teste toca a rede. Cada regra tem controle positivo (o caso bom confere) e negativo
 // (o caso ruim reprova nomeando o pacote e a regra).
 
-const SIGMA = PACOTES_ESPERADOS.find((p) => p.nome === "sigma");
-const GRAPHOLOGY = PACOTES_ESPERADOS.find((p) => p.nome === "graphology");
-const FFLATE = PACOTES_ESPERADOS.find((p) => p.nome === "fflate");
-const TYPES = PACOTES_ESPERADOS.find((p) => p.nome === "graphology-types");
-if (!SIGMA || !GRAPHOLOGY || !FFLATE || !TYPES) throw new Error("tabela de pacotes incompleta");
+function achar<T extends { nome: string }>(lista: readonly T[], nome: string): T {
+  const achado = lista.find((p) => p.nome === nome);
+  if (!achado) throw new Error(`tabela sem ${nome}`);
+  return achado;
+}
+const SIGMA = achar(PACOTES_ESPERADOS, "sigma");
+const GRAPHOLOGY = achar(PACOTES_ESPERADOS, "graphology");
+const FFLATE = achar(PACOTES_ESPERADOS, "fflate");
+const TYPES = achar(PACOTES_ESPERADOS, "graphology-types");
+const EVENTS = achar(TRANSITIVOS_REVISADOS, "events");
+const UTILS = achar(TRANSITIVOS_REVISADOS, "graphology-utils");
 
 // Registro falso que reproduz o que o `npm view <pacote>@<versão> --json` devolve, derivado da tabela esperada.
 function registroBom(
@@ -274,16 +282,89 @@ describe("executar: códigos de saída", () => {
   });
 });
 
+// Lock de referência na forma real do `pnpm-lock.yaml` do pnpm 12: um primeiro documento (o do próprio pnpm) e o do projeto.
+function lockDeReferencia(): string {
+  const res = (integrity: string) => `    resolution: {integrity: ${integrity}}\n`;
+  return [
+    "---",
+    "lockfileVersion: '9.0'",
+    "",
+    "importers:",
+    "",
+    "  .:",
+    "    configDependencies: {}",
+    "    packageManagerDependencies:",
+    "      pnpm:",
+    "        specifier: 12.6.0",
+    "        version: 12.6.0",
+    "",
+    "packages:",
+    "",
+    "  '@pnpm/exe@12.6.0':",
+    "    resolution: {integrity: sha512-pnpm}",
+    "",
+    "---",
+    "lockfileVersion: '9.0'",
+    "",
+    "importers:",
+    "",
+    "  .:",
+    "    dependencies:",
+    "      graphology:",
+    "        specifier: 0.26.0",
+    "        version: 0.26.0(graphology-types@0.24.8)",
+    "      sigma:",
+    "        specifier: 4.0.6",
+    "        version: 4.0.6(graphology-types@0.24.8)",
+    "    devDependencies:",
+    "      fflate:",
+    "        specifier: 0.8.3",
+    "        version: 0.8.3",
+    "      graphology-types:",
+    "        specifier: 0.24.8",
+    "        version: 0.24.8",
+    "",
+    "packages:",
+    "",
+    `  events@3.3.0:\n${res(EVENTS.integrity)}`,
+    `  fflate@0.8.3:\n${res(FFLATE.integrity)}`,
+    `  graphology-types@0.24.8:\n${res(TYPES.integrity)}`,
+    `  graphology-utils@2.5.2:\n${res(UTILS.integrity)}    peerDependencies:\n      graphology-types: '>=0.23.0'\n`,
+    `  graphology@0.26.0:\n${res(GRAPHOLOGY.integrity)}    peerDependencies:\n      graphology-types: '>=0.24.0'\n`,
+    `  sigma@4.0.6:\n${res(SIGMA.integrity)}`,
+    "snapshots:",
+    "",
+    "  events@3.3.0: {}",
+    "",
+    "  fflate@0.8.3: {}",
+    "",
+    "  graphology-types@0.24.8: {}",
+    "",
+    "  graphology-utils@2.5.2(graphology-types@0.24.8):",
+    "    dependencies:",
+    "      graphology-types: 0.24.8",
+    "",
+    "  graphology@0.26.0(graphology-types@0.24.8):",
+    "    dependencies:",
+    "      events: 3.3.0",
+    "      graphology-types: 0.24.8",
+    "",
+    "  sigma@4.0.6(graphology-types@0.24.8):",
+    "    dependencies:",
+    "      events: 3.3.0",
+    "      graphology-utils: 2.5.2(graphology-types@0.24.8)",
+    "    transitivePeerDependencies:",
+    "      - graphology-types",
+    "",
+  ].join("\n");
+}
+
 describe("conferirInstalado: package.json e lockfile", () => {
   const pacoteBom = JSON.stringify({
     dependencies: { sigma: "4.0.6", graphology: "0.26.0" },
     devDependencies: { "graphology-types": "0.24.8", fflate: "0.8.3" },
   });
-  const lockBom = PACOTES_ESPERADOS.map(
-    (p) =>
-      `  ${p.nome}@${p.versao}:\n    resolution: {integrity: ${p.integrity}}\n    engines: {node: '>=1'}\n`,
-  ).join("\n");
-
+  const lockBom = lockDeReferencia();
   it("controle positivo: versões exatas e integrity no lock", () => {
     expect(conferirInstalado(pacoteBom, lockBom)).toEqual([]);
   });
@@ -336,5 +417,118 @@ describe("conferirInstalado: package.json e lockfile", () => {
       },
     );
     expect(r.codigo).toBe(0);
+  });
+});
+
+describe("conferirInstalado: lock lido como YAML (achados ALTA da revisão cruzada)", () => {
+  const pacoteBom = JSON.stringify({
+    dependencies: { sigma: "4.0.6", graphology: "0.26.0" },
+    devDependencies: { "graphology-types": "0.24.8", fflate: "0.8.3" },
+  });
+  const baseLock = () => lockDeReferencia();
+  const regrasDe = (lock: string) =>
+    conferirInstalado(pacoteBom, lock).map((x) => `${x.pacote}:${x.regra}`);
+  const resSigma = `    resolution: {integrity: ${SIGMA.integrity}}`;
+
+  it("controle positivo: o lock de referência confere", () => {
+    expect(regrasDe(baseLock())).toEqual([]);
+  });
+
+  it("ALTA 1: o integrity esperado só em comentário não vale", () => {
+    const lock = baseLock().replace(
+      resSigma,
+      `    resolution: {integrity: sha512-AAAA} # integrity: ${SIGMA.integrity}`,
+    );
+    expect(regrasDe(lock)).toContain("sigma@4.0.6:integrity-no-lock");
+  });
+
+  it("ALTA 2: chave tarball entre aspas na resolução reprova, mesmo com o integrity certo", () => {
+    const lock = baseLock().replace(
+      resSigma,
+      `    resolution: {integrity: ${SIGMA.integrity}, "tarball": https://example.invalid/sigma.tgz}`,
+    );
+    expect(regrasDe(lock)).toContain("sigma@4.0.6:origem-no-lock");
+  });
+
+  it("ALTA 2: resolução em bloco com tarball, ou git sem integrity, reprova", () => {
+    const bloco = baseLock().replace(
+      resSigma,
+      `    resolution:\n      integrity: ${SIGMA.integrity}\n      tarball: https://example.invalid/sigma.tgz`,
+    );
+    expect(regrasDe(bloco)).toContain("sigma@4.0.6:origem-no-lock");
+    const git = baseLock().replace(
+      resSigma,
+      "    resolution: {type: git, repo: https://example.invalid/s.git, commit: abc}",
+    );
+    expect(regrasDe(git)).toContain("sigma@4.0.6:integrity-no-lock");
+  });
+
+  it("ALTA 3: o importador seleciona outra versão e o bloco autorizado continua no lock", () => {
+    const lock = baseLock().replace(
+      "version: 4.0.6(graphology-types@0.24.8)",
+      "version: 9.9.9(graphology-types@0.24.8)",
+    );
+    expect(regrasDe(lock)).toContain("sigma@4.0.6:versao-selecionada");
+  });
+
+  it("ALTA 3: o specifier do importador com intervalo reprova", () => {
+    const lock = baseLock().replace("specifier: 4.0.6", "specifier: ^4.0.6");
+    expect(regrasDe(lock)).toContain("sigma@4.0.6:versao-selecionada");
+  });
+
+  it("ALTA 3: o pacote sumiu do importador", () => {
+    const lock = baseLock().replace(
+      / {6}sigma:\n {8}specifier: 4\.0\.6\n {8}version: [^\n]*\n/,
+      "",
+    );
+    expect(regrasDe(lock)).toContain("sigma@4.0.6:versao-selecionada");
+  });
+
+  it("transitivo mudado, novo ou com outro integrity cai no portão", () => {
+    const novoNoSigma = baseLock().replace(
+      "      events: 3.3.0\n      graphology-utils:",
+      "      events: 3.3.0\n      intruso: 1.0.0\n      graphology-utils:",
+    );
+    expect(regrasDe(novoNoSigma)).toContain("intruso@1.0.0:transitivo-nao-revisado");
+    const sobeVersao = baseLock().replace(
+      "      events: 3.3.0\n      graphology-types",
+      "      events: 3.3.1\n      graphology-types",
+    );
+    expect(regrasDe(sobeVersao)).toContain("events@3.3.1:transitivo-nao-revisado");
+    const outroHash = baseLock().replace(EVENTS.integrity, "sha512-OUTRO==");
+    expect(regrasDe(outroHash)).toContain("events@3.3.0:integrity-no-lock");
+    const comTarball = baseLock().replace(
+      `resolution: {integrity: ${UTILS.integrity}}`,
+      `resolution: {integrity: ${UTILS.integrity}, tarball: https://example.invalid/u.tgz}`,
+    );
+    expect(regrasDe(comTarball)).toContain("graphology-utils@2.5.2:origem-no-lock");
+  });
+
+  it("snapshot do pacote ausente reprova", () => {
+    const lock = baseLock().replace(
+      / {2}sigma@4\.0\.6\(graphology-types@0\.24\.8\):\n(?: {4}[^\n]*\n)+/,
+      "",
+    );
+    expect(regrasDe(lock)).toContain("sigma@4.0.6:snapshot-ausente");
+  });
+
+  it("YAML inválido ou com chave repetida reprova, nunca confere", () => {
+    expect(regrasDe("a: [")).toContain("pnpm-lock.yaml:lock-ilegivel");
+    const repetida = baseLock().replace(
+      resSigma,
+      `${resSigma}\n    resolution: {integrity: sha512-AAAA}`,
+    );
+    expect(regrasDe(repetida)).toContain("pnpm-lock.yaml:lock-ilegivel");
+  });
+
+  it("lock sem documento de projeto reprova", () => {
+    expect(regrasDe("lockfileVersion: '9.0'\n")).toContain("pnpm-lock.yaml:lock-forma-inesperada");
+  });
+
+  it("o lock e o package.json reais do produto conferem", () => {
+    const raiz = new URL("../../../", import.meta.url);
+    const lock = readFileSync(new URL("pnpm-lock.yaml", raiz), "utf8");
+    const pkg = readFileSync(new URL("package.json", raiz), "utf8");
+    expect(conferirInstalado(pkg, lock)).toEqual([]);
   });
 });

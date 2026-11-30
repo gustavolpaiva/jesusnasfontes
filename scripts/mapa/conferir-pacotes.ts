@@ -20,6 +20,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { parseAllDocuments } from "yaml";
 
 export type PacoteEsperado = {
   readonly nome: string;
@@ -75,6 +76,25 @@ export const PACOTES_ESPERADOS: readonly PacoteEsperado[] = [
     lifecycleRevisado: { prepack: "npm run build && npm run test" },
   },
 ];
+
+// Dependências transitivas dos quatro pacotes, conferidas por leitura em 29/11/2026 (ver `medicoes/pacotes-fase3.md`):
+// MIT, sem script de instalação, tarball do registro oficial. Qualquer transitivo novo ou diferente cai no portão
+// (`transitivo-nao-revisado`) até alguém revisá-lo e acrescentá-lo aqui.
+export const TRANSITIVOS_REVISADOS: readonly { nome: string; versao: string; integrity: string }[] =
+  [
+    {
+      nome: "events",
+      versao: "3.3.0",
+      integrity:
+        "sha512-mQw+2fkQbALzQ7V0MY0IqdnXNOeTtP4r0lN9z7AAawCXgqea7bDii20AYrIBrFd/Hx0M2Ocz6S111CaFkUcb0Q==",
+    },
+    {
+      nome: "graphology-utils",
+      versao: "2.5.2",
+      integrity:
+        "sha512-ckHg8MXrXJkOARk56ZaSCM1g1Wihe2d6iTmz1enGOz4W/l831MBCKSayeFQfowgF8wd+PQ4rlch/56Vs/VZLDQ==",
+    },
+  ];
 
 // Só estas versões foram autorizadas pelo dono (D-38) a carregar script de ciclo revisado.
 const VERSOES_D38: ReadonlySet<string> = new Set(
@@ -192,26 +212,65 @@ export function consultarNpm(p: PacoteEsperado): RespostaConsulta {
   }
 }
 
-const LINHA_CHAVE_NIVEL_2 = /^ {2}\S/;
+const ARQUIVO_LOCK = "pnpm-lock.yaml";
 
-// Blocos do `pnpm-lock.yaml` cuja chave é exatamente `  <nome>@<versão>:` e que trazem `resolution:` (a seção
-// `packages`; a seção `snapshots` repete a chave sem `resolution`).
-function blocosComResolucao(lock: string, p: PacoteEsperado): string[] {
-  const linhas = lock.split("\n");
-  const chave = `  ${idDe(p)}:`;
-  const blocos: string[] = [];
-  for (let i = 0; i < linhas.length; i++) {
-    if (linhas[i] !== chave) continue;
-    let j = i + 1;
-    while (j < linhas.length) {
-      const l = linhas[j] ?? "";
-      if (l.trim() === "" || LINHA_CHAVE_NIVEL_2.test(l) || /^\S/.test(l)) break;
-      j++;
-    }
-    const bloco = linhas.slice(i + 1, j).join("\n");
-    if (bloco.includes("resolution:")) blocos.push(bloco);
+// Tira o sufixo de peers: `0.26.0(graphology-types@0.24.8)` vira `0.26.0`; `npm:foo@1.0.0` vira `1.0.0`.
+function versaoLimpa(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const semAlias = v.startsWith("npm:") ? v.slice(v.lastIndexOf("@") + 1) : v;
+  const i = semAlias.indexOf("(");
+  return i === -1 ? semAlias : semAlias.slice(0, i);
+}
+
+// Só vale a forma do registro: `resolution` com `integrity` igual ao esperado e nenhuma outra propriedade
+// (`tarball`, `type`, `repo`, `commit`, `directory`...). Comparação por igualdade exata sobre o YAML já
+// interpretado, nunca por busca de texto (comentário e chave entre aspas não enganam).
+function conferirResolucao(
+  id: string,
+  pacotes: Record<string, unknown>,
+  integrity: string,
+  falhas: Falha[],
+): void {
+  const entrada = pacotes[id];
+  const resolucao = ehObjeto(entrada) ? entrada.resolution : undefined;
+  if (!ehObjeto(resolucao) || resolucao.integrity !== integrity) {
+    falhas.push({ pacote: id, regra: "integrity-no-lock" });
+    return;
   }
-  return blocos;
+  if (Object.keys(resolucao).some((k) => k !== "integrity")) {
+    falhas.push({ pacote: id, regra: "origem-no-lock" });
+  }
+}
+
+// O documento do projeto é o que traz `importers["."]` com `dependencies` ou `devDependencies`; o primeiro
+// documento do arquivo é o do próprio pnpm e não conta.
+function documentoDoProjeto(lock: string): Record<string, unknown> | "ilegivel" | "forma" {
+  let docs: ReturnType<typeof parseAllDocuments>;
+  try {
+    docs = parseAllDocuments(lock);
+  } catch {
+    return "ilegivel";
+  }
+  if (docs.some((d) => d.errors.length > 0)) return "ilegivel";
+  const candidatos: Record<string, unknown>[] = [];
+  for (const d of docs) {
+    let js: unknown;
+    try {
+      js = d.toJS();
+    } catch {
+      return "ilegivel";
+    }
+    const raiz = ehObjeto(js) && ehObjeto(js.importers) ? js.importers["."] : undefined;
+    if (
+      ehObjeto(js) &&
+      ehObjeto(raiz) &&
+      (ehObjeto(raiz.dependencies) || ehObjeto(raiz.devDependencies))
+    ) {
+      candidatos.push(js);
+    }
+  }
+  const unico = candidatos.length === 1 ? candidatos[0] : undefined;
+  return unico ?? "forma";
 }
 
 export function conferirInstalado(packageJson: string, lock: string): Falha[] {
@@ -231,13 +290,78 @@ export function conferirInstalado(packageJson: string, lock: string): Falha[] {
   }
   for (const p of PACOTES_ESPERADOS) {
     if (declaradas[p.nome] !== p.versao) falhas.push({ pacote: idDe(p), regra: "versao-exata" });
-    const blocos = blocosComResolucao(lock, p);
-    if (!blocos.some((b) => b.includes(`integrity: ${p.integrity}`))) {
-      falhas.push({ pacote: idDe(p), regra: "integrity-no-lock" });
-    } else if (blocos.some((b) => /\b(tarball|commit|directory|repo):|type: git/.test(b))) {
-      falhas.push({ pacote: idDe(p), regra: "origem-no-lock" });
+  }
+
+  const doc = documentoDoProjeto(lock);
+  if (doc === "ilegivel") return [...falhas, { pacote: ARQUIVO_LOCK, regra: "lock-ilegivel" }];
+  if (doc === "forma") return [...falhas, { pacote: ARQUIVO_LOCK, regra: "lock-forma-inesperada" }];
+
+  const importers = doc.importers as Record<string, unknown>;
+  const raiz = importers["."] as Record<string, unknown>;
+  const pacotes = ehObjeto(doc.packages) ? doc.packages : {};
+  const snapshots = ehObjeto(doc.snapshots) ? doc.snapshots : {};
+  const conhecidos = new Set<string>(PACOTES_ESPERADOS.map(idDe));
+  for (const t of TRANSITIVOS_REVISADOS) conhecidos.add(`${t.nome}@${t.versao}`);
+
+  // Cadeia: importador -> versão selecionada -> entrada de `packages` com `resolution`; depois a árvore de
+  // `snapshots` alcançável, em que todo pacote tem de ser um dos revisados.
+  const fila: string[] = [];
+  const vistos = new Set<string>();
+  for (const p of PACOTES_ESPERADOS) {
+    const id = idDe(p);
+    let selecionada: Record<string, unknown> | undefined;
+    for (const campo of ["dependencies", "devDependencies"] as const) {
+      const bloco = raiz[campo];
+      const e = ehObjeto(bloco) ? bloco[p.nome] : undefined;
+      if (ehObjeto(e)) selecionada = e;
+    }
+    if (
+      !selecionada ||
+      selecionada.specifier !== p.versao ||
+      versaoLimpa(selecionada.version) !== p.versao
+    ) {
+      falhas.push({ pacote: id, regra: "versao-selecionada" });
+      continue;
+    }
+    conferirResolucao(id, pacotes, p.integrity, falhas);
+    const chaveSnapshot = `${p.nome}@${String(selecionada.version)}`;
+    if (!(chaveSnapshot in snapshots)) {
+      falhas.push({ pacote: id, regra: "snapshot-ausente" });
+      continue;
+    }
+    fila.push(chaveSnapshot);
+  }
+  for (const t of TRANSITIVOS_REVISADOS) {
+    conferirResolucao(`${t.nome}@${t.versao}`, pacotes, t.integrity, falhas);
+  }
+
+  const naoRevisados = new Set<string>();
+  while (fila.length > 0) {
+    const chave = fila.pop() as string;
+    if (vistos.has(chave)) continue;
+    vistos.add(chave);
+    const snap = snapshots[chave];
+    if (!ehObjeto(snap)) continue;
+    for (const campo of ["dependencies", "optionalDependencies"] as const) {
+      const deps = snap[campo];
+      if (!ehObjeto(deps)) continue;
+      for (const [nome, versao] of Object.entries(deps)) {
+        const limpa = versaoLimpa(versao);
+        const id = `${nome}@${limpa}`;
+        if (limpa === null || !conhecidos.has(id)) {
+          naoRevisados.add(limpa === null ? `${nome}@?` : id);
+          continue;
+        }
+        if (!(`${nome}@${String(versao)}` in snapshots)) {
+          falhas.push({ pacote: id, regra: "snapshot-ausente" });
+          continue;
+        }
+        fila.push(`${nome}@${String(versao)}`);
+      }
     }
   }
+  for (const id of [...naoRevisados].sort())
+    falhas.push({ pacote: id, regra: "transitivo-nao-revisado" });
   return falhas;
 }
 
