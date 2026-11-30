@@ -235,8 +235,8 @@ type LinhaDeLigacao = {
 };
 
 const EXTRAIDA_THEOGRAPHIC = { origem: "extraida", metodo: "theographic" } as const;
-const INFERIDA_TEMA = { origem: "inferida", metodo: "tema-ia-de-teste" } as const;
-const INFERIDA_ROBERTSON = { origem: "inferida", metodo: "harmonia-de-robertson-1922" } as const;
+const INFERIDA_TEMA = { origem: "inferida", metodo: "tema-dois-modelos" } as const;
+const INFERIDA_ROBERTSON = { origem: "inferida", metodo: "robertson-1922" } as const;
 
 function ligacoesDaSemente(): LinhaDeLigacao[] {
   const cinco = ELEMENTOS.passagemCompleta;
@@ -267,7 +267,7 @@ function ligacoesDaSemente(): LinhaDeLigacao[] {
       b: { tipo: "passagem", inicio: r.inicio, fim: r.fim },
       votos: r.votos,
       origem: "extraida",
-      metodo: "openbible",
+      metodo: "openbible-referencias",
     });
   });
   for (const pessoa of [ELEMENTOS.pessoas.jesus, ELEMENTOS.pessoas.andre]) {
