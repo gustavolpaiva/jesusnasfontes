@@ -27,11 +27,24 @@ const MES =
 // Era e ano ESCRITOS POR EXTENSO (rodada 1 da revisão cruzada do plano 03-50): "quatro mil e três anos antes de Cristo" não tem
 // algarismo nem sigla. A duração ("dezoito anos") e a contagem ("cinco mil") não são data e seguem aceitas, como no derivador.
 const NUMERAL_POR_EXTENSO =
-  "um|uma|dois|duas|três|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze|quatorze|catorze|quinze|dezesseis|dezessete|dezoito|dezenove|vinte|trinta|quarenta|cinquenta|sessenta|setenta|oitenta|noventa|cem|cento|duzentos|trezentos|quatrocentos|quinhentos|mil";
-const ERA_POR_EXTENSO = new RegExp(
-  `(?<![\\p{L}])(?:(?:antes|depois)\\s+de\\s+Cristo|era\\s+(?:comum|crist[ãa])|s[ée]culo|anos?\\s+(?:antes|depois)\\s+d[eao]|ano\\s+(?:d[eao]\\s+)?(?:${NUMERAL_POR_EXTENSO}))(?![\\p{L}])`,
-  "iu",
-);
+  "um|uma|dois|duas|três|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze|quatorze|catorze|quinze|dezesseis|dezessete|dezoito|dezenove|vinte|trinta|quarenta|cinquenta|sessenta|setenta|oitenta|noventa|cem|cento|duzentos|trezentos|quatrocentos|quinhentos|seiscentos|setecentos|oitocentos|novecentos|mil";
+const ORDINAL_POR_EXTENSO =
+  "primeiro|segundo|terceiro|quarto|quinto|sexto|s[ée]timo|oitavo|nono|d[ée]cimo|vig[ée]simo|trig[ée]simo|quadrag[ée]simo|quinquag[ée]simo";
+const SEQUENCIA = (palavras: string) => `(?:${palavras})(?:\\s+(?:e\\s+)?(?:${palavras}))*`;
+const ALTERNATIVAS_DE_ERA = [
+  // antes/depois de Cristo, da nossa era, da era comum; a era e o ano de reinado ("décimo quinto ano do reinado de Tibério")
+  "(?:antes|depois)\\s+d[aoe]s?\\s+(?:Cristo|nossa\\s+era|era\\s+(?:comum|crist[ãa]))",
+  "nossa\\s+era|era\\s+(?:comum|crist[ãa])",
+  "anos?\\s+(?:antes|depois)\\s+d[eao]",
+  `${SEQUENCIA(`${ORDINAL_POR_EXTENSO}|${NUMERAL_POR_EXTENSO}`)}\\s+ano\\b`,
+  `ano\\s+(?:d[eao]\\s+)?(?:${SEQUENCIA(NUMERAL_POR_EXTENSO)}|\\d)`,
+  `h[áa]\\s+${SEQUENCIA(NUMERAL_POR_EXTENSO)}\\s+anos`,
+  // século com número: "primeiro século", "século dois", "século XII"; "deste século" (mundo) não é data
+  `(?:${SEQUENCIA(`${ORDINAL_POR_EXTENSO}|${NUMERAL_POR_EXTENSO}`)})\\s+s[ée]culo`,
+  `s[ée]culo\\s+(?:${SEQUENCIA(`${ORDINAL_POR_EXTENSO}|${NUMERAL_POR_EXTENSO}`)}|(?-i:[IVXLC]+\\b)|\\d)`,
+].map((alternativa) => `(?<![\\p{L}])(?:${alternativa})`);
+// A fronteira final vale para TODAS as alternativas (o grupo), não só para a última.
+const ERA_POR_EXTENSO = new RegExp(`(?:${ALTERNATIVAS_DE_ERA.join("|")})(?![\\p{L}])`, "iu");
 
 const textoSemData = (campo: string) =>
   z
@@ -47,7 +60,7 @@ const textoSemData = (campo: string) =>
     .refine((t) => !MES.test(t), `${campo} não pode conter mês por extenso (data)`)
     .refine(
       (t) => !ERA_POR_EXTENSO.test(t),
-      `${campo} não pode conter era ou ano por extenso (antes de Cristo, século, ano e numeral)`,
+      `${campo} não pode conter era ou ano por extenso (antes de Cristo, nossa era, ano e numeral, século com número)`,
     );
 
 const id = z.string().regex(ID, "id deve usar só letras minúsculas, números, hífen ou sublinhado");

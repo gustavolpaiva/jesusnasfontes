@@ -114,7 +114,12 @@ describe("nomes em português: MAPA-11 (sem ano, sem época, sem data)", () => {
     ["antes de Cristo por extenso", "Jesus nascido quatro mil e três anos antes de Cristo"],
     ["depois de Cristo por extenso", "Reino no ano trinta depois de Cristo"],
     ["ano e numeral por extenso", "Visita no ano de quinhentos"],
-    ["século", "Cura do século primeiro"],
+    ["século com número", "Cura do século primeiro"],
+    ["século em romano", "Fuga no século XII"],
+    ["nossa era", "Jesus, quatro mil e três antes da nossa era"],
+    ["ano de reinado", "Batismo no décimo quinto ano do reinado de Tibério"],
+    ["ano e centena por extenso", "Reino no ano seiscentos"],
+    ["há N anos", "Nascimento de Jesus há dois mil anos"],
     ["era comum", "Nascimento na era comum"],
     ["anos antes de", "Fuga dois anos antes da ceia"],
   ];
@@ -148,6 +153,10 @@ describe("nomes em português: MAPA-11 (sem ano, sem época, sem data)", () => {
       "Alimentação de cinco mil",
       "Alimentação de quatro mil",
       "A moça de doze anos",
+      "Os cuidados deste século",
+      "O século civil",
+      "O ano inteiro de trabalho",
+      "Enviados de dois em dois",
     ]) {
       const dado = valido();
       dado.eventos[0] = { id: "10", titulo_pt: titulo };
