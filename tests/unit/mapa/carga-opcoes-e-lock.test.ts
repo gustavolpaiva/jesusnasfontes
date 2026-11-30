@@ -11,8 +11,20 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type pg from "pg";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PASSO_DO_MAPA, PASSOS } from "../../../scripts/db/build-producao";
-import { codigoDeSaida, executarCargaMapa, lerOpcoes } from "../../../scripts/mapa/carregar";
+import {
+  CODIGO_DE_CONFLITO_COM_O_PAINEL,
+  decidirSobreOCodigo,
+  linhasDeConflito,
+  PASSO_DO_MAPA,
+  PASSOS,
+} from "../../../scripts/db/build-producao";
+import {
+  CODIGO_DE_CONFLITO,
+  codigoDeSaida,
+  decidirAcao,
+  executarCargaMapa,
+  lerOpcoes,
+} from "../../../scripts/mapa/carregar";
 import { PASSOS_DE_CARGA } from "../../../scripts/mapa/passos";
 import {
   conferirCreditos,
@@ -257,6 +269,43 @@ describe("registro de passos e ordem no build", () => {
     expect(nomes.indexOf("Admin inicial")).toBe(nomes.indexOf("Mapa") + 1);
     expect(PASSO_DO_MAPA.script).toBe("scripts/mapa/carregar.ts");
     expect(PASSOS.filter((p) => p === PASSO_DO_MAPA)).toHaveLength(1);
+  });
+});
+
+describe("a decisão por geração (T-03-25), função pura", () => {
+  const lock = { orcamento_arquivo_bytes: 1, orcamento_total_bytes: 1, geracao: 5, derivados: {} };
+  const sha = "a".repeat(64);
+  const outro = "b".repeat(64);
+  it.each([
+    ["sem registro no banco", undefined, "rodar"],
+    ["banco com geração menor", { geracao: 4, sha256_lock: outro }, "rodar"],
+    ["banco com geração maior (build antigo)", { geracao: 6, sha256_lock: outro }, "pular"],
+    ["mesma geração e mesmo sha256", { geracao: 5, sha256_lock: sha }, "igual"],
+  ] as const)("%s: %s", (_nome, noBanco, esperado) => {
+    expect(decidirAcao("derivados", lock, sha, noBanco)).toBe(esperado);
+  });
+  it("mesma geração com OUTRO sha256 recusa, e a mensagem é só rótulo", () => {
+    expect(() => decidirAcao("ia", lock, sha, { geracao: 5, sha256_lock: outro })).toThrow(
+      "ia: a geração 5 do lock tem outro sha256 que a do banco; a geração tem de subir quando o conteúdo muda (mapa:travar)",
+    );
+  });
+});
+
+describe("o aviso de conflito é o que o build lê", () => {
+  it("o código é o mesmo que o build tolera e a linha começa por `conflito: `", () => {
+    expect(CODIGO_DE_CONFLITO).toBe(CODIGO_DE_CONFLITO_COM_O_PAINEL);
+    const fonte = readFileSync(path.join(RAIZ, "scripts", "mapa", "carregar.ts"), "utf8");
+    expect(fonte).toContain(`\`conflito: \${conflito}\``);
+    const saida = [
+      "alvo derivados: geração 5 do lock, ação rodar",
+      "conflito: ligacao x: revisada pelo Admin",
+    ].join("\n");
+    expect(linhasDeConflito(saida)).toEqual(["conflito: ligacao x: revisada pelo Admin"]);
+    expect(decidirSobreOCodigo(PASSO_DO_MAPA, 3, saida)).toMatchObject({
+      seguir: true,
+      avisos: [expect.any(String)],
+    });
+    expect(decidirSobreOCodigo(PASSO_DO_MAPA, 1, saida).seguir).toBe(false);
   });
 });
 
