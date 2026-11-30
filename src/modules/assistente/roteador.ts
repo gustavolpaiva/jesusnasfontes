@@ -1,0 +1,384 @@
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+import {
+  type fabricarDisjuntor,
+  PRAZO_DA_SONDA_SEGUNDOS,
+  podeChamar,
+  registrarFalha,
+  registrarSucesso,
+} from "./disjuntor";
+import {
+  adquirirSlot,
+  ajustarUnidades,
+  consumirComJanela,
+  consumirDoEstudante,
+  type fabricarLivroDeCota,
+  lerConfiguracao,
+  lerProvedor,
+  liberarSlot,
+  type Provedor,
+} from "./livro-de-cota";
+import type {
+  ClasseDeErro,
+  PapelDaMensagem,
+  PortaDeProvedor,
+  RespostaGerada,
+  Resultado,
+  UsoRelatado,
+} from "./porta";
+
+// Roteador do Assistente (plano 03-59, T3.3, ASST-11, D-26, D-31, D-37): a orquestração do controle de custo. Para um pedido de um
+// Estudante ele passa, NESTA ordem, por: interruptor, cota diária do Estudante e, para cada motor da lista, limites do provedor,
+// disjuntor, pedidos por minuto e por dia e unidades estimadas por dia, trava de concorrência, UMA chamada e o ajuste de unidades.
+//
+// Responde só um de CINCO estados fechados e nunca devolve erro cru nem texto do provedor além da resposta que ele deu:
+//   ok                 serviu: texto, motor e uso
+//   desligado          o interruptor está desligado
+//   cota_do_estudante  a cota diária do Estudante acabou (o valor inicial 0 também)
+//   ocupado            nenhum motor chamou e algum só foi pulado por falta de slot ("tente em instantes")
+//   indisponivel       nenhum motor serviu ("Assistente indisponível agora")
+//
+// Tudo é fechado por padrão: interruptor desligado, cota 0, provedor inativo ou com limite nulo (que vale 0) NÃO fazem chamada alguma.
+// Não há laço: no máximo UMA chamada por motor e no máximo dois motores por pedido. `pedido_invalido` é erro nosso e encerra o pedido
+// sem tentar o próximo motor. A lista de motores é ordenada e genérica porque a PORTA é genérica (D-24); a configuração de produção
+// tem um motor só e sem reserva (D-37).
+//
+// O módulo não conhece provedor concreto: recebe as portas já montadas (o simulado nos testes). Não lê variável de ambiente, não
+// escreve em saída alguma, não guarda pergunta nem resposta e nenhuma rota o importa (D-01). Falha de infraestrutura ANTES da chamada
+// (banco fora do ar) pula o motor, nunca chama às cegas; falha de contabilidade DEPOIS da chamada não perde a resposta que já saiu
+// (a estimativa já foi gasta, então o erro só pode sobrar para o lado do custo).
+//
+// ADIADO: devolver a cota do Estudante e o consumo do provedor quando o pedido termina sem resposta (`ocupado`, `indisponivel`).
+// RAZÃO:  3 dependência — o livro de cota (plano 57) só soma, não tem operação de devolução, e criá-la muda o contrato dele.
+// ONDE:   plano 03-72 (pendências para a Fase 4); o erro aqui é para o lado conservador (gasta a cota, nunca a deixa passar).
+
+export const ESTADOS = ["ok", "desligado", "cota_do_estudante", "ocupado", "indisponivel"] as const;
+export type EstadoDaResposta = (typeof ESTADOS)[number];
+
+export type Resposta =
+  | { estado: "ok"; texto: string; motor: string; uso: UsoRelatado }
+  | { estado: "desligado" | "cota_do_estudante" | "ocupado" | "indisponivel" };
+
+export const MAXIMO_DE_MOTORES_POR_PEDIDO = 2;
+export const MAX_TOKENS_PADRAO = 512;
+export const TEMPERATURA_PADRAO = 0.2;
+export const TIMEOUT_PADRAO_MS = 30_000;
+/** A chamada tem de acabar antes de a sonda perder o prazo (`PRAZO_DA_SONDA_SEGUNDOS`): sobra uma margem de 5 s. */
+export const TIMEOUT_MAXIMO_MS = PRAZO_DA_SONDA_SEGUNDOS * 1_000 - 5_000;
+const TIMEOUT_MINIMO_MS = 1_000;
+const SOBRA_DO_SLOT_SEGUNDOS = 15;
+const INT4_MAX = 2_147_483_647;
+
+export type PedidoDoRoteador = {
+  estudanteId: string;
+  mensagens: readonly { papel: PapelDaMensagem; conteudo: string }[];
+  /** Ids dos provedores em ordem de preferência (no máximo 2); cada id tem de estar em `portas`. */
+  motores: readonly string[];
+  portas: Readonly<Record<string, PortaDeProvedor>>;
+  /** Unidades que o pedido gasta ANTES da chamada; o uso real do provedor corrige depois. */
+  unidadesEstimadas: number;
+  maxTokens?: number;
+  temperatura?: number;
+  /** Prazo da chamada, entre 1 s e `TIMEOUT_MAXIMO_MS` (abaixo do prazo da sonda do disjuntor). */
+  timeoutMs?: number;
+};
+
+type Livro = Pick<
+  ReturnType<typeof fabricarLivroDeCota>,
+  | "lerConfiguracao"
+  | "lerProvedor"
+  | "consumirDoEstudante"
+  | "consumirComJanela"
+  | "adquirirSlot"
+  | "liberarSlot"
+  | "ajustarUnidades"
+>;
+type Disjuntor = Pick<
+  ReturnType<typeof fabricarDisjuntor>,
+  "podeChamar" | "registrarFalha" | "registrarSucesso"
+>;
+
+const textoDoProvedor = z.string().regex(/^[a-z0-9-]{1,80}$/);
+const entrada = z.object({
+  estudanteId: z.uuid(),
+  mensagens: z
+    .array(z.object({ papel: z.enum(["system", "user", "assistant"]), conteudo: z.string() }))
+    .min(1),
+  motores: z
+    .array(textoDoProvedor)
+    .max(MAXIMO_DE_MOTORES_POR_PEDIDO)
+    .refine((lista) => new Set(lista).size === lista.length),
+  unidadesEstimadas: z.number().int().min(1).max(INT4_MAX),
+  maxTokens: z.number().int().min(1).max(INT4_MAX).default(MAX_TOKENS_PADRAO),
+  temperatura: z.number().min(0).max(2).default(TEMPERATURA_PADRAO),
+  timeoutMs: z
+    .number()
+    .int()
+    .min(TIMEOUT_MINIMO_MS)
+    .max(TIMEOUT_MAXIMO_MS)
+    .default(TIMEOUT_PADRAO_MS),
+});
+
+const DESLIGADO: Resposta = { estado: "desligado" };
+const SEM_COTA: Resposta = { estado: "cota_do_estudante" };
+const OCUPADO: Resposta = { estado: "ocupado" };
+const INDISPONIVEL: Resposta = { estado: "indisponivel" };
+
+type Desfecho =
+  | { tipo: "ok"; resposta: Extract<Resposta, { estado: "ok" }> }
+  | { tipo: "pulou" }
+  | { tipo: "sem_slot" }
+  | { tipo: "falhou"; pedidoInvalido: boolean };
+
+/** O limite só vale se for inteiro seguro e positivo: nulo, zero ou negativo nunca deixa passar. */
+const limiteValido = (n: number): boolean => Number.isSafeInteger(n) && n > 0;
+
+const inteiroOuNulo = (v: unknown): number | null =>
+  typeof v === "number" && Number.isSafeInteger(v) && v >= 0 ? v : null;
+
+/** O uso real em unidades; só vale o que o PROVEDOR relatou. Estimativa ou valor ilegível não corrige nada. */
+function unidadesReais(uso: UsoRelatado): number | null {
+  if (uso.origem !== "provedor") return null;
+  const total = inteiroOuNulo(uso.total);
+  if (total !== null) return total;
+  const entradaDoUso = inteiroOuNulo(uso.entrada);
+  const saida = inteiroOuNulo(uso.saida);
+  return entradaDoUso !== null && saida !== null ? entradaDoUso + saida : null;
+}
+
+/** Executa um passo de contabilidade que não pode perder uma resposta já dada: o erro some (nunca vai à saída). */
+async function semPerder(passo: () => Promise<unknown>): Promise<void> {
+  try {
+    await passo();
+  } catch {
+    // contabilidade depois da chamada é melhor esforço; a estimativa já foi gasta
+  }
+}
+
+/** Uma chamada à porta com prazo próprio; nunca lança e nunca devolve nada fora do contrato (a porta pode ser de terceiros). */
+async function chamarComPrazo(
+  porta: PortaDeProvedor,
+  pedido: { mensagens: PedidoDoRoteador["mensagens"]; maxTokens: number; temperatura: number },
+  timeoutMs: number,
+): Promise<Resultado<RespostaGerada>> {
+  const controle = new AbortController();
+  let temporizador: ReturnType<typeof setTimeout> | undefined;
+  const prazo = new Promise<Resultado<RespostaGerada>>((resolver) => {
+    temporizador = setTimeout(() => {
+      controle.abort();
+      resolver({ ok: false, erro: { classe: "timeout" } });
+    }, timeoutMs);
+  });
+  const chamada = (async () => porta.gerar({ ...pedido, sinal: controle.signal }))().then(
+    (r): Resultado<RespostaGerada> => {
+      if (r?.ok === true) {
+        const valor = r.valor;
+        if (typeof valor?.texto !== "string" || valor.texto === "" || !valor.uso)
+          return { ok: false, erro: { classe: "resposta_invalida" } };
+        return r;
+      }
+      return r?.ok === false && typeof r.erro?.classe === "string"
+        ? r
+        : { ok: false, erro: { classe: "resposta_invalida" } };
+    },
+    (): Resultado<RespostaGerada> => ({ ok: false, erro: { classe: "indisponivel" } }),
+  );
+  try {
+    return await Promise.race([chamada, prazo]);
+  } finally {
+    clearTimeout(temporizador);
+  }
+}
+
+export function fabricarRoteador(deps: { livro: Livro; disjuntor: Disjuntor }) {
+  const { livro, disjuntor } = deps;
+
+  /** O provedor tem de existir, estar ativo e ter todos os limites conhecidos (nulo vale 0) e positivos. */
+  function provedorPodeRodar(p: Provedor | null): p is Provedor {
+    if (p === null) return false;
+    return (
+      p.ativo &&
+      limiteValido(p.limiteRpm) &&
+      limiteValido(p.limiteRpd) &&
+      limiteValido(p.limiteUnidadesDia) &&
+      limiteValido(p.limiteConcorrencia)
+    );
+  }
+
+  async function tentarMotor(
+    id: string,
+    porta: PortaDeProvedor,
+    pedido: z.output<typeof entrada>,
+  ): Promise<Desfecho> {
+    const pulou: Desfecho = { tipo: "pulou" };
+
+    let provedor: Provedor | null;
+    try {
+      provedor = await livro.lerProvedor(id);
+    } catch {
+      return pulou;
+    }
+    if (!provedorPodeRodar(provedor)) return pulou;
+
+    let sonda: string | undefined;
+    try {
+      const passagem = await disjuntor.podeChamar(id);
+      if (passagem.passagem === "nao") return pulou;
+      sonda = passagem.sonda ?? undefined;
+    } catch {
+      return pulou;
+    }
+
+    let inicioDasUnidades: string;
+    try {
+      const minuto = await livro.consumirComJanela({
+        provedor: id,
+        dimensao: "pedidos",
+        janela: "minuto",
+        limite: provedor.limiteRpm,
+      });
+      if (minuto === null) return pulou;
+      const dia = await livro.consumirComJanela({
+        provedor: id,
+        dimensao: "pedidos",
+        janela: "dia",
+        limite: provedor.limiteRpd,
+      });
+      if (dia === null) return pulou;
+      const unidades = await livro.consumirComJanela({
+        provedor: id,
+        dimensao: "unidades",
+        janela: "dia",
+        quantidade: pedido.unidadesEstimadas,
+        limite: provedor.limiteUnidadesDia,
+      });
+      if (unidades === null) return pulou;
+      inicioDasUnidades = unidades.inicio;
+    } catch {
+      return pulou;
+    }
+
+    const por = randomUUID();
+    let slot: number | null;
+    try {
+      slot = await livro.adquirirSlot({
+        provedor: id,
+        ttlSegundos: Math.ceil(pedido.timeoutMs / 1_000) + SOBRA_DO_SLOT_SEGUNDOS,
+        por,
+        estudanteId: pedido.estudanteId,
+      });
+    } catch {
+      return pulou;
+    }
+    if (slot === null) return { tipo: "sem_slot" };
+    const n = slot;
+
+    let resultado: Resultado<RespostaGerada>;
+    try {
+      resultado = await chamarComPrazo(
+        porta,
+        {
+          mensagens: pedido.mensagens,
+          maxTokens: pedido.maxTokens,
+          temperatura: pedido.temperatura,
+        },
+        pedido.timeoutMs,
+      );
+    } finally {
+      // O slot volta mesmo se tudo acima falhar; se esta liberação falhar, o TTL do slot o devolve.
+      await semPerder(() => livro.liberarSlot({ provedor: id, n, por }));
+    }
+
+    if (resultado.ok) {
+      const { texto, uso } = resultado.valor;
+      await semPerder(() => disjuntor.registrarSucesso(id, sonda));
+      const real = unidadesReais(uso);
+      if (real !== null && real !== pedido.unidadesEstimadas) {
+        const delta = real - pedido.unidadesEstimadas;
+        await semPerder(() =>
+          livro.ajustarUnidades({ provedor: id, janela: "dia", inicio: inicioDasUnidades, delta }),
+        );
+      }
+      return {
+        tipo: "ok",
+        resposta: {
+          estado: "ok",
+          texto,
+          motor: id,
+          uso: {
+            entrada: inteiroOuNulo(uso.entrada),
+            saida: inteiroOuNulo(uso.saida),
+            total: inteiroOuNulo(uso.total),
+            origem: uso.origem === "provedor" ? "provedor" : "estimado",
+          },
+        },
+      };
+    }
+
+    const classe: ClasseDeErro = resultado.erro.classe;
+    const retryAposMs =
+      typeof resultado.erro.retryAposMs === "number" ? resultado.erro.retryAposMs : undefined;
+    await semPerder(() => disjuntor.registrarFalha(id, classe, retryAposMs, sonda));
+    return { tipo: "falhou", pedidoInvalido: classe === "pedido_invalido" };
+  }
+
+  /** Responde um pedido do Estudante com UM dos cinco estados. Argumento malformado é erro do chamador e lança, sem gastar nada. */
+  async function responder(bruto: PedidoDoRoteador): Promise<Resposta> {
+    const lido = entrada.safeParse(bruto);
+    if (!lido.success) {
+      // Só os caminhos que reprovaram: nunca o valor lido (a pergunta do Estudante pode estar nele).
+      const onde = [...new Set(lido.error.issues.map((i) => i.path.join(".") || "pedido"))];
+      throw new Error(`pedido do roteador inválido: ${onde.join(", ")}`);
+    }
+    const pedido = lido.data;
+
+    let configuracao: Awaited<ReturnType<Livro["lerConfiguracao"]>>;
+    try {
+      configuracao = await livro.lerConfiguracao();
+    } catch {
+      return INDISPONIVEL;
+    }
+    if (!configuracao.ligado) return DESLIGADO;
+    if (pedido.motores.length === 0) return INDISPONIVEL;
+
+    try {
+      const coube = await livro.consumirDoEstudante({
+        estudanteId: pedido.estudanteId,
+        cota: configuracao.cotaDiariaEstudante,
+      });
+      if (!coube) return SEM_COTA;
+    } catch {
+      return INDISPONIVEL;
+    }
+
+    let chamou = false;
+    let pulouPorSlot = false;
+    for (const id of pedido.motores) {
+      const porta = Object.hasOwn(bruto.portas, id) ? bruto.portas[id] : undefined;
+      if (porta === undefined) continue;
+      const desfecho = await tentarMotor(id, porta, pedido);
+      if (desfecho.tipo === "ok") return desfecho.resposta;
+      if (desfecho.tipo === "sem_slot") pulouPorSlot = true;
+      if (desfecho.tipo === "falhou") {
+        chamou = true;
+        if (desfecho.pedidoInvalido) return INDISPONIVEL;
+      }
+    }
+    return !chamou && pulouPorSlot ? OCUPADO : INDISPONIVEL;
+  }
+
+  return { responder };
+}
+
+export const { responder } = fabricarRoteador({
+  livro: {
+    lerConfiguracao,
+    lerProvedor,
+    consumirDoEstudante,
+    consumirComJanela,
+    adquirirSlot,
+    liberarSlot,
+    ajustarUnidades,
+  },
+  disjuntor: { podeChamar, registrarFalha, registrarSucesso },
+});
