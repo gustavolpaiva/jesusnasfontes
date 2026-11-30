@@ -17,6 +17,8 @@ import {
   compilar,
   conferirControleDaAmostra,
   conferirCriteriosCommitados,
+  construirAmostra,
+  esquemaControle,
   exigirControleAprovado,
   gerarBriefingDaAmostra,
   interpretarCriterios,
@@ -476,6 +478,22 @@ describe("controle do revisor amarrado à amostra e à compilação", () => {
     ).toThrow(ErroContrato);
   });
 
+  it("recusa controle com id repetido (cópias de um mesmo item não fazem 50 itens distintos)", () => {
+    const plantado = controle.itens[1] as (typeof controle.itens)[number];
+    const real = controle.itens[0] as (typeof controle.itens)[number];
+    const inflado = { ...controle, itens: [plantado, plantado, real, real] };
+    expect(() => conferirControleDaAmostra(inflado, amostra, SHA)).toThrow(/repetido/);
+    expect(() =>
+      exigirControleAprovado({
+        controle: inflado,
+        textoDoRelatorio: relatorio({ T002: "NAO", T001: "SIM" }),
+        amostra,
+        amostraSha256: SHA,
+        exigencias,
+      }),
+    ).toThrow(/repetido/);
+  });
+
   it("só devolve a avaliação quando o revisor reprova os plantados e aprova os reais", () => {
     const bom = exigirControleAprovado({
       controle,
@@ -519,5 +537,119 @@ describe("controle do revisor amarrado à amostra e à compilação", () => {
         exigencias: { ...exigencias, itens: 50, plantados: 10 },
       }),
     ).toThrow(/tamanho/);
+  });
+});
+
+describe("construirAmostra e formato do controle", () => {
+  const criterios = interpretarCriterios(
+    readFileSync(path.join(RAIZ, "data", "mapa-ia", "criterios-temas.yaml"), "utf8"),
+  );
+  const COMMIT = "c".repeat(40);
+  const SHA = "d".repeat(64);
+  const grupos = ["Ensino", "Vida de oração", "Cura", "Paixão e morte", "Riqueza e pobreza"];
+  const temasDoVocabulario = VOCABULARIO.temas;
+  const itensConcordam = Array.from({ length: 150 }, (_, i) => ({
+    secao: `rob-${String(i + 1).padStart(3, "0")}`,
+    tema: (temasDoVocabulario[i % temasDoVocabulario.length] as { id: string }).id,
+    estado: "concordam" as const,
+    posicoes: { a: 0, b: 0 },
+  }));
+
+  it("a rodada 1 usa a semente dos critérios e o modo completo; a mesma entrada dá a mesma amostra", () => {
+    const entrada = {
+      rodada: 1 as const,
+      temas: { modo: "completo" as const, itens: itensConcordam },
+      temasSha256: SHA,
+      vocabulario: VOCABULARIO,
+      criterios,
+      criteriosCommit: COMMIT,
+    };
+    const a = construirAmostra(entrada);
+    const b = construirAmostra(entrada);
+    expect(a).toEqual(b);
+    expect(a.amostra.semente).toBe(20261129);
+    expect(a.amostra.itens).toHaveLength(100);
+    expect(a.amostra.itens[0]?.id).toBe("T001");
+    expect(grupos.length).toBe(5);
+  });
+
+  it("recusa a rodada 1 com temas.json endurecido e a rodada 2 sem endurecido, sem exclusões ou com top_n errado", () => {
+    const base = { temasSha256: SHA, vocabulario: VOCABULARIO, criterios, criteriosCommit: COMMIT };
+    expect(() =>
+      construirAmostra({
+        ...base,
+        rodada: 1,
+        temas: { modo: "endurecido", top_n: 3, itens: itensConcordam },
+      }),
+    ).toThrow(ErroContrato);
+    expect(() =>
+      construirAmostra({
+        ...base,
+        rodada: 2,
+        temas: { modo: "completo", itens: itensConcordam },
+        excluir: new Set(["x/y"]),
+      }),
+    ).toThrow(ErroContrato);
+    expect(() =>
+      construirAmostra({
+        ...base,
+        rodada: 2,
+        temas: { modo: "endurecido", top_n: 3, itens: itensConcordam },
+      }),
+    ).toThrow(/exclui|exige/);
+    expect(() =>
+      construirAmostra({
+        ...base,
+        rodada: 2,
+        temas: { modo: "endurecido", top_n: 2, itens: itensConcordam },
+        excluir: new Set(["x/y"]),
+      }),
+    ).toThrow(/top_n/);
+  });
+
+  it("a rodada 2 usa a semente do endurecimento e não repete Ligação já julgada", () => {
+    const primeira = construirAmostra({
+      rodada: 1,
+      temas: { modo: "completo", itens: itensConcordam },
+      temasSha256: SHA,
+      vocabulario: VOCABULARIO,
+      criterios,
+      criteriosCommit: COMMIT,
+    }).amostra;
+    const excluir = new Set(primeira.itens.map((i) => `${i.secao}/${i.tema}`));
+    const segunda = construirAmostra({
+      rodada: 2,
+      temas: { modo: "endurecido", top_n: 3, itens: itensConcordam },
+      temasSha256: SHA,
+      vocabulario: VOCABULARIO,
+      criterios,
+      criteriosCommit: COMMIT,
+      excluir,
+    }).amostra;
+    expect(segunda.semente).toBe(20261130);
+    expect(segunda.itens).toHaveLength(50); // 150 do universo menos as 100 já julgadas
+    for (const i of segunda.itens) expect(excluir.has(`${i.secao}/${i.tema}`)).toBe(false);
+  });
+
+  it("o controle em disco recusa plantado sem Tema original e real com Tema original", () => {
+    const ok = {
+      rodada: 1,
+      amostra_sha256: SHA,
+      itens: [{ id: "T001", secao: "rob-001", tema: "perdao", plantado: false }],
+    };
+    expect(esquemaControle.safeParse(ok).success).toBe(true);
+    const semOriginal = {
+      ...ok,
+      itens: [{ id: "T001", secao: "rob-001", tema: "perdao", plantado: true }],
+    };
+    expect(esquemaControle.safeParse(semOriginal).success).toBe(false);
+    const realComOriginal = {
+      ...ok,
+      itens: [
+        { id: "T001", secao: "rob-001", tema: "perdao", plantado: false, tema_original: "oracao" },
+      ],
+    };
+    expect(esquemaControle.safeParse(realComOriginal).success).toBe(false);
+    expect(esquemaControle.safeParse({ ...ok, extra: 1 }).success).toBe(false);
   });
 });

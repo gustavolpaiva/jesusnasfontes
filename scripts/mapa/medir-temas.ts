@@ -397,12 +397,7 @@ export function avaliarControle(
   };
 }
 
-export type ControleEmDisco = {
-  rodada: 1 | 2;
-  /** sha256 do arquivo da amostra a que o controle pertence. */
-  amostra_sha256: string;
-  itens: ItemDoControle[];
-};
+export type ControleEmDisco = z.infer<typeof esquemaControle>;
 
 /**
  * O controle só vale se for da MESMA amostra e rodada: o sha da amostra bate, todo item existe nela
@@ -416,6 +411,9 @@ export function conferirControleDaAmostra(
   if (controle.rodada !== amostra.rodada || controle.amostra_sha256 !== amostraSha256)
     throw new ErroContrato("o controle do revisor é de outra amostra ou de outra rodada");
   const porId = new Map(amostra.itens.map((item) => [item.id, item]));
+  if (porId.size !== amostra.itens.length) throw new ErroContrato("a amostra traz id repetido");
+  if (new Set(controle.itens.map((item) => item.id)).size !== controle.itens.length)
+    throw new ErroContrato("o controle do revisor traz id repetido");
   for (const item of controle.itens) {
     const daAmostra = porId.get(item.id);
     const tema = item.plantado ? item.tema_original : item.tema;
@@ -573,14 +571,90 @@ type TemasJson = {
   itens: ItemConciliado[];
 };
 
-export type AmostraEmDisco = {
+const esquemaItemDaAmostra = z.strictObject({
+  id: z.string().regex(/^T\d{3}$/),
+  secao: z.string().min(1),
+  tema: z.string().min(1),
+  grupo: z.string().min(1),
+});
+
+const esquemaAmostra = z.strictObject({
+  rodada: z.union([z.literal(1), z.literal(2)]),
+  modo: z.enum(["completo", "endurecido"]),
+  semente: z.number().int(),
+  criterios_commit: z.string().regex(/^[0-9a-f]{40}$/),
+  temas_sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  itens: z.array(esquemaItemDaAmostra).min(1),
+});
+
+export type AmostraEmDisco = z.infer<typeof esquemaAmostra>;
+
+export const esquemaControle = z
+  .strictObject({
+    rodada: z.union([z.literal(1), z.literal(2)]),
+    amostra_sha256: z.string().regex(/^[0-9a-f]{64}$/),
+    itens: z.array(
+      z
+        .strictObject({
+          id: z.string().regex(/^T\d{3}$/),
+          secao: z.string().min(1),
+          tema: z.string().min(1),
+          plantado: z.boolean(),
+          tema_original: z.string().min(1).optional(),
+        })
+        .refine((item) => item.plantado === (item.tema_original !== undefined), {
+          message: "tema_original existe só no item plantado",
+        }),
+    ),
+  })
+  .refine((c) => c.itens.length > 0, { message: "controle sem itens" });
+
+/**
+ * Constrói a amostra de uma rodada a partir de temas.json, do vocabulário e dos critérios: a única
+ * porta que cria uma amostra (o --amostrar grava o que ela devolve; o --compilar e o --briefing a
+ * refazem e recusam arquivo diferente).
+ */
+export function construirAmostra(entrada: {
   rodada: 1 | 2;
-  modo: "completo" | "endurecido";
-  semente: number;
-  criterios_commit: string;
-  temas_sha256: string;
-  itens: ItemDaAmostra[];
-};
+  temas: { modo: "completo" | "endurecido"; top_n?: number; itens: ItemConciliado[] };
+  temasSha256: string;
+  vocabulario: Vocabulario;
+  criterios: Criterios;
+  criteriosCommit: string;
+  excluir?: ReadonlySet<string>;
+}): { amostra: AmostraEmDisco; universo: number } {
+  const { rodada, temas, vocabulario, criterios } = entrada;
+  if (rodada > criterios.rodadas_maximas)
+    throw new ErroContrato(`a rodada ${rodada} passa do máximo de ${criterios.rodadas_maximas}`);
+  const modoEsperado = rodada === 1 ? "completo" : "endurecido";
+  if (temas.modo !== modoEsperado)
+    throw new ErroContrato(
+      `a rodada ${rodada} mede temas.json em modo ${modoEsperado}, mas ele está em modo ${temas.modo}`,
+    );
+  if (rodada === 2 && temas.top_n !== criterios.endurecimento.top_n)
+    throw new ErroContrato("temas.json endurecido não bate com o top_n dos critérios");
+  if (rodada === 2 && (entrada.excluir === undefined || entrada.excluir.size === 0))
+    throw new ErroContrato("a rodada 2 exige as Ligações julgadas na rodada 1 (--excluir)");
+  const semente = rodada === 1 ? criterios.semente : criterios.endurecimento.semente;
+  const universo = universoDeConcordam(temas.itens, vocabulario, entrada.excluir);
+  const escolhidos = amostrar({
+    itens: universo,
+    n: criterios.amostra,
+    semente,
+    estrato: (item) => item.grupo,
+  });
+  return {
+    universo: universo.length,
+    amostra: {
+      rodada,
+      modo: temas.modo,
+      semente,
+      criterios_commit: entrada.criteriosCommit,
+      temas_sha256: entrada.temasSha256,
+      itens: escolhidos.map((item, i) => ({ id: idDoItem(i + 1), ...item })),
+    },
+  };
+}
 
 /** A trava de T-03-35: nada se mede sem os critérios commitados e limpos. */
 function exigirCriterios(): { criterios: Criterios; commit: string } {
@@ -596,13 +670,65 @@ function lerTemas(): { temas: TemasJson; sha: string } {
 const lerVocabulario = (): Vocabulario =>
   interpretarVocabularioYaml(readFileSync(ARQUIVO_VOCABULARIO, "utf8"));
 
+/** Lê e valida a forma da amostra em disco e confere que é dos critérios commitados de agora. */
 function lerAmostra(caminho: string, commitAtual: string): AmostraEmDisco {
-  const amostra = JSON.parse(readFileSync(caminho, "utf8")) as AmostraEmDisco;
+  const lido = esquemaAmostra.safeParse(JSON.parse(readFileSync(caminho, "utf8")));
+  if (!lido.success) throw new ErroContrato("a amostra em disco não tem o formato esperado");
+  const amostra = lido.data;
+  const chaves = new Set(amostra.itens.map((item) => `${item.secao}/${item.tema}`));
+  if (
+    new Set(amostra.itens.map((item) => item.id)).size !== amostra.itens.length ||
+    chaves.size !== amostra.itens.length
+  )
+    throw new ErroContrato("a amostra traz id ou Ligação repetida — nada medido");
   if (amostra.criterios_commit !== commitAtual)
     throw new ErroContrato(
       "a amostra foi gerada com outros critérios (criterios_commit diferente do commit atual) — nada medido",
     );
   return amostra;
+}
+
+/**
+ * A amostra em disco tem de ser EXATAMENTE a que a semente e o temas.json de agora produzem: amostra
+ * escolhida à mão, recortada ou de outro temas.json é recusada (nada de escolher o que se mede).
+ */
+function lerAmostraReproduzivel(
+  caminho: string,
+  args: string[],
+  criterios: Criterios,
+  commit: string,
+): AmostraEmDisco {
+  const amostra = lerAmostra(caminho, commit);
+  const { temas, sha } = lerTemas();
+  const excluir = new Set<string>();
+  if (amostra.rodada === 2) {
+    const anterior = argumento(args, "--excluir");
+    if (anterior === undefined)
+      throw new ErroContrato("a rodada 2 exige --excluir <amostra da rodada 1>");
+    for (const item of lerAmostra(anterior, commit).itens)
+      excluir.add(`${item.secao}/${item.tema}`);
+  }
+  const refeita = construirAmostra({
+    rodada: amostra.rodada,
+    temas,
+    temasSha256: sha,
+    vocabulario: lerVocabulario(),
+    criterios,
+    criteriosCommit: commit,
+    excluir,
+  }).amostra;
+  if (JSON.stringify(refeita) !== JSON.stringify(amostra))
+    throw new ErroContrato(
+      "a amostra em disco não é a que a semente e o temas.json atuais produzem — nada medido",
+    );
+  return amostra;
+}
+
+function lerControle(caminho: string): ControleEmDisco {
+  const lido = esquemaControle.safeParse(JSON.parse(readFileSync(caminho, "utf8")));
+  if (!lido.success)
+    throw new ErroContrato("o controle do revisor em disco não tem o formato esperado");
+  return lido.data;
 }
 
 function argumento(args: string[], nome: string): string | undefined {
@@ -615,46 +741,29 @@ function modoAmostrar(args: string[]): number {
   const rodada = Number(argumento(args, "--rodada"));
   const saida = argumento(args, "--saida");
   if ((rodada !== 1 && rodada !== 2) || saida === undefined) return 2;
-  if (rodada > criterios.rodadas_maximas)
-    throw new ErroContrato(`a rodada ${rodada} passa do máximo de ${criterios.rodadas_maximas}`);
   const { temas, sha } = lerTemas();
-  const modoEsperado = rodada === 1 ? "completo" : "endurecido";
-  if (temas.modo !== modoEsperado)
-    throw new ErroContrato(
-      `a rodada ${rodada} mede temas.json em modo ${modoEsperado}, mas ele está em modo ${temas.modo}`,
-    );
-  if (rodada === 2 && temas.top_n !== criterios.endurecimento.top_n)
-    throw new ErroContrato("temas.json endurecido não bate com o top_n dos critérios");
   const excluir = new Set<string>();
-  const anterior = argumento(args, "--excluir");
   if (rodada === 2) {
+    const anterior = argumento(args, "--excluir");
     if (anterior === undefined)
       throw new ErroContrato("a rodada 2 exige --excluir <amostra da rodada 1>");
     for (const item of lerAmostra(anterior, commit).itens)
       excluir.add(`${item.secao}/${item.tema}`);
   }
-  const vocabulario = lerVocabulario();
-  const universo = universoDeConcordam(temas.itens, vocabulario, excluir);
-  const escolhidos = amostrar({
-    itens: universo,
-    n: criterios.amostra,
-    semente: rodada === 1 ? criterios.semente : criterios.endurecimento.semente,
-    estrato: (item) => item.grupo,
-  });
-  const itens: ItemDaAmostra[] = escolhidos.map((item, i) => ({ id: idDoItem(i + 1), ...item }));
-  const amostra: AmostraEmDisco = {
+  const { amostra, universo } = construirAmostra({
     rodada,
-    modo: temas.modo,
-    semente: rodada === 1 ? criterios.semente : criterios.endurecimento.semente,
-    criterios_commit: commit,
-    temas_sha256: sha,
-    itens,
-  };
+    temas,
+    temasSha256: sha,
+    vocabulario: lerVocabulario(),
+    criterios,
+    criteriosCommit: commit,
+    excluir,
+  });
   writeFileSync(saida, `${JSON.stringify(amostra, null, 2)}\n`, "utf8");
   const porGrupo = new Map<string, number>();
-  for (const item of itens) porGrupo.set(item.grupo, (porGrupo.get(item.grupo) ?? 0) + 1);
+  for (const item of amostra.itens) porGrupo.set(item.grupo, (porGrupo.get(item.grupo) ?? 0) + 1);
   console.log(
-    `rodada ${rodada} (${temas.modo}): universo ${universo.length}, amostra ${itens.length}, ` +
+    `rodada ${rodada} (${temas.modo}): universo ${universo}, amostra ${amostra.itens.length}, ` +
       `criterios_commit ${commit.slice(0, 7)}, grupos ${[...porGrupo].map(([g, q]) => `${g}=${q}`).join(", ")} → ${saida}`,
   );
   return 0;
@@ -679,10 +788,8 @@ async function modoBriefing(args: string[]): Promise<number> {
   const saidaControle = argumento(args, "--controle");
   const jsonControle = argumento(args, "--controle-json");
   if (!caminhoAmostra || !saida || !saidaControle || !jsonControle) return 2;
-  const amostra = lerAmostra(caminhoAmostra, commit);
-  const { temas, sha } = lerTemas();
-  if (sha !== amostra.temas_sha256)
-    throw new ErroContrato("temas.json mudou depois da amostra — nada medido");
+  const amostra = lerAmostraReproduzivel(caminhoAmostra, args, criterios, commit);
+  const { temas } = lerTemas();
   const vocabulario = lerVocabulario();
   const { secoes } = interpretarYaml(readFileSync(ARQUIVO_SECOES, "utf8"));
 
@@ -753,8 +860,8 @@ function modoConferirControle(args: string[]): number {
   const jsonControle = argumento(args, "--controle-json");
   const caminhoAmostra = argumento(args, "--amostra");
   if (!relatorio || !jsonControle || !caminhoAmostra) return 2;
-  const amostra = lerAmostra(caminhoAmostra, commit);
-  const controle = JSON.parse(readFileSync(jsonControle, "utf8")) as ControleEmDisco;
+  const amostra = lerAmostraReproduzivel(caminhoAmostra, args, criterios, commit);
+  const controle = lerControle(jsonControle);
   conferirControleDaAmostra(controle, amostra, sha256(readFileSync(caminhoAmostra)));
   const julgamentos = lerRelatorio(
     readFileSync(relatorio, "utf8"),
@@ -774,13 +881,10 @@ function modoCompilar(args: string[]): number {
   const relatorioDoControle = argumento(args, "--controle-relatorio");
   const jsonControle = argumento(args, "--controle-json");
   if (!relatorio || !caminhoAmostra || !relatorioDoControle || !jsonControle) return 2;
-  const amostra = lerAmostra(caminhoAmostra, commit);
-  const { sha } = lerTemas();
-  if (sha !== amostra.temas_sha256)
-    throw new ErroContrato("temas.json mudou depois da amostra — nada compilado");
+  const amostra = lerAmostraReproduzivel(caminhoAmostra, args, criterios, commit);
   const amostraSha256 = sha256(readFileSync(caminhoAmostra));
   const controle = exigirControleAprovado({
-    controle: JSON.parse(readFileSync(jsonControle, "utf8")) as ControleEmDisco,
+    controle: lerControle(jsonControle),
     textoDoRelatorio: readFileSync(relatorioDoControle, "utf8"),
     amostra,
     amostraSha256,
@@ -790,13 +894,17 @@ function modoCompilar(args: string[]): number {
   const julgamentos = lerRelatorio(readFileSync(relatorio, "utf8"), ids);
   const resultado = compilar(julgamentos, ids, criterios);
   const anteriorCaminho = argumento(args, "--anterior");
-  const historico = anteriorCaminho
-    ? [
-        ...((JSON.parse(readFileSync(anteriorCaminho, "utf8")) as { historico?: unknown[] })
-          .historico ?? []),
-        resumoDaRodada(JSON.parse(readFileSync(anteriorCaminho, "utf8"))),
-      ]
-    : [];
+  let historico: unknown[] = [];
+  if (amostra.rodada === 1 && anteriorCaminho !== undefined)
+    throw new ErroContrato("a rodada 1 não tem rodada anterior");
+  if (amostra.rodada === 2) {
+    if (anteriorCaminho === undefined)
+      throw new ErroContrato("a rodada 2 exige --anterior <precisao da rodada 1>");
+    const anterior = JSON.parse(readFileSync(anteriorCaminho, "utf8")) as Record<string, unknown>;
+    if (anterior.rodada !== 1 || anterior.aprovado !== false)
+      throw new ErroContrato("a rodada 2 só existe depois de uma rodada 1 reprovada");
+    historico = [resumoDaRodada(anterior)];
+  }
   const saida = {
     precisao: resultado.precisao,
     acertos: resultado.acertos,
