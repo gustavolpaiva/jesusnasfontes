@@ -376,6 +376,64 @@ describe.skipIf(emNeon())("a carga de referência do Mapa (plano 03-17)", () => 
     });
   });
 
+  it("relação que o derivado atual deixou de trazer NÃO é apagada: vira conflito (código 3) e o resto confirma (rodada 1 do Codex, ALTA)", async () => {
+    const c = nova();
+    await carregar(c);
+    const antes = await fotografia();
+    // O derivado novo (geração 2): tira um par, tira um versículo de um evento e passa a trazer grego de Mt 17:21 (que a origem
+    // ainda lista como ausente na primeira carga, mas aqui a lista nova já o dispensa); o nome de uma pessoa também muda.
+    mudarArquivo(
+      c,
+      "derivados",
+      "macula/versiculo-lema.tsv",
+      lerFixture("derivados/macula/versiculo-lema.tsv").replace("41005019\tἀγάπη\n", ""),
+      "macula-sblgnt",
+    );
+    mudarArquivo(
+      c,
+      "derivados",
+      "theographic/eventos.json",
+      lerFixture("derivados/theographic/eventos.json").replace(
+        "[40001001, 40001002]",
+        "[40001001]",
+      ),
+      "theographic",
+    );
+    mudarArquivo(
+      c,
+      "derivados",
+      "macula/versiculos-com-grego.txt",
+      `${lerFixture("derivados/macula/versiculos-com-grego.txt")}40017021\n`,
+      "macula-sblgnt",
+    );
+    mudarArquivo(
+      c,
+      "derivados",
+      "theographic/pessoas.json",
+      JSON.stringify([
+        { id: "david_994", nome_en: "King David" },
+        { id: "jesus_905", nome_en: "Jesus" },
+      ]),
+      "theographic",
+    );
+    const r = await carregar(
+      c,
+      criarPassosDeReferencia({ pastaOrigens: pastaDeOrigens([43005004]) }),
+    );
+    expect(r.conflitos).toEqual([
+      "eventos: 1 relação(ões) no banco que o derivado atual não traz (nada foi apagado)",
+      "pares: 1 relação(ões) no banco que o derivado atual não traz (nada foi apagado)",
+      "ausentes: 1 relação(ões) no banco que o derivado atual não traz (nada foi apagado)",
+    ]);
+    expect(codigoDeSaida(r)).toBe(3);
+    const depois = await fotografia();
+    // Nada foi apagado: as três tabelas de relação ficam como estavam; o resto da carga confirmou (a pessoa mudou).
+    expect(depois.mapa_versiculo_lema).toEqual(antes.mapa_versiculo_lema);
+    expect(depois.mapa_evento_versiculo).toEqual(antes.mapa_evento_versiculo);
+    expect(depois.mapa_grego_ausente).toEqual(antes.mapa_grego_ausente);
+    expect(depois.mapa_pessoa).not.toEqual(antes.mapa_pessoa);
+  });
+
   it("a transliteração que diverge da referência reprova, com o número da linha e sem o lema", async () => {
     const errada = lerFixture("ia/transliteracao-referencia.tsv").replace("logos", "lógos");
     const c = nova({ ia: entradasIa(errada) });

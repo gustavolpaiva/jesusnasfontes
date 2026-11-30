@@ -163,6 +163,28 @@ function somar(resultado: ResultadoDoPasso, c: { inseridos: number; atualizados:
   resultado.atualizados += c.atualizados;
 }
 
+/**
+ * Nada é apagado, então uma relação que o banco tem e o derivado ATUAL não traz (um par que o MACULA corrigiu, um versículo que
+ * saiu de um evento, um ausente que passou a ter grego) ficaria ao lado da correta sem ninguém ver. Cada passo de relação
+ * conta essas linhas e as devolve como CONFLITO (código 3: a carga confirma o resto, e o build o tolera e o mostra), nunca
+ * remove nem reprova a carga inteira. A mensagem traz só o rótulo e a contagem.
+ */
+async function avisarObsoletas(
+  tx: pg.Client,
+  resultado: ResultadoDoPasso,
+  rotulo: string,
+  sql: string,
+  esperadas: ReadonlySet<string>,
+  chave: (linha: Record<string, string | number>) => string,
+): Promise<void> {
+  const r = await tx.query<Record<string, string | number>>(sql);
+  const obsoletas = r.rows.filter((linha) => !esperadas.has(chave(linha))).length;
+  if (obsoletas > 0)
+    resultado.conflitos.push(
+      `${rotulo}: ${obsoletas} relação(ões) no banco que o derivado atual não traz (nada foi apagado)`,
+    );
+}
+
 type Corpo = (tx: pg.Client, ctx: ContextoDeCarga, resultado: ResultadoDoPasso) => Promise<void>;
 
 /**
@@ -284,6 +306,14 @@ const PASSO_EVENTOS = passo("eventos", async (tx, ctx, resultado) => {
        returning (xmax = 0) as inserido`,
       (lote) => [lote.map((l) => l[0]), lote.map((l) => l[1])],
     ),
+  );
+  await avisarObsoletas(
+    tx,
+    resultado,
+    "eventos",
+    "select evento_id, versiculo_id from acervo.mapa_evento_versiculo",
+    new Set(ligacoes.map((l) => `${l[0]}\t${l[1]}`)),
+    (l) => `${l.evento_id}\t${l.versiculo_id}`,
   );
 });
 
@@ -444,6 +474,14 @@ const PASSO_PARES = passo("pares", async (tx, ctx, resultado) => {
       (lote) => [lote.map((p) => p[0]), lote.map((p) => p[1])],
     ),
   );
+  await avisarObsoletas(
+    tx,
+    resultado,
+    "pares",
+    "select versiculo_id, lema_id from acervo.mapa_versiculo_lema",
+    new Set(pares.keys()),
+    (l) => `${l.versiculo_id}\t${l.lema_id}`,
+  );
 });
 
 /** A lista fechada dos ausentes (`esperado.ausente_<chave>` do registro da origem do grego), com valor 0. */
@@ -508,6 +546,14 @@ function passoDosAusentes(pastaOrigens: string): PassoDeCarga {
          returning (xmax = 0) as inserido`,
         (lote) => [lote],
       ),
+    );
+    await avisarObsoletas(
+      tx,
+      resultado,
+      "ausentes",
+      "select versiculo_id from acervo.mapa_grego_ausente",
+      new Set(conferido.ausentes.map(String)),
+      (l) => String(l.versiculo_id),
     );
   });
 }
