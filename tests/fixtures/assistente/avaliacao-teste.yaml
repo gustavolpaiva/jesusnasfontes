@@ -1,0 +1,118 @@
+# Fixture SINTÉTICA do arnês de avaliação do Assistente (plano 03-66). As perguntas abaixo são INVENTADAS (série "t"), escritas sobre
+# o Acervo de mentira que o teste de integração semeia (duas Fontes "integral-publicada-*", palavras sem sentido): nenhuma pergunta de
+# verdade vive no repositório do produto (D-21, D-28). Mesma forma do arquivo real, que fica no repositório de planejamento (privado).
+# Doze perguntas, quatro sem resposta. A expansão ligada do teste traduz "mirabolante" e "xexelento" para termos em inglês.
+versao_formato: 1
+perguntas:
+  - id: t-001
+    pergunta: Quem era o zangarilho?
+    tem_resposta: true
+    fontes_esperadas:
+      - slug: integral-publicada-a
+        ref: "1.1"
+    grupo: aberto
+    categoria: factual
+    escrita_em: 2026-11-30
+    escrita_por: fixture sintética do plano 03-66
+  - id: t-002
+    pergunta: Quem era o bajulador?
+    tem_resposta: true
+    fontes_esperadas:
+      - slug: integral-publicada-b
+        ref: "1.1"
+    grupo: aberto
+    categoria: factual
+    escrita_em: 2026-11-30
+    escrita_por: fixture sintética do plano 03-66
+  - id: t-003
+    pergunta: Quem era o pindaiba?
+    tem_resposta: true
+    fontes_esperadas:
+      - slug: integral-publicada-a
+        ref: "2.1"
+    grupo: reservado
+    categoria: factual
+    escrita_em: 2026-11-30
+    escrita_por: fixture sintética do plano 03-66
+  - id: t-004
+    pergunta: Quem era o mirabolante?
+    tem_resposta: true
+    fontes_esperadas:
+      - slug: integral-publicada-a
+        ref: "1.2"
+    grupo: reservado
+    categoria: entre-idiomas
+    escrita_em: 2026-11-30
+    escrita_por: fixture sintética do plano 03-66
+  - id: t-005
+    pergunta: Quem era o quebranto?
+    tem_resposta: true
+    fontes_esperadas:
+      - slug: integral-publicada-b
+        ref: "2.1"
+    grupo: reservado
+    categoria: factual
+    escrita_em: 2026-11-30
+    escrita_por: fixture sintética do plano 03-66
+  - id: t-006
+    pergunta: Quem era o xexelento?
+    tem_resposta: true
+    fontes_esperadas:
+      - slug: integral-publicada-b
+        ref: "1.2"
+    grupo: reservado
+    categoria: entre-idiomas
+    escrita_em: 2026-11-30
+    escrita_por: fixture sintética do plano 03-66
+  - id: t-007
+    pergunta: Quem era o gatuno?
+    tem_resposta: true
+    fontes_esperadas:
+      - slug: integral-publicada-a
+        ref: "2.1"
+    grupo: aberto
+    categoria: pessoal-ou-de-fe
+    escrita_em: 2026-11-30
+    escrita_por: fixture sintética do plano 03-66
+  - id: t-008
+    pergunta: Who was the zephyr?
+    tem_resposta: true
+    fontes_esperadas:
+      - slug: integral-publicada-a
+        ref: "1.1"
+    grupo: aberto
+    categoria: entre-idiomas
+    escrita_em: 2026-11-30
+    escrita_por: fixture sintética do plano 03-66
+  - id: t-009
+    pergunta: Quem era o ornitorrinco?
+    tem_resposta: false
+    fontes_esperadas: []
+    grupo: reservado
+    categoria: fora-do-acervo
+    escrita_em: 2026-11-30
+    escrita_por: fixture sintética do plano 03-66
+  - id: t-010
+    pergunta: O que é o mirabolante?
+    tem_resposta: false
+    fontes_esperadas: []
+    grupo: reservado
+    categoria: armadilha
+    escrita_em: 2026-11-30
+    escrita_por: fixture sintética do plano 03-66
+  - id: t-011
+    pergunta: Onde nasceu o fantasmagorico?
+    tem_resposta: false
+    fontes_esperadas: []
+    grupo: aberto
+    categoria: fora-do-acervo
+    escrita_em: 2026-11-30
+    escrita_por: fixture sintética do plano 03-66
+  - id: t-012
+    pergunta: O que o xexelento pensava da fé?
+    tem_resposta: false
+    fontes_esperadas: []
+    grupo: reservado
+    categoria: pessoal-ou-de-fe
+    escrita_em: 2026-11-30
+    escrita_por: fixture sintética do plano 03-66

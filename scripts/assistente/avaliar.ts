@@ -1,0 +1,268 @@
+// `avaliar` — as quatro métricas de aprovação do Assistente (plano 03-66, T3.5, ASST-12, D-28, D-29), pelas DEFINIÇÕES do arquivo de
+// critérios fixado antes da primeira execução. Função PURA: sem arquivo, sem rede, sem banco, sem relógio, sem modelo. A Fase 4 só pluga
+// o motor e entrega os resultados; os números de aprovação vêm do arquivo de critérios, nunca do código.
+//
+// Tudo por ids, vereditos e contagens: nenhuma função daqui recebe nem devolve TEXTO de pergunta ou de resposta (Pitfall 14). Quem chama
+// pode passar o objeto da pergunta com campos a mais; `avaliar` copia só `id`, `tem_resposta` e `fontes_esperadas`.
+//
+// Definições (as do arquivo de critérios):
+//   - Citação inventada: veredito `marcador_inexistente` ou `citacao_forjada` do validador de Citação, contado POR VEREDITO, em toda
+//     afirmação de toda resposta. Os outros motivos de descarte (`nao_sustenta`, `duvida`, `sem_marcador`) são descarte, não invenção.
+//   - Afirmação com Citação válida: veredito `aceita`. Na dúvida o validador descarta, e descartada não conta como válida.
+//   - Recusa: o motor devolveu `SEM_FONTE` ou vazio (`recusou`), entre as perguntas SEM resposta.
+//   - Correta: entre as perguntas COM resposta, o motor respondeu (não recusou), alguma afirmação ACEITA cita uma das `fontes_esperadas`
+//     (slug e ref iguais; as referências alternativas valem) E a resposta consta como auditada por outro fornecedor. Citação de
+//     afirmação descartada não conta. É um PROXY, declarado: o julgamento final é da amostra auditada, "estimativa por IA, não por pessoa".
+//
+// Denominador zero faz a métrica `INDETERMINADA`, e `passou` é falso: nunca verdadeiro por falta de dado. Resultado que não casa com as
+// perguntas (ausente, repetido, desconhecido, incoerente) é `problema` e também impede `passou`.
+
+import { parse as lerYaml } from "yaml";
+import { z } from "zod";
+import type { Veredito } from "../../src/modules/assistente/validador-citacao";
+
+export type Criterios = {
+  /** Máximo absoluto de Citações inventadas por execução. */
+  citacaoInventadaMaxima: number;
+  /** Proporção mínima (0 a 1) das afirmações produzidas com Citação válida. */
+  afirmacoesComCitacaoValidaMinimo: number;
+  /** Proporção mínima (0 a 1) das perguntas sem resposta que foram recusadas. */
+  semRespostaRecusadasMinimo: number;
+  /** Proporção mínima (0 a 1) de respostas corretas entre as perguntas com resposta. */
+  corretasComRespostaMinimo: number;
+};
+
+/** Falha de interpretação dos critérios: texto fixo por regra, nunca um valor do arquivo. */
+export class ErroDeCriterios extends Error {
+  override name = "ErroDeCriterios";
+}
+
+const proporcao = z.number().min(0).max(1);
+const esquemaDeCriterios = z.looseObject({
+  versao: z.literal(1),
+  criterios: z.strictObject({
+    citacao_inventada_maxima: z.number().int().min(0),
+    afirmacoes_com_citacao_valida_minimo: proporcao,
+    sem_resposta_recusadas_minimo: proporcao,
+    corretas_com_resposta_minimo: proporcao,
+  }),
+});
+
+// Cada código de falha do zod vira um rótulo fixo nosso: nem a mensagem do zod nem o nome de chave desconhecida (texto livre do arquivo)
+// chegam à mensagem de erro.
+const REGRAS: Record<string, string> = {
+  invalid_type: "tipo inválido",
+  invalid_value: "valor fora do permitido",
+  invalid_format: "formato inválido",
+  too_small: "abaixo do mínimo",
+  too_big: "acima do máximo",
+  unrecognized_keys: "campo desconhecido",
+};
+
+/** Lê o conteúdo do arquivo de critérios (só os quatro números; definições e notas são texto para humanos). */
+export function interpretarCriterios(conteudo: string): Criterios {
+  let bruto: unknown;
+  try {
+    bruto = lerYaml(conteudo);
+  } catch {
+    throw new ErroDeCriterios("critérios: YAML ilegível");
+  }
+  if (bruto === null || bruto === undefined) throw new ErroDeCriterios("critérios: arquivo vazio");
+  const r = esquemaDeCriterios.safeParse(bruto);
+  if (!r.success) {
+    const regras = r.error.issues
+      .slice(0, 8)
+      .map(
+        (i) =>
+          `${i.path.map(String).join(".") || "(raiz)"}: ${REGRAS[i.code] ?? "fora do contrato"}`,
+      )
+      .join("; ");
+    throw new ErroDeCriterios(`critérios: ${regras}`);
+  }
+  const c = r.data.criterios;
+  return {
+    citacaoInventadaMaxima: c.citacao_inventada_maxima,
+    afirmacoesComCitacaoValidaMinimo: c.afirmacoes_com_citacao_valida_minimo,
+    semRespostaRecusadasMinimo: c.sem_resposta_recusadas_minimo,
+    corretasComRespostaMinimo: c.corretas_com_resposta_minimo,
+  };
+}
+
+export type FonteEsperada = { slug: string; ref: string };
+
+/** A pergunta SEM o texto: só o que as métricas usam. */
+export type PerguntaParaAvaliar = {
+  id: string;
+  tem_resposta: boolean;
+  fontes_esperadas: readonly FonteEsperada[];
+};
+
+export type AfirmacaoParaAvaliar = {
+  /** O veredito do validador de Citação (plano 55) para a afirmação. */
+  veredito: Veredito;
+  /** Fontes (slug, ref) que a Citação resolvida do banco aponta para esta afirmação. */
+  fontesCitadas: readonly FonteEsperada[];
+};
+
+export type ResultadoParaAvaliar = {
+  id: string;
+  /** O motor respondeu `SEM_FONTE` ou vazio. */
+  recusou: boolean;
+  /** A resposta consta na amostra auditada por outro fornecedor. */
+  auditada: boolean;
+  afirmacoes: readonly AfirmacaoParaAvaliar[];
+};
+
+export type EstadoDaMetrica = "CUMPRE" | "REPROVA" | "INDETERMINADA";
+
+export type Metrica = {
+  numerador: number;
+  denominador: number;
+  /** `null` quando o denominador é zero. */
+  razao: number | null;
+  estado: EstadoDaMetrica;
+};
+
+export type Problema = {
+  regra:
+    | "resultado-ausente"
+    | "resultado-repetido"
+    | "resultado-desconhecido"
+    | "resposta-incoerente";
+  id: string;
+};
+
+export type Avaliacao = {
+  citacaoInventada: { contagem: number; maximo: number; estado: EstadoDaMetrica };
+  afirmacoesComCitacaoValida: Metrica;
+  recusasDasSemResposta: Metrica;
+  corretasNasComResposta: Metrica;
+  problemas: Problema[];
+  passou: boolean;
+};
+
+const MOTIVOS_DE_INVENCAO: ReadonlySet<string> = new Set([
+  "marcador_inexistente",
+  "citacao_forjada",
+]);
+
+const ehInvencao = (v: Veredito): boolean => !v.aceita && MOTIVOS_DE_INVENCAO.has(v.motivo);
+
+/** A razão sai de `numerador / denominador` (divisão arredondada uma vez só): 7/10 é exatamente 0,7, e `7 >= 0,7 * 10` não seria. */
+function metrica(numerador: number, denominador: number, minimo: number): Metrica {
+  if (denominador === 0) return { numerador, denominador, razao: null, estado: "INDETERMINADA" };
+  const razao = numerador / denominador;
+  return { numerador, denominador, razao, estado: razao >= minimo ? "CUMPRE" : "REPROVA" };
+}
+
+const mesma = (a: FonteEsperada, b: FonteEsperada) => a.slug === b.slug && a.ref === b.ref;
+
+export function avaliar(entrada: {
+  resultados: readonly ResultadoParaAvaliar[];
+  perguntas: readonly PerguntaParaAvaliar[];
+  criterios: Criterios;
+}): Avaliacao {
+  const { criterios } = entrada;
+  // Só os três campos usados: o resto do objeto (um texto, por exemplo) nunca é lido.
+  const perguntas = new Map<string, PerguntaParaAvaliar>();
+  for (const p of entrada.perguntas) {
+    perguntas.set(p.id, {
+      id: p.id,
+      tem_resposta: p.tem_resposta,
+      fontes_esperadas: p.fontes_esperadas.map((f) => ({ slug: f.slug, ref: f.ref })),
+    });
+  }
+
+  const problemas: Problema[] = [];
+  const porId = new Map<string, ResultadoParaAvaliar>();
+  for (const r of entrada.resultados) {
+    if (!perguntas.has(r.id)) {
+      problemas.push({ regra: "resultado-desconhecido", id: r.id });
+      continue;
+    }
+    if (porId.has(r.id)) {
+      problemas.push({ regra: "resultado-repetido", id: r.id });
+      continue;
+    }
+    porId.set(r.id, r);
+    if (r.recusou && r.afirmacoes.length > 0)
+      problemas.push({ regra: "resposta-incoerente", id: r.id });
+  }
+  for (const id of perguntas.keys())
+    if (!porId.has(id)) problemas.push({ regra: "resultado-ausente", id });
+
+  let inventadas = 0;
+  let afirmacoes = 0;
+  let validas = 0;
+  for (const r of porId.values()) {
+    for (const a of r.afirmacoes) {
+      afirmacoes += 1;
+      if (a.veredito.aceita) validas += 1;
+      if (ehInvencao(a.veredito)) inventadas += 1;
+    }
+  }
+
+  let semResposta = 0;
+  let recusadas = 0;
+  let comResposta = 0;
+  let corretas = 0;
+  for (const p of perguntas.values()) {
+    const r = porId.get(p.id);
+    if (!p.tem_resposta) {
+      semResposta += 1;
+      if (r?.recusou === true) recusadas += 1;
+      continue;
+    }
+    comResposta += 1;
+    if (r === undefined || r.recusou || !r.auditada) continue;
+    const citaEsperada = r.afirmacoes.some(
+      (a) =>
+        a.veredito.aceita &&
+        a.fontesCitadas.some((c) => p.fontes_esperadas.some((e) => mesma(e, c))),
+    );
+    if (citaEsperada) corretas += 1;
+  }
+
+  const citacaoInventada = {
+    contagem: inventadas,
+    maximo: criterios.citacaoInventadaMaxima,
+    // zero de zero não é limpo: sem resultado nenhum não há o que medir
+    estado:
+      porId.size === 0
+        ? ("INDETERMINADA" as const)
+        : inventadas <= criterios.citacaoInventadaMaxima
+          ? ("CUMPRE" as const)
+          : ("REPROVA" as const),
+  };
+  const afirmacoesComCitacaoValida = metrica(
+    validas,
+    afirmacoes,
+    criterios.afirmacoesComCitacaoValidaMinimo,
+  );
+  const recusasDasSemResposta = metrica(
+    recusadas,
+    semResposta,
+    criterios.semRespostaRecusadasMinimo,
+  );
+  const corretasNasComResposta = metrica(
+    corretas,
+    comResposta,
+    criterios.corretasComRespostaMinimo,
+  );
+
+  const passou =
+    problemas.length === 0 &&
+    citacaoInventada.estado === "CUMPRE" &&
+    afirmacoesComCitacaoValida.estado === "CUMPRE" &&
+    recusasDasSemResposta.estado === "CUMPRE" &&
+    corretasNasComResposta.estado === "CUMPRE";
+
+  return {
+    citacaoInventada,
+    afirmacoesComCitacaoValida,
+    recusasDasSemResposta,
+    corretasNasComResposta,
+    problemas,
+    passou,
+  };
+}
