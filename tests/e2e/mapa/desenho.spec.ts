@@ -42,13 +42,13 @@ async function semRolagemHorizontal(page: Page): Promise<void> {
 
 /**
  * Onde o nó do topo do anel externo fica no quadro, na tela. O layout tem o nó externo de índice 0 em -90° e o raio
- * externo normalizado em 1; o Sigma ajusta o grafo ao menor lado do canvas menos 30 px de folga de cada lado.
+ * externo normalizado em 1; o Sigma ajusta o grafo ao menor lado do canvas menos 24 px de folga de cada lado (`stagePadding`, 03-52).
  */
 async function topoDoAnelExterno(page: Page): Promise<{ x: number; y: number }> {
   await quadro(page).evaluate((el) => el.scrollIntoView({ block: "center" }));
   const caixa = await quadro(page).boundingBox();
   if (!caixa) throw new Error("o quadro do desenho não tem caixa");
-  const raio = (Math.min(caixa.width - 2, caixa.height - 2) - 60) / 2;
+  const raio = (Math.min(caixa.width - 2, caixa.height - 2) - 48) / 2;
   return { x: caixa.x + caixa.width / 2, y: caixa.y + caixa.height / 2 - raio };
 }
 
