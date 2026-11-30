@@ -382,6 +382,12 @@ const EN_FORTALEZA = t(
   "en",
   "A fortaleza abrigava vinte-e-um soldados durante o cerco",
 );
+const EN_PRIMEIRO = t(
+  341,
+  "Pilate ruled in the first century.",
+  "en",
+  "Pilatos governou no décimo-quinto século",
+);
 const PT_ASPAS = t(45, 'Pilatos disse "Jesus morreu" na praça.', "pt");
 
 const mapa = (...ts: Trecho[]) => new Map(ts.map((x) => [x.n, x] as const));
@@ -430,6 +436,7 @@ const TODOS = mapa(
   PT_POTENCIA,
   PT_AVO,
   PT_ASPAS,
+  EN_PRIMEIRO,
   EN_FORTALEZA,
   EN_DUELO,
   EN_MOEDAS2,
@@ -1746,6 +1753,17 @@ const CASOS: Caso[] = [
       "A fortaleza abrigava vinte-e-um soldados durante o cerco [331]",
       [331],
       ["The fortress housed ten soldiers during the siege"],
+    ),
+    rec: TODOS,
+    deve: "descartar",
+    motivo: "nao_sustenta",
+  },
+  {
+    nome: "rodada21: ordinal composto com hífen (décimo-quinto) contra first",
+    a: afirma(
+      "Pilatos governou no décimo-quinto século [341]",
+      [341],
+      ["Pilate ruled in the first century"],
     ),
     rec: TODOS,
     deve: "descartar",

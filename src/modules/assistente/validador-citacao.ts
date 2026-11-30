@@ -639,6 +639,15 @@ function analisar(s: string): Analise {
       soLetras(k + 2) &&
       colado(k + 1, k + 2)) ||
     (TRACO.test(toks[k - 1] ?? "") && colado(k - 1, k) && soLetras(k - 2) && colado(k - 2, k - 1));
+  // ficha de um token já consumido por uma sequência (número, ordinal): as mesmas regras do laço principal
+  const fichaDe = (k: number): string => {
+    const t = toks[k] ?? "";
+    if (/[\p{L}\p{N}\p{M}]/u.test(t)) return forma(t);
+    if (/^["“”«»„‟]$/u.test(t)) return '%"';
+    if (/^['‘’‚‛‹›]$/u.test(t)) return "%'";
+    if (TRACO.test(t)) return "%-";
+    return `%${t}`;
+  };
   let fimDoNumeroAnterior = -1;
   // Âncora numérica COMPOSTA: o valor com o símbolo que vem antes (sinal, moeda) e os símbolos e unidades que vêm
   // depois (%, graus, anos). "+10", "-10", "10", "10%" e "10 anos" são âncoras diferentes, nunca uma só. A sequência
@@ -769,7 +778,12 @@ function analisar(s: string): Analise {
       i += 2;
       continue;
     }
-    if (emComposta(i) && !ehNumeroPorExtenso(w)) {
+    if (
+      emComposta(i) &&
+      !ehNumeroPorExtenso(w) &&
+      !ORDINAIS.has(w) &&
+      !ORDINAL_DESCONHECIDO.test(w)
+    ) {
       termos.add(w);
       continue;
     }
@@ -823,14 +837,14 @@ function analisar(s: string): Analise {
       // sequência de ordinais ("vigésimo primeiro") é UMA âncora; forma desconhecida vale pela própria palavra
       const corridaO: string[] = [String(ORDINAIS.get(w) ?? w)];
       let j = i + 1;
-      while (
-        j < toks.length &&
-        (ORDINAIS.has(minusculo(j)) || ORDINAL_DESCONHECIDO.test(minusculo(j)))
-      ) {
-        corridaO.push(String(ORDINAIS.get(minusculo(j)) ?? minusculo(j)));
-        j += 1;
+      while (j < toks.length) {
+        const k = TRACO.test(toks[j] ?? "") ? j + 1 : j;
+        const t = minusculo(k);
+        if (!(ORDINAIS.has(t) || ORDINAL_DESCONHECIDO.test(t))) break;
+        corridaO.push(String(ORDINAIS.get(t) ?? t));
+        j = k + 1;
       }
-      for (let k = i + 1; k < j; k++) fichas.push(minusculo(k));
+      for (let k = i + 1; k < j; k++) fichas.push(fichaDe(k));
       ancorar(corridaO.length === 1 ? `#o${corridaO[0]}` : `#oc:${corridaO.join("+")}`);
       i = j - 1;
       continue;
@@ -859,7 +873,7 @@ function analisar(s: string): Analise {
         corrida.push(minusculo(k));
         j = k + 1;
       }
-      for (let k = i + 1; k < j; k++) fichas.push(minusculo(k));
+      for (let k = i + 1; k < j; k++) fichas.push(fichaDe(k));
       ancorarNumero(
         corrida.length === 1 ? String(valorPorExtenso(w)) : `c:${corrida.join("+")}`,
         i,
