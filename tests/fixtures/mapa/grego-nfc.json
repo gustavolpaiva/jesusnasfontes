@@ -1,0 +1,146 @@
+{
+  "comentario": [
+    "Fixtures de Unicode grego (plano 03-11, D-11, SP-8c): cada caso traz a ENTRADA escrita por",
+    "escapes \\uXXXX (o arquivo e todo ASCII, nao depende do editor) e o ESPERADO, sempre a forma NFC.",
+    "Categorias exigidas pela lista do SP-8c (03-RESEARCH.md, \"SP-8c, achado medido\"): oxia-tonos,",
+    "sigma-final, acento-agudo, acento-grave, acento-circunflexo, espirito-rude, espirito-suave e",
+    "iota-subscrito. Os casos oxia-tonos sao os reais medidos no bruto fixado do MACULA/SBLGNT (32",
+    "formas e 101 lemas fora de NFC; ex.: U+1F71/U+1F73 - oxia - em vez de U+03AC/U+03AD - tonos).",
+    "\"conserva\" lista os code points que tem de sobreviver a normalizacao sem perda.",
+    "\"papel\": se o caso e uma forma do texto, um lema de dicionario ou uma vogal isolada de prova."
+  ],
+  "casos": [
+    {
+      "id": "oxia-tonos-palin",
+      "nome": "palin com oxia U+1F71 vira tonos U+03AC (forma e lema reais do bruto, SP-8c)",
+      "categoria": "oxia-tonos",
+      "papel": "forma",
+      "entrada": "\u03c0\u1f71\u03bb\u03b9\u03bd",
+      "esperado": "\u03c0\u03ac\u03bb\u03b9\u03bd"
+    },
+    {
+      "id": "oxia-tonos-themelios",
+      "nome": "themelios com oxia U+1F73 vira tonos U+03AD (lema real do bruto, SP-8c); sigma final preservado",
+      "categoria": "oxia-tonos",
+      "papel": "lema",
+      "entrada": "\u03b8\u03b5\u03bc\u1f73\u03bb\u03b9\u03bf\u03c2",
+      "esperado": "\u03b8\u03b5\u03bc\u03ad\u03bb\u03b9\u03bf\u03c2"
+    },
+    {
+      "id": "oxia-tonos-agape",
+      "nome": "agape: espirito suave precomposto sobrevive e a oxia vira tonos (lema real)",
+      "categoria": "oxia-tonos",
+      "papel": "lema",
+      "conserva": ["\u1f00"],
+      "entrada": "\u1f00\u03b3\u1f71\u03c0\u03b7",
+      "esperado": "\u1f00\u03b3\u03ac\u03c0\u03b7"
+    },
+    {
+      "id": "sigma-medial-final-apostolos",
+      "nome": "apostolos: sigma medial U+03C3 fica medial e o final U+03C2 fica final (lema)",
+      "categoria": "sigma-final",
+      "papel": "lema",
+      "conserva": ["\u03c3", "\u03c2"],
+      "entrada": "\u1f00\u03c0\u03cc\u03c3\u03c4\u03bf\u03bb\u03bf\u03c2",
+      "esperado": "\u1f00\u03c0\u03cc\u03c3\u03c4\u03bf\u03bb\u03bf\u03c2"
+    },
+    {
+      "id": "sigma-final-kairos",
+      "nome": "kairos: sigma final U+03C2 no fim da forma continua U+03C2 (forma real)",
+      "categoria": "sigma-final",
+      "papel": "forma",
+      "conserva": ["\u03c2"],
+      "entrada": "\u03ba\u03b1\u03b9\u03c1\u03cc\u03c2",
+      "esperado": "\u03ba\u03b1\u03b9\u03c1\u03cc\u03c2"
+    },
+    {
+      "id": "agudo-decomposto",
+      "nome": "alfa + acento agudo combinante U+0301 compoe para o tonos U+03AC",
+      "categoria": "acento-agudo",
+      "papel": "vogal",
+      "entrada": "\u03b1\u0301",
+      "esperado": "\u03ac"
+    },
+    {
+      "id": "grave-precomposto-para",
+      "nome": "para com acento grave U+1F70 (forma real): o grave sobrevive sem perda",
+      "categoria": "acento-grave",
+      "papel": "forma",
+      "conserva": ["\u1f70"],
+      "entrada": "\u03c0\u03b1\u03c1\u1f70",
+      "esperado": "\u03c0\u03b1\u03c1\u1f70"
+    },
+    {
+      "id": "grave-decomposto",
+      "nome": "alfa + acento grave combinante U+0300 compoe para U+1F70",
+      "categoria": "acento-grave",
+      "papel": "vogal",
+      "conserva": ["\u1f70"],
+      "entrada": "\u03b1\u0300",
+      "esperado": "\u1f70"
+    },
+    {
+      "id": "circunflexo-precomposto-soma",
+      "nome": "soma com circunflexo U+1FF6 (lema real): o circunflexo sobrevive sem perda",
+      "categoria": "acento-circunflexo",
+      "papel": "lema",
+      "conserva": ["\u1ff6"],
+      "entrada": "\u03c3\u1ff6\u03bc\u03b1",
+      "esperado": "\u03c3\u1ff6\u03bc\u03b1"
+    },
+    {
+      "id": "circunflexo-decomposto",
+      "nome": "eta + perispomeni combinante U+0342 compoe para U+1FC6",
+      "categoria": "acento-circunflexo",
+      "papel": "vogal",
+      "conserva": ["\u1fc6"],
+      "entrada": "\u03b7\u0342",
+      "esperado": "\u1fc6"
+    },
+    {
+      "id": "espirito-rude-hagios",
+      "nome": "hagios com espirito rude + oxia precomposto U+1F05 (lema real): sobrevive sem perda",
+      "categoria": "espirito-rude",
+      "papel": "lema",
+      "conserva": ["\u1f05", "\u03c2"],
+      "entrada": "\u1f05\u03b3\u03b9\u03bf\u03c2",
+      "esperado": "\u1f05\u03b3\u03b9\u03bf\u03c2"
+    },
+    {
+      "id": "espirito-rude-decomposto",
+      "nome": "alfa + espirito rude combinante U+0314 compoe para U+1F01",
+      "categoria": "espirito-rude",
+      "papel": "vogal",
+      "conserva": ["\u1f01"],
+      "entrada": "\u03b1\u0314",
+      "esperado": "\u1f01"
+    },
+    {
+      "id": "espirito-suave-decomposto",
+      "nome": "alfa + espirito suave combinante U+0313 compoe para U+1F00",
+      "categoria": "espirito-suave",
+      "papel": "vogal",
+      "conserva": ["\u1f00"],
+      "entrada": "\u03b1\u0313",
+      "esperado": "\u1f00"
+    },
+    {
+      "id": "iota-subscrito-to",
+      "nome": "to (dativo) com omega + iota subscrito U+1FF3 (forma real): sobrevive sem perda",
+      "categoria": "iota-subscrito",
+      "papel": "forma",
+      "conserva": ["\u1ff3"],
+      "entrada": "\u03c4\u1ff3",
+      "esperado": "\u03c4\u1ff3"
+    },
+    {
+      "id": "iota-subscrito-decomposto",
+      "nome": "eta + iota subscrito combinante U+0345 compoe para U+1FC3",
+      "categoria": "iota-subscrito",
+      "papel": "vogal",
+      "conserva": ["\u1fc3"],
+      "entrada": "\u03b7\u0345",
+      "esperado": "\u1fc3"
+    }
+  ]
+}
