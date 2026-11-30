@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { sql } from "drizzle-orm";
 import type { Tx } from "@/db/com-estudante";
 
@@ -38,9 +37,11 @@ export type VersiculoNoGrupo = {
 /** Um grupo de versículos por lema grego. */
 export type GrupoDeLema = {
   /**
-   * Identificador OPACO do lema (16 hex de um hash do lema interno): estável entre as páginas da mesma busca e sem
-   * nenhum caractere grego. A transliteração NÃO identifica o grupo: o banco não a exige única (dois lemas podem
-   * perder o acento e coincidir), então a tela soma páginas e escolhe chaves por este id (rodada 1 do Codex, 03-39).
+   * Identificador OPACO do lema: a posição ("l0", "l1", …) do lema na ordem do código dos lemas candidatos DA PALAVRA.
+   * É estável entre as páginas da mesma busca (os candidatos saem do mesmo dicionário) e não carrega nada do grego nem
+   * dá um valor que se compare a um dicionário (um hash seria recuperável por força bruta, achado da rodada 2 do
+   * Codex). A transliteração NÃO identifica o grupo: o banco não a exige única (dois lemas podem perder o acento e
+   * coincidir), então a tela soma páginas e escolhe chaves por este id (rodada 1, plano 03-39).
    */
   id: string;
   transliteracao: string;
@@ -64,11 +65,6 @@ export type AgrupamentoPorLema = {
   outros: VersiculoForaDosGrupos[];
 };
 
-/** O identificador opaco de um lema: o lema grego é chave interna e nunca sai (D-11); o hash não o revela. */
-export function idOpacoDoLema(lema: string): string {
-  return createHash("sha256").update(lema.normalize("NFC")).digest("hex").slice(0, 16);
-}
-
 /**
  * O agrupamento puro. `versiculos` são as chaves achadas (qualquer ordem); `lemasPorVersiculo` são
  * os lemas (internos) de cada versículo; `candidatos` vêm do dicionário; `ausentes` são os versículos
@@ -88,6 +84,9 @@ export function agruparPorLema({
   if (candidatos.length === 0) return { semDistincao: true, grupos: [], outros: [] };
 
   const porLema = new Map(candidatos.map((c) => [c.lema, c]));
+  // O id é a posição do lema na ordem de código dos candidatos: não depende da ordem em que a consulta os devolveu.
+  const ordemDosLemas = [...porLema.keys()].sort();
+  const idDoLema = (lema: string) => `l${ordemDosLemas.indexOf(lema)}`;
   const grupos = new Map<string, GrupoDeLema>();
   const outros: VersiculoForaDosGrupos[] = [];
 
@@ -109,7 +108,7 @@ export function agruparPorLema({
       let grupo = grupos.get(lema);
       if (!grupo) {
         grupo = {
-          id: idOpacoDoLema(lema),
+          id: idDoLema(lema),
           transliteracao: candidato.transliteracao,
           glosaPt: candidato.glosaPt,
           origem: "associacao-de-palavra",

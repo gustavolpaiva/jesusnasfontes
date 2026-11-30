@@ -119,7 +119,8 @@ describe("agruparPorLema (o cenário amor, D-12)", () => {
     const r1 = agruparPorLema(base);
     const r2 = agruparPorLema({ ...base, versiculos: [...base.versiculos].reverse() });
     expect(r1.grupos.map((g) => g.id).sort()).toEqual(r2.grupos.map((g) => g.id).sort());
-    for (const g of r1.grupos) expect(g.id).toMatch(/^[0-9a-f]{16}$/);
+    // Posição na ordem de código dos lemas: nada que se compare a um dicionário (um hash seria recuperável).
+    for (const g of r1.grupos) expect(g.id).toMatch(/^l\d+$/);
     // Homógrafo: o segundo lema perde o acento e coincide com a transliteração do primeiro.
     const homografo = agruparPorLema({
       versiculos: [J1, J2],
