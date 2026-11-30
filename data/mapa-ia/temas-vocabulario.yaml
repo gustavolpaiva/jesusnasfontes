@@ -116,7 +116,7 @@ temas:
     grupo: Conflito e controvérsia
   - id: pergunta-sobre-a-autoridade
     nome_pt: A pergunta sobre a autoridade
-    descricao_pt: Os relatos mostram as autoridades perguntando com que autoridade Jesus agia, e ele responde com outra pergunta.
+    descricao_pt: Os relatos mostram as autoridades perguntando com que autoridade Jesus agia e Jesus respondendo com outra pergunta.
     grupo: Conflito e controvérsia
   - id: oracao
     nome_pt: Oração
@@ -324,7 +324,7 @@ temas:
     grupo: Ressurreição
   - id: duvida
     nome_pt: Dúvida
-    descricao_pt: Alguns discípulos duvidam, e o texto mostra a dúvida sendo respondida.
+    descricao_pt: O texto mostra alguns discípulos duvidando e a dúvida sendo respondida.
     grupo: Ressurreição
   - id: ascensao
     nome_pt: Ascensão
