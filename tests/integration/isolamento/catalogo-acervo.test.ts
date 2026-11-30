@@ -169,6 +169,8 @@ describe("catálogo: toda tabela do Acervo está classificada", () => {
         // Só LEITURA (0037): a carga lê a marca para não levar o conteúdo para trás; escreve só pela função.
         "publicacao_ia_ficha",
         "publicacao_ia_afirmacao",
+        // Plano 03-05 (0042): a carga escreve e lê TODA Ligação do Mapa (inclusive a oculta e a removida, para reencontrar a chave natural).
+        "mapa_ligacao",
       ].sort(),
     );
   });
