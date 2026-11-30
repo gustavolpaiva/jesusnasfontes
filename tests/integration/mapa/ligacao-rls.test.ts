@@ -867,6 +867,46 @@ describe.skipIf(emNeon())(
           cita: /mapa_ligacao.*politica.*admin_ve/,
         },
         {
+          nome: "o literal da política do Estudante tem parêntese dentro (`'re(movida)'`), que uma normalização apagaria",
+          conceder:
+            "drop policy estudante_ve on acervo.mapa_ligacao; create policy estudante_ve on acervo.mapa_ligacao for select to jnf_app using (exibir and estado_revisao <> 're(movida)')",
+          desfazer:
+            "drop policy estudante_ve on acervo.mapa_ligacao; create policy estudante_ve on acervo.mapa_ligacao for select to jnf_app using (exibir and estado_revisao <> 'removida')",
+          cita: /mapa_ligacao.*politica.*estudante_ve/,
+        },
+        {
+          nome: "o literal da política do Estudante muda de caixa (`'REMOVIDA'`)",
+          conceder:
+            "drop policy estudante_ve on acervo.mapa_ligacao; create policy estudante_ve on acervo.mapa_ligacao for select to jnf_app using (exibir and estado_revisao <> 'REMOVIDA')",
+          desfazer:
+            "drop policy estudante_ve on acervo.mapa_ligacao; create policy estudante_ve on acervo.mapa_ligacao for select to jnf_app using (exibir and estado_revisao <> 'removida')",
+          cita: /mapa_ligacao.*politica.*estudante_ve/,
+        },
+        {
+          nome: "a política do Estudante nasce SEM condição (`using` nulo libera todas as linhas)",
+          conceder:
+            "drop policy estudante_ve on acervo.mapa_ligacao; create policy estudante_ve on acervo.mapa_ligacao for select to jnf_app",
+          desfazer:
+            "drop policy estudante_ve on acervo.mapa_ligacao; create policy estudante_ve on acervo.mapa_ligacao for select to jnf_app using (exibir and estado_revisao <> 'removida')",
+          cita: /mapa_ligacao.*politica.*estudante_ve/,
+        },
+        {
+          nome: "a política do Admin nasce SEM condição (`using` nulo libera todas as linhas)",
+          conceder:
+            "drop policy admin_ve on acervo.mapa_ligacao; create policy admin_ve on acervo.mapa_ligacao for select to jnf_app",
+          desfazer:
+            "drop policy admin_ve on acervo.mapa_ligacao; create policy admin_ve on acervo.mapa_ligacao for select to jnf_app using ((select acervo.exigir_admin_mfa(nullif(current_setting('app.sessao_admin', true), '')::uuid)) is not null)",
+          cita: /mapa_ligacao.*politica.*admin_ve/,
+        },
+        {
+          nome: "a política da carga nasce SEM condição nem `with check`",
+          conceder:
+            "drop policy carga_total on acervo.mapa_ligacao; create policy carga_total on acervo.mapa_ligacao for all to jnf_carga",
+          desfazer:
+            "drop policy carga_total on acervo.mapa_ligacao; create policy carga_total on acervo.mapa_ligacao for all to jnf_carga using (true) with check (true)",
+          cita: /mapa_ligacao.*politica.*carga_total/,
+        },
+        {
           nome: "a política do Admin é trocada por uma que não pede segundo fator",
           conceder:
             "drop policy admin_ve on acervo.mapa_ligacao; create policy admin_ve on acervo.mapa_ligacao for select to jnf_app using (true)",

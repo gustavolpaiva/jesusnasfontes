@@ -190,8 +190,8 @@ grant select on acervo.mapa_ligacao_fonte to jnf_app;
 --   - o Assistente não tem NENHUM privilégio na Ligação nem na visão, nem em coluna, nem executa a função;
 --   - o aplicativo só lê, na tabela inteira e na visão: nenhuma escrita, nem em coluna, nem REFERENCES, TRIGGER, TRUNCATE ou MAINTAIN;
 --   - a carga tem DML completo na Ligação e nada além; não lê a visão;
---   - a Ligação tem política de linha ligada e NÃO forçada, e exatamente as três políticas deste arquivo, todas permissivas, com os papéis e as
---     condições certos (uma política a mais, ou trocada, libera `exibir = false` ao Estudante ou a Ligação removida à carga);
+--   - a Ligação tem política de linha ligada e NÃO forçada, e exatamente as três políticas deste arquivo, todas permissivas, com os papéis, o
+--     comando e a condição `using` (e o `with check`) IGUAIS aos deste arquivo, texto por texto (uma política a mais, ou trocada, libera `exibir = false` ao Estudante ou a Ligação removida à carga);
 --   - a visão é `security_invoker` (sem isso leria como o dono e ignoraria as políticas de Citação);
 --   - nenhum dos três papéis é dono do banco, do esquema `acervo`, da tabela, da visão nem da função (o dono reconcede a si mesmo qualquer
 --     privilégio), nenhum tem atributo de papel que dispensa a matriz, nenhum tem `WITH GRANT OPTION`, e nenhum é membro de papel algum.
@@ -208,6 +208,7 @@ declare
   nomes_das_politicas text[] := array['admin_ve', 'carga_total', 'estudante_ve'];
   funcao regprocedure := 'acervo.mapa_ligacao_hash(text, integer, integer, text, text, integer, integer, text, text, text, boolean)'::regprocedure;
   opcoes text[];
+  v_valida boolean;
 begin
   -- Papéis alcançáveis: quem é membro de outro papel (mesmo sem herdar, basta `SET ROLE`) ganha os privilégios dele.
   for r in
@@ -319,25 +320,25 @@ begin
           raise exception using errcode = '42501',
             message = format('privilegio fora da matriz: tabela %s com politica %s que nao e da matriz', t.relname, r.polname);
         end if;
-        if r.polname = 'carga_total'
-           and not (r.polcmd = '*' and r.polroles = array['jnf_carga'::regrole::oid]
-                    and r.usando = 'true' and r.com_check = 'true') then
-          raise exception using errcode = '42501',
-            message = format('privilegio fora da matriz: tabela %s, politica %s alterada', t.relname, r.polname);
-        end if;
-        -- A condição INTEIRA, sem espaço nem parêntese e em minúsculas (o `pg_get_expr` do Postgres 17 a escreve com parênteses e `::text`).
-        -- Condição que apenas CONTÉM as mesmas palavras (`exibir or estado_revisao <> 'removida'`) é outra condição e reprova.
-        if r.polname = 'estudante_ve'
-           and not (r.polcmd = 'r' and r.polroles = array['jnf_app'::regrole::oid] and r.com_check is null
-                    and lower(regexp_replace(r.usando, '[\s()]', '', 'g'))
-                        = 'exibirandestado_revisao<>''removida''::text') then
-          raise exception using errcode = '42501',
-            message = format('privilegio fora da matriz: tabela %s, politica %s alterada', t.relname, r.polname);
-        end if;
-        if r.polname = 'admin_ve'
-           and not (r.polcmd = 'r' and r.polroles = array['jnf_app'::regrole::oid] and r.com_check is null
-                    and lower(regexp_replace(r.usando, '[\s()]', '', 'g'))
-                        = 'selectacervo.exigir_admin_mfanullifcurrent_setting''app.sessao_admin''::text,true,''''::text::uuidasexigir_admin_mfaisnotnull') then
+        -- Cada política, por inteiro e sem nenhum campo nulo passando por válido: o papel, o comando, a condição `using` e o `with check`.
+        -- A condição é o texto EXATO que o `pg_get_expr` do Postgres 17 devolve para o `create policy` deste arquivo, com maiúsculas, literais
+        -- e parênteses como estão (normalizar apagaria parêntese ou caixa DENTRO de um literal e aceitaria `'re(movida)'`). Política sem
+        -- `using` (condição nula) NUNCA é válida: comparação com nulo dá nulo, por isso o `coalesce(..., false)`. Se uma versão futura do
+        -- Postgres reescrever a condição de outro jeito, a migração falha alto aqui e a atualização desta linha é decisão consciente.
+        v_valida := coalesce(
+          case r.polname
+            when 'carga_total' then
+              r.polcmd = '*' and r.polroles = array['jnf_carga'::regrole::oid]
+              and r.usando = 'true' and r.com_check = 'true'
+            when 'estudante_ve' then
+              r.polcmd = 'r' and r.polroles = array['jnf_app'::regrole::oid] and r.com_check is null
+              and r.usando = '(exibir AND (estado_revisao <> ''removida''::text))'
+            when 'admin_ve' then
+              r.polcmd = 'r' and r.polroles = array['jnf_app'::regrole::oid] and r.com_check is null
+              and r.usando = '(( SELECT acervo.exigir_admin_mfa((NULLIF(current_setting(''app.sessao_admin''::text, true), ''''::text))::uuid) AS exigir_admin_mfa) IS NOT NULL)'
+            else false
+          end, false);
+        if not v_valida then
           raise exception using errcode = '42501',
             message = format('privilegio fora da matriz: tabela %s, politica %s alterada', t.relname, r.polname);
         end if;
