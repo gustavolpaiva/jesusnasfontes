@@ -321,6 +321,31 @@ describe("interpretarYaml (contrato do arquivo de seções)", () => {
     ).toThrow();
   });
 
+  it("MAPA-11: título em português com data, era ou ano por extenso reprova; remissão a seção (§ 107) não é ano", () => {
+    for (const titulo of [
+      "Jesus no ano vinte e nove",
+      "Nascimento no ano um",
+      "Batismo em vinte e nove",
+      "Jesus no décimo quinto ano do reinado de Tibério",
+      "Ceia em março",
+      "Edito de 722",
+    ]) {
+      expect(() => interpretarYaml(base([{ ...secaoValida, titulo_pt: titulo }])), titulo).toThrow(
+        /MAPA-11/,
+      );
+    }
+    for (const titulo of [
+      "Jesus denuncia escribas e fariseus (cf. § 107)",
+      "Jesus cura no sábado (cf. §§ 49-51 e 114); repetição das parábolas",
+      "Cura de uma mulher com enfermidade de dezoito anos",
+    ]) {
+      expect(
+        () => interpretarYaml(base([{ ...secaoValida, titulo_pt: titulo }])),
+        titulo,
+      ).not.toThrow();
+    }
+  });
+
   it("id fora de rob-NNN e intervalo sem fim reprovam", () => {
     expect(() => interpretarYaml(base([{ ...secaoValida, id: "rob-1" }]))).toThrow();
     expect(() =>

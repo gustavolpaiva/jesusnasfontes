@@ -6,6 +6,7 @@
 import { parse as lerYaml } from "yaml";
 import { z } from "zod";
 import { ErroContrato } from "../../src/modules/acervo/schemas";
+import { dataNoTexto } from "./nomes-esquema";
 
 export const ID_TEMA = /^[a-z0-9_-]+$/;
 export const TAMANHO_MAX_ID = 40;
@@ -37,12 +38,20 @@ export const esquemaTema = z.strictObject({
       (nome) => !TERMOS_EVITADOS.some((termo) => semAcentoECaixa(nome).includes(termo)),
       "nome_pt não pode conter tópico, assunto ou tag",
     )
-    .refine((nome) => !ANO.test(nome), "nome_pt não pode conter algarismo de ano"),
+    .refine((nome) => !ANO.test(nome), "nome_pt não pode conter algarismo de ano")
+    .refine(
+      (nome) => dataNoTexto(nome) === null,
+      "nome_pt não pode conter data, era ou ano por extenso (MAPA-11)",
+    ),
   descricao_pt: z
     .string()
     .min(1, "descricao_pt não pode ser vazia")
     .max(TAMANHO_MAX_DESCRICAO, `descricao_pt deve ter até ${TAMANHO_MAX_DESCRICAO} caracteres`)
-    .refine((texto) => !texto.includes("!"), "descricao_pt não pode conter ponto de exclamação"),
+    .refine((texto) => !texto.includes("!"), "descricao_pt não pode conter ponto de exclamação")
+    .refine(
+      (texto) => dataNoTexto(texto) === null,
+      "descricao_pt não pode conter data, era ou ano por extenso (MAPA-11)",
+    ),
   grupo: z.string().min(1, "grupo não pode ser vazio").max(TAMANHO_MAX_NOME),
 });
 

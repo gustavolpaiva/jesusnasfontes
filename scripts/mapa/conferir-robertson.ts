@@ -28,6 +28,7 @@ import { parse as lerYaml } from "yaml";
 import { z } from "zod";
 import { ErroContrato } from "../../src/modules/acervo/schemas";
 import { LIVROS, type Livro } from "../../src/modules/referencias/livros";
+import { dataNoTexto, semRemissoesDeSecao } from "./nomes-esquema";
 
 // ================================ modelo ================================
 
@@ -444,7 +445,14 @@ const secaoYaml = z.strictObject({
   id: z.string().regex(RE_ID, "id deve ser rob-NNN (posição no Outline, 001 a 185)"),
   ordem: z.number().int().min(1),
   titulo_en: z.string().min(1),
-  titulo_pt: z.string().min(1),
+  // MAPA-11: o título em português chega à tela; data, era e ano por extenso não passam (a remissão "§ 107" não é ano).
+  titulo_pt: z
+    .string()
+    .min(1)
+    .refine(
+      (t) => dataNoTexto(semRemissoesDeSecao(t)) === null,
+      "titulo_pt não pode conter data, era ou ano por extenso (MAPA-11)",
+    ),
   refs: refsYaml,
 });
 

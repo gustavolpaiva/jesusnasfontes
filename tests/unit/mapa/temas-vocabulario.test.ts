@@ -51,6 +51,42 @@ describe("esquema do vocabulário: o que aceita", () => {
   });
 });
 
+describe("esquema do vocabulário: MAPA-11 (sem data nem era por extenso no nome e na descrição)", () => {
+  const datados: [string, string][] = [
+    ["ano por extenso", "Jesus foi batizado no ano vinte e nove"],
+    ["ano um", "Nascimento no ano um"],
+    ["numeral composto no fim", "Batismo em vinte e nove"],
+    ["mês por extenso", "Ceia em março"],
+    ["era", "Fatos antes de Cristo por extenso: quatro mil anos antes de Cristo"],
+  ];
+  for (const [rotulo, texto] of datados) {
+    it(`recusa descricao_pt com ${rotulo}`, () => {
+      expect(
+        mensagem(cheio(MIN_TEMAS, (i) => base(i, i === 0 ? { descricao_pt: texto } : {}))),
+      ).toMatch(/descricao_pt não pode conter data/);
+    });
+    it(`recusa nome_pt com ${rotulo}`, () => {
+      expect(
+        mensagem(cheio(MIN_TEMAS, (i) => base(i, i === 0 ? { nome_pt: texto.slice(0, 60) } : {}))),
+      ).toMatch(/nome_pt não pode conter/);
+    });
+  }
+  it("controle positivo: duração e contagem seguem aceitas", () => {
+    expect(
+      interpretar(
+        cheio(MIN_TEMAS, (i) =>
+          base(
+            i,
+            i === 0
+              ? { descricao_pt: "Cura em vinte e cinco dias, depois de dezoito anos de doença." }
+              : {},
+          ),
+        ),
+      ).temas,
+    ).toHaveLength(MIN_TEMAS);
+  });
+});
+
 describe("esquema do vocabulário: o que recusa (uma regra por caso)", () => {
   it("menos de 60 Temas", () => {
     expect(mensagem(cheio(MIN_TEMAS - 1))).toMatch(/temas:.*ao menos 60/);

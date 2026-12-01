@@ -44,12 +44,40 @@ const ALTERNATIVAS_DE_ERA = [
   // "ano de uma nova oportunidade" (tema) não é data: depois de `ano` o artigo um/uma não conta como numeral; romano em maiúsculas conta ("ano XV")
   `ano\\s+(?:d[eao]\\s+)?(?:${SEQUENCIA(`${ORDINAL_POR_EXTENSO}|${NUMERAL_SEM_ARTIGO}`)}|(?-i:[IVXLC]+\\b)|\\d)`,
   `h[áa]\\s+${SEQUENCIA(NUMERAL_POR_EXTENSO)}\\s+anos`,
+  // "no ano um" (o `um` sem artigo de substantivo, que a alternativa acima exclui para "ano de uma nova oportunidade") e o ano dito só
+  // pelo numeral: "Batismo em vinte e nove". Só conta quando o numeral FECHA a expressão (fim, pontuação ou "de"): "em vinte e cinco dias"
+  // é duração e segue aceito.
+  "ano\\s+um(?![\\p{L}])",
+  `em\\s+(?:vinte|trinta|quarenta|cinquenta|sessenta|setenta|oitenta|noventa|cem|cento|duzentos|trezentos|quatrocentos|quinhentos|seiscentos|setecentos|oitocentos|novecentos|mil)(?:\\s+e\\s+(?:${NUMERAL_POR_EXTENSO}))+(?![\\p{L}])(?=\\s*(?:$|[,.;:!?)]|\\s+d[eao]s?(?![\\p{L}])))`,
   // século com número: "primeiro século", "século dois", "século XII"; "deste século" (mundo) não é data
   `(?:${SEQUENCIA(`${ORDINAL_POR_EXTENSO}|${NUMERAL_POR_EXTENSO}`)})\\s+s[ée]culo`,
   `s[ée]culo\\s+(?:${SEQUENCIA(`${ORDINAL_POR_EXTENSO}|${NUMERAL_POR_EXTENSO}`)}|(?-i:[IVXLC]+\\b)|\\d)`,
 ].map((alternativa) => `(?<![\\p{L}])(?:${alternativa})`);
 // A fronteira final vale para TODAS as alternativas (o grupo), não só para a última.
 const ERA_POR_EXTENSO = new RegExp(`(?:${ALTERNATIVAS_DE_ERA.join("|")})(?![\\p{L}])`, "iu");
+
+/**
+ * Tira de um título as remissões a seções ("cf. §§ 49-51 e 114", "§ 107"): o número ali é posição no Outline, não ano. Só isto sai;
+ * qualquer outro número de 3 a 4 dígitos continua sendo achado por `dataNoTexto`.
+ */
+export function semRemissoesDeSecao(texto: string): string {
+  return texto.replace(/§§?\s*\d+(?:\s*(?:[-–]|e|,|a)\s*\d+)*/gu, " ");
+}
+
+/**
+ * O que, num texto livre em português que a tela mostra, é data (MAPA-11): algarismo de ano, sinal de época, mês por extenso, era ou
+ * ano por extenso. Devolve o rótulo do que achou, ou `null`. É a MESMA guarda dos nomes do Theographic, exportada para os outros
+ * textos escritos por IA que chegam à tela (títulos de Robertson, nome e descrição de Tema), porque a classe "data por extenso em
+ * texto livre" não se fecha campo a campo (revisão cruzada da Fase 3, plano 03-69).
+ */
+export function dataNoTexto(texto: string): string | null {
+  if (ANO.test(texto)) return "algarismo de ano";
+  if (EPOCA_SIGLA.test(texto) || EPOCA_PONTUADA.test(texto))
+    return "sinal de época (BC, AD, a.C., d.C.)";
+  if (MES.test(texto)) return "mês por extenso (data)";
+  if (ERA_POR_EXTENSO.test(texto)) return "era ou ano por extenso";
+  return null;
+}
 
 const textoSemData = (campo: string) =>
   z

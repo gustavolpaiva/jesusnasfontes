@@ -125,6 +125,11 @@ describe("nomes em português: MAPA-11 (sem ano, sem época, sem data)", () => {
     ["ano em romano", "Batismo no ano XV de Tibério"],
     ["era comum", "Nascimento na era comum"],
     ["anos antes de", "Fuga dois anos antes da ceia"],
+    // revisão cruzada da Fase 3 (plano 03-69): o ano dito só pelo numeral
+    ["ano um", "Nascimento no ano um"],
+    ["ano vinte e nove", "Batismo no ano vinte e nove"],
+    ["em numeral composto no fim", "Batismo em vinte e nove"],
+    ["em numeral composto antes de pontuação", "Batismo em trinta e três, no Jordão"],
   ];
 
   for (const [rotulo, texto] of sujos) {
@@ -152,6 +157,10 @@ describe("nomes em português: MAPA-11 (sem ano, sem época, sem data)", () => {
 
   it("aceita a duração e a contagem, que não são data (como no derivador do plano 03-09)", () => {
     for (const titulo of [
+      "Cura em vinte e cinco dias",
+      "A viagem em quarenta e dois estádios",
+      "Um ano de graça",
+      "Ano de uma nova oportunidade",
       "Cura de uma mulher com enfermidade de dezoito anos",
       "Alimentação de cinco mil",
       "Alimentação de quatro mil",
