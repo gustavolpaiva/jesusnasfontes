@@ -243,6 +243,18 @@ describe("a porta de publicação do Tema: a medição libera ou nada libera (D-
       /controle do revisor não passou/,
     ],
     [
+      "controle do revisor com totais que não são os fixados (50 plantados e 50 reais)",
+      medicao({
+        controle_do_revisor: {
+          plantados_reprovados: 10,
+          plantados: 50,
+          reais_aprovados: 35,
+          reais: 50,
+        },
+      }),
+      /totais fixados/,
+    ],
+    [
       "controle do revisor com mais aprovados que itens",
       medicao({
         controle_do_revisor: {

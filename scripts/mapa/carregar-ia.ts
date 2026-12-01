@@ -106,6 +106,9 @@ const esquemaPrecisao = z.object({
  */
 export const EXIGENCIAS_DA_MEDICAO = {
   amostra: 100,
+  /** Os totais FIXADOS do controle: 10 itens plantados e 40 reais (50 no total); outro total não é o controle do critério. */
+  plantados: 10,
+  reais: 40,
   reprovarPlantados: 10,
   aprovarReais: 35,
 } as const;
@@ -160,6 +163,8 @@ export function liberacaoDosTemas(texto: string | null, shas: ShasDaCarga): Libe
   const c = m.controle_do_revisor;
   if (c.plantados_reprovados > c.plantados || c.reais_aprovados > c.reais)
     return incoerente("o controle do revisor tem mais aprovados que itens");
+  if (c.plantados !== EXIGENCIAS_DA_MEDICAO.plantados || c.reais !== EXIGENCIAS_DA_MEDICAO.reais)
+    return { liberado: false, motivo: "o controle do revisor não tem os totais fixados" };
   if (
     c.plantados_reprovados < EXIGENCIAS_DA_MEDICAO.reprovarPlantados ||
     c.reais_aprovados < EXIGENCIAS_DA_MEDICAO.aprovarReais
