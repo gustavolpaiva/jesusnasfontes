@@ -2676,4 +2676,42 @@ describe("porta semântica", () => {
       motivo: "duvida",
     });
   });
+
+  it("cada trecho é conferido contra a PARTE da resposta que o cita, não contra a resposta inteira (atribuição por segmento)", async () => {
+    const dois = mapa(PT1, PT2);
+    const a = afirma(`${F1} [1]. ${F2} [2].`, [1, 2]);
+    const recebidos = new Map<number, string>();
+    // O verificador só confirma o trecho quando a afirmação recebida contém a frase DELE e nenhuma frase do outro.
+    const estrito = {
+      sustenta: async (afirmacao: AfirmacaoDoModelo, tr: Trecho) => {
+        recebidos.set(tr.n, afirmacao.texto);
+        const propria = tr.n === 1 ? F1 : F2;
+        const alheia = tr.n === 1 ? F2 : F1;
+        return afirmacao.texto.includes(propria) && !afirmacao.texto.includes(alheia);
+      },
+    };
+    expect(await validarComSemantico(a, dois, LIMIAR, estrito)).toEqual({
+      aceita: true,
+      trechosUsados: [1, 2],
+    });
+    expect(recebidos.get(1)).toBe(`${F1} [1]`);
+    expect(recebidos.get(2)).toBe(`${F2} [2]`);
+    // Controle negativo: o mesmo verificador estrito, recebendo a resposta INTEIRA contra cada trecho, reprova os dois (era o defeito).
+    expect(await estrito.sustenta(a, PT1)).toBe(false);
+    expect(await estrito.sustenta(a, PT2)).toBe(false);
+  });
+
+  it("dois marcadores na MESMA frase: os dois trechos recebem a mesma frase com os dois marcadores", async () => {
+    const dois = mapa(PT1, t(2, `${F1}.`, "pt"));
+    const a = afirma(`${F1} [1][2].`, [1, 2]);
+    const vistos: AfirmacaoDoModelo[] = [];
+    const registra = {
+      sustenta: async (afirmacao: AfirmacaoDoModelo) => {
+        vistos.push(afirmacao);
+        return true as const;
+      },
+    };
+    await validarComSemantico(a, dois, LIMIAR, registra);
+    for (const v of vistos) expect(v.marcadores).toEqual([1, 2]);
+  });
 });

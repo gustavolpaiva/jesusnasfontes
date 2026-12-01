@@ -1245,6 +1245,34 @@ function avaliarSegmento(
 }
 
 /**
+ * A afirmação que cada marcador sustenta: as frases em cujo grupo de marcadores ele aparece, juntas, com os marcadores dessas frases.
+ * Texto que não se segmenta (sem marcador no texto, ou dúvida de segmentação) devolve vazio: quem chama usa a afirmação inteira.
+ */
+function afirmacoesPorTrecho(a: AfirmacaoDoModelo): Map<number, AfirmacaoDoModelo> {
+  const porTrecho = new Map<number, AfirmacaoDoModelo>();
+  const existentes = [
+    ...new Set([...(a.marcadores as readonly number[]), ...marcadoresDoTexto(a.texto)]),
+  ];
+  const segmentos = segmentar(a.texto, existentes);
+  if (segmentos === null || segmentos === "duvida") return porTrecho;
+  const frases = new Map<number, Segmento[]>();
+  for (const seg of segmentos)
+    for (const n of seg.marcadores) frases.set(n, [...(frases.get(n) ?? []), seg]);
+  for (const [n, segs] of frases) {
+    const marcadores = [...new Set(segs.flatMap((x) => x.marcadores))];
+    porTrecho.set(n, {
+      texto: segs
+        .map((x) => `${x.texto.trim()} ${x.marcadores.map((m) => `[${m}]`).join("")}`)
+        .join(" ")
+        .trim(),
+      marcadores,
+      citado: a.citado,
+    });
+  }
+  return porTrecho;
+}
+
+/**
  * Léxico primeiro, semântico depois. Só chama o verificador quando o filtro léxico aceitou, e só mantém a afirmação
  * se o verificador confirmar com `true` em TODO trecho usado. `false`, "incerto", erro ou resposta estranha descartam.
  */
@@ -1257,8 +1285,15 @@ export async function validarComSemantico(
   const lexico = validar(a, recuperados, limiar);
   if (!lexico.aceita) return lexico;
   try {
+    // Cada trecho é conferido contra a PARTE da resposta que o cita, nunca contra a resposta inteira (revisão cruzada da Fase 3,
+    // plano 03-69): "Pilatos governou a Judeia [1]. Tiago morreu em Jerusalém [2]." contra o trecho [1] sozinho rejeitaria
+    // a segunda frase com razão, e a resposta boa nunca passaria.
+    const porTrecho = afirmacoesPorTrecho(a);
     for (const n of lexico.trechosUsados) {
-      const resposta: unknown = await verificador.sustenta(a, recuperados.get(n) as Trecho);
+      const resposta: unknown = await verificador.sustenta(
+        porTrecho.get(n) ?? a,
+        recuperados.get(n) as Trecho,
+      );
       if (resposta === true) continue;
       return recusa(resposta === false ? "nao_sustenta" : "duvida");
     }
