@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { calcularLayout } from "../../../src/modules/mapa/layout-concentrico";
 import { LEGENDA_DO_DESENHO } from "../../../src/modules/mapa/rotulos";
 import { DESENHO } from "../../../src/modules/mapa/textos";
@@ -30,6 +30,20 @@ import {
 // Ligações (`teste-pessoa-45`) é o da semente.
 //
 // Rodar um arquivo por vez: `pnpm test:e2e tests/e2e/mapa/desenho.spec.ts --workers=1 --project=computador`.
+
+/**
+ * Aciona o botão de visão. Com o mouse, o clique dá foco ao botão e a asserção de foco mede o produto. No projeto com toque (WebKit) nem o clique
+ * nem o toque dão foco a um botão (o Safari não o faz) e o clique ainda tira o foco de um botão já focado: ali o botão é focado e acionado pelo
+ * teclado (Enter), o caminho de quem usa teclado ou leitor de tela, e a asserção de foco mede o mesmo: montar o desenho não o tira do botão.
+ */
+async function acionar(botao: Locator): Promise<void> {
+  if (test.info().project.use.hasTouch === true) {
+    await botao.focus();
+    await botao.press("Enter");
+  } else {
+    await botao.click();
+  }
+}
 
 /** A rolagem horizontal da página: nenhuma. */
 async function semRolagemHorizontal(page: Page): Promise<void> {
@@ -140,7 +154,7 @@ test.describe("mapa desenho", () => {
       await new Promise((r) => setTimeout(r, 1500));
       await rota.continue();
     });
-    await botaoDesenho(page).click();
+    await acionar(botaoDesenho(page));
     const carregando = page.locator('[aria-busy="true"]').filter({ hasText: DESENHO.carregando });
     await expect(carregando).toBeVisible();
     const alturaCarregando = (await carregando.boundingBox())?.height ?? 0;
@@ -158,7 +172,7 @@ test.describe("mapa desenho", () => {
       page.locator('[aria-live="polite"]').filter({ hasText: DESENHO.anunciandoDesenho }),
     ).toHaveCount(1);
     // Voltar à lista: a mesma coisa, ao contrário.
-    await botaoLista(page).click();
+    await acionar(botaoLista(page));
     await expect(page.locator("canvas")).toHaveCount(0);
     await expect(page.locator("#grupo-referencias-cruzadas")).toBeVisible();
     await expect(botaoLista(page)).toBeFocused();
@@ -325,8 +339,11 @@ test.describe("mapa desenho", () => {
       expect(caixa?.height).toBeGreaterThanOrEqual(44);
       await botao.click();
     }
-    // O mouse não é toque: o texto dos dois dedos fica escondido.
-    await expect(page.getByText(DESENHO.gestoDuplo, { exact: true })).toBeHidden();
+    // O texto dos dois dedos só aparece em aparelho de toque (ponteiro grosso): o mouse não o vê, o projeto com toque vê.
+    const comToque = test.info().project.use.hasTouch === true;
+    const gestoDuplo = page.getByText(DESENHO.gestoDuplo, { exact: true });
+    if (comToque) await expect(gestoDuplo).toBeVisible();
+    else await expect(gestoDuplo).toBeHidden();
     // E o desenho continua lá depois de ampliar, reduzir e centralizar.
     await expect(page.locator('[role="img"] canvas').first()).toBeVisible();
   });
