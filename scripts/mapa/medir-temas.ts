@@ -969,6 +969,8 @@ async function textoDoIntervaloDoBanco(intervalo: IntervaloDeChave): Promise<str
  * o destino, resolvido por inteiro (`..` e elo simbólico), tem de ficar FORA da raiz do produto. Quem não passa por aqui grava o
  * gabarito num lugar que o próximo `git add` publica.
  */
+const LIMITE_DE_ELOS = 40;
+
 export function exigirForaDoRepositorio(destino: string, raiz: string = RAIZ): string {
   // `..` no meio do caminho é recusado antes de qualquer resolução: reduzi-lo por texto (`/fora/elo/../x` vira `/fora/x`) não é o que o sistema de
   // arquivos faz quando `elo` é um elo simbólico (ele sobe a partir do DESTINO do elo, para dentro do produto). Rodada 3 da revisão cruzada.
@@ -979,7 +981,8 @@ export function exigirForaDoRepositorio(destino: string, raiz: string = RAIZ): s
   // Segue o elo simbólico do PRÓPRIO destino mesmo quando o alvo ainda não existe (elo pendente): `existsSync` diz falso para ele e a
   // escrita criaria o gabarito no lugar para onde o elo aponta. Resolve elo por elo, com limite.
   let atual = absoluto;
-  for (let i = 0; i < 40; i++) {
+  let resolvido = false;
+  for (let i = 0; i < LIMITE_DE_ELOS; i++) {
     let alvo: string | null = null;
     try {
       if (lstatSync(atual).isSymbolicLink())
@@ -987,9 +990,14 @@ export function exigirForaDoRepositorio(destino: string, raiz: string = RAIZ): s
     } catch {
       // não existe: não há elo a seguir
     }
-    if (alvo === null) break;
+    if (alvo === null) {
+      resolvido = true;
+      break;
+    }
     atual = alvo;
   }
+  // Cadeia mais longa que o limite (ou ciclo): ainda há elo por resolver, e a escrita o seguiria para onde ele aponta. Recusa (rodada 4).
+  if (!resolvido) throw new ErroContrato("o destino do gabarito passa por elos simbólicos demais");
   // A pasta (existente) do que sobrou é resolvida por inteiro: elo simbólico de qualquer pasta conta.
   let pasta = path.dirname(atual);
   while (!existsSync(pasta) && path.dirname(pasta) !== pasta) pasta = path.dirname(pasta);

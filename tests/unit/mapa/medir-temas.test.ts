@@ -895,6 +895,21 @@ describe("exigirForaDoRepositorio (o gabarito do controle nunca vai ao repositó
     );
   });
 
+  it("cadeia de 41 elos simbólicos terminando dentro do produto reprova (o limite recusa, não aceita o último elo)", () => {
+    const raiz = pasta();
+    const fora = pasta();
+    mkdirSync(path.join(raiz, "dados"), { recursive: true });
+    symlinkSync(path.join(raiz, "dados", "controle.json"), path.join(fora, "elo40"));
+    for (let i = 39; i >= 0; i--)
+      symlinkSync(path.join(fora, `elo${i + 1}`), path.join(fora, `elo${i}`));
+    expect(() => exigirForaDoRepositorio(path.join(fora, "elo0"), raiz)).toThrow(ErroContrato);
+    // Controle positivo: uma cadeia curta que termina fora passa.
+    const outra = pasta();
+    symlinkSync(path.join(outra, "g.json"), path.join(fora, "b"));
+    symlinkSync(path.join(fora, "b"), path.join(fora, "a"));
+    expect(() => exigirForaDoRepositorio(path.join(fora, "a"), raiz)).not.toThrow();
+  });
+
   it("uma pasta chamada `..privado` DENTRO do produto continua dentro (o prefixo `..` do nome não é saída)", () => {
     const raiz = pasta();
     mkdirSync(path.join(raiz, "..privado"), { recursive: true });
