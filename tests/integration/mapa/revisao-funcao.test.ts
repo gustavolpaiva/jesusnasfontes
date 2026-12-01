@@ -199,6 +199,27 @@ describe.skipIf(emNeon())("função de revisão da Ligação do Mapa (migração
     }
     sessaoA = (await criarSessaoDeTeste(admin, "admin-com-segundo-fator")).sessaoId;
     sessaoB = (await criarSessaoDeTeste(admin, "admin-com-segundo-fator")).sessaoId;
+    // A migração 0046 exige que as duas pontas da Passagem corrigida existam em `acervo.versiculo`: o banco de teste nasce sem texto,
+    // então os versículos que os casos usam como alvo e como origem entram aqui (o controle negativo é 40999001, que nunca entra).
+    for (const [livro, nome, abreviacao] of [
+      [40, "Mateus", "Mt"],
+      [41, "Marcos", "Mc"],
+      [42, "Lucas", "Lc"],
+      [43, "João", "Jo"],
+    ] as const) {
+      await admin.query(
+        "insert into acervo.livro (numero, nome, abreviacao, capitulos) values ($1, $2, $3, 50) on conflict do nothing",
+        [livro, nome, abreviacao],
+      );
+    }
+    for (const id of [
+      40001001, 40014013, 40014021, 41006032, 41006044, 42009010, 42009017, 43021025,
+    ]) {
+      await admin.query(
+        "insert into acervo.versiculo (id, livro, capitulo, numero) values ($1, $2, $3, $4) on conflict do nothing",
+        [id, Math.floor(id / 1_000_000), Math.floor(id / 1_000) % 1_000, id % 1_000],
+      );
+    }
     for (const id of ["tema-a", "tema-b", "tema-c"]) {
       await carga.query("insert into acervo.mapa_tema (id, nome_pt, ordem) values ($1, $2, 1)", [
         id,
@@ -453,6 +474,10 @@ describe.skipIf(emNeon())("função de revisão da Ligação do Mapa (migração
         { b_inicio: LUCAS_9_10, b_fim: LUCAS_9_17, b_id: "tema-a" },
         { b_id: "tema-a" },
         { b_inicio: MARCOS_6_32, b_fim: MARCOS_6_44 }, // igual ao atual
+        // Forma válida de 8 dígitos, dentro dos quatro evangelhos, mas sem versículo no Acervo (migração 0046):
+        { b_inicio: 40999001, b_fim: 40999001 }, // Mateus 999:1
+        { b_inicio: LUCAS_9_10, b_fim: 42009999 }, // o fim não existe
+        { b_inicio: 42009999, b_fim: 42010001 }, // o começo não existe
       ];
       for (const alvo of maus) {
         expect(
