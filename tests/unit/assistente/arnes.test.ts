@@ -708,6 +708,28 @@ describe("executar: a gravação da execução", () => {
     }
   });
 
+  it("o produto mudar DURANTE a execução (código alterado depois da captura): sai 2 e não grava", async () => {
+    const a = ambiente();
+    writeFileSync(path.join(a.produto, "recuperador.ts"), "export const v = 1;\n");
+    commitar(a.produto, "recuperador");
+    let chamadas = 0;
+    const motor = motorLexicalFalso(() => {
+      chamadas += 1;
+      // a alteração entra DEPOIS de o arnês capturar o commit e o estado, e antes de gravar
+      if (chamadas === 3)
+        writeFileSync(path.join(a.produto, "recuperador.ts"), "export const v = 2;\n");
+      return { recuperados: [] };
+    });
+    const r = await executar(motor, opcoes(a));
+    expect(r.codigo).toBe(2);
+    expect(r.linhas.join("\n")).toContain("o produto mudou");
+    expect(arquivosGravados(a)).toEqual([]);
+    // Controle positivo: sem mudança durante a execução, o mesmo produto grava.
+    const limpo = ambiente();
+    const ok = await executar(motorLexicalFalso(), opcoes(limpo));
+    expect(ok.codigo).toBe(0);
+  });
+
   it("produto que não é repositório git: git_sha indeterminado, sai 2 e não grava", async () => {
     const a = ambiente();
     const semGit = pastaTemporaria("produto-sem-git");

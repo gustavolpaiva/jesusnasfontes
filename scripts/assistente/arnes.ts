@@ -177,6 +177,26 @@ function git(dir: string, argumentos: readonly string[]): string | null {
   }
 }
 
+/**
+ * O que identifica o código que roda: o commit, o `status` e as flags ocultas do índice. `assume-unchanged` (tag minúscula em `ls-files -v`) e
+ * `skip-worktree` (S) escondem do `status` uma alteração no código: arquivo com a flag conta como árvore suja. Sem ler tudo, o estado é
+ * indeterminado, nunca limpo.
+ */
+function identidadeDoProduto(
+  raiz: string,
+):
+  | { sha: string; status: string; flags: string; sujo: boolean }
+  | "sha-indeterminado"
+  | "estado-indeterminado" {
+  const bruto = git(raiz, ["rev-parse", "HEAD"]);
+  const sha = bruto === null ? "" : bruto.trim();
+  if (!/^[0-9a-f]{40,64}$/.test(sha)) return "sha-indeterminado";
+  const status = git(raiz, ["status", "--porcelain"]);
+  const flags = git(raiz, ["ls-files", "-v"]);
+  if (status === null || flags === null) return "estado-indeterminado";
+  return { sha, status, flags, sujo: status !== "" || /^[a-zS] /m.test(flags) };
+}
+
 const sha256 = (dado: string | Buffer) => createHash("sha256").update(dado).digest("hex");
 
 export type RegraDeCriterios =
@@ -566,16 +586,13 @@ export async function executar(motor: Motor, opcoes: OpcoesDeExecucao): Promise<
   const perguntas = lidas.perguntas;
 
   // 5. a identidade do produto: sem o git_sha a execução não é reproduzível
-  const sha = git(raiz, ["rev-parse", "HEAD"]);
-  if (sha === null || !/^[0-9a-f]{40,64}$/.test(sha.trim()))
+  const identidade = identidadeDoProduto(raiz);
+  if (identidade === "sha-indeterminado")
     return { codigo: 2, linhas: ["RECUSADO: git_sha do produto indeterminado"] };
-  const status = git(raiz, ["status", "--porcelain"]);
-  // `assume-unchanged` (tag minúscula) e `skip-worktree` (S) escondem do `status` uma alteração no código que roda: arquivo com a flag conta como árvore suja
-  // (rodada 3 da revisão cruzada da Fase 3, plano 03-69). Sem ler as flags, o estado é indeterminado, nunca limpo.
-  const flags = git(raiz, ["ls-files", "-v"]);
-  if (status === null || flags === null)
+  if (identidade === "estado-indeterminado")
     return { codigo: 2, linhas: ["RECUSADO: estado do produto indeterminado"] };
-  const sujo = status !== "" || /^[a-zS] /m.test(flags) ? "sujo" : "";
+  const sha = identidade.sha;
+  const sujo = identidade.sujo ? "sujo" : "";
 
   // 6. a execução. O erro do motor é DESCARTADO: ele pode carregar a pergunta (um erro de banco repete o texto da consulta).
   const resultados: ResultadoRegistrado[] = [];
@@ -608,6 +625,22 @@ export async function executar(motor: Motor, opcoes: OpcoesDeExecucao): Promise<
       });
   }
 
+  // 6b. o PRODUTO não pode ter mudado enquanto a execução corria (rodada 4 da revisão cruzada da Fase 3): o motor carrega o código do recuperador de forma
+  // tardia, então uma alteração depois da captura rodaria código diferente e gravaria o SHA antigo com árvore limpa. Mesmo commit, mesmo estado, ou nada se grava.
+  const fim = identidadeDoProduto(raiz);
+  if (
+    typeof fim === "string" ||
+    fim.sha !== identidade.sha ||
+    fim.status !== identidade.status ||
+    fim.flags !== identidade.flags
+  )
+    return {
+      codigo: 2,
+      linhas: [
+        "RECUSADO: o produto mudou (commit, estado ou flags) durante a execução; nada foi gravado",
+      ],
+    };
+
   // 7. o critério não pode ter mudado enquanto a execução corria (T-03-98): confere de novo, igual, antes de gravar
   const depois = verificarCriterios(opcoes.criterios);
   if (!depois.ok || depois.fixados.commit !== antes.fixados.commit)
@@ -632,7 +665,7 @@ export async function executar(motor: Motor, opcoes: OpcoesDeExecucao): Promise<
     versao_arnes: 1,
     execucao_id: execucaoId,
     quando,
-    git_sha: sha.trim(),
+    git_sha: sha,
     produto_sujo: sujo !== "",
     criterios_commit: antes.fixados.commit,
     criterios_sha256: antes.fixados.sha256,
@@ -668,7 +701,7 @@ export async function executar(motor: Motor, opcoes: OpcoesDeExecucao): Promise<
   const semResposta = resultados.filter((r) => !r.tem_resposta);
   const linhas = [
     `EXECUCAO ${execucaoId}: motor=${motor.tipo} expansao=${motor.expansao} limite=${limite} perguntas=${perguntas.length}`,
-    `criterios_commit=${curto(antes.fixados.commit)} git_sha=${curto(sha.trim())} produto_sujo=${sujo !== ""}`,
+    `criterios_commit=${curto(antes.fixados.commit)} git_sha=${curto(sha)} produto_sujo=${sujo !== ""}`,
     `arquivo=${arquivo}`,
     `recuperou_esperado=${comResposta.filter((r) => r.recuperou_esperado).length}/${comResposta.length} (com resposta)`,
     `retorno_vazio=${semResposta.filter((r) => r.retorno_vazio).length}/${semResposta.length} (sem resposta)`,
