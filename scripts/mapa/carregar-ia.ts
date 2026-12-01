@@ -33,6 +33,7 @@ import {
 import { emLotes, falhar, idDoNo, lerJson, lerTexto, listar, passo } from "./carregar-referencia";
 import { type Evangelho, interpretarYaml, type Secao } from "./conferir-robertson";
 import { lerDicionario, validarDicionario } from "./dicionario";
+import { wilson95 } from "./medir-temas";
 import { interpretarNomesYaml } from "./nomes-esquema";
 import type { ContextoDeCarga, PassoDeCarga, ResultadoDoPasso } from "./passos";
 import { chaveDoCredito, entradaDoConjunto } from "./registro-de-conjuntos";
@@ -70,20 +71,56 @@ const livroDe = (chave: number): number => Math.floor(chave / 1_000_000);
 
 export type Liberacao = { liberado: true } | { liberado: false; motivo: string };
 
+const sha64 = z.string().regex(/^[0-9a-f]{64}$/);
+
+/**
+ * O CONTRATO COMPLETO da medição que `medir-temas.ts` grava (revisão cruzada da Fase 3, plano 03-69): um JSON com só
+ * `aprovado: true`, a precisão, o limiar e o sha do `temas.json` NÃO libera Tema; a medição traz a amostra, os acertos, o
+ * intervalo, o controle do revisor e o sha das seções sobre as quais mediu.
+ */
 const esquemaPrecisao = z.object({
   aprovado: z.boolean(),
   precisao: z.number().min(0).max(1),
   limiar: z.number().min(0).max(1),
-  temas_sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  acertos: z.number().int().min(0),
+  amostra_n: z.number().int().min(1),
+  wilson95: z.object({ inferior: z.number().min(0).max(1), superior: z.number().min(0).max(1) }),
+  criterios_commit: z.string().regex(/^[0-9a-f]{40}$/),
+  rodada: z.number().int().min(1).max(2),
+  modo: z.enum(["completo", "endurecido"]),
+  temas_sha256: sha64,
+  secoes_sha256: sha64,
+  amostra_sha256: sha64,
+  controle_do_revisor: z.object({
+    plantados: z.number().int().min(1),
+    plantados_reprovados: z.number().int().min(0),
+    reais: z.number().int().min(1),
+    reais_aprovados: z.number().int().min(0),
+  }),
 });
 
 /**
- * A medição de precisão libera os Temas `concordam`? `texto` é o conteúdo de `precisao-temas.json` (ou `null` se ele não existe)
- * e `sha256DosTemas` é o sha256 do `temas.json` que está sendo carregado. NADA que não prove a aprovação libera: arquivo ausente,
- * ilegível, fora do formato, `aprovado` falso ou faltando, limiar abaixo de 85%, precisão abaixo do limiar ou medição de OUTRO
- * `temas.json` devolvem `liberado: false` com o motivo (só um rótulo, nunca o conteúdo).
+ * O que a medição tem de provar para liberar, espelho de `data/mapa-ia/criterios-temas.yaml` (fixado em commit ANTES da medição; um
+ * teste confere que o espelho não se afastou do arquivo): amostra de 100, o revisor reprova os 10 plantados e aprova ao menos 35 dos
+ * itens reais.
  */
-export function liberacaoDosTemas(texto: string | null, sha256DosTemas: string): Liberacao {
+export const EXIGENCIAS_DA_MEDICAO = {
+  amostra: 100,
+  reprovarPlantados: 10,
+  aprovarReais: 35,
+} as const;
+
+/** O que a carga já leu e a medição precisa conferir: o sha256 do `temas.json` e o das seções de Robertson que estão sendo carregados. */
+export type ShasDaCarga = { temas: string; secoes: string };
+
+/**
+ * A medição de precisão libera os Temas `concordam`? `texto` é o conteúdo de `precisao-temas.json` (ou `null` se ele não existe)
+ * e `shas` traz o sha256 do `temas.json` e o das seções que estão sendo carregados. NADA que não prove a aprovação libera: arquivo
+ * ausente, ilegível, fora do contrato completo, `aprovado` falso ou incoerente com a precisão, limiar abaixo de 85%, precisão abaixo
+ * do limiar, contas que não fecham (acertos sobre amostra, intervalo de Wilson), controle do revisor que não passou, ou medição de
+ * OUTRO `temas.json` ou de OUTRAS seções devolvem `liberado: false` com o motivo (só um rótulo, nunca o conteúdo).
+ */
+export function liberacaoDosTemas(texto: string | null, shas: ShasDaCarga): Liberacao {
   if (texto === null) return { liberado: false, motivo: "a medição de precisão não existe" };
   let bruto: unknown;
   try {
@@ -99,8 +136,35 @@ export function liberacaoDosTemas(texto: string | null, sha256DosTemas: string):
     return { liberado: false, motivo: "o limiar da medição está abaixo do fixado (D-15)" };
   if (m.precisao < m.limiar)
     return { liberado: false, motivo: "a precisão medida está abaixo do limiar" };
-  if (m.temas_sha256 !== sha256DosTemas)
+  if (m.temas_sha256 !== shas.temas)
     return { liberado: false, motivo: "a medição é de outro temas.json que o carregado" };
+  if (m.secoes_sha256 !== shas.secoes)
+    return {
+      liberado: false,
+      motivo: "a medição é de outras seções de Robertson que as carregadas",
+    };
+  const incoerente = (motivo: string): Liberacao => ({
+    liberado: false,
+    motivo: `a medição de precisão é incoerente: ${motivo}`,
+  });
+  if (m.acertos > m.amostra_n) return incoerente("mais acertos que itens");
+  if (m.amostra_n < EXIGENCIAS_DA_MEDICAO.amostra) return incoerente("amostra menor que a fixada");
+  if (Math.abs(m.precisao - m.acertos / m.amostra_n) > 1e-9)
+    return incoerente("a precisão não é acertos sobre amostra");
+  const w = wilson95(m.acertos, m.amostra_n);
+  if (
+    Math.abs(w.inferior - m.wilson95.inferior) > 1e-6 ||
+    Math.abs(w.superior - m.wilson95.superior) > 1e-6
+  )
+    return incoerente("o intervalo de Wilson não bate com os acertos");
+  const c = m.controle_do_revisor;
+  if (c.plantados_reprovados > c.plantados || c.reais_aprovados > c.reais)
+    return incoerente("o controle do revisor tem mais aprovados que itens");
+  if (
+    c.plantados_reprovados < EXIGENCIAS_DA_MEDICAO.reprovarPlantados ||
+    c.reais_aprovados < EXIGENCIAS_DA_MEDICAO.aprovarReais
+  )
+    return { liberado: false, motivo: "o controle do revisor não passou" };
   return { liberado: true };
 }
 
@@ -617,7 +681,10 @@ const PASSO_LIGACOES_TEMAS = passoDeLigacoes(
       conferirOrigemDoArquivo(ctx, nome, CHAVES.precisao);
       textoDaMedicao = ctx.lerArquivo("ia", CHAVES.precisao).toString("utf8");
     }
-    const liberacao = liberacaoDosTemas(textoDaMedicao, sha256(bytesDosTemas));
+    const liberacao = liberacaoDosTemas(textoDaMedicao, {
+      temas: sha256(bytesDosTemas),
+      secoes: sha256(ctx.lerArquivo("ia", CHAVES.secoes)),
+    });
     if (!liberacao.liberado)
       avisar(
         resultado,

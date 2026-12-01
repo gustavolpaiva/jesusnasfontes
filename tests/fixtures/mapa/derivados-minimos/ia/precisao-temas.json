@@ -2,10 +2,23 @@
   "precisao": 0.93,
   "acertos": 93,
   "amostra_n": 100,
+  "wilson95": {
+    "inferior": 0.8625048519384759,
+    "superior": 0.9656807391201874
+  },
   "limiar": 0.85,
   "aprovado": true,
+  "criterios_commit": "0000000000000000000000000000000000000000",
   "rodada": 1,
   "modo": "completo",
   "estimativa": "estimativa por IA, não por pessoa",
-  "temas_sha256": "312e4b47edd35f60aa436bccde58e2dc0abaf8dcb93d434237338444bcf0c390"
+  "temas_sha256": "312e4b47edd35f60aa436bccde58e2dc0abaf8dcb93d434237338444bcf0c390",
+  "secoes_sha256": "a0be35bce04e828ec7daffad57a3778accf60a4aed31bf81d8198e897bf8e81f",
+  "amostra_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+  "controle_do_revisor": {
+    "plantados_reprovados": 10,
+    "plantados": 10,
+    "reais_aprovados": 35,
+    "reais": 40
+  }
 }

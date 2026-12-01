@@ -6,7 +6,7 @@
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,6 +22,7 @@ import {
   construirAmostra,
   esquemaControle,
   exigirControleAprovado,
+  exigirForaDoRepositorio,
   exigirRelatorioDoRevisor,
   gerarBriefingDaAmostra,
   interpretarCriterios,
@@ -830,5 +831,51 @@ describe("acharTemasNoHistorico", () => {
       git(pasta, "rev-parse", "HEAD"),
     );
     expect(acharTemasNoHistorico(pasta, ARQUIVO, sha("versao inventada\n"))).toBeNull();
+  });
+});
+
+describe("exigirForaDoRepositorio (o gabarito do controle nunca vai ao repositório público)", () => {
+  const limpar: string[] = [];
+  const pasta = (): string => {
+    const p = mkdtempSync(path.join(tmpdir(), "jnf-gabarito-"));
+    limpar.push(p);
+    return p;
+  };
+  afterEach(() => {
+    for (const p of limpar.splice(0)) rmSync(p, { recursive: true, force: true });
+  });
+
+  it("controle positivo: um destino fora da raiz passa", () => {
+    const raiz = pasta();
+    const fora = pasta();
+    expect(exigirForaDoRepositorio(path.join(fora, "controle.json"), raiz)).toBe(
+      path.join(fora, "controle.json"),
+    );
+  });
+
+  it("destino dentro da raiz (data/mapa-ia/controle.json, o caso do achado) reprova", () => {
+    const raiz = pasta();
+    mkdirSync(path.join(raiz, "data", "mapa-ia"), { recursive: true });
+    expect(() =>
+      exigirForaDoRepositorio(path.join(raiz, "data", "mapa-ia", "controle.json"), raiz),
+    ).toThrow(ErroContrato);
+  });
+
+  it("destino que sai e volta com `..` para dentro da raiz reprova", () => {
+    const raiz = pasta();
+    const fora = pasta();
+    mkdirSync(path.join(raiz, "dados"), { recursive: true });
+    const disfarcado = path.join(fora, "..", path.basename(raiz), "dados", "controle.json");
+    expect(() => exigirForaDoRepositorio(disfarcado, raiz)).toThrow(ErroContrato);
+  });
+
+  it("pasta de fora que é elo simbólico para dentro da raiz reprova", () => {
+    const raiz = pasta();
+    const fora = pasta();
+    mkdirSync(path.join(raiz, "dados"), { recursive: true });
+    symlinkSync(path.join(raiz, "dados"), path.join(fora, "elo"));
+    expect(() => exigirForaDoRepositorio(path.join(fora, "elo", "controle.json"), raiz)).toThrow(
+      ErroContrato,
+    );
   });
 });

@@ -17,7 +17,7 @@
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parse as lerYaml } from "yaml";
@@ -943,6 +943,29 @@ async function textoDoIntervaloDoBanco(intervalo: IntervaloDeChave): Promise<str
   return versos.join(" ");
 }
 
+/**
+ * O gabarito do controle (`plantado`, `tema_original`) NUNCA vai ao repositório público (revisão cruzada da Fase 3, plano 03-69):
+ * o destino, resolvido por inteiro (`..` e elo simbólico), tem de ficar FORA da raiz do produto. Quem não passa por aqui grava o
+ * gabarito num lugar que o próximo `git add` publica.
+ */
+export function exigirForaDoRepositorio(destino: string, raiz: string = RAIZ): string {
+  const absoluto = path.resolve(destino);
+  const pasta = path.dirname(absoluto);
+  // O elo simbólico da pasta (ou do próprio arquivo, se já existir) conta: resolve-se o que existe.
+  const real = path.join(
+    realpathSync(existsSync(pasta) ? pasta : path.dirname(pasta)),
+    path.basename(absoluto),
+  );
+  const alvo = existsSync(absoluto) ? realpathSync(absoluto) : real;
+  const raizReal = realpathSync(raiz);
+  const relativo = path.relative(raizReal, alvo);
+  if (relativo === "" || (!relativo.startsWith("..") && !path.isAbsolute(relativo)))
+    throw new ErroContrato(
+      "o gabarito do controle não pode ser gravado dentro do repositório do produto (público); use uma pasta de planejamento fora dele",
+    );
+  return absoluto;
+}
+
 async function modoBriefing(args: string[]): Promise<number> {
   const { criterios, commit } = exigirCriterios();
   const caminhoAmostra = argumento(args, "--amostra");
@@ -950,6 +973,7 @@ async function modoBriefing(args: string[]): Promise<number> {
   const saidaControle = argumento(args, "--controle");
   const jsonControle = argumento(args, "--controle-json");
   if (!caminhoAmostra || !saida || !saidaControle || !jsonControle) return 2;
+  exigirForaDoRepositorio(jsonControle);
   const amostra = lerAmostraReproduzivel(caminhoAmostra, args, criterios, commit);
   const { temas } = lerTemas();
   const vocabulario = lerVocabulario();
@@ -1071,6 +1095,8 @@ function modoCompilar(args: string[]): number {
     estimativa: "estimativa por IA, não por pessoa",
     julgado_por: "revisor de outra família (Codex)",
     temas_sha256: amostra.temas_sha256,
+    // As seções de Robertson sobre as quais a medição valeu: a carga confere este hash e a medição não migra para outras seções.
+    secoes_sha256: sha256(readFileSync(ARQUIVO_SECOES)),
     amostra_sha256: amostraSha256,
     controle_do_revisor: {
       plantados_reprovados: controle.plantadosReprovados,

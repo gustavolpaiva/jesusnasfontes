@@ -1,9 +1,11 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type pg from "pg";
 import { describe, expect, it } from "vitest";
 import {
+  EXIGENCIAS_DA_MEDICAO,
   LIMIAR_DE_PRECISAO,
   liberacaoDosTemas,
   PASSOS_DE_IA,
@@ -12,6 +14,7 @@ import {
 } from "../../../scripts/mapa/carregar-ia";
 import type { Secao } from "../../../scripts/mapa/conferir-robertson";
 import type { AlvoLock, LockMapa } from "../../../scripts/mapa/lock";
+import { interpretarCriterios, wilson95 } from "../../../scripts/mapa/medir-temas";
 import {
   type AcaoDoAlvo,
   type ContextoDeCarga,
@@ -97,26 +100,68 @@ describe("os passos de dados de IA e a ação `pular` (T-03-25)", () => {
 
 describe("a porta de publicação do Tema: a medição libera ou nada libera (D-05, D-15, T-03-42)", () => {
   const SHA = "a".repeat(64);
+  const SECOES = "c".repeat(64);
+  const SHAS = { temas: SHA, secoes: SECOES };
+  /** A medição COMPLETA no formato que `medir-temas.ts compilar` grava; `extra` troca campos, `tirar` retira. */
   const medicao = (extra: Record<string, unknown> = {}, tirar: string[] = []): string => {
+    const w = wilson95(93, 100);
     const base: Record<string, unknown> = {
       aprovado: true,
       precisao: 0.93,
-      limiar: LIMIAR_DE_PRECISAO,
-      temas_sha256: SHA,
       acertos: 93,
       amostra_n: 100,
+      wilson95: { inferior: w.inferior, superior: w.superior },
+      limiar: LIMIAR_DE_PRECISAO,
+      criterios_commit: "d".repeat(40),
+      rodada: 1,
+      modo: "completo",
+      temas_sha256: SHA,
+      secoes_sha256: SECOES,
+      amostra_sha256: "e".repeat(64),
+      controle_do_revisor: {
+        plantados_reprovados: 10,
+        plantados: 10,
+        reais_aprovados: 35,
+        reais: 40,
+      },
       ...extra,
     };
     for (const c of tirar) delete base[c];
     return JSON.stringify(base);
   };
 
-  it("controle positivo: aprovado, no limiar, sobre este temas.json, libera", () => {
-    expect(liberacaoDosTemas(medicao(), SHA)).toEqual({ liberado: true });
+  it("controle positivo: medição completa, aprovada, no limiar, sobre este temas.json e estas seções, libera", () => {
+    expect(liberacaoDosTemas(medicao(), SHAS)).toEqual({ liberado: true });
+  });
+
+  it("controle positivo: a medição REAL gravada no repositório libera sobre os arquivos reais", () => {
+    const real = readFileSync(path.join(RAIZ, "data/mapa-ia/precisao-temas.json"), "utf8");
+    const sha = (c: string) =>
+      createHash("sha256")
+        .update(readFileSync(path.join(RAIZ, c)))
+        .digest("hex");
+    expect(
+      liberacaoDosTemas(real, {
+        temas: sha("data/mapa-ia/temas.json"),
+        secoes: sha("data/mapa-ia/robertson-secoes.yaml"),
+      }),
+    ).toEqual({ liberado: true });
   });
 
   it("o limiar fixado é 85%", () => {
     expect(LIMIAR_DE_PRECISAO).toBe(0.85);
+  });
+
+  it("as exigências da medição espelham o arquivo de critérios fixado antes da medição", () => {
+    const c = interpretarCriterios(
+      readFileSync(path.join(RAIZ, "data/mapa-ia/criterios-temas.yaml"), "utf8"),
+    );
+    expect(c.limiar).toBe(LIMIAR_DE_PRECISAO);
+    expect(c.amostra).toBe(EXIGENCIAS_DA_MEDICAO.amostra);
+    expect(c.controle_do_revisor.exige_reprovar_plantados).toBe(
+      EXIGENCIAS_DA_MEDICAO.reprovarPlantados,
+    );
+    expect(c.controle_do_revisor.exige_aprovar_reais).toBe(EXIGENCIAS_DA_MEDICAO.aprovarReais);
   });
 
   const CASOS: ReadonlyArray<[string, string | null, RegExp]> = [
@@ -138,10 +183,81 @@ describe("a porta de publicação do Tema: a medição libera ou nada libera (D-
     ["sha da medição ausente", medicao({}, ["temas_sha256"]), /fora do formato/],
     ["objeto vazio", "{}", /fora do formato/],
     ["lista", "[]", /fora do formato/],
+    // A classe da revisão cruzada: JSON mínimo que o contrato antigo aceitava.
+    [
+      "só os quatro campos do contrato antigo",
+      JSON.stringify({ aprovado: true, precisao: 1, limiar: 0.85, temas_sha256: SHA }),
+      /fora do formato/,
+    ],
+    [
+      "medição de OUTRAS seções de Robertson (intervalos alterados com temas.json igual)",
+      medicao({ secoes_sha256: "f".repeat(64) }),
+      /outras seções/,
+    ],
+    ["sem o sha das seções", medicao({}, ["secoes_sha256"]), /fora do formato/],
+    ["sem o controle do revisor", medicao({}, ["controle_do_revisor"]), /fora do formato/],
+    ["sem o intervalo de Wilson", medicao({}, ["wilson95"]), /fora do formato/],
+    ["sem o hash da amostra", medicao({}, ["amostra_sha256"]), /fora do formato/],
+    [
+      "precisão que não é acertos sobre amostra",
+      medicao({ precisao: 0.99, acertos: 93 }),
+      /incoerente/,
+    ],
+    [
+      "acertos acima da amostra",
+      medicao({ acertos: 101, precisao: 1.01 }),
+      /fora do formato|incoerente/,
+    ],
+    [
+      "amostra menor que a fixada",
+      medicao({ amostra_n: 10, acertos: 10, precisao: 1 }),
+      /incoerente/,
+    ],
+    [
+      "intervalo de Wilson que não bate com os acertos",
+      medicao({ wilson95: { inferior: 0.99, superior: 1 } }),
+      /Wilson/,
+    ],
+    [
+      "controle do revisor que não reprovou os plantados",
+      medicao({
+        controle_do_revisor: {
+          plantados_reprovados: 3,
+          plantados: 10,
+          reais_aprovados: 40,
+          reais: 40,
+        },
+      }),
+      /controle do revisor não passou/,
+    ],
+    [
+      "controle do revisor que reprovou os reais",
+      medicao({
+        controle_do_revisor: {
+          plantados_reprovados: 10,
+          plantados: 10,
+          reais_aprovados: 20,
+          reais: 40,
+        },
+      }),
+      /controle do revisor não passou/,
+    ],
+    [
+      "controle do revisor com mais aprovados que itens",
+      medicao({
+        controle_do_revisor: {
+          plantados_reprovados: 11,
+          plantados: 10,
+          reais_aprovados: 35,
+          reais: 40,
+        },
+      }),
+      /incoerente/,
+    ],
   ];
   for (const [rotulo, texto, motivo] of CASOS) {
     it(`${rotulo}: não libera nenhum Tema`, () => {
-      const r = liberacaoDosTemas(texto, SHA);
+      const r = liberacaoDosTemas(texto, SHAS);
       expect(r.liberado).toBe(false);
       if (!r.liberado) expect(r.motivo).toMatch(motivo);
     });
@@ -150,7 +266,7 @@ describe("a porta de publicação do Tema: a medição libera ou nada libera (D-
   it("o motivo é só um rótulo: não repete o conteúdo do arquivo", () => {
     const r = liberacaoDosTemas(
       medicao({ aprovado: false, estimativa: "SEGREDO-NO-ARQUIVO" }),
-      SHA,
+      SHAS,
     );
     expect(JSON.stringify(r)).not.toContain("SEGREDO-NO-ARQUIVO");
   });

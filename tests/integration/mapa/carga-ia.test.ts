@@ -84,9 +84,13 @@ function entradasDerivados(): EntradaDeFixture[] {
 }
 
 /** A medição de precisão do fixture, refeita sobre o `temas.json` dado (a medição só vale para o arquivo que mediu). */
-function precisao(temas: string, extra: Record<string, unknown> = {}): string {
+function precisao(
+  temas: string,
+  extra: Record<string, unknown> = {},
+  secoes: string = lerFixture("ia/robertson-secoes.yaml"),
+): string {
   const base = JSON.parse(lerFixture("ia/precisao-temas.json")) as Record<string, unknown>;
-  return `${JSON.stringify({ ...base, temas_sha256: sha(temas), ...extra }, null, 2)}\n`;
+  return `${JSON.stringify({ ...base, temas_sha256: sha(temas), secoes_sha256: sha(secoes), ...extra }, null, 2)}\n`;
 }
 
 /** Os arquivos de IA do fixture; `trocar` substitui o conteúdo de um (a medição acompanha o `temas.json` salvo se vier trocada). */
@@ -99,7 +103,13 @@ function entradasIa(
     caminho,
     conteudo:
       trocar[caminho] ??
-      (caminho === "precisao-temas.json" ? precisao(temas) : lerFixture(`ia/${caminho}`)),
+      (caminho === "precisao-temas.json"
+        ? precisao(
+            temas,
+            {},
+            trocar["robertson-secoes.yaml"] ?? lerFixture("ia/robertson-secoes.yaml"),
+          )
+        : lerFixture(`ia/${caminho}`)),
     origemId: ORIGEM_IA,
   }));
 }
@@ -474,6 +484,21 @@ describe.skipIf(emNeon())("a porta de publicação do Tema (D-05, D-15, T-03-42)
       "medição de OUTRO temas.json",
       (m: Record<string, unknown>) => ({ ...m, temas_sha256: "c".repeat(64) }),
       "outro temas.json",
+    ],
+    [
+      "medição de OUTRAS seções de Robertson (intervalos alterados com temas.json igual)",
+      (m: Record<string, unknown>) => ({ ...m, secoes_sha256: "c".repeat(64) }),
+      "outras seções de Robertson",
+    ],
+    [
+      "contrato mínimo: só `aprovado`, precisão, limiar e sha do temas.json",
+      (m: Record<string, unknown>) => ({
+        aprovado: true,
+        precisao: 1,
+        limiar: 0.85,
+        temas_sha256: m.temas_sha256,
+      }),
+      "fora do formato",
     ],
   ])("medição %s: nenhum Tema à mostra", async (_nome, adulterar, motivo) => {
     const temas = lerFixture("ia/temas.json");
