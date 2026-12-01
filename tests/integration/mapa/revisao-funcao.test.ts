@@ -990,19 +990,24 @@ describe.skipIf(emNeon())("função de revisão da Ligação do Mapa (migração
       ["o Assistente é membro de jnf_app", "jnf_assistente", "with inherit true, set true"],
     ])("a autoverificação reprova quando %s (42501)", async (_nome, papel, opcoes) => {
       // Achado MÉDIA da rodada 1 do Codex: `has_function_privilege` não vê o que só `SET ROLE` alcança.
-      await admin.query(`grant jnf_app to ${papel} ${opcoes}`);
+      // Papel é global ao cluster (03-68): a concessão confirmada, por alguns milissegundos, faz a autoverificação da 0039 reprovar a
+      // preparação do banco de outro arquivo que roda em paralelo ("papel jnf_carga e membro do papel jnf_app", medido). Por isso a
+      // concessão vive numa transação que nunca confirma: o bloco a vê na mesma conexão, mais ninguém.
+      await admin.query("begin");
+      let erro: { code?: string; message: string } | undefined;
       try {
-        const erro = await aplicar(blocoDeAutoverificacao()).then(
+        await admin.query(`grant jnf_app to ${papel} ${opcoes}`);
+        erro = await admin.query(blocoDeAutoverificacao()).then(
           () => undefined,
           (e: unknown) => e as { code?: string; message: string },
         );
-        expect(erro?.code).toBe("42501");
-        expect(erro?.message).toMatch(
-          /^privilegio fora da matriz: papel jnf_\w+ e membro do papel jnf_app$/,
-        );
       } finally {
-        await admin.query(`revoke jnf_app from ${papel}`);
+        await admin.query("rollback");
       }
+      expect(erro?.code).toBe("42501");
+      expect(erro?.message).toMatch(
+        /^privilegio fora da matriz: papel jnf_\w+ e membro do papel jnf_app$/,
+      );
       await expect(aplicar(blocoDeAutoverificacao())).resolves.toBeUndefined();
     });
 
