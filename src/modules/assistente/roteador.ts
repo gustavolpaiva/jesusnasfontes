@@ -106,25 +106,51 @@ type Disjuntor = Pick<
 >;
 
 const textoDoProvedor = z.string().regex(/^[a-z0-9-]{1,80}$/);
-const entrada = z.object({
-  estudanteId: z.uuid(),
-  mensagens: z
-    .array(z.object({ papel: z.enum(["system", "user", "assistant"]), conteudo: z.string() }))
-    .min(1),
-  motores: z
-    .array(textoDoProvedor)
-    .max(MAXIMO_DE_MOTORES_POR_PEDIDO)
-    .refine((lista) => new Set(lista).size === lista.length),
-  unidadesEstimadas: z.number().int().min(1).max(INT4_MAX),
-  maxTokens: z.number().int().min(1).max(INT4_MAX).default(MAX_TOKENS_PADRAO),
-  temperatura: z.number().min(0).max(2).default(TEMPERATURA_PADRAO),
-  timeoutMs: z
-    .number()
-    .int()
-    .min(TIMEOUT_MINIMO_MS)
-    .max(TIMEOUT_MAXIMO_MS)
-    .default(TIMEOUT_PADRAO_MS),
-});
+/**
+ * Limites ESTRUTURAIS da pergunta (revisão cruzada da Fase 3, plano 03-69): mensagem vazia ou só de espaço e texto gigante nunca chegam ao
+ * provedor, que cobra por token; é erro do chamador (lança antes de gastar qualquer coisa). A recusa por CONTEÚDO (injeção de instrução,
+ * pedido de crise ou de saúde, pergunta fora do tema) NÃO está aqui: depende do texto de crise e do consentimento do dono e de recuperação
+ * semântica (embeddings), registrados para a Fase 4.
+ * ADIADO: recusa por conteúdo da pergunta (injeção, crise/saúde, fora do tema).
+ * RAZÃO:  2 informação ausente (o texto de crise e o consentimento são do dono) e 3 dependência (recusa por embeddings, D-37) — 03-67 mediu que a busca vazia não basta.
+ * ONDE:   PENDENCIAS-ORQUESTRADOR.md (Para o dono) e plano 03-72.
+ */
+export const MAX_MENSAGENS = 20;
+export const MAX_CARACTERES_POR_MENSAGEM = 8_000;
+export const MAX_CARACTERES_NO_PEDIDO = 32_000;
+
+const entrada = z
+  .object({
+    estudanteId: z.uuid(),
+    mensagens: z
+      .array(
+        z.object({
+          papel: z.enum(["system", "user", "assistant"]),
+          conteudo: z
+            .string()
+            .max(MAX_CARACTERES_POR_MENSAGEM)
+            .refine((t) => t.trim().length > 0),
+        }),
+      )
+      .min(1)
+      .max(MAX_MENSAGENS),
+    motores: z
+      .array(textoDoProvedor)
+      .max(MAXIMO_DE_MOTORES_POR_PEDIDO)
+      .refine((lista) => new Set(lista).size === lista.length),
+    unidadesEstimadas: z.number().int().min(1).max(INT4_MAX),
+    maxTokens: z.number().int().min(1).max(INT4_MAX).default(MAX_TOKENS_PADRAO),
+    temperatura: z.number().min(0).max(2).default(TEMPERATURA_PADRAO),
+    timeoutMs: z
+      .number()
+      .int()
+      .min(TIMEOUT_MINIMO_MS)
+      .max(TIMEOUT_MAXIMO_MS)
+      .default(TIMEOUT_PADRAO_MS),
+  })
+  .refine(
+    (p) => p.mensagens.reduce((soma, m) => soma + m.conteudo.length, 0) <= MAX_CARACTERES_NO_PEDIDO,
+  );
 
 const DESLIGADO: Resposta = { estado: "desligado" };
 const SEM_COTA: Resposta = { estado: "cota_do_estudante" };
@@ -233,6 +259,7 @@ export function fabricarRoteador(deps: {
     id: string,
     porta: PortaDeProvedor,
     pedido: z.output<typeof entrada>,
+    creditoMensalUnidades: number,
   ): Promise<Desfecho> {
     const pulou: Desfecho = { tipo: "pulou" };
 
@@ -256,6 +283,7 @@ export function fabricarRoteador(deps: {
     }
 
     let inicioDasUnidades: string;
+    let inicioDoMes: string;
     try {
       const minuto = await livro.consumirComJanela({
         provedor: id,
@@ -280,6 +308,28 @@ export function fabricarRoteador(deps: {
       });
       if (unidades === null) return pulou;
       inicioDasUnidades = unidades.inicio;
+      // O crédito MENSAL (revisão cruzada da Fase 3, plano 03-69): sem ele o gasto acumulado do mês não limitava nada. O limite é da
+      // configuração, vale por provedor (a janela `mes` do livro) e crédito 0, ausente ou negativo NUNCA deixa passar (fecha, não abre).
+      const mes = await livro.consumirComJanela({
+        provedor: id,
+        dimensao: "unidades",
+        janela: "mes",
+        quantidade: pedido.unidadesEstimadas,
+        limite: creditoMensalUnidades,
+      });
+      if (mes === null) {
+        // O consumo do dia já foi gasto e a chamada não sai: devolve (a mesma janela que gastou).
+        await semPerder(() =>
+          livro.ajustarUnidades({
+            provedor: id,
+            janela: "dia",
+            inicio: unidades.inicio,
+            delta: -pedido.unidadesEstimadas,
+          }),
+        );
+        return pulou;
+      }
+      inicioDoMes = mes.inicio;
     } catch {
       return pulou;
     }
@@ -329,6 +379,9 @@ export function fabricarRoteador(deps: {
       const delta = real - pedido.unidadesEstimadas;
       await semPerder(() =>
         livro.ajustarUnidades({ provedor: id, janela: "dia", inicio: inicioDasUnidades, delta }),
+      );
+      await semPerder(() =>
+        livro.ajustarUnidades({ provedor: id, janela: "mes", inicio: inicioDoMes, delta }),
       );
     };
 
@@ -403,7 +456,7 @@ export function fabricarRoteador(deps: {
     for (const id of pedido.motores) {
       const porta = Object.hasOwn(bruto.portas, id) ? bruto.portas[id] : undefined;
       if (porta === undefined) continue;
-      const desfecho = await tentarMotor(id, porta, pedido);
+      const desfecho = await tentarMotor(id, porta, pedido, configuracao.creditoMensalUnidades);
       if (desfecho.tipo === "ok") return desfecho.resposta;
       if (desfecho.tipo === "sem_slot") pulouPorSlot = true;
       if (desfecho.tipo === "falhou") {

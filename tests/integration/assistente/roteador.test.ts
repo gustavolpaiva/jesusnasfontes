@@ -85,10 +85,11 @@ describe.skipIf(emNeon())(
 
     const estudante = () => `00000000-0000-4000-8000-${String(++seq).padStart(12, "0")}`;
 
-    const configurar = async (ligado: boolean, cota: number) => {
+    /** O crédito mensal é folgado por padrão (o do banco novo é 0, que FECHA o roteador); os testes do crédito passam o próprio. */
+    const configurar = async (ligado: boolean, cota: number, credito = 1_000_000) => {
       await admin.query(
-        "update acervo.assistente_configuracao set ligado = $1, cota_diaria_estudante = $2 where id = true",
-        [ligado, cota],
+        "update acervo.assistente_configuracao set ligado = $1, cota_diaria_estudante = $2, credito_mensal_unidades = $3 where id = true",
+        [ligado, cota, credito],
       );
     };
     type Opcoes = {
@@ -305,6 +306,35 @@ describe.skipIf(emNeon())(
         const n = motor(pPouco, REPETIR(3, OK()));
         expect(await pedir([n], { unidadesEstimadas: 100 })).toEqual({ estado: "indisponivel" });
         expect(n.sim.chamadas()).toBe(0);
+      });
+
+      it("crédito mensal 0 (o padrão do banco novo), com interruptor ligado e cota positiva: `indisponivel`, zero chamadas e nada gasto no dia nem no mês", async () => {
+        await configurar(true, 50, 0);
+        const p = await novoProvedor();
+        const m = motor(p, REPETIR(3, OK()));
+        expect(await pedir([m])).toEqual({ estado: "indisponivel" });
+        expect(m.sim.chamadas()).toBe(0);
+        expect(await usado(p, "unidades", "dia")).toBe(0);
+        expect(await usado(p, "unidades", "mes")).toBe(0);
+      });
+
+      it("o crédito mensal acaba: o gasto acumulado do mês fecha o provedor, o dia devolve o que a recusa gastou, e o uso real é conciliado no mês", async () => {
+        await configurar(true, 50, 150);
+        const p = await novoProvedor();
+        const m = motor(p, [OK("Davi foi rei.", 40), OK("Outra resposta.", 40)]);
+        // 100 estimadas reservam do mês; o uso real (40) corrige: sobram 110 de 150.
+        expect((await pedir([m], { unidadesEstimadas: 100 })).estado).toBe("ok");
+        expect(await usado(p, "unidades", "mes")).toBe(40);
+        expect(await usado(p, "unidades", "dia")).toBe(40);
+        // Mais 120 estimadas estouram o mês (40 + 120 > 150): não chama e o dia não fica com a reserva.
+        expect(await pedir([m], { unidadesEstimadas: 120 })).toEqual({ estado: "indisponivel" });
+        expect(m.sim.chamadas()).toBe(1);
+        expect(await usado(p, "unidades", "mes")).toBe(40);
+        expect(await usado(p, "unidades", "dia")).toBe(40);
+        // Cabe o que sobra (110): chama de novo.
+        expect((await pedir([m], { unidadesEstimadas: 100 })).estado).toBe("ok");
+        expect(m.sim.chamadas()).toBe(2);
+        expect(await usado(p, "unidades", "mes")).toBe(80);
       });
 
       it("a cota diária do Estudante acaba: o terceiro pedido de cota 2 é `cota_do_estudante` e não chama", async () => {
@@ -657,6 +687,39 @@ describe.skipIf(emNeon())(
         expect(await pedir([ma, mb])).toMatchObject({ estado: "ok", motor: b });
         expect(ma.sim.chamadas()).toBe(1);
         expect(mb.sim.chamadas()).toBe(2);
+      });
+
+      it("pergunta vazia, só de espaço, gigante ou em excesso é erro do chamador: nada chama e nada é gasto (cota, dia, mês)", async () => {
+        await configurar(true, 50);
+        const p = await novoProvedor();
+        const m = motor(p, REPETIR(8, OK()));
+        const e = estudante();
+        const com = (mensagens: { papel: "system" | "user" | "assistant"; conteudo: string }[]) =>
+          roteador.responder({
+            estudanteId: e,
+            mensagens,
+            motores: [p],
+            portas: portasDe(m),
+            unidadesEstimadas: 100,
+          });
+        const user = (conteudo: string) => ({ papel: "user" as const, conteudo });
+        for (const ruim of [
+          [user("")],
+          [user("   \n\t ")],
+          [user("a".repeat(100_000))],
+          [user("a".repeat(8_001))],
+          Array.from({ length: 21 }, () => user("oi")),
+          Array.from({ length: 5 }, () => user("a".repeat(7_000))), // cada uma cabe, o pedido inteiro passa de 32 mil
+        ]) {
+          await expect(com(ruim)).rejects.toThrow(/pedido do roteador inválido/);
+        }
+        expect(m.sim.chamadas()).toBe(0);
+        expect(await usadoDoEstudante(e)).toBe(0);
+        expect(await usado(p, "pedidos", "dia")).toBe(0);
+        expect(await usado(p, "unidades", "mes")).toBe(0);
+        // Controle positivo: no limite exato (8 000 caracteres, 20 mensagens) passa.
+        expect((await com([user("a".repeat(8_000))])).estado).toBe("ok");
+        expect((await com(Array.from({ length: 20 }, () => user("oi")))).estado).toBe("ok");
       });
 
       it("mais de dois motores é erro do chamador, antes de qualquer gasto", async () => {
