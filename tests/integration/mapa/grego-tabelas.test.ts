@@ -10,6 +10,7 @@ import {
   removerBancoDeExecucao,
 } from "../../support/banco-local";
 import { semearTexto } from "../../support/preparar-banco";
+import { comTravaDePapeis } from "../../support/trava-de-papeis";
 
 // Fase 03, plano 04 (D-10, D-11, D-12, D-33): as tabelas do grego nos bastidores, das falas e do dicionário, em `acervo`, isoladas do
 // Assistente. A matriz de privilégios (tests/support/matriz-privilegios/grego.ts) é lida pelo harness de privilegios.test.ts; aqui ficam
@@ -685,17 +686,19 @@ describe.skipIf(emNeon())("tabelas do grego, das falas e do dicionário (migraç
     ];
 
     it.each(NA_TRANSACAO)("reprova quando $nome", async ({ conceder, cita }) => {
-      await admin.query("begin");
-      let erro: { code?: string; message?: string } | null = null;
-      try {
-        await admin.query(conceder());
-        erro = await admin.query(blocoDeAutoverificacao()).then(
-          () => null,
-          (e: { code?: string; message?: string }) => e,
-        );
-      } finally {
-        await admin.query("rollback");
-      }
+      // A concessão mexe em papel, que é global ao cluster: com a trava de papéis, nenhum outro arquivo mexe no mesmo papel no meio.
+      const erro = await comTravaDePapeis(banco?.url ?? "", async () => {
+        await admin.query("begin");
+        try {
+          await admin.query(conceder());
+          return await admin.query(blocoDeAutoverificacao()).then(
+            () => null as { code?: string; message?: string } | null,
+            (e: { code?: string; message?: string }) => e,
+          );
+        } finally {
+          await admin.query("rollback");
+        }
+      });
       expect(erro?.code).toBe("42501");
       expect(erro?.message ?? "").toMatch(cita);
       // Controle positivo: nada ficou, e o bloco passa.

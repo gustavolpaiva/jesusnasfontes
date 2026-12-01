@@ -7,6 +7,7 @@ import { bootstrapPapeis } from "../../scripts/db/bootstrap-papeis";
 import { type Ambiente, executarMigracoes } from "../../scripts/db/migrar";
 import type { ResultadoCarga } from "../../scripts/ingest/carregar-biblia";
 import { urlDoPapel } from "../../src/db/url";
+import { CHAVE_DA_TRAVA_DE_PAPEIS } from "./trava-de-papeis";
 
 // Prepara um banco local descartável como o banco real é preparado: bootstrap dos papéis e
 // migrações. O contêiner local confia em qualquer conexão, então as senhas aleatórias de cada
@@ -42,7 +43,7 @@ export async function prepararBanco(
   const trava = new pg.Client({ connectionString: new URL("/postgres", banco.url).toString() });
   await trava.connect();
   try {
-    await trava.query("select pg_advisory_lock(hashtext('jnf-bootstrap-teste'))");
+    await trava.query("select pg_advisory_lock(hashtext($1))", [CHAVE_DA_TRAVA_DE_PAPEIS]);
     await bootstrapPapeis(banco.url, {
       app: env.JNF_APP_PASSWORD as string,
       migra: env.JNF_MIGRA_PASSWORD as string,

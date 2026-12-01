@@ -10,6 +10,7 @@ import {
   removerBancoDeExecucao,
 } from "../../support/banco-local";
 import { type CasoDeSessao, criarSessaoDeTeste } from "../../support/sessao-admin-banco";
+import { comTravaDePapeis } from "../../support/trava-de-papeis";
 
 // Plano 03-56 (D-26, D-33, T-03-82, T-03-83; base de ASST-09 e ASST-10): o banco do controle de custo e de cota do Assistente. Prova os
 // valores iniciais fechados (nada roda até alguém configurar), as restrições das tabelas, o interruptor assimétrico (ligar exige Admin com
@@ -634,20 +635,22 @@ describe.skipIf(emNeon())("controle de custo e de cota do Assistente (migração
       "falha alto (42501) quando $nome",
       async ({ conceder, desfazer, cita, papel }) => {
         if (papel) {
-          const c = new pg.Client({ connectionString: banco?.url });
-          await c.connect();
-          let erro: { code?: string; message?: string } | null = null;
-          try {
-            await c.query("begin");
-            await c.query(conceder);
-            erro = await c.query(blocoDeAutoverificacao(texto)).then(
-              () => null,
-              (e: { code?: string; message?: string }) => e,
-            );
-          } finally {
-            await c.query("rollback").catch(() => {});
-            await c.end();
-          }
+          // A concessão mexe em papel, que é global ao cluster: com a trava de papéis, nenhum outro arquivo mexe no mesmo papel no meio.
+          const erro = await comTravaDePapeis(banco?.url ?? "", async () => {
+            const c = new pg.Client({ connectionString: banco?.url });
+            await c.connect();
+            try {
+              await c.query("begin");
+              await c.query(conceder);
+              return await c.query(blocoDeAutoverificacao(texto)).then(
+                () => null as { code?: string; message?: string } | null,
+                (e: { code?: string; message?: string }) => e,
+              );
+            } finally {
+              await c.query("rollback").catch(() => {});
+              await c.end();
+            }
+          });
           expect(erro?.code).toBe("42501");
           expect(erro?.message ?? "").toMatch(cita);
           await expect(aplicar(blocoDeAutoverificacao(texto))).resolves.toBeUndefined();

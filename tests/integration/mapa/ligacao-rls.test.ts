@@ -10,6 +10,7 @@ import {
   removerBancoDeExecucao,
 } from "../../support/banco-local";
 import { type CasoDeSessao, criarSessaoDeTeste } from "../../support/sessao-admin-banco";
+import { comTravaDePapeis } from "../../support/trava-de-papeis";
 
 // Fase 03, plano 05 (D-06, D-16, D-17, D-33; MAPA-08, MAPA-09): a Ligação do Mapa, com origem (extraída ou inferida) e estado de revisão.
 // Prova, papel por papel e por sessão de Admin, o que cada um lê e escreve, as restrições que mantêm "extraída" e "inferida" separadas,
@@ -984,17 +985,19 @@ describe.skipIf(emNeon())(
       ];
 
       it.each(NA_TRANSACAO)("reprova quando $nome", async ({ conceder, cita }) => {
-        await admin.query("begin");
-        let erro: { code?: string; message?: string } | null = null;
-        try {
-          await admin.query(conceder());
-          erro = await admin.query(blocoDeAutoverificacao()).then(
-            () => null,
-            (e: { code?: string; message?: string }) => e,
-          );
-        } finally {
-          await admin.query("rollback");
-        }
+        // A concessão mexe em papel, que é global ao cluster: com a trava de papéis, nenhum outro arquivo mexe no mesmo papel no meio.
+        const erro = await comTravaDePapeis(banco?.url ?? "", async () => {
+          await admin.query("begin");
+          try {
+            await admin.query(conceder());
+            return await admin.query(blocoDeAutoverificacao()).then(
+              () => null as { code?: string; message?: string } | null,
+              (e: { code?: string; message?: string }) => e,
+            );
+          } finally {
+            await admin.query("rollback");
+          }
+        });
         expect(erro?.code).toBe("42501");
         expect(erro?.message ?? "").toMatch(cita);
         await expect(aplicar(blocoDeAutoverificacao())).resolves.toBeUndefined();
