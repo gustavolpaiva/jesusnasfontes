@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { parse as lerYaml } from "yaml";
 import { ErroContrato } from "@/modules/acervo/schemas";
-import { consolidar, serializar } from "../../../scripts/mapa/temas-consolidar";
+import { consolidar, familiaDoModelo, serializar } from "../../../scripts/mapa/temas-consolidar";
 import type { Vocabulario } from "../../../scripts/mapa/temas-esquema";
 import { lerSaidasDaPasta, type SaidaDeModelo } from "../../../scripts/mapa/temas-lote";
 
@@ -97,6 +97,27 @@ describe("consolidar: o que recusa", () => {
   it("modelos iguais (rejeita)", () => {
     expect(() => consolidar(A, [saida("glm", "rob-001", ["fe"])], OPCOES)).toThrow(ErroContrato);
     expect(() => consolidar(A, [saida("glm", "rob-001", ["fe"])], OPCOES)).toThrow(/mesmo modelo/);
+  });
+
+  it("dois nomes da MESMA família não são lados independentes (rejeita): claude-sonnet e claude-opus", () => {
+    const so = [saida("claude-sonnet", "rob-001", ["fe"])];
+    const op = [saida("claude-opus", "rob-001", ["fe"])];
+    expect(() => consolidar(so, op, OPCOES)).toThrow(/mesma família/);
+    expect(() =>
+      consolidar([saida("gpt-5", "rob-001", ["fe"])], [saida("codex", "rob-001", ["fe"])], OPCOES),
+    ).toThrow(/mesma família/);
+  });
+
+  it("modelo fora da tabela de famílias é recusa, não palpite", () => {
+    expect(() => consolidar([saida("xyz-1", "rob-001", ["fe"])], B, OPCOES)).toThrow(
+      /sem família conhecida/,
+    );
+  });
+
+  it("controle positivo: glm e kimi, os dois modelos reais da fase, são famílias diferentes", () => {
+    expect(familiaDoModelo("glm-5.3")).toBe("zhipu");
+    expect(familiaDoModelo("kimi-k3")).toBe("moonshot");
+    expect(familiaDoModelo("glm-5.3")).not.toBe(familiaDoModelo("kimi-k3"));
   });
 
   it("modelos misturados dentro de um mesmo lado (rejeita)", () => {
@@ -220,7 +241,9 @@ describe("consolida saídas lidas da pasta (o formato real do lote)", () => {
       saida("kimi", "rob-002", ["reino-de-deus", "fe"]),
       saida("kimi", "rob-003", ["curas", "fe", "reino-de-deus"]),
     ];
-    const c = consolidar(validas, kimi, { vocabularioSha256: "deadbeef" });
+    // O fixture usa o rótulo neutro `modelo-a`; a consolidação exige família conhecida, então o lado vira `glm` (outra família que `kimi`).
+    const glm = validas.map((s) => ({ ...s, modelo: "glm" }));
+    const c = consolidar(glm, kimi, { vocabularioSha256: "deadbeef" });
     expect(c.totais).toEqual({
       secoes: 3,
       itens: 10,
@@ -229,7 +252,7 @@ describe("consolida saídas lidas da pasta (o formato real do lote)", () => {
       secoes_sem_saida: 0,
     });
     // rob-003, na ordem por Tema: curas e fe concordam; oracao, parabolas e perdao discordam
-    // (proposto só por modelo-a); reino-de-deus concorda com as posições 5 e 2
+    // (proposto só por glm); reino-de-deus concorda com as posições 5 e 2
     const rob003 = c.itens.filter((i) => i.secao === "rob-003");
     expect(rob003.map((i) => `${i.tema}:${i.estado}`)).toEqual([
       "curas:concordam",
@@ -241,11 +264,11 @@ describe("consolida saídas lidas da pasta (o formato real do lote)", () => {
     ]);
     expect(rob003.find((i) => i.tema === "reino-de-deus")).toMatchObject({
       estado: "concordam",
-      posicoes: { "modelo-a": 5, kimi: 2 },
+      posicoes: { glm: 5, kimi: 2 },
     });
     expect(rob003.find((i) => i.tema === "oracao")).toMatchObject({
       estado: "discordam",
-      proposto_por: ["modelo-a"],
+      proposto_por: ["glm"],
     });
   });
 });

@@ -68,6 +68,38 @@ export type OpcoesConsolidacao = {
 
 // ================================ consolidação ================================
 
+/**
+ * A FAMÍLIA de cada modelo, por tabela controlada (revisão cruzada da Fase 3, plano 03-69): dois nomes diferentes de uma mesma família
+ * (`claude-sonnet` e `claude-opus`) não são dois lados independentes, e a concordância deles não prova nada. O primeiro termo do
+ * identificador (antes do primeiro hífen) escolhe a família; termo fora da tabela é recusa, nunca palpite: modelo novo entra aqui por decisão.
+ */
+const FAMILIA_DO_PRIMEIRO_TERMO: Readonly<Record<string, string>> = {
+  glm: "zhipu",
+  kimi: "moonshot",
+  claude: "anthropic",
+  gpt: "openai",
+  codex: "openai",
+  o3: "openai",
+  gemini: "google",
+  grok: "xai",
+  deepseek: "deepseek",
+  qwen: "alibaba",
+  llama: "meta",
+  mistral: "mistral",
+};
+
+export function familiaDoModelo(modelo: string): string {
+  const termo = modelo.trim().toLowerCase().split(/[-_\s.]/u)[0] ?? "";
+  const familia = Object.hasOwn(FAMILIA_DO_PRIMEIRO_TERMO, termo)
+    ? FAMILIA_DO_PRIMEIRO_TERMO[termo]
+    : undefined;
+  if (familia === undefined)
+    throw new ErroContrato(
+      `modelo sem família conhecida: ${modelo} — a consolidação só aceita modelos da tabela de famílias`,
+    );
+  return familia;
+}
+
 /** O modelo de um lado: todas as saídas do lado têm que trazer o mesmo. */
 function modeloDoLado(saidas: readonly SaidaDeModelo[], lado: string): string {
   const modelos = [...new Set(saidas.map((saida) => saida.modelo))];
@@ -105,6 +137,10 @@ export function consolidar(
   if (modeloA === modeloB)
     throw new ErroContrato(
       `os dois lados trazem o mesmo modelo: ${modeloA} — a consolidação exige dois modelos de famílias diferentes`,
+    );
+  if (familiaDoModelo(modeloA) === familiaDoModelo(modeloB))
+    throw new ErroContrato(
+      `os dois lados trazem modelos da mesma família (${modeloA} e ${modeloB}) — a consolidação exige famílias diferentes`,
     );
   conferirSecoesUnicas(saidasA, "lado A");
   conferirSecoesUnicas(saidasB, "lado B");
