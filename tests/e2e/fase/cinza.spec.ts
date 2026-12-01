@@ -175,7 +175,12 @@ test("cinza: os três estados de convite diferem por palavra e por borda", async
       .getByText(palavra, { exact: true });
     await expect(chip).toBeVisible();
     rotulos.push((await chip.textContent()) ?? "");
-    bordas.push(await chip.evaluate((el) => getComputedStyle(el).borderTopStyle));
+    // O texto do chip vai num span interno (`texto-da-peca`, fix do Badge): a moldura é do Badge.
+    bordas.push(
+      await chip.evaluate(
+        (el) => getComputedStyle(el.closest('[data-slot="badge"]') ?? el).borderTopStyle,
+      ),
+    );
   }
   expect(new Set(rotulos).size, "uma palavra diferente por estado").toBe(3);
   // Pendente tem borda tracejada; Aceito, sólida: a forma da moldura separa os dois sem cor.

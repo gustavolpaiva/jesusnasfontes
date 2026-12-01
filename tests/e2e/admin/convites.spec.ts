@@ -368,7 +368,8 @@ test("os três estados se distinguem sem cor, o e-mail longo quebra sem estourar
     aoConvite(page, email)
       .getByText(estado, { exact: true })
       .evaluate((el) => {
-        const c = getComputedStyle(el);
+        // O texto do chip vai num span interno (`texto-da-peca`, 03 fix do Badge); a moldura é do Badge.
+        const c = getComputedStyle(el.closest('[data-slot="badge"]') ?? el);
         return { borda: c.borderTopStyle, cor: c.borderTopColor, texto: c.color };
       });
   const pendente = await estilo(longo, "Pendente");
