@@ -162,9 +162,19 @@ export function derivarTsv(conteudo: string, corte: CorteOpenBible): string {
     if (paraEvangelho) pares.push({ a: para, b: de, votos });
   }
 
+  // Um par (a, b) repetido (a ida e a volta de duas Passagens dos evangelhos geram a mesma linha) fica uma vez só, com o MAIOR voto,
+  // ANTES do corte: se o corte viesse antes, as duas cópias de um mesmo b ocupariam duas das max_por_passagem vagas de a e empurrariam
+  // para fora um b diferente que o corte devia manter (revisão cruzada da Fase 3, plano 03-69).
+  const unicos = new Map<string, Par>();
+  for (const par of pares) {
+    const chave = `${par.a.inicio}-${par.a.fim}>${par.b.inicio}-${par.b.fim}`;
+    const antes = unicos.get(chave);
+    if (!antes || par.votos > antes.votos) unicos.set(chave, par);
+  }
+
   // No máximo max_por_passagem linhas por a, por votos decrescentes, empate por chave de b.
   const porA = new Map<string, Par[]>();
-  for (const par of pares) {
+  for (const par of unicos.values()) {
     const id = `${par.a.inicio}-${par.a.fim}`;
     const lista = porA.get(id);
     if (lista) lista.push(par);

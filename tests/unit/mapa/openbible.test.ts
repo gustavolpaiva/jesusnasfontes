@@ -130,6 +130,26 @@ describe("derivarTsv (recorte dos evangelhos, D-09)", () => {
     expect(empatados).toEqual([3007001, 4008001]);
   });
 
+  it("o par repetido (ida e volta) fica uma vez, com o maior voto, ANTES do corte: a repetição não empurra um b diferente para fora", () => {
+    // Com teto de 2 por Passagem: Mt 1:1 -> Mc 1:1 aparece nas duas direções (10 e 9 votos) e Mt 1:1 -> Lc 1:1 tem 8.
+    // Cortar antes de reunir deixava as duas cópias de Marcos ocupar as duas vagas de Mateus e perdia Lucas.
+    const entrada = [
+      "From Verse\tTo Verse\tVotes",
+      "Matt.1.1\tMark.1.1\t10",
+      "Mark.1.1\tMatt.1.1\t9",
+      "Matt.1.1\tLuke.1.1\t8",
+    ].join("\n");
+    const saida = linhasDe(derivarTsv(entrada, { voto_minimo: 3, max_por_passagem: 2 }));
+    const deMateus = saida.filter((l) => l.a_inicio === 40001001);
+    expect(deMateus.map((l) => [l.b_inicio, l.votos])).toEqual([
+      [41001001, 10],
+      [42001001, 8],
+    ]);
+    // Controle: nenhuma linha (a, b) sai duas vezes na fixture inteira.
+    const chaves = linhas.map((l) => `${l.a_inicio}-${l.a_fim}>${l.b_inicio}-${l.b_fim}`);
+    expect(new Set(chaves).size).toBe(chaves.length);
+  });
+
   it("saída ordenada por a_inicio, a_fim, votos decrescentes, b_inicio", () => {
     const chaveOrdem = (l: Linha) =>
       `${String(l.a_inicio).padStart(9, "0")}${String(l.a_fim).padStart(9, "0")}${String(
