@@ -9,13 +9,15 @@ import {
   type ConfiguracaoDoAdaptador,
   marcadoresSeguros,
 } from "./adaptador-openai";
+import { ID_DE_PROVEDOR } from "./id-de-provedor";
 
 export const NOME_DA_VARIAVEL_DE_MOTORES = "ASSISTENTE_MOTORES";
 export const MAXIMO_DE_MOTORES = 2;
 
 const esquemaDoMotor = z
   .strictObject({
-    id: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,31}$/),
+    // O MESMO identificador do livro, do disjuntor e do roteador (e da restrição do banco), com o teto de 32 caracteres da configuração.
+    id: z.string().regex(ID_DE_PROVEDOR).max(32),
     // https obrigatório; o marcador `{NOME}` só vale no caminho (o loopback http é só de teste e não passa por aqui).
     baseUrl: z
       .string()

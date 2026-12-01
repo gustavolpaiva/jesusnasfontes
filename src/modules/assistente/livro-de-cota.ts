@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { comAssistente, type Tx } from "@/db/com-assistente";
+import { idDeProvedor } from "./id-de-provedor";
 
 // Livro de uso e de cota e trava de concorrência do Assistente (plano 03-57, T3.3, D-26; base de ASST-09 e ASST-10).
 //
@@ -27,7 +28,7 @@ const INT4_MAX = 2_147_483_647;
 const INT2_MAX = 32_767;
 const TTL_MAXIMO_SEGUNDOS = 86_400;
 
-const textoDoProvedor = z.string().regex(/^[a-z0-9-]{1,80}$/);
+const textoDoProvedor = idDeProvedor();
 const janela = z.enum(JANELAS);
 const dimensao = z.enum(DIMENSOES);
 const inteiroSeguro = z.number().int();

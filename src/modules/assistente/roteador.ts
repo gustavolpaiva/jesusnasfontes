@@ -7,6 +7,7 @@ import {
   registrarFalha,
   registrarSucesso,
 } from "./disjuntor";
+import { idDeProvedor } from "./id-de-provedor";
 import {
   adquirirSlot,
   ajustarUnidades,
@@ -105,7 +106,7 @@ type Disjuntor = Pick<
   "podeChamar" | "registrarFalha" | "registrarSucesso"
 >;
 
-const textoDoProvedor = z.string().regex(/^[a-z0-9-]{1,80}$/);
+const textoDoProvedor = idDeProvedor();
 /**
  * Limites ESTRUTURAIS da pergunta (revisão cruzada da Fase 3, plano 03-69): mensagem vazia ou só de espaço e texto gigante nunca chegam ao
  * provedor, que cobra por token; é erro do chamador (lança antes de gastar qualquer coisa). A recusa por CONTEÚDO (injeção de instrução,

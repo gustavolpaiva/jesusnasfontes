@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { ID_DE_PROVEDOR } from "@/modules/assistente/id-de-provedor";
 import { lerMotores, MAXIMO_DE_MOTORES } from "@/modules/assistente/motores";
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
@@ -82,6 +83,8 @@ describe("lerMotores", () => {
       { ...MOTOR, timeoutMs: 1500.5 },
       { ...MOTOR, nomeDaVariavelDaChave: "minuscula" },
       { ...MOTOR, id: "Maiuscula" },
+      { ...MOTOR, id: "motor_a" }, // sublinhado: o roteador, o livro e o banco recusam
+      { ...MOTOR, id: "a".repeat(33) },
       { ...MOTOR, modelo: "" },
       { ...MOTOR, modelo: "com espaço" },
       (({ modelo: _m, ...resto }) => resto)(MOTOR),
@@ -146,5 +149,18 @@ describe("lerMotores", () => {
     };
     visitar(join(RAIZ, "src"));
     expect(achados).toEqual([]);
+  });
+});
+
+describe("o id do motor é o MESMO do roteador, do livro e do disjuntor (revisão cruzada da Fase 3)", () => {
+  it("todo id que a configuração aceita é aceito pelo identificador compartilhado, e vice-versa nos limites", () => {
+    for (const id of ["a", "cloudflare", "local-b", "a-1", "0", "a".repeat(32)]) {
+      expect(() => lerMotores(amb(JSON.stringify([{ ...MOTOR, id }])))).not.toThrow();
+      expect(ID_DE_PROVEDOR.test(id), id).toBe(true);
+    }
+    for (const id of ["motor_a", "Motor", "a b", "", "a.b"]) {
+      expect(ID_DE_PROVEDOR.test(id), id).toBe(false);
+      expect(() => lerMotores(amb(JSON.stringify([{ ...MOTOR, id }])))).toThrow();
+    }
   });
 });

@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { comAssistente, type Tx } from "@/db/com-assistente";
+import { idDeProvedor } from "./id-de-provedor";
 import type { ClasseDeErro } from "./porta";
 
 // Disjuntor por provedor (plano 03-58, T3.3, D-26, D-37, T-03-86).
@@ -70,7 +71,7 @@ const EFEITO: Record<ClasseDeErro, "conta" | "imediata" | "ignora"> = {
   resposta_invalida: "ignora",
 };
 
-const textoDoProvedor = z.string().regex(/^[a-z0-9-]{1,80}$/);
+const textoDoProvedor = idDeProvedor();
 // A classe vai ao banco como texto: só o NOME de uma classe conhecida passa (objeto com `toString`, número e lista nunca).
 const classeConhecida = z.enum(Object.keys(EFEITO) as [ClasseDeErro, ...ClasseDeErro[]]);
 // A ficha da sonda é o instante `aberto_ate` em UTC com microssegundos, como o banco a formata.
