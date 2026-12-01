@@ -22,6 +22,7 @@ import YAML from "yaml";
 import { z } from "zod";
 import { urlDoPapel } from "../../src/db/url";
 import { transliterar } from "../../src/modules/mapa/transliteracao";
+import { dataNoTexto } from "./nomes-esquema";
 
 const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const CAMINHO_LEMAS = path.join(RAIZ, "data", "mapa-derivados", "macula", "lemas.tsv");
@@ -272,6 +273,10 @@ export function validarDicionario(conteudo: string, contexto: ContextoDeValidaca
       const nome = nomeSeguro(lema, contexto);
       if (GREGO.test(glosa))
         reprovar("formato", `familia ${familia.id}: glosa de ${nome} com texto grego`);
+      // MAPA-11: a glosa é texto em português que a tela mostra ("nascimento no ano vinte e nove" não passa).
+      const data = dataNoTexto(glosa);
+      if (data !== null)
+        reprovar("formato", `familia ${familia.id}: glosa de ${nome} com data (${data})`);
       if (lema !== lema.normalize("NFC"))
         reprovar("lema-fora-de-nfc", `familia ${familia.id}: lema ${nome} fora de NFC`);
       if (!contexto.lemas.has(lema))

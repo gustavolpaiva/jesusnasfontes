@@ -230,6 +230,24 @@ describe("validarDicionario", () => {
     expect(motivos(d)).toContain("glosa-repetida-na-familia");
   });
 
+  it("4b. glosa em portugues com data, era ou ano por extenso reprova (MAPA-11); duracao e contagem passam", () => {
+    for (const glosa of [
+      "nascimento no ano vinte e nove",
+      "batismo em vinte e nove",
+      "no ano um",
+    ]) {
+      const d = dicionario();
+      (d.familias as FamiliaDeTeste[])[0]!.lemas[1] = { lema: AGAPAO, glosa };
+      expect(motivos(d), glosa).toContain("formato");
+    }
+    const bom = dicionario();
+    (bom.familias as FamiliaDeTeste[])[0]!.lemas[1] = {
+      lema: AGAPAO,
+      glosa: "demorar vinte e cinco dias",
+    };
+    expect(motivos(bom)).toEqual([]);
+  });
+
   it("5. o mesmo lema com glosas diferentes em familias diferentes reprova; a mesma glosa passa", () => {
     const d = dicionario();
     const familias = d.familias as FamiliaDeTeste[];
