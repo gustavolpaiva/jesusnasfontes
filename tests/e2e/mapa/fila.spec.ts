@@ -159,8 +159,13 @@ test.describe("mapa fila: leitura", () => {
     const todos = await itens(page).evaluateAll((els) =>
       els.map((e) => e.getAttribute("data-ligacao")),
     );
-    expect(todos.slice(0, 20)).toEqual(primeiros);
     expect(new Set(todos).size).toBe(40);
+    // A fila é global ao banco e os specs de ação (outros workers) confirmam, corrigem e removem Ligações enquanto este roda
+    // (03-68, medido: uma das 20 primeiras saiu da pendência entre as duas leituras). A ordem é o que o teste afirma: as
+    // Ligações das 20 primeiras que seguem pendentes aparecem nas 40 na MESMA ordem; o que saiu ou entrou no meio não conta.
+    const aindaPendentes = primeiros.filter((id) => todos.includes(id));
+    expect(aindaPendentes.length).toBeGreaterThanOrEqual(10);
+    expect(todos.filter((id) => primeiros.includes(id))).toEqual(aindaPendentes);
   });
 
   test("mapa fila: 'só na fila' vem primeiro e depois a ordem canônica da Passagem de origem", async ({
