@@ -869,8 +869,8 @@ describe("exigirForaDoRepositorio (o gabarito do controle nunca vai ao repositó
   it("controle positivo: um destino fora da raiz passa", () => {
     const raiz = pasta();
     const fora = pasta();
-    expect(exigirForaDoRepositorio(path.join(fora, "controle.json"), raiz)).toBe(
-      path.join(fora, "controle.json"),
+    expect(exigirForaDoRepositorio(path.join(fora, "controle.json"), raiz)).toMatch(
+      /controle\.json$/,
     );
   });
 
@@ -882,12 +882,33 @@ describe("exigirForaDoRepositorio (o gabarito do controle nunca vai ao repositó
     ).toThrow(ErroContrato);
   });
 
-  it("destino que sai e volta com `..` para dentro da raiz reprova", () => {
+  it("destino com `..` no caminho reprova, mesmo quando por texto cairia fora: o elo simbólico muda o que `..` significa", () => {
     const raiz = pasta();
     const fora = pasta();
     mkdirSync(path.join(raiz, "dados"), { recursive: true });
     const disfarcado = path.join(fora, "..", path.basename(raiz), "dados", "controle.json");
     expect(() => exigirForaDoRepositorio(disfarcado, raiz)).toThrow(ErroContrato);
+    // O caso do achado: `/fora/elo/../controle.json` com `elo` apontando para `<raiz>/dados` gravaria em `<raiz>/controle.json`.
+    symlinkSync(path.join(raiz, "dados"), path.join(fora, "elo"));
+    expect(() => exigirForaDoRepositorio(`${fora}/elo/../controle.json`, raiz)).toThrow(
+      ErroContrato,
+    );
+  });
+
+  it("uma pasta chamada `..privado` DENTRO do produto continua dentro (o prefixo `..` do nome não é saída)", () => {
+    const raiz = pasta();
+    mkdirSync(path.join(raiz, "..privado"), { recursive: true });
+    expect(() =>
+      exigirForaDoRepositorio(path.join(raiz, "..privado", "controle.json"), raiz),
+    ).toThrow(ErroContrato);
+  });
+
+  it("devolve o caminho canônico validado (é nele que se grava)", () => {
+    const raiz = pasta();
+    const fora = pasta();
+    const real = exigirForaDoRepositorio(path.join(fora, "controle.json"), raiz);
+    expect(real.endsWith("controle.json")).toBe(true);
+    expect(path.isAbsolute(real)).toBe(true);
   });
 
   it("elo simbólico PENDENTE (o alvo ainda não existe) que aponta para dentro da raiz reprova", () => {

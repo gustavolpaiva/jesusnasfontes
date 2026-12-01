@@ -970,10 +970,14 @@ async function textoDoIntervaloDoBanco(intervalo: IntervaloDeChave): Promise<str
  * gabarito num lugar que o próximo `git add` publica.
  */
 export function exigirForaDoRepositorio(destino: string, raiz: string = RAIZ): string {
+  // `..` no meio do caminho é recusado antes de qualquer resolução: reduzi-lo por texto (`/fora/elo/../x` vira `/fora/x`) não é o que o sistema de
+  // arquivos faz quando `elo` é um elo simbólico (ele sobe a partir do DESTINO do elo, para dentro do produto). Rodada 3 da revisão cruzada.
+  if (destino.split(/[\\/]/u).includes(".."))
+    throw new ErroContrato("o destino do gabarito não pode conter `..` no caminho");
   const absoluto = path.resolve(destino);
   const raizReal = realpathSync(raiz);
   // Segue o elo simbólico do PRÓPRIO destino mesmo quando o alvo ainda não existe (elo pendente): `existsSync` diz falso para ele e a
-  // escrita criaria o gabarito no lugar para onde o elo aponta (rodada 2 da revisão cruzada). Resolve elo por elo, com limite.
+  // escrita criaria o gabarito no lugar para onde o elo aponta. Resolve elo por elo, com limite.
   let atual = absoluto;
   for (let i = 0; i < 40; i++) {
     let alvo: string | null = null;
@@ -986,17 +990,20 @@ export function exigirForaDoRepositorio(destino: string, raiz: string = RAIZ): s
     if (alvo === null) break;
     atual = alvo;
   }
-  // A pasta (existente) do que sobrou é resolvida por inteiro: `..` e elo simbólico de qualquer pasta contam.
+  // A pasta (existente) do que sobrou é resolvida por inteiro: elo simbólico de qualquer pasta conta.
   let pasta = path.dirname(atual);
   while (!existsSync(pasta) && path.dirname(pasta) !== pasta) pasta = path.dirname(pasta);
-  const resto = path.relative(pasta, atual);
-  const real = path.join(realpathSync(pasta), resto);
+  const real = path.join(realpathSync(pasta), path.relative(pasta, atual));
   const relativo = path.relative(raizReal, real);
-  if (relativo === "" || (!relativo.startsWith("..") && !path.isAbsolute(relativo)))
+  // Fora da raiz só é `..` sozinho ou `../...`: uma pasta de nome `..privado` DENTRO do produto começa por `..` e continua dentro.
+  const fora =
+    relativo === ".." || relativo.startsWith(`..${path.sep}`) || path.isAbsolute(relativo);
+  if (!fora)
     throw new ErroContrato(
       "o gabarito do controle não pode ser gravado dentro do repositório do produto (público); use uma pasta de planejamento fora dele",
     );
-  return absoluto;
+  // Devolve o caminho CANÔNICO validado: é nele que se grava, nunca no texto original.
+  return real;
 }
 
 async function modoBriefing(args: string[]): Promise<number> {
@@ -1006,7 +1013,7 @@ async function modoBriefing(args: string[]): Promise<number> {
   const saidaControle = argumento(args, "--controle");
   const jsonControle = argumento(args, "--controle-json");
   if (!caminhoAmostra || !saida || !saidaControle || !jsonControle) return 2;
-  exigirForaDoRepositorio(jsonControle);
+  const destinoDoGabarito = exigirForaDoRepositorio(jsonControle);
   const amostra = lerAmostraReproduzivel(caminhoAmostra, args, criterios, commit);
   const { temas } = lerTemas();
   const vocabulario = lerVocabulario();
@@ -1054,7 +1061,7 @@ async function modoBriefing(args: string[]): Promise<number> {
     amostra_sha256: sha256(readFileSync(caminhoAmostra)),
     itens: controle.itens,
   };
-  writeFileSync(jsonControle, `${JSON.stringify(controleEmDisco, null, 2)}\n`, "utf8");
+  writeFileSync(destinoDoGabarito, `${JSON.stringify(controleEmDisco, null, 2)}\n`, "utf8");
   writeFileSync(
     saidaControle,
     await gerarBriefingDaAmostra({
