@@ -15,6 +15,7 @@ import {
   semearAdminParaTeste,
   sessoesDe,
 } from "../../support/login-e2e";
+import { ELEMENTOS } from "../../support/mapa-semente";
 import { gerarTotp } from "../../support/totp";
 
 // Segundo fator do Admin (AUTH-08). Cada teste semeia o próprio Admin (endereço sob domínio
@@ -375,6 +376,9 @@ const EXEMPLOS: Record<string, string> = {
   "/admin/acervo/fontes/[slug]/secoes/[id]": "/admin/acervo/fontes/josefo-antiguidades/secoes/18",
   // Painel de fichas do Admin (plano 02-18): o detalhe de uma ficha (a página redireciona antes de ler o banco).
   "/admin/acervo/fichas/[slug]": "/admin/acervo/fichas/ficha-de-exemplo",
+  // O Mapa (planos 03-38 a 03-42): a Passagem completa e o nó de um Tema da semente única do Mapa (`semearMapaDeTeste`).
+  "/passagem/[ref]": "/passagem/mt-14.13-21",
+  "/mapa/no/[tipo]/[id]": `/mapa/no/tema/${ELEMENTOS.temas.providencia.id}`,
 };
 
 function rotasDoApp(): string[] {
