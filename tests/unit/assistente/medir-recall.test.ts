@@ -188,6 +188,22 @@ describe("medirRecall", () => {
       expect(medirRecall({ ...desligada, limite: 50 }, { ...ligada, limite: 50 }).codigo).toBe(0);
     });
 
+    it("commits diferentes ou árvore suja não se comparam: o ganho pode vir de uma mudança no recuperador", () => {
+      const outroCommit = medirRecall(desligada, { ...ligada, git_sha: "f".repeat(40) });
+      expect(outroCommit.codigo).toBe(1);
+      expect(regra(outroCommit)).toContain("git-diferente");
+      for (const suja of [
+        medirRecall({ ...desligada, produto_sujo: true }, ligada),
+        medirRecall(desligada, { ...ligada, produto_sujo: true }),
+      ]) {
+        expect(suja.codigo).toBe(1);
+        expect(regra(suja)).toContain("produto-sujo");
+        expect(suja.tabela).toEqual([]);
+      }
+      // Controle positivo: o mesmo commit, limpo, mede.
+      expect(medirRecall(desligada, ligada).codigo).toBe(0);
+    });
+
     it("critérios com sha256 diferente não se comparam", () => {
       const r = medirRecall(desligada, { ...ligada, criterios_sha256: "9".repeat(64) });
       expect(r.codigo).toBe(1);

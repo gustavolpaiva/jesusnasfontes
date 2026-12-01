@@ -83,6 +83,16 @@ export function medirRecall(desligada: Execucao, ligada: Execucao): ResultadoDaM
     );
   if (desligada.criterios_sha256 !== ligada.criterios_sha256)
     return reprovado("criterios-diferentes: o arquivo de critérios não tem o mesmo sha256");
+  // O MESMO código nas duas execuções (revisão cruzada da Fase 3, plano 03-69, rodada 2): com git_sha diferente, ou com árvore suja, o ganho
+  // pode vir de uma alteração do recuperador feita entre as duas, e não da expansão. A comparação só vale para o mesmo commit, limpo.
+  if (desligada.produto_sujo || ligada.produto_sujo)
+    return reprovado(
+      "produto-sujo: uma das execuções rodou sobre árvore com alterações não commitadas",
+    );
+  if (desligada.git_sha !== ligada.git_sha)
+    return reprovado(
+      "git-diferente: as duas execuções não rodaram sobre o mesmo commit do produto",
+    );
   const idsDe = (e: Execucao) => e.resultados.map((r) => r.id).sort();
   const a = idsDe(desligada);
   const b = idsDe(ligada);
