@@ -89,7 +89,11 @@ const FAMILIA_DO_PRIMEIRO_TERMO: Readonly<Record<string, string>> = {
 };
 
 export function familiaDoModelo(modelo: string): string {
-  const termo = modelo.trim().toLowerCase().split(/[-_\s.]/u)[0] ?? "";
+  const termo =
+    modelo
+      .trim()
+      .toLowerCase()
+      .split(/[-_\s.]/u)[0] ?? "";
   const familia = Object.hasOwn(FAMILIA_DO_PRIMEIRO_TERMO, termo)
     ? FAMILIA_DO_PRIMEIRO_TERMO[termo]
     : undefined;
