@@ -224,6 +224,9 @@ test.describe("mapa desenho", () => {
     // Dentro do mesmo lado da quebra nada é refeito: a contagem fica e o desenho segue aberto.
     await page.setViewportSize({ width: 390, height: 800 });
     await expect(linhasDosNos(page)).toHaveCount(24);
+    // Largura nova, mesmo lado da quebra: refaz com o espaçamento da largura (a 320 px só cabem 23 dos 24).
+    await page.setViewportSize({ width: 320, height: 800 });
+    await expect(linhasDosNos(page)).toHaveCount(23);
     // E de volta ao lado largo: 40.
     await page.setViewportSize({ width: 1280, height: 800 });
     await expect(linhasDosNos(page)).toHaveCount(40);

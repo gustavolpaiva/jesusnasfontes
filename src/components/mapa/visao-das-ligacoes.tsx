@@ -34,6 +34,7 @@ const SEM_CONEXAO = "Sem conexão. Tente de novo quando a conexão voltar.";
 
 /** A quebra de largura da TELA (UI-SPEC §6.4): daí em diante o quadro é o de 576 px e o corte é o de 40. */
 const LARGURA_DA_QUEBRA_PX = 768;
+const ESPERA_DO_REDIMENSIONAMENTO_MS = 150;
 /** O quadro do layout em tela larga: as dimensões de referência de 704 × 576 px (03-34). */
 const QUADRO_LARGO = { larguraPx: 704, alturaPx: 576 } as const;
 const ALTURA_DO_QUADRO_ESTREITO_PX = 448;
@@ -108,8 +109,8 @@ export function VisaoDasLigacoes({
   const [tentativa, setTentativa] = useState(0);
   const raiz = useRef<HTMLDivElement>(null);
   const maos = useRef<MaosDoDesenho>(null);
-  /** O lado da quebra (largo ou estreito) em que o desenho aberto foi calculado; muda de lado = layout velho. */
-  const ladoDoDesenho = useRef<boolean | null>(null);
+  /** A largura da tela em que o desenho aberto foi calculado; largura nova = layout velho (a altura sozinha não conta). */
+  const larguraDoDesenho = useRef<number | null>(null);
 
   /** Volta para a lista com o motivo; sem WebGL2 (ou erro de montagem) o botão fica `aria-disabled`. */
   function cairParaALista(motivo: Falha) {
@@ -135,7 +136,7 @@ export function VisaoDasLigacoes({
     }
     const tela = window.innerWidth;
     const largo = tela >= LARGURA_DA_QUEBRA_PX;
-    ladoDoDesenho.current = largo;
+    larguraDoDesenho.current = tela;
     const quadro = raiz.current?.clientWidth ?? tela;
     const corte = nos.slice(0, limiteDoDesenho(tela));
     // O layout só distingue "pequeno" e "grande" pela largura do quadro (quebra em 704 px, medida para
@@ -182,18 +183,25 @@ export function VisaoDasLigacoes({
     setAnuncio(DESENHO.anunciandoLista);
   }
 
-  // O desenho aberto numa largura e a tela redimensionada para o outro lado da quebra (de 1280 para 320 px, por exemplo) deixavam 40 nós a 27 px
-  // um do outro, com os alvos de toque de 44 px sobrepostos (revisão cruzada da Fase 3, plano 03-69): cruzou a quebra, o corte e o layout são
-  // refeitos para a largura nova. Dentro do mesmo lado nada muda (a rolagem do celular não dispara recálculo).
-  // biome-ignore lint/correctness/useExhaustiveDependencies: abrirODesenho é recriada a cada render; só interessa o lado da quebra, lido por ref
+  // O desenho aberto numa largura e a tela redimensionada deixavam o layout velho: de 1280 para a tela estreita ficavam 40 nós a 27 px um do outro, com os
+  // alvos de toque de 44 px sobrepostos; de 390 para 320 px, 24 nós onde só cabem 23 (revisão cruzada da Fase 3, plano 03-69). Largura nova refaz o corte
+  // e o layout, depois de um respiro (arrastar a janela dispara dezenas de eventos). Mudar só a ALTURA (a barra de endereço do celular) não refaz nada.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: abrirODesenho é recriada a cada render; só interessa a largura, lida por ref
   useEffect(() => {
     if (visao !== "desenho") return;
+    let espera: ReturnType<typeof setTimeout> | undefined;
     const aoRedimensionar = () => {
-      const largo = window.innerWidth >= LARGURA_DA_QUEBRA_PX;
-      if (ladoDoDesenho.current !== null && largo !== ladoDoDesenho.current) abrirODesenho();
+      clearTimeout(espera);
+      espera = setTimeout(() => {
+        if (larguraDoDesenho.current !== null && window.innerWidth !== larguraDoDesenho.current)
+          abrirODesenho();
+      }, ESPERA_DO_REDIMENSIONAMENTO_MS);
     };
     window.addEventListener("resize", aoRedimensionar);
-    return () => window.removeEventListener("resize", aoRedimensionar);
+    return () => {
+      clearTimeout(espera);
+      window.removeEventListener("resize", aoRedimensionar);
+    };
   }, [visao, nos, centro]);
 
   const selecionado = desenhado?.mostrados.find((no) => no.id === selecionadoId) ?? null;
