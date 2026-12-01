@@ -1,7 +1,7 @@
 "use client";
 
 import { LocateFixed, ZoomIn, ZoomOut } from "lucide-react";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { StatusMessage } from "@/components/estado/status-message";
 import { AlternarVisao, type Visao } from "@/components/mapa/alternar-visao";
 import { CarregarDesenho } from "@/components/mapa/carregar-desenho";
@@ -108,6 +108,8 @@ export function VisaoDasLigacoes({
   const [tentativa, setTentativa] = useState(0);
   const raiz = useRef<HTMLDivElement>(null);
   const maos = useRef<MaosDoDesenho>(null);
+  /** O lado da quebra (largo ou estreito) em que o desenho aberto foi calculado; muda de lado = layout velho. */
+  const ladoDoDesenho = useRef<boolean | null>(null);
 
   /** Volta para a lista com o motivo; sem WebGL2 (ou erro de montagem) o botão fica `aria-disabled`. */
   function cairParaALista(motivo: Falha) {
@@ -133,6 +135,7 @@ export function VisaoDasLigacoes({
     }
     const tela = window.innerWidth;
     const largo = tela >= LARGURA_DA_QUEBRA_PX;
+    ladoDoDesenho.current = largo;
     const quadro = raiz.current?.clientWidth ?? tela;
     const corte = nos.slice(0, limiteDoDesenho(tela));
     // O layout só distingue "pequeno" e "grande" pela largura do quadro (quebra em 704 px, medida para
@@ -178,6 +181,20 @@ export function VisaoDasLigacoes({
     setFalha(null);
     setAnuncio(DESENHO.anunciandoLista);
   }
+
+  // O desenho aberto numa largura e a tela redimensionada para o outro lado da quebra (de 1280 para 320 px, por exemplo) deixavam 40 nós a 27 px
+  // um do outro, com os alvos de toque de 44 px sobrepostos (revisão cruzada da Fase 3, plano 03-69): cruzou a quebra, o corte e o layout são
+  // refeitos para a largura nova. Dentro do mesmo lado nada muda (a rolagem do celular não dispara recálculo).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: abrirODesenho é recriada a cada render; só interessa o lado da quebra, lido por ref
+  useEffect(() => {
+    if (visao !== "desenho") return;
+    const aoRedimensionar = () => {
+      const largo = window.innerWidth >= LARGURA_DA_QUEBRA_PX;
+      if (ladoDoDesenho.current !== null && largo !== ladoDoDesenho.current) abrirODesenho();
+    };
+    window.addEventListener("resize", aoRedimensionar);
+    return () => window.removeEventListener("resize", aoRedimensionar);
+  }, [visao, nos, centro]);
 
   const selecionado = desenhado?.mostrados.find((no) => no.id === selecionadoId) ?? null;
   const acao = falha ? acaoDaFalha(falha) : null;

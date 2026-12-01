@@ -207,6 +207,28 @@ test.describe("mapa desenho", () => {
     }
   });
 
+  test("redimensionar o desenho aberto de 1280 para 360 px (e de volta) refaz o corte: 40 nós, depois 24, depois 40", async ({
+    page,
+  }) => {
+    await entrar(page);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(`/passagem/${PASSAGEM_COM_45}`);
+    await botaoDesenho(page).click();
+    await esperarODesenho(page);
+    await expect(linhasDosNos(page)).toHaveCount(40);
+    // Cruza a quebra com o desenho aberto: o layout velho deixaria 40 nós a 27 px, com alvos de toque de 44 px sobrepostos.
+    await page.setViewportSize({ width: 360, height: 800 });
+    await expect(linhasDosNos(page)).toHaveCount(24);
+    await expect(page.getByText(DESENHO.lista(24), { exact: true })).toBeVisible();
+    await semRolagemHorizontal(page);
+    // Dentro do mesmo lado da quebra nada é refeito: a contagem fica e o desenho segue aberto.
+    await page.setViewportSize({ width: 390, height: 800 });
+    await expect(linhasDosNos(page)).toHaveCount(24);
+    // E de volta ao lado largo: 40.
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(linhasDosNos(page)).toHaveCount(40);
+  });
+
   test("a distância entre os centros dos nós do mesmo anel é de ao menos 44 px, no raio do quadro real", async ({
     page,
   }) => {
