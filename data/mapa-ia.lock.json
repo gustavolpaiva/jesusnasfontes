@@ -1,7 +1,7 @@
 {
   "orcamento_arquivo_bytes": 1048576,
   "orcamento_total_bytes": 1048576,
-  "geracao": 1,
+  "geracao": 2,
   "derivados": {
     "mapa-ia/criterios-temas.yaml": {
       "sha256": "ee69d50748318e4da6803f2dae787b78cbfb43b116a8005b6e99d8dc8a9206ba",
@@ -32,10 +32,10 @@
       "sem_bruto": true
     },
     "mapa-ia/precisao-temas.json": {
-      "sha256": "c7a24a6f2577c6c5f227e6f8b446e40417a629d32e3b30c61b9b10f480cef029",
-      "bytes": 722,
+      "sha256": "fe596f2c1c45f1f740ee418876901230be1f242d01df3f9878bb1d60c0be1130",
+      "bytes": 809,
       "origem_id": "textos-ia-mapa",
-      "bruto_sha256": "c7a24a6f2577c6c5f227e6f8b446e40417a629d32e3b30c61b9b10f480cef029",
+      "bruto_sha256": "fe596f2c1c45f1f740ee418876901230be1f242d01df3f9878bb1d60c0be1130",
       "sem_bruto": true
     },
     "mapa-ia/robertson-secoes.yaml": {
