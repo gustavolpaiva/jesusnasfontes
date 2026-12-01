@@ -265,21 +265,32 @@ describe("validar: entrada hostil nunca lança, devolve recusa", () => {
   });
 });
 
+// O custo é medido em TRABALHO, não em relógio: tempo de CPU da própria thread (`threadCpuUsage`), que não conta o
+// tempo em que o processo esperou a vez numa máquina carregada. O limite de 5 s é o mesmo de antes; o que mudou é o
+// que se mede (relógio de parede reprovava este teste só porque outras sessões ocupavam a CPU).
+function cpuDaThreadMs(): number {
+  const uso = process.threadCpuUsage();
+  return (uso.user + uso.system) / 1000;
+}
+
 describe("validar: custo limitado com entrada grande", () => {
-  it("32 marcadores, 32 citações válidas e parágrafos de 200 mil caracteres terminam em poucos segundos e recusam (a sentença é o parágrafo inteiro)", () => {
+  it("32 marcadores, 32 citações válidas e parágrafos de 200 mil caracteres terminam em poucos segundos de CPU e recusam (a sentença é o parágrafo inteiro)", () => {
     const frase = "Pilatos governou a Judeia durante o reinado de Tibério";
     const grande = `${frase}. `.repeat(3500);
     const trechos = Array.from({ length: 32 }, (_, i) => trecho(i + 1, grande));
     const rec = mapa(...trechos);
     const marcadores = trechos.map((x) => x.n);
     const citado = Array.from({ length: 32 }, () => "governou a Judeia durante o reinado");
-    const t0 = performance.now();
+    const t0 = cpuDaThreadMs();
     const v = validar(
       afirma(`${frase} ${marcadores.map((n) => `[${n}]`).join("")}`, marcadores, citado),
       rec,
       LIMIAR_INICIAL,
     );
+    const gasto = cpuDaThreadMs() - t0;
     expect(v).toMatchObject({ aceita: false });
-    expect(performance.now() - t0).toBeLessThan(5000);
+    expect(gasto).toBeLessThan(5000);
+    // Controle positivo do instrumento: o contador de CPU enxerga trabalho (não é um zero constante).
+    expect(gasto).toBeGreaterThan(0);
   });
 });
