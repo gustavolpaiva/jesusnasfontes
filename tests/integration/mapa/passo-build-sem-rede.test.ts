@@ -199,9 +199,9 @@ describe.skipIf(emNeon())("o passo do Mapa do build sem rede", () => {
     expect(primeira.stdout).toContain("passo lemas: inseridos=2942 atualizados=0");
     expect(primeira.stdout).toContain("passo pares: inseridos=51585 atualizados=0");
     expect(primeira.stdout).toContain("passo ausentes: inseridos=11 atualizados=0");
-    // As Ligações extraídas (plano 03-18) sobre os derivados REAIS: 36.179 linhas do OpenBible com 2.374 pares repetidos (as duas
-    // pontas nos evangelhos), 898 Paralelas por evento (16 pares repetidos entre eventos e 7 intervalos acima do teto de 6).
-    expect(primeira.stdout).toContain("passo ligacoes-openbible: inseridos=33805 atualizados=0");
+    // As Ligações extraídas (plano 03-18) sobre os derivados REAIS: 35.345 linhas do OpenBible (o derivado reune o par repetido, ida e volta, ANTES do corte por Passagem: o corte
+    // antigo perdia 1.540 pares; plano 03-69), 898 Paralelas por evento (16 pares repetidos entre eventos e 7 intervalos acima do teto de 6).
+    expect(primeira.stdout).toContain("passo ligacoes-openbible: inseridos=35345 atualizados=0");
     expect(primeira.stdout).toContain("passo ligacoes-pessoa: inseridos=2397 atualizados=0");
     expect(primeira.stdout).toContain("passo ligacoes-lugar: inseridos=353 atualizados=0");
     expect(primeira.stdout).toContain(
@@ -221,7 +221,7 @@ describe.skipIf(emNeon())("o passo do Mapa do build sem rede", () => {
       "passo ligacoes-paralelas-robertson: inseridos=642 atualizados=0",
     );
     expect(await contar("select count(*)::int as n from acervo.mapa_ligacao")).toBe(
-      33805 + 2397 + 353 + 898 + 1681 + 642,
+      35345 + 2397 + 353 + 898 + 1681 + 642,
     );
     expect(
       await contar(
@@ -252,6 +252,7 @@ describe.skipIf(emNeon())("o passo do Mapa do build sem rede", () => {
     ).rows.map((l) => l.id);
     expect(ids).toEqual(CONJUNTOS_REAIS);
     const lockReal = JSON.parse(readFileSync(c.lockDerivados, "utf8")) as { geracao: number };
+    const lockIaReal = JSON.parse(readFileSync(c.lockIa, "utf8")) as { geracao: number };
     const reg = await dono.query<{ conjunto: string; geracao: number }>(
       "select conjunto, geracao from acervo.mapa_carga_registro order by conjunto",
     );
@@ -266,7 +267,7 @@ describe.skipIf(emNeon())("o passo do Mapa do build sem rede", () => {
         geracao: registroReal[id]?.revisao ?? 1,
       })),
       { conjunto: "derivados", geracao: lockReal.geracao },
-      { conjunto: "ia", geracao: 1 },
+      { conjunto: "ia", geracao: lockIaReal.geracao },
     ]);
     const antes = await dono.query(
       "select * from acervo.conjunto_dados where id <> 'biblia-livre' order by id",

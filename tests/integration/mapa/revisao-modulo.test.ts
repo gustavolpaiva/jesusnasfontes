@@ -151,6 +151,16 @@ describe.skipIf(emNeon())("módulo de revisão da Ligação do Mapa (plano 37)",
     }
     sessaoA = (await criarSessaoDeTeste(admin, "admin-com-segundo-fator")).sessaoId;
     sessaoB = (await criarSessaoDeTeste(admin, "admin-com-segundo-fator")).sessaoId;
+    // A migração 0046 exige que as pontas da Passagem corrigida existam em `acervo.versiculo`: o banco de teste nasce sem texto.
+    await admin.query(
+      "insert into acervo.livro (numero, nome, abreviacao, capitulos) values (42, 'Lucas', 'Lc', 24) on conflict do nothing",
+    );
+    for (const id of [LUCAS_9_10, LUCAS_9_17]) {
+      await admin.query(
+        "insert into acervo.versiculo (id, livro, capitulo, numero) values ($1, 42, 9, $2) on conflict do nothing",
+        [id, id % 1_000],
+      );
+    }
     for (const id of ["tema-a", "tema-b", "tema-c"]) {
       await carga.query("insert into acervo.mapa_tema (id, nome_pt, ordem) values ($1, $2, 1)", [
         id,
