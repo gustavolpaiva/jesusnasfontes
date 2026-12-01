@@ -569,8 +569,13 @@ export async function executar(motor: Motor, opcoes: OpcoesDeExecucao): Promise<
   const sha = git(raiz, ["rev-parse", "HEAD"]);
   if (sha === null || !/^[0-9a-f]{40,64}$/.test(sha.trim()))
     return { codigo: 2, linhas: ["RECUSADO: git_sha do produto indeterminado"] };
-  const sujo = git(raiz, ["status", "--porcelain"]);
-  if (sujo === null) return { codigo: 2, linhas: ["RECUSADO: estado do produto indeterminado"] };
+  const status = git(raiz, ["status", "--porcelain"]);
+  // `assume-unchanged` (tag minúscula) e `skip-worktree` (S) escondem do `status` uma alteração no código que roda: arquivo com a flag conta como árvore suja
+  // (rodada 3 da revisão cruzada da Fase 3, plano 03-69). Sem ler as flags, o estado é indeterminado, nunca limpo.
+  const flags = git(raiz, ["ls-files", "-v"]);
+  if (status === null || flags === null)
+    return { codigo: 2, linhas: ["RECUSADO: estado do produto indeterminado"] };
+  const sujo = status !== "" || /^[a-zS] /m.test(flags) ? "sujo" : "";
 
   // 6. a execução. O erro do motor é DESCARTADO: ele pode carregar a pergunta (um erro de banco repete o texto da consulta).
   const resultados: ResultadoRegistrado[] = [];

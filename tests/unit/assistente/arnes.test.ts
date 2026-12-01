@@ -689,6 +689,25 @@ describe("executar: a gravação da execução", () => {
     expect(json.git_sha).toBe(a.produtoSha);
   });
 
+  it("`assume-unchanged` e `skip-worktree` no produto contam como árvore suja: o `status` vazio não prova código igual ao do commit", async () => {
+    for (const flag of ["--assume-unchanged", "--skip-worktree"]) {
+      const a = ambiente();
+      writeFileSync(path.join(a.produto, "recuperador.ts"), "export const v = 1;\n");
+      const sha = commitar(a.produto, "recuperador");
+      // Controle positivo: commitado e sem flag, a árvore é limpa.
+      const limpo = await executar(motorLexicalFalso(), opcoes(a));
+      expect(JSON.parse(readFileSync(limpo.arquivo as string, "utf8")).produto_sujo).toBe(false);
+      // Altera o código que roda e esconde a alteração do `git status` com a flag.
+      git(a.produto, "update-index", flag, "recuperador.ts");
+      writeFileSync(path.join(a.produto, "recuperador.ts"), "export const v = 2;\n");
+      expect(git(a.produto, "status", "--porcelain")).toBe("");
+      const r = await executar(motorLexicalFalso(), opcoes(a));
+      const json = JSON.parse(readFileSync(r.arquivo as string, "utf8"));
+      expect(json.produto_sujo, flag).toBe(true);
+      expect(json.git_sha).toBe(sha);
+    }
+  });
+
   it("produto que não é repositório git: git_sha indeterminado, sai 2 e não grava", async () => {
     const a = ambiente();
     const semGit = pastaTemporaria("produto-sem-git");
