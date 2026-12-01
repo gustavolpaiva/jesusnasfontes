@@ -23,6 +23,8 @@ import {
   readFileSync,
   readlinkSync,
   realpathSync,
+  renameSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
@@ -1014,6 +1016,22 @@ export function exigirForaDoRepositorio(destino: string, raiz: string = RAIZ): s
   return real;
 }
 
+/**
+ * Grava o gabarito num arquivo NOVO e exclusivo ao lado do destino e o põe no lugar por `rename`: o `writeFileSync` direto no destino escreve no
+ * inode que ele já tem, e um hard link (ou um elo trocado entre a validação e a escrita) levaria o gabarito para onde o outro nome aponta
+ * (rodada 5 da revisão cruzada). Modo 600: o gabarito não é para ninguém além de quem mede.
+ */
+export function gravarGabaritoSemSeguirElo(destino: string, texto: string): void {
+  const temporario = `${destino}.${process.pid}.tmp`;
+  writeFileSync(temporario, texto, { encoding: "utf8", flag: "wx", mode: 0o600 });
+  try {
+    renameSync(temporario, destino);
+  } catch (erro) {
+    rmSync(temporario, { force: true });
+    throw erro;
+  }
+}
+
 async function modoBriefing(args: string[]): Promise<number> {
   const { criterios, commit } = exigirCriterios();
   const caminhoAmostra = argumento(args, "--amostra");
@@ -1069,7 +1087,7 @@ async function modoBriefing(args: string[]): Promise<number> {
     amostra_sha256: sha256(readFileSync(caminhoAmostra)),
     itens: controle.itens,
   };
-  writeFileSync(destinoDoGabarito, `${JSON.stringify(controleEmDisco, null, 2)}\n`, "utf8");
+  gravarGabaritoSemSeguirElo(destinoDoGabarito, `${JSON.stringify(controleEmDisco, null, 2)}\n`);
   writeFileSync(
     saidaControle,
     await gerarBriefingDaAmostra({

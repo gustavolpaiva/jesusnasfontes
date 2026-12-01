@@ -6,7 +6,16 @@
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  linkSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -25,6 +34,7 @@ import {
   exigirForaDoRepositorio,
   exigirRelatorioDoRevisor,
   gerarBriefingDaAmostra,
+  gravarGabaritoSemSeguirElo,
   interpretarCriterios,
   lerRelatorio,
   montarControle,
@@ -916,6 +926,20 @@ describe("exigirForaDoRepositorio (o gabarito do controle nunca vai ao repositó
     expect(() =>
       exigirForaDoRepositorio(path.join(raiz, "..privado", "controle.json"), raiz),
     ).toThrow(ErroContrato);
+  });
+
+  it("o gabarito é gravado por rename: um hard link para dentro do produto NÃO recebe o conteúdo", () => {
+    const raiz = pasta();
+    const fora = pasta();
+    writeFileSync(path.join(raiz, "g.json"), "ORIGINAL");
+    linkSync(path.join(raiz, "g.json"), path.join(fora, "g.json"));
+    gravarGabaritoSemSeguirElo(path.join(fora, "g.json"), "GABARITO");
+    expect(readFileSync(path.join(fora, "g.json"), "utf8")).toBe("GABARITO");
+    expect(readFileSync(path.join(raiz, "g.json"), "utf8")).toBe("ORIGINAL");
+    // Sem destino anterior também grava, e não deixa o temporário para trás.
+    gravarGabaritoSemSeguirElo(path.join(fora, "novo.json"), "X");
+    expect(readFileSync(path.join(fora, "novo.json"), "utf8")).toBe("X");
+    expect(readdirSync(fora).filter((n) => n.endsWith(".tmp"))).toEqual([]);
   });
 
   it("devolve o caminho canônico validado (é nele que se grava)", () => {
