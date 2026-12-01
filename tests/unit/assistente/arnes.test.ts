@@ -1199,9 +1199,9 @@ describe("rodarComando: nenhum fim do comando sai 0 sobre trabalho que não term
 });
 
 describe("esperarAte", () => {
-  it("devolve true quando a promessa termina, resolvendo ou rejeitando, e false quando o prazo passa", async () => {
+  it("devolve true só quando a promessa RESOLVE; rejeitar e passar do prazo são false (e nunca rejeita)", async () => {
     expect(await esperarAte(Promise.resolve(1), 1000)).toBe(true);
-    expect(await esperarAte(Promise.reject(new Error(SENTINELA)), 1000)).toBe(true);
+    expect(await esperarAte(Promise.reject(new Error(SENTINELA)), 1000)).toBe(false);
     const t0 = Date.now();
     expect(await esperarAte(new Promise(() => {}), 50)).toBe(false);
     expect(Date.now() - t0).toBeLessThan(2000);

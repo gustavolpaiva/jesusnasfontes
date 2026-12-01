@@ -736,7 +736,10 @@ export function lerArgumentos(argumentos: readonly string[]): ArgumentosDoArnes 
 /** O motor real da base lexical: o banco só é aberto na primeira pergunta (uma falha de formato ou de critério nunca chega a ele). */
 const PRAZO_DE_FECHAR_MS = 10_000;
 
-/** Espera `promessa` até `ms`. Devolve `true` se ela terminou (resolvendo OU rejeitando) e `false` se o prazo passou; nunca rejeita. */
+/**
+ * Espera `promessa` até `ms`. Devolve `true` SÓ se ela RESOLVEU dentro do prazo; rejeitar e passar do prazo são `false` (revisão cruzada
+ * da Fase 3, plano 03-69: tratar a rejeição como sucesso fazia `fechar()` confirmar um fechamento que falhou). Nunca rejeita.
+ */
 export async function esperarAte(promessa: Promise<unknown>, ms: number): Promise<boolean> {
   let relogio: NodeJS.Timeout | undefined;
   const prazo = new Promise<boolean>((resolver) => {
@@ -746,7 +749,7 @@ export async function esperarAte(promessa: Promise<unknown>, ms: number): Promis
     return await Promise.race([
       promessa.then(
         () => true,
-        () => true,
+        () => false,
       ),
       prazo,
     ]);

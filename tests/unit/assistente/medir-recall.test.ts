@@ -179,6 +179,21 @@ describe("medirRecall", () => {
       expect(r.tabela).toEqual([]);
     });
 
+    it("limites diferentes (10 e 50) não se comparam: o ganho viria do limite, não da expansão", () => {
+      const r = medirRecall({ ...desligada, limite: 10 }, { ...ligada, limite: 50 });
+      expect(r.codigo).toBe(1);
+      expect(regra(r)).toContain("limite-diferente");
+      expect(r.tabela).toEqual([]);
+      // Controle positivo: o mesmo limite, mesmo acima de 10, mede.
+      expect(medirRecall({ ...desligada, limite: 50 }, { ...ligada, limite: 50 }).codigo).toBe(0);
+    });
+
+    it("critérios com sha256 diferente não se comparam", () => {
+      const r = medirRecall(desligada, { ...ligada, criterios_sha256: "9".repeat(64) });
+      expect(r.codigo).toBe(1);
+      expect(regra(r)).toContain("criterios-diferentes");
+    });
+
     it("perguntas diferentes, repetidas ou com categoria trocada", () => {
       const menos = { ...ligada, resultados: ligada.resultados.slice(1) };
       expect(regra(medirRecall(desligada, menos))).toContain("ids-diferentes");

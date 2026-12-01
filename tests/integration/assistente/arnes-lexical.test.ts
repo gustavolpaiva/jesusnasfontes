@@ -458,6 +458,34 @@ perguntas:
     }
   }, 60_000);
 
+  it("`main` de verdade: com o fechamento do pool que REJEITA (os dois pools), o comando devolve 1, nunca 0 (revisão cruzada da Fase 3)", async () => {
+    const a = ambiente();
+    const argumentos = ["--perguntas", a.perguntas, "--criterios", a.criterios, "--saida", a.saida];
+    const guardado: Record<string, string | undefined> = {};
+    for (const [k, v] of Object.entries(env)) {
+      guardado[k] = process.env[k];
+      process.env[k] = v;
+    }
+    const fecharOriginal = pg.Pool.prototype.end;
+    const abertos: pg.Pool[] = [];
+    try {
+      pg.Pool.prototype.end = function (this: pg.Pool) {
+        abertos.push(this);
+        return Promise.reject(new Error("falha ao fechar")) as never;
+      };
+      expect(await main(argumentos, { prazoDeFecharMs: 5_000 })).toBe(1);
+      expect(abertos.length).toBeGreaterThan(0);
+    } finally {
+      pg.Pool.prototype.end = fecharOriginal;
+      for (const pool of abertos)
+        await (fecharOriginal as unknown as () => Promise<void>).call(pool).catch(() => {});
+      for (const [k, v] of Object.entries(guardado)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
+  }, 60_000);
+
   it("a expansão ligada sem glossário nem chega a montar o motor", () => {
     expect(() =>
       criarMotorLexical({

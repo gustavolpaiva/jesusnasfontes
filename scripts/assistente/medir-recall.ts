@@ -75,6 +75,14 @@ export function medirRecall(desligada: Execucao, ligada: Execucao): ResultadoDaM
   const maior = Math.max(...KS);
   if (desligada.limite < maior || ligada.limite < maior)
     return reprovado(`limite-insuficiente: o recall@${maior} exige limite de ao menos ${maior}`);
+  // O MESMO limite de candidatos nas duas execuções (revisão cruzada da Fase 3, plano 03-69): com 10 numa e 50 noutra, se os dez primeiros
+  // candidatos duplicam seção ou parágrafo o 11.º vira o trecho 6 só na segunda, e o ganho do recall@10 vem do limite, não da expansão.
+  if (desligada.limite !== ligada.limite)
+    return reprovado(
+      `limite-diferente: as duas execuções usaram limites diferentes (${desligada.limite} e ${ligada.limite})`,
+    );
+  if (desligada.criterios_sha256 !== ligada.criterios_sha256)
+    return reprovado("criterios-diferentes: o arquivo de critérios não tem o mesmo sha256");
   const idsDe = (e: Execucao) => e.resultados.map((r) => r.id).sort();
   const a = idsDe(desligada);
   const b = idsDe(ligada);
