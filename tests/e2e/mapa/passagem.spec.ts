@@ -29,10 +29,12 @@ const SO_INFERIDAS = endereco(
 );
 
 // Uma Passagem só deste arquivo (Mt 21:1-5, que nenhum cenário da semente usa) com 49 Referências cruzadas, para
-// provar "Mostrar todas" e "Mostrar mais" sem JavaScript; e outra (Mt 22:1-4) com um Tema de nome malicioso.
+// provar "Mostrar todas" e "Mostrar mais" sem JavaScript; e outra (Mt 19:1-4) com um Tema de nome malicioso. Os capítulos 22 a 29
+// são dos specs da fila do Admin (que semeiam Ligações de Tema por conta própria): a do nome malicioso estava no 22 e passou a
+// ver a Ligação de outro arquivo (03-68, medido: duas linhas de Tema em vez de uma).
 const COM_MUITAS = { inicio: 40021001, fim: 40021005 };
 const COM_MUITAS_ENDERECO = endereco(COM_MUITAS.inicio, COM_MUITAS.fim);
-const COM_XSS = { inicio: 40022001, fim: 40022004 };
+const COM_XSS = { inicio: 40019001, fim: 40019004 };
 const COM_XSS_ENDERECO = endereco(COM_XSS.inicio, COM_XSS.fim);
 const NOME_DO_XSS = "<script>window.__xss=1</script><img src=x onerror=window.__xss=2>";
 

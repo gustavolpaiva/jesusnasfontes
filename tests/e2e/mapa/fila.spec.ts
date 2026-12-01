@@ -55,7 +55,7 @@ async function preparar(): Promise<void> {
   await escrever(
     `insert into acervo.mapa_ligacao
        (tipo, a_inicio, a_fim, b_tipo, b_id, origem, conjunto_ou_metodo, versao_do_dado, estado_revisao, exibir, chave_natural)
-       select 'tema', 40026000 + g, 40026000 + g, 'tema', 'teste-tema-providencia', 'inferida', 'tema-dois-modelos', 'teste', 'nao_revisada', true, 'e2e-fila-mais-' || g
+       select 'tema', 40026000 + g, 40026000 + g, 'tema', '${ELEMENTOS.temas.fila.id}', 'inferida', 'tema-dois-modelos', 'teste', 'nao_revisada', true, 'e2e-fila-mais-' || g
          from generate_series(1, 50) g
      on conflict (chave_natural) do nothing`,
   );
@@ -426,13 +426,27 @@ test.describe("mapa fila: acesso e navegação", () => {
     expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
     await link.click();
     await expect(page.getByRole("heading", { level: 1, name: FILA.titulo })).toBeVisible();
-    // A pendência da administração e a do filtro são a mesma conta.
-    const pendentes = await numeroDoRotulo(doEstado(page, "Pendentes"));
-    await page.goto("/admin");
-    await expect(
-      page
-        .locator('[data-slot="areas-de-administracao"] li')
-        .filter({ hasText: NAVEGACAO.destinoDeAdmin }),
-    ).toContainText(NAVEGACAO.ligacoesARevisar(pendentes));
+    // A pendência da administração e a do filtro são a mesma conta. As duas leituras são duas páginas, e os specs de ação da fila
+    // (outros workers, mesmo banco) confirmam e removem Ligações o tempo todo: com a máquina cheia a janela entre as leituras
+    // alcança uma dessas escritas (03-68, medido: 60 no filtro, 59 na administração, nenhuma escrita deste teste). Por isso o par
+    // é relido até as duas contas coincidirem; uma divergência que não passa (conta errada de verdade) continua reprovando.
+    await expect
+      .poll(
+        async () => {
+          await page.goto(FILA_URL);
+          const pendentes = await numeroDoRotulo(doEstado(page, "Pendentes"));
+          await page.goto("/admin");
+          const texto = await page
+            .locator('[data-slot="areas-de-administracao"] li')
+            .filter({ hasText: NAVEGACAO.destinoDeAdmin })
+            .innerText();
+          return {
+            pendentes,
+            naAdministracao: texto.includes(NAVEGACAO.ligacoesARevisar(pendentes)),
+          };
+        },
+        { timeout: 60_000, intervals: [500, 1000, 2000] },
+      )
+      .toMatchObject({ naAdministracao: true });
   });
 });

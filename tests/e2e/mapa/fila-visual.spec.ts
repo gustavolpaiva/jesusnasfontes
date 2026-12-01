@@ -5,6 +5,7 @@ import { expect as esperar, type Locator, type Page, test } from "@playwright/te
 import { FILA } from "../../../src/modules/mapa/textos";
 import { esperarHidratado } from "../../support/hidratacao";
 import { entrarComoAdmin } from "../../support/login-admin-e2e";
+import { ELEMENTOS } from "../../support/mapa-semente";
 
 // Conferência de FORMA e de LARGURA da fila de revisão do Mapa (plano 03-48; rule `visual-verification-gate`; G7 e G9).
 //
@@ -68,7 +69,7 @@ test.beforeAll(async ({}, info) => {
         `insert into acervo.mapa_ligacao
            (tipo, a_inicio, a_fim, b_tipo, b_id, origem, conjunto_ou_metodo, versao_do_dado, estado_revisao, revisado_em,
             valor_anterior, exibir, chave_natural)
-         values ('tema', $1::int, $1::int, 'tema', 'teste-tema-providencia', 'inferida', 'tema-dois-modelos', 'teste', $2,
+         values ('tema', $1::int, $1::int, 'tema', '${ELEMENTOS.temas.fila.id}', 'inferida', 'tema-dois-modelos', 'teste', $2,
                  case when $2 = 'nao_revisada' then null else now() end,
                  case when $2 = 'corrigida' then '{"b_id":"teste-tema-confianca"}'::jsonb else null end, $3::boolean, $4)
          on conflict (chave_natural) do update set

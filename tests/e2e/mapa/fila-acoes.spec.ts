@@ -4,6 +4,7 @@ import { FILA, PASSAGEM } from "../../../src/modules/mapa/textos";
 import { esperarHidratado } from "../../support/hidratacao";
 import { entrarComoAdmin } from "../../support/login-admin-e2e";
 import { convidarParaTeste, emailDeTeste, entrarPorLink, escrever } from "../../support/login-e2e";
+import { ELEMENTOS } from "../../support/mapa-semente";
 import { confirmarSegundoFator } from "../../support/segundo-fator-e2e";
 import { criarSessaoDeTeste } from "../../support/sessao-admin-banco";
 
@@ -108,7 +109,7 @@ async function semear(
       tipo === "tema"
         ? {
             bTipo: "tema",
-            bId: "teste-tema-providencia",
+            bId: ELEMENTOS.temas.fila.id,
             bInicio: null,
             bFim: null,
             metodo: "tema-dois-modelos",
@@ -222,7 +223,7 @@ test.describe("mapa fila acoes: os três verbos", () => {
     // Controle: antes, o Estudante NÃO vê a ligação (só na fila) — a página abriu e o painel existe.
     await abrirPassagem(estudante.aba, s.endereco);
     await expect(linhasDeTema(estudante.aba)).toHaveCount(0);
-    await expect(estudante.aba.getByText("Providência (teste)")).toHaveCount(0);
+    await expect(estudante.aba.getByText(ELEMENTOS.temas.fila.nome)).toHaveCount(0);
 
     const { conteudo, item } = await entrarEAbrir(page, "confirmar", s.id);
     await conteudo.getByRole("button", { name: FILA.acoes.confirmar }).click();
@@ -255,7 +256,7 @@ test.describe("mapa fila acoes: os três verbos", () => {
     await abrirPassagem(estudante.aba, s.endereco);
     const linha = linhasDeTema(estudante.aba);
     await expect(linha).toHaveCount(1);
-    await expect(linha).toContainText("Providência (teste)");
+    await expect(linha).toContainText(ELEMENTOS.temas.fila.nome);
     const parte = linha.locator('[data-slot="parte-estado"]');
     await expect(parte).toHaveText(`Revisada pelo Admin em ${data}`);
     await expect(parte.locator("svg")).toHaveCount(1);
@@ -271,7 +272,7 @@ test.describe("mapa fila acoes: os três verbos", () => {
     await abrirPassagem(estudante.aba, s.endereco);
     const antes = linhasDeTema(estudante.aba);
     await expect(antes).toHaveCount(1);
-    await expect(antes).toContainText("Providência (teste)");
+    await expect(antes).toContainText(ELEMENTOS.temas.fila.nome);
     await expect(antes.locator('[data-slot="parte-estado"]')).toHaveText("Não revisada por pessoa");
 
     const { conteudo, item } = await entrarEAbrir(page, "corrigir-tema", s.id);
@@ -324,11 +325,13 @@ test.describe("mapa fila acoes: os três verbos", () => {
     await expect(salvar).not.toHaveAttribute("aria-disabled", "true");
 
     await salvar.click();
-    await expect(aviso(page)).toContainText("Ligação corrigida. Antes: Providência (teste).");
+    await expect(aviso(page)).toContainText(
+      `Ligação corrigida. Antes: ${ELEMENTOS.temas.fila.nome}.`,
+    );
     const depois = await lerLigacao(s.id);
     expect(depois.estado_revisao).toBe("corrigida");
     expect(depois.b_id).toBe("amor-ao-proximo");
-    expect(depois.valor_anterior).toEqual({ b_id: "teste-tema-providencia" });
+    expect(depois.valor_anterior).toEqual({ b_id: ELEMENTOS.temas.fila.id });
     await expect(item.locator('[data-slot="chip-estado"]')).toHaveText(
       new RegExp(`^Corrigida em ${DATA.source}$`),
     );
@@ -338,7 +341,7 @@ test.describe("mapa fila acoes: os três verbos", () => {
     const linha = linhasDeTema(estudante.aba);
     await expect(linha).toHaveCount(1);
     await expect(linha).toContainText("Amor ao próximo");
-    await expect(linha).not.toContainText("Providência (teste)");
+    await expect(linha).not.toContainText(ELEMENTOS.temas.fila.nome);
     await expect(linha.locator('[data-slot="parte-estado"]')).toHaveText(
       new RegExp(`^Corrigida pelo Admin em ${DATA.source}$`),
     );
@@ -454,7 +457,7 @@ test.describe("mapa fila acoes: os três verbos", () => {
     // O Estudante já não vê a Ligação nem a conta dela.
     await abrirPassagem(estudante.aba, s.endereco);
     await expect(linhasDeTema(estudante.aba)).toHaveCount(0);
-    await expect(estudante.aba.getByText("Providência (teste)")).toHaveCount(0);
+    await expect(estudante.aba.getByText(ELEMENTOS.temas.fila.nome)).toHaveCount(0);
     await expect(estudante.aba.getByText(PASSAGEM.vazio, { exact: true })).toBeVisible();
     await estudante.fechar();
   });

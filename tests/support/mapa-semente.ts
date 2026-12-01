@@ -130,6 +130,12 @@ export const ELEMENTOS = {
   temas: {
     providencia: { id: "teste-tema-providencia", nome: "Providência (teste)" } satisfies NoDeTeste,
     confianca: { id: "teste-tema-confianca", nome: "Confiança (teste)" } satisfies NoDeTeste,
+    /**
+     * O Tema das Ligações que os specs da fila do Admin semeiam por conta própria (03-68). Sem Ligação na semente: a
+     * Providência tem a contagem exata afirmada pelo spec do nó e pelo da Passagem, e Ligações semeadas por outros specs
+     * em cima dela mudavam o resultado conforme a ordem em que os arquivos rodavam no mesmo banco.
+     */
+    fila: { id: "teste-tema-da-fila", nome: "Tema da fila (teste)" } satisfies NoDeTeste,
   },
   /** O prefixo que marca todo texto de versículo reescrito pela semente. */
   prefixoDoTexto: "[teste]",
@@ -537,7 +543,8 @@ export async function semearMapa(cliente: pg.Client): Promise<void> {
       `insert into acervo.mapa_tema (id, nome_pt, descricao_pt, grupo, ordem) values
          ($1, $2, 'Tema de teste, visível.', 'teste', 90001),
          ($3, $4, 'Tema de teste, escondido: só tem Ligação com exibir falso.', 'teste', 90002),
-         ($5, $6, 'Tema de teste, visível.', 'teste', 90003)
+         ($5, $6, 'Tema de teste, visível.', 'teste', 90003),
+         ($7, $8, 'Tema de teste dos specs da fila do Admin.', 'teste', 90004)
        on conflict (id) do nothing`,
       [
         ELEMENTOS.temas.providencia.id,
@@ -546,6 +553,8 @@ export async function semearMapa(cliente: pg.Client): Promise<void> {
         CENARIOS.temaEscondido.nome,
         ELEMENTOS.temas.confianca.id,
         ELEMENTOS.temas.confianca.nome,
+        ELEMENTOS.temas.fila.id,
+        ELEMENTOS.temas.fila.nome,
       ],
     );
 
