@@ -157,6 +157,8 @@ test.describe("mapa no", () => {
     );
     // O título da Passagem em meta (a seção de Robertson que coincide com ela) e o chip de origem.
     await expect(linha).toContainText(ELEMENTOS.secoes.cincoMil.tituloPt);
+    // O título é de Robertson transcrito por IA: leva a marca mesmo numa Ligação extraída (revisão cruzada da Fase 3).
+    await expect(linha).toContainText("(título proposto por IA)");
     await expect(linha).toContainText("Extraída · Theographic");
     // Pessoa leva o explicativo dos rótulos depois da lista, fechado.
     await expect(page.getByRole("button", { name: /Como ler os rótulos/ })).toHaveAttribute(

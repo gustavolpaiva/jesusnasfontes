@@ -4,6 +4,7 @@ import { ExplorarMapa } from "@/components/mapa/explorar-mapa";
 import { mesclarGrego, ResultadoPeloGrego } from "@/components/mapa/resultado-pelo-grego";
 import type { GregoDaBuscaDoMapa } from "@/modules/mapa/acoes-busca";
 import type { PassagemDaBusca } from "@/modules/mapa/busca";
+import { ROTULO_TITULO_PROPOSTO_POR_IA } from "@/modules/mapa/rotulos";
 import { RESULTADO } from "@/modules/mapa/textos";
 
 // O resultado "pelo grego" e o "Explorar" (plano 03-39; MAPA-03, MAPA-05, D-11, D-12). Mescla de páginas, versículo em
@@ -127,7 +128,13 @@ describe("ResultadoPeloGrego", () => {
   it("o versículo nos dois grupos diz em qual outro aparece e leva o link da Passagem", () => {
     expect(html).toContain(RESULTADO.emDoisGrupos("phileo"));
     expect(html).toContain(RESULTADO.emDoisGrupos("agape"));
-    expect(html).toContain(RESULTADO.passagemDoVersiculo("Pedro é restaurado"));
+    // O título de Robertson é proposto por IA: leva a marca no link da Passagem (e a referência por extenso, que é nossa, não leva).
+    expect(html).toContain(
+      `${RESULTADO.passagemDoVersiculo("Pedro é restaurado")} ${ROTULO_TITULO_PROPOSTO_POR_IA}`,
+    );
+    expect(html).not.toContain(
+      `${RESULTADO.passagemDoVersiculo("João 14:1")} ${ROTULO_TITULO_PROPOSTO_POR_IA}`,
+    );
     // Sem título da seção, o link usa a referência por extenso do grupo.
     expect(html).toContain(RESULTADO.passagemDoVersiculo("João 14:1"));
   });

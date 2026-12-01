@@ -9,6 +9,7 @@ import type { ChaveDeOrigem } from "@/modules/mapa/chaves-de-origem";
 import type { EntornoDoNo, IntervaloDoEntorno } from "@/modules/mapa/consultas";
 import { paraEndereco } from "@/modules/mapa/endereco-da-passagem";
 import type { NoDaVisao } from "@/modules/mapa/nos-da-visao";
+import { ROTULO_TITULO_PROPOSTO_POR_IA } from "@/modules/mapa/rotulos";
 import { NO } from "@/modules/mapa/textos";
 import { LIVROS } from "@/modules/referencias";
 
@@ -50,7 +51,8 @@ function itemDoIntervalo(i: IntervaloDoEntorno, titulos: ReadonlyMap<string, str
     origem,
   };
   const tituloDaPassagem = titulos.get(`${i.inicio}:${i.fim}`);
-  if (tituloDaPassagem) item.meta = tituloDaPassagem;
+  // O título vem da seção de Robertson transcrita por IA (D-34): leva a marca de IA como em toda tela que o mostra, qualquer que seja a origem da Ligação.
+  if (tituloDaPassagem) item.meta = `${tituloDaPassagem} ${ROTULO_TITULO_PROPOSTO_POR_IA}`;
   return item;
 }
 

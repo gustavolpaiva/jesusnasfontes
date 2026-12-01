@@ -9,6 +9,7 @@ import { referenciaDoGrupo } from "@/components/mapa/resultado-por-passagem";
 import type { GregoDaBuscaDoMapa } from "@/modules/mapa/acoes-busca";
 import type { PassagemDaBusca } from "@/modules/mapa/busca";
 import { paraEndereco } from "@/modules/mapa/endereco-da-passagem";
+import { ROTULO_TITULO_PROPOSTO_POR_IA } from "@/modules/mapa/rotulos";
 import { RESULTADO } from "@/modules/mapa/textos";
 
 // O resultado da busca do Mapa no modo "pelo grego" (UI-SPEC tela 3, MAPA-03, D-11, D-12): o aviso de que a associação
@@ -66,7 +67,9 @@ export function ResultadoPeloGrego({
   for (const p of passagens) {
     const endereco = paraEndereco(p.inicio, p.fim);
     const variosCapitulos = capituloDe(p.inicio) !== capituloDe(p.fim);
-    const titulo = p.titulo?.trim() ? p.titulo.trim() : referenciaDoGrupo(p.inicio, p.fim);
+    const titulo = p.titulo?.trim()
+      ? `${p.titulo.trim()}${p.tituloPropostoPorIa ? ` ${ROTULO_TITULO_PROPOSTO_POR_IA}` : ""}`
+      : referenciaDoGrupo(p.inicio, p.fim);
     for (const v of p.versiculos) {
       achados.set(v.chave, { versiculo: v, endereco, variosCapitulos, tituloDaPassagem: titulo });
     }

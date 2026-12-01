@@ -21,6 +21,7 @@ import type {
 import { GRUPOS_DO_PAINEL } from "@/modules/mapa/consultas";
 import { paraEndereco } from "@/modules/mapa/endereco-da-passagem";
 import type { NoDaVisao } from "@/modules/mapa/nos-da-visao";
+import { ROTULO_TITULO_PROPOSTO_POR_IA } from "@/modules/mapa/rotulos";
 import { PASSAGEM } from "@/modules/mapa/textos";
 
 // O painel "Ligações desta Passagem" (UI-SPEC tela 4, MAPA-10, MAPA-04, MAPA-05): servidor puro, sem JavaScript
@@ -104,9 +105,14 @@ function itemDePassagem(
   );
   return {
     id: `s-${l.alvo.id}-${indice}`,
-    titulo: trecho ? referenciaDaPassagem(trecho.inicio, trecho.fim) : (l.titulo ?? l.alvo.id),
+    // O título da seção é de Robertson transcrito por IA (D-34): leva a marca, no título ou na meta.
+    titulo: trecho
+      ? referenciaDaPassagem(trecho.inicio, trecho.fim)
+      : l.titulo
+        ? `${l.titulo} ${ROTULO_TITULO_PROPOSTO_POR_IA}`
+        : l.alvo.id,
     href: trecho ? hrefDaPassagem(trecho.inicio, trecho.fim) : "#painel-de-ligacoes",
-    meta: trecho ? (l.titulo ?? undefined) : undefined,
+    meta: trecho && l.titulo ? `${l.titulo} ${ROTULO_TITULO_PROPOSTO_POR_IA}` : undefined,
     origem,
   };
 }
