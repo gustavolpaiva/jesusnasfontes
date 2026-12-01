@@ -578,6 +578,27 @@ describe("construirAmostra e formato do controle", () => {
     expect(grupos.length).toBe(5);
   });
 
+  it("a amostra fica vinculada às seções de Robertson: outras seções dão outra amostra (a refeita não bate com a em disco)", () => {
+    const entrada = (secoesSha256?: string) => ({
+      rodada: 1 as const,
+      temas: { modo: "completo" as const, itens: itensConcordam },
+      temasSha256: SHA,
+      ...(secoesSha256 === undefined ? {} : { secoesSha256 }),
+      vocabulario: VOCABULARIO,
+      criterios,
+      criteriosCommit: COMMIT,
+    });
+    const a = construirAmostra(entrada("e".repeat(64))).amostra;
+    expect(a.secoes_sha256).toBe("e".repeat(64));
+    const outra = construirAmostra(entrada("f".repeat(64))).amostra;
+    expect(JSON.stringify(outra)).not.toBe(JSON.stringify(a));
+    // Controle: as mesmas seções refazem a mesma amostra, byte a byte; sem o sha (só os testes puros) o campo não existe.
+    expect(JSON.stringify(construirAmostra(entrada("e".repeat(64))).amostra)).toBe(
+      JSON.stringify(a),
+    );
+    expect(construirAmostra(entrada()).amostra.secoes_sha256).toBeUndefined();
+  });
+
   it("recusa a rodada 1 com temas.json endurecido e a rodada 2 sem endurecido, sem exclusões ou com top_n errado", () => {
     const base = { temasSha256: SHA, vocabulario: VOCABULARIO, criterios, criteriosCommit: COMMIT };
     expect(() =>
@@ -867,6 +888,21 @@ describe("exigirForaDoRepositorio (o gabarito do controle nunca vai ao repositó
     mkdirSync(path.join(raiz, "dados"), { recursive: true });
     const disfarcado = path.join(fora, "..", path.basename(raiz), "dados", "controle.json");
     expect(() => exigirForaDoRepositorio(disfarcado, raiz)).toThrow(ErroContrato);
+  });
+
+  it("elo simbólico PENDENTE (o alvo ainda não existe) que aponta para dentro da raiz reprova", () => {
+    const raiz = pasta();
+    const fora = pasta();
+    mkdirSync(path.join(raiz, "dados"), { recursive: true });
+    // O destino do elo não existe: `existsSync` do próprio elo diz falso e a escrita criaria o gabarito dentro do produto.
+    symlinkSync(path.join(raiz, "dados", "controle.json"), path.join(fora, "controle.json"));
+    expect(() => exigirForaDoRepositorio(path.join(fora, "controle.json"), raiz)).toThrow(
+      ErroContrato,
+    );
+    // Controle positivo: o mesmo elo pendente apontando para outra pasta de fora passa.
+    const outra = pasta();
+    symlinkSync(path.join(outra, "gab.json"), path.join(fora, "gab.json"));
+    expect(() => exigirForaDoRepositorio(path.join(fora, "gab.json"), raiz)).not.toThrow();
   });
 
   it("pasta de fora que é elo simbólico para dentro da raiz reprova", () => {

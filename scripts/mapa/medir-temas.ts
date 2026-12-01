@@ -17,7 +17,14 @@
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  readFileSync,
+  readlinkSync,
+  realpathSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parse as lerYaml } from "yaml";
@@ -631,6 +638,11 @@ const esquemaAmostra = z.strictObject({
   semente: z.number().int(),
   criterios_commit: z.string().regex(/^[0-9a-f]{40}$/),
   temas_sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  /** O sha256 das seções de Robertson sobre as quais a amostra foi sorteada; a compilação só vale se as seções de agora forem as mesmas. */
+  secoes_sha256: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .optional(),
   itens: z.array(esquemaItemDaAmostra).min(1),
 });
 
@@ -665,6 +677,8 @@ export function construirAmostra(entrada: {
   rodada: 1 | 2;
   temas: { modo: "completo" | "endurecido"; top_n?: number; itens: ItemConciliado[] };
   temasSha256: string;
+  /** O sha256 das seções de Robertson; sem ele a amostra não fica vinculada a elas (só os testes puros omitem). */
+  secoesSha256?: string;
   vocabulario: Vocabulario;
   criterios: Criterios;
   criteriosCommit: string;
@@ -698,6 +712,7 @@ export function construirAmostra(entrada: {
       semente,
       criterios_commit: entrada.criteriosCommit,
       temas_sha256: entrada.temasSha256,
+      ...(entrada.secoesSha256 === undefined ? {} : { secoes_sha256: entrada.secoesSha256 }),
       itens: escolhidos.map((item, i) => ({ id: idDoItem(i + 1), ...item })),
     },
   };
@@ -780,6 +795,7 @@ export function reexecutarRodada1(entrada: {
     rodada: 1,
     temas: JSON.parse(String(entrada.temasBytes)) as TemasJson,
     temasSha256: amostra.temas_sha256,
+    ...(amostra.secoes_sha256 === undefined ? {} : { secoesSha256: amostra.secoes_sha256 }),
     vocabulario: entrada.vocabulario,
     criterios,
     criteriosCommit,
@@ -880,6 +896,10 @@ function lerAmostraReproduzivel(
     rodada: amostra.rodada,
     temas,
     temasSha256: sha,
+    // As seções de AGORA: se mudaram depois do sorteio, a amostra refeita difere da que está em disco e a medição para.
+    ...(amostra.secoes_sha256 === undefined
+      ? {}
+      : { secoesSha256: sha256(readFileSync(ARQUIVO_SECOES)) }),
     vocabulario: lerVocabulario(),
     criterios,
     criteriosCommit: commit,
@@ -916,6 +936,7 @@ function modoAmostrar(args: string[]): number {
     rodada,
     temas,
     temasSha256: sha,
+    secoesSha256: sha256(readFileSync(ARQUIVO_SECOES)),
     vocabulario: lerVocabulario(),
     criterios,
     criteriosCommit: commit,
@@ -950,15 +971,27 @@ async function textoDoIntervaloDoBanco(intervalo: IntervaloDeChave): Promise<str
  */
 export function exigirForaDoRepositorio(destino: string, raiz: string = RAIZ): string {
   const absoluto = path.resolve(destino);
-  const pasta = path.dirname(absoluto);
-  // O elo simbólico da pasta (ou do próprio arquivo, se já existir) conta: resolve-se o que existe.
-  const real = path.join(
-    realpathSync(existsSync(pasta) ? pasta : path.dirname(pasta)),
-    path.basename(absoluto),
-  );
-  const alvo = existsSync(absoluto) ? realpathSync(absoluto) : real;
   const raizReal = realpathSync(raiz);
-  const relativo = path.relative(raizReal, alvo);
+  // Segue o elo simbólico do PRÓPRIO destino mesmo quando o alvo ainda não existe (elo pendente): `existsSync` diz falso para ele e a
+  // escrita criaria o gabarito no lugar para onde o elo aponta (rodada 2 da revisão cruzada). Resolve elo por elo, com limite.
+  let atual = absoluto;
+  for (let i = 0; i < 40; i++) {
+    let alvo: string | null = null;
+    try {
+      if (lstatSync(atual).isSymbolicLink())
+        alvo = path.resolve(path.dirname(atual), readlinkSync(atual));
+    } catch {
+      // não existe: não há elo a seguir
+    }
+    if (alvo === null) break;
+    atual = alvo;
+  }
+  // A pasta (existente) do que sobrou é resolvida por inteiro: `..` e elo simbólico de qualquer pasta contam.
+  let pasta = path.dirname(atual);
+  while (!existsSync(pasta) && path.dirname(pasta) !== pasta) pasta = path.dirname(pasta);
+  const resto = path.relative(pasta, atual);
+  const real = path.join(realpathSync(pasta), resto);
+  const relativo = path.relative(raizReal, real);
   if (relativo === "" || (!relativo.startsWith("..") && !path.isAbsolute(relativo)))
     throw new ErroContrato(
       "o gabarito do controle não pode ser gravado dentro do repositório do produto (público); use uma pasta de planejamento fora dele",
@@ -1068,6 +1101,11 @@ function modoCompilar(args: string[]): number {
   const jsonControle = argumento(args, "--controle-json");
   if (!relatorio || !caminhoAmostra || !relatorioDoControle || !jsonControle) return 2;
   const amostra = lerAmostraReproduzivel(caminhoAmostra, args, criterios, commit);
+  // A medição só vale para as seções sobre as quais a amostra foi sorteada (e o revisor julgou): amostra sem o vínculo não compila.
+  if (amostra.secoes_sha256 === undefined)
+    throw new ErroContrato(
+      "a amostra não traz o sha256 das seções de Robertson: refaça a amostragem (--amostrar) antes de compilar",
+    );
   const amostraSha256 = sha256(readFileSync(caminhoAmostra));
   const controle = exigirControleAprovado({
     controle: lerControle(jsonControle),
@@ -1096,7 +1134,7 @@ function modoCompilar(args: string[]): number {
     julgado_por: "revisor de outra família (Codex)",
     temas_sha256: amostra.temas_sha256,
     // As seções de Robertson sobre as quais a medição valeu: a carga confere este hash e a medição não migra para outras seções.
-    secoes_sha256: sha256(readFileSync(ARQUIVO_SECOES)),
+    secoes_sha256: amostra.secoes_sha256,
     amostra_sha256: amostraSha256,
     controle_do_revisor: {
       plantados_reprovados: controle.plantadosReprovados,
