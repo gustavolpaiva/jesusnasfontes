@@ -198,7 +198,8 @@ test.describe("mapa percurso por teclado", () => {
     const primeiro = aoGatilho[aoGatilho.length - 1] as Foco;
     exigirFocoVisivel(primeiro);
     await page.keyboard.press("Enter");
-    expect((await foco(page)).expandido).toBe("true");
+    // O aria-expanded muda depois do estado do React: leitura única logo após o Enter perde a corrida sob carga.
+    await expect.poll(async () => (await foco(page)).expandido).toBe("true");
     await page.keyboard.press("ArrowDown");
     const segundo = await foco(page);
     expect(segundo.slot).toBe("fila-gatilho");
@@ -206,7 +207,7 @@ test.describe("mapa percurso por teclado", () => {
     await page.keyboard.press("ArrowUp");
     expect((await foco(page)).y).toBe(primeiro.y);
     await page.keyboard.press("Enter");
-    expect((await foco(page)).expandido).toBe("false");
+    await expect.poll(async () => (await foco(page)).expandido).toBe("false");
 
     // Vai ao gatilho do item semeado (sempre o mesmo, independentemente da ordem da fila) e abre.
     const gatilhoDoItem = item.locator('[data-slot="fila-gatilho"]');
