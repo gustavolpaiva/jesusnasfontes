@@ -108,6 +108,52 @@ test("/creditos mostra a seção Textos do Acervo", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 2, name: "Textos do Acervo" })).toBeVisible();
 });
 
+// ───────────────────────── Fase 3 (Mapa), plano 03-70: sem sessão ─────────────────────────
+
+// Sem sessão, as telas do Mapa levam à entrada (o mesmo contrato do Acervo). O endereço da Passagem é o canônico
+// de Mt 14:13-21; o nó de Pessoa é um id qualquer: nada é lido do banco para decidir a entrada.
+for (const rota of ["/mapa", "/passagem/mt-14.13-21", "/mapa/no/pessoa/qualquer-coisa"]) {
+  test(`${rota} sem sessão leva a /entrar`, async ({ page }) => {
+    await page.goto(rota);
+    await expect(page).toHaveURL(/\/entrar(\?|$)/);
+  });
+}
+
+// A fila de revisão sem sessão responde EXATAMENTE como a rota de Admin da Fase 1 (`/admin/convites`): leva à
+// entrada, sem página, sem texto e sem diferença que revele o que há por trás. A premissa corrigida na Fase 2
+// vale aqui: rota de Admin EXISTENTE sem sessão manda à entrada (a inexistente é que dá 404).
+test("/admin/mapa/revisao sem sessão responde como /admin/convites: leva a /entrar", async ({
+  page,
+}) => {
+  await page.goto("/admin/convites");
+  const baseUrl = new URL(page.url());
+  const tituloBase = await page.getByRole("heading", { level: 1 }).first().innerText();
+  const r = await page.goto("/admin/mapa/revisao");
+  const url = new URL(page.url());
+  expect(url.pathname, "/admin/mapa/revisao").toBe(baseUrl.pathname);
+  expect(url.search, "/admin/mapa/revisao").toBe(baseUrl.search);
+  expect(r?.status(), "/admin/mapa/revisao").toBe(200);
+  await expect(page.getByRole("heading", { level: 1 }).first(), "/admin/mapa/revisao").toHaveText(
+    tituloBase,
+  );
+});
+
+// A página de créditos é pública e traz a seção "Dados do Mapa" (ACER-12): uma entrada por conjunto do Mapa e a
+// dos textos escritos por IA, sem precisar de sessão.
+test("/creditos mostra a seção Dados do Mapa", async ({ page }) => {
+  const r = await page.goto("/creditos");
+  expect(r?.status()).toBe(200);
+  await expect(page.getByRole("heading", { level: 2, name: "Dados do Mapa" })).toBeVisible();
+});
+
+// A bolha "N" no canto é o indicador de DESENVOLVIMENTO do Next: mora no portal do Next (nextjs-portal) só no
+// `next dev`. No build de produção o portal do indicador não existe (pendência 03-41, conferida aqui sem sessão).
+test("o indicador de desenvolvimento do Next (a bolha) não existe no build", async ({ page }) => {
+  const r = await page.goto("/entrar");
+  expect(r?.status()).toBe(200);
+  await expect(page.locator("nextjs-portal")).toHaveCount(0);
+});
+
 test("a rota crua da biblioteca que envia e-mail responde 404", async ({ request }) => {
   const r = await request.post("/api/auth/sign-in/magic-link", {
     data: { email: endereco() },
