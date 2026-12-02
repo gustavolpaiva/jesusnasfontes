@@ -121,6 +121,9 @@ describe.skipIf(emNeon())(
         connectionString: urlDoPapel("assistente", { agrupada: false }, env),
         max: 20,
       });
+      // O banco descartável é apagado no fim com `force` e `pool.end()` não espera o socket fechar: uma conexão ociosa pode receber o
+      // corte (57P01) depois de tudo verde, e o pool a repassa como evento `error` que, sem ouvinte, derruba o processo de teste.
+      pool.on("error", () => {});
       livro = fabricarLivroDeCota(
         fabricarComAssistente(
           () => drizzle(pool),

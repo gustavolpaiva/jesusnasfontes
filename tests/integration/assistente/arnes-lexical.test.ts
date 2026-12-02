@@ -182,10 +182,16 @@ describe.skipIf(emNeon())("arnês: execução lexical sobre o Acervo semeado", (
       connectionString: urlDoPapel("assistente", { agrupada: false }, env),
       max: 4,
     });
+    // O banco descartável é apagado no fim com `force` e `pool.end()` não espera o socket fechar: uma conexão ociosa pode receber o
+    // corte (57P01) depois de tudo verde, e o pool a repassa como evento `error` que, sem ouvinte, derruba o processo de teste.
+    poolAssistente.on("error", () => {});
     poolApp = new pg.Pool({
       connectionString: urlDoPapel("app", { agrupada: false }, env),
       max: 2,
     });
+    // O banco descartável é apagado no fim com `force` e `pool.end()` não espera o socket fechar: uma conexão ociosa pode receber o
+    // corte (57P01) depois de tudo verde, e o pool a repassa como evento `error` que, sem ouvinte, derruba o processo de teste.
+    poolApp.on("error", () => {});
   }, 120_000);
 
   afterEach(() => {
