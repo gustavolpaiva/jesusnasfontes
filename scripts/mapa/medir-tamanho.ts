@@ -66,13 +66,14 @@ export async function medirTamanho(carga: pg.Client): Promise<MedicaoDoMapa> {
   );
   const tabelas = r.rows.map((l) => ({ nome: l.nome, bytes: numero(l.bytes) }));
 
-  // A coluna gerada de busca (0040): o vetor só existe nas linhas buscáveis (3.779 versículos da edição
-  // exibida); as demais guardam o vetor vazio e quase não custam. O índice GIN é medido à parte porque mora
-  // fora do heap da tabela.
+  // A coluna gerada de busca (0040): o vetor só tem conteúdo nas linhas buscáveis (3.779 versículos da edição
+  // exibida), mas as demais também guardam bytes (o vetor vazio). Os bytes somam TODAS as linhas, para o total
+  // nunca ficar abaixo do real perto do teto; só a contagem separa as linhas com vetor. O índice GIN é medido
+  // à parte porque mora fora do heap da tabela.
   const coluna = await carga.query<{ n: string; bytes: string }>(
-    `select count(*)::int as n, coalesce(sum(pg_column_size(tsv_mapa)), 0)::bigint as bytes
-       from acervo.texto_versiculo
-      where tsv_mapa <> ''::tsvector`,
+    `select (count(*) filter (where tsv_mapa <> ''::tsvector))::int as n,
+            coalesce(sum(pg_column_size(tsv_mapa)), 0)::bigint as bytes
+       from acervo.texto_versiculo`,
   );
   const indice = await carga.query<{ bytes: string }>(
     `select pg_total_relation_size('acervo.texto_versiculo_tsv_mapa_gin')::bigint as bytes`,
