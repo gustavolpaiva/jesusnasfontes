@@ -25,6 +25,14 @@ const config: NextConfig = {
     "/acervo": ["./content/acervo/carta-de-neutralidade.md"],
     "/acervo/[slug]": ["./content/acervo/carta-de-neutralidade.md"],
     "/acervo/carta-de-neutralidade": ["./content/acervo/carta-de-neutralidade.md"],
+    // A fila de revisão do Mapa (plano 03-70, pendência 03-46/03-47) lê dois arquivos de `data/mapa-ia` do disco pelo
+    // servidor: o vocabulário fechado de Temas da correção (item-da-fila.tsx) e a precisão medida do plano 23
+    // (consultas-revisao.ts, D-15). Sem a entrada, o arquivo no lambda da Vercel depende do rastreamento bruto do
+    // acesso dinâmico (o aviso do build), e a correção mostra "Nenhum Tema encontrado" com a precisão sumindo.
+    "/admin/mapa/revisao": [
+      "./data/mapa-ia/temas-vocabulario.yaml",
+      "./data/mapa-ia/precisao-temas.json",
+    ],
   },
   async headers() {
     const cabecalhos = [
