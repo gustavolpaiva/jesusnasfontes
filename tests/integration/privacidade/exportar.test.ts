@@ -5,6 +5,7 @@ import { exportarDados } from "@/modules/privacidade/exportar";
 import { travarProgresso } from "@/modules/trilhas/consultas";
 import { removerBancoDeExecucao } from "../../support/banco-local";
 import {
+  type Conta,
   comoDono,
   criarTerreno,
   type Terreno,
@@ -18,9 +19,31 @@ const emNeon = () => inject("alvoBanco") === "neon";
 
 let t: Terreno;
 
+// Plano 04-16: o terreno compartilhado (`conta-completa.ts`) é de outro território e não conhece as duas tabelas do Assistente. Cada conta
+// recebe aqui uma pergunta e um aceite (o dono do banco ignora a RLS), com o marcador da conta no texto para provar quem é de quem.
+async function semearAssistente(env: Record<string, string>, conta: Conta): Promise<void> {
+  await comoDono(env, async (c) => {
+    await c.query(
+      `insert into privado.assistente_pergunta (estudante_id, modo, pergunta, resposta, versao_instrucoes, motor)
+       values ($1, 'resposta', $2, $3::jsonb, 'instrucoes-teste', 'motor-de-teste')`,
+      [
+        conta.id,
+        `pergunta ${conta.marcador}`,
+        JSON.stringify({ estado: "ok", nota: conta.marcador }),
+      ],
+    );
+    await c.query(
+      `insert into privado.assistente_consentimento (estudante_id, versao, texto_hash) values ($1, 'v1', $2)`,
+      [conta.id, `hash-${conta.marcador}`],
+    );
+  });
+}
+
 beforeAll(async () => {
   if (emNeon()) return;
   t = await criarTerreno();
+  await semearAssistente(t.env, t.a);
+  await semearAssistente(t.env, t.b);
   // O pool do aplicativo nasce depois disto e aponta para o banco deste arquivo.
   Object.assign(process.env, t.env);
 });
@@ -51,6 +74,37 @@ describe.skipIf(emNeon())("exportarDados", () => {
     expect(dados.convite?.estado).toBe("aceito");
     // A coluna gerada da busca não vai ao arquivo.
     expect(dados.tabelas.anotacao?.[0]).not.toHaveProperty("tsv");
+  });
+
+  it("o histórico e o aceite do Assistente entram no arquivo de A, só os de A (plano 04-16, ASST-14)", async () => {
+    const dados = await exportarDados(t.a.id);
+    expect(Object.keys(dados.tabelas)).toEqual(
+      expect.arrayContaining(["assistente_pergunta", "assistente_consentimento"]),
+    );
+    const perguntas = dados.tabelas.assistente_pergunta ?? [];
+    expect(perguntas).toHaveLength(1);
+    expect(perguntas[0]).toMatchObject({
+      estudante_id: t.a.id,
+      modo: "resposta",
+      pergunta: `pergunta ${t.a.marcador}`,
+      resposta: { estado: "ok", nota: t.a.marcador },
+      versao_instrucoes: "instrucoes-teste",
+      motor: "motor-de-teste",
+    });
+    const aceites = dados.tabelas.assistente_consentimento ?? [];
+    expect(aceites).toHaveLength(1);
+    expect(aceites[0]).toMatchObject({
+      estudante_id: t.a.id,
+      versao: "v1",
+      texto_hash: `hash-${t.a.marcador}`,
+    });
+    // Nenhuma linha de B, em nenhuma das duas, e o arquivo de B traz só as dele.
+    const texto = JSON.stringify([perguntas, aceites]);
+    expect(texto).not.toContain(t.b.marcador);
+    const deB = await exportarDados(t.b.id);
+    expect(deB.tabelas.assistente_pergunta).toHaveLength(1);
+    expect(deB.tabelas.assistente_pergunta?.[0]?.pergunta).toBe(`pergunta ${t.b.marcador}`);
+    expect(JSON.stringify(deB.tabelas)).not.toContain(t.a.marcador);
   });
 
   it("o perfil traz papel, e-mail verificado e segundo fator ativo do titular (revisão da fase, plano 01-20)", async () => {

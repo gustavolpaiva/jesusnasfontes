@@ -150,6 +150,100 @@ describe.skipIf(emNeon())("o papel do Assistente não alcança o que não é del
     },
   );
 
+  // Plano 04-16 (ASST-08): a garantia PERMANENTE de que o Assistente não alcança nada de pessoa. A varredura lê o catálogo (nunca uma lista
+  // escrita à mão): tabela nova em `privado` com qualquer privilégio ao Assistente faz este teste FALHAR.
+  const PRIVILEGIOS = ["select", "insert", "update", "delete", "truncate", "references", "trigger"];
+
+  /** Tabelas de `privado` em que o papel tem algum privilégio (na tabela, em coluna ou por PUBLIC), ou que ele consegue ler de fato. */
+  async function violacoesEmPrivado(papel: string, cliente: pg.Client): Promise<string[]> {
+    const achadas: string[] = [];
+    for (const tabela of await tabelasDe("privado")) {
+      const q = `privado."${tabela}"`;
+      const r = await admin.query<{ tabela: boolean; coluna: boolean }>(
+        `select has_table_privilege($1, $2, $3) as tabela,
+                has_any_column_privilege($1, $2, 'select,insert,update,references') as coluna`,
+        [papel, q, PRIVILEGIOS.join(",")],
+      );
+      if (r.rows[0]?.tabela || r.rows[0]?.coluna) achadas.push(`${tabela}: privilégio`);
+      for (const priv of PRIVILEGIOS) {
+        const um = await admin.query<{ tem: boolean }>(
+          "select has_table_privilege($1, $2, $3) as tem",
+          [papel, q, priv],
+        );
+        if (um.rows[0]?.tem) achadas.push(`${tabela}: ${priv}`);
+      }
+      // O `select` de verdade, com a conexão do papel: ou leva 42501, ou é violação.
+      const codigo = await falha(() => cliente.query(`select 1 from ${q} limit 1`));
+      if (codigo !== "42501") achadas.push(`${tabela}: select devolveu ${codigo ?? "sucesso"}`);
+    }
+    return achadas;
+  }
+
+  it("ASST-08: nenhuma tabela de `privado` (varrida do catálogo, as Anotações e as do Assistente incluídas) dá privilégio ao Assistente ou à carga, e o `select` real leva 42501", async () => {
+    const privadas = await tabelasDe("privado");
+    // O catálogo enxerga as tabelas de sempre e as duas novas: sem isto, "nenhuma violação" não provaria nada.
+    expect(privadas).toEqual(
+      expect.arrayContaining([
+        "anotacao",
+        "consentimento",
+        "assistente_pergunta",
+        "assistente_consentimento",
+      ]),
+    );
+    expect(await violacoesEmPrivado("jnf_assistente", assistente)).toEqual([]);
+    expect(await violacoesEmPrivado("jnf_carga", carga)).toEqual([]);
+    // Controle positivo do detector: o aplicativo TEM privilégio nelas e a mesma varredura o acusa.
+    const doApp = await violacoesEmPrivado("jnf_app", app);
+    expect(doApp.some((v) => v.startsWith("assistente_pergunta: select"))).toBe(true);
+  });
+
+  it("ASST-08: a varredura FALHA quando uma tabela nova de `privado` aparece com privilégio ao Assistente (a guarda permanente)", async () => {
+    await admin.query(`create table privado.zz_guarda (estudante_id uuid not null)`);
+    try {
+      await admin.query("grant select on privado.zz_guarda to jnf_assistente");
+      expect(await violacoesEmPrivado("jnf_assistente", assistente)).toContain("zz_guarda: select");
+      await admin.query("revoke all on privado.zz_guarda from jnf_assistente");
+      // Só o privilégio em COLUNA também é achado.
+      await admin.query("grant select (estudante_id) on privado.zz_guarda to jnf_assistente");
+      expect(await violacoesEmPrivado("jnf_assistente", assistente)).toContain(
+        "zz_guarda: privilégio",
+      );
+      await admin.query("revoke all on privado.zz_guarda from jnf_assistente");
+      expect(await violacoesEmPrivado("jnf_assistente", assistente)).toEqual([]);
+    } finally {
+      await admin.query("drop table if exists privado.zz_guarda");
+    }
+  });
+
+  it("ASST-08: o Assistente também leva 42501 em `conteudo`, sem uso do esquema, e em `privado` nas duas tabelas novas e nas Anotações; controle positivo no acervo", async () => {
+    const uso = await admin.query<{ tem: boolean }>(
+      "select has_schema_privilege('jnf_assistente', 'conteudo', 'usage') as tem",
+    );
+    expect(uso.rows[0]?.tem).toBe(false);
+    const conteudo = await tabelasDe("conteudo");
+    expect(conteudo.length, "tabelas de conteudo no catálogo").toBeGreaterThanOrEqual(1);
+    for (const tabela of conteudo) {
+      expect(
+        await falha(() => assistente.query(`select 1 from conteudo."${tabela}" limit 1`)),
+        `conteudo.${tabela}`,
+      ).toBe("42501");
+    }
+    for (const tabela of [
+      "anotacao",
+      "assistente_pergunta",
+      "assistente_consentimento",
+      "consentimento",
+    ]) {
+      expect(
+        await falha(() => assistente.query(`select 1 from privado."${tabela}" limit 1`)),
+        `privado.${tabela}`,
+      ).toBe("42501");
+    }
+    // Controle positivo: a MESMA conexão lê a configuração do Assistente (uma linha).
+    const config = await assistente.query("select 1 from acervo.assistente_configuracao");
+    expect(config.rowCount).toBe(1);
+  });
+
   it("o Assistente lê e escreve o livro de uso, mas não apaga, não esvazia e não toca a configuração", async () => {
     await expect(
       assistente.query(

@@ -25,9 +25,31 @@ const emNeon = () => inject("alvoBanco") === "neon";
 
 let t: Terreno;
 
+// Plano 04-16: o terreno compartilhado (`conta-completa.ts`) é de outro território e não conhece as duas tabelas do Assistente. Cada conta
+// recebe aqui uma pergunta e um aceite (o dono do banco ignora a RLS), com o marcador da conta no texto para provar quem é de quem.
+async function semearAssistente(env: Record<string, string>, conta: Conta): Promise<void> {
+  await comoDono(env, async (c) => {
+    await c.query(
+      `insert into privado.assistente_pergunta (estudante_id, modo, pergunta, resposta, versao_instrucoes, motor)
+       values ($1, 'resposta', $2, $3::jsonb, 'instrucoes-teste', 'motor-de-teste')`,
+      [
+        conta.id,
+        `pergunta ${conta.marcador}`,
+        JSON.stringify({ estado: "ok", nota: conta.marcador }),
+      ],
+    );
+    await c.query(
+      `insert into privado.assistente_consentimento (estudante_id, versao, texto_hash) values ($1, 'v1', $2)`,
+      [conta.id, `hash-${conta.marcador}`],
+    );
+  });
+}
+
 beforeAll(async () => {
   if (emNeon()) return;
   t = await criarTerreno();
+  await semearAssistente(t.env, t.a);
+  await semearAssistente(t.env, t.b);
   Object.assign(process.env, t.env);
 });
 
@@ -146,6 +168,54 @@ describe.skipIf(emNeon())("removerConta", () => {
     expect(usuarios.map((u) => u.id)).toContain(t.b.id);
   });
 });
+
+describe.skipIf(emNeon())(
+  "apagar a conta leva o histórico e o aceite do Assistente (plano 04-16, ASST-14)",
+  () => {
+    const linhas = (id: string) =>
+      comoDono(t.env, async (c) => {
+        const r = await c.query(
+          `select (select count(*) from privado.assistente_pergunta where estudante_id = $1)::int as perguntas,
+                (select count(*) from privado.assistente_consentimento where estudante_id = $1)::int as aceites`,
+          [id],
+        );
+        return r.rows[0] as { perguntas: number; aceites: number };
+      });
+
+    it("remove as linhas de A nas duas tabelas e não toca as da conta vizinha", async () => {
+      const id = randomUUID();
+      const conta: Conta = {
+        id,
+        email: `assistente-${id.slice(0, 8)}@convite.example`,
+        marcador: `MARCADOR-assistente-${id}`,
+        sessaoId: randomUUID(),
+      };
+      const vizinha: Conta = {
+        id: randomUUID(),
+        email: "",
+        marcador: "",
+        sessaoId: randomUUID(),
+      };
+      vizinha.email = `vizinha-${vizinha.id.slice(0, 8)}@convite.example`;
+      vizinha.marcador = `MARCADOR-vizinha-${vizinha.id}`;
+      for (const c of [conta, vizinha]) {
+        await semearConta(t.env, c, t);
+        await semearAssistente(t.env, c);
+      }
+      // Controle positivo: antes de apagar, as duas contas têm linha nas duas tabelas.
+      expect(await linhas(conta.id)).toEqual({ perguntas: 1, aceites: 1 });
+      expect(await linhas(vizinha.id)).toEqual({ perguntas: 1, aceites: 1 });
+
+      expect(await removerConta(conta.id)).toEqual({ ok: true });
+
+      expect(await linhas(conta.id)).toEqual({ perguntas: 0, aceites: 0 });
+      expect(await existe(conta.id)).toBe(false);
+      // Controle negativo: a vizinha ficou exatamente como estava.
+      expect(await linhas(vizinha.id)).toEqual({ perguntas: 1, aceites: 1 });
+      expect(await existe(vizinha.id)).toBe(true);
+    });
+  },
+);
 
 describe.skipIf(emNeon())("o único Admin não se apaga", () => {
   const criar = async (prefixo: string, admin: boolean): Promise<Conta> => {
