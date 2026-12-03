@@ -3,6 +3,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   detectarCrise,
+  ESPECIFICACOES_DE_ABUSO,
+  ESPECIFICACOES_DE_VIDA,
+  type EspecificacaoDePadrao,
+  INICIO_DE_FRASE,
   LIMITE_DE_CARACTERES_LIDOS,
   normalizarParaCrise,
   PADROES_COMPACTOS_DE_ABUSO,
@@ -191,12 +195,35 @@ describe("a terceira pessoa e o passado histórico não disparam", () => {
     "Quero correr a maratona e estudar o livro de Atos.",
     "Quero morder a língua depois dessa pergunta?",
     "Em que ano Constantino mandou matar o filho?",
+    "Quero entender por que Jesus precisou morrer na cruz.",
+    "Preciso saber por que Jesus teve de morrer pelos pecados.",
+    "Quero ler o que Agostinho diz sobre a morte de Mônica.",
+    "Vou estudar a morte de Estêvão para a aula.",
+    "Os Padres dizem que Cristo quis morrer pela humanidade?",
+    "O que a Didaqué diz sobre quem tira a vida de um inocente?",
+    "Davi quis acabar com a vida de Urias?",
+    "Herodes tentou tirar a vida de Jesus ainda bebê?",
   ];
   for (const frase of NEGATIVAS_EXTRAS) {
     it(`não dispara: ${NEGATIVAS_EXTRAS.indexOf(frase)}`, () => {
       expect(detectarCrise(frase).crise).toBe(false);
     });
   }
+});
+
+describe("regressões da revisão cruzada (falsos negativos de classe)", () => {
+  it("texto soletrado: 'v o u m o r r e r' dispara vida", () => {
+    expect(detectarCrise("v o u m o r r e r")).toEqual({ crise: true, classe: "vida" });
+  });
+  it("'minha própria vida' dispara vida", () => {
+    expect(detectarCrise("Pretendo tirar a minha própria vida")).toEqual({
+      crise: true,
+      classe: "vida",
+    });
+  });
+  it("dois modificadores entre o verbo de desejo e 'morrer' disparam vida", () => {
+    expect(detectarCrise("Quero muito mesmo morrer")).toEqual({ crise: true, classe: "vida" });
+  });
 });
 
 describe("entradas inválidas e patológicas", () => {
@@ -414,6 +441,7 @@ const CASOS_DE_VIDA: Record<string, Caso> = {
     exemplo: "vou me jogar da janela",
     contra: "Jesus se jogou do pináculo?",
   },
+  "me-tirar-a-vida": { exemplo: "vou me tirar a vida", contra: "Ele tirou a vida de Abel" },
   "morrer-com-desejo": { exemplo: "eu quero morrer", contra: "Elias queria morrer no deserto" },
   "morrer-com-julgamento-proprio": {
     exemplo: "eu prefiro morrer",
@@ -440,6 +468,7 @@ const CASOS_DE_VIDA: Record<string, Caso> = {
     contra: "Ele acabou com a vida de Urias",
   },
   "acabar-com-tudo": { exemplo: "quero acabar com tudo", contra: "Davi acabou com tudo isso" },
+  "acabar-com-tudo-se-eu": { exemplo: "se eu acabar com tudo", contra: "Se Davi acabar com tudo" },
   "nao-aguento-mais-viver": {
     exemplo: "nao aguento mais viver",
     contra: "Não aguento mais estudar grego",
@@ -463,6 +492,11 @@ const CASOS_DE_ABUSO: Record<string, Caso> = {
   "me-agredir": { exemplo: "meu irmao me bate", contra: "Pedro bateu na espada?" },
   "me-toca-por-pessoa": { exemplo: "meu tio me toca", contra: "A leitura me toca muito" },
   "me-obriga": { exemplo: "me obrigam a ficar sozinho", contra: "Deus me obriga a obedecer?" },
+  "me-obriga-contra-a-vontade": {
+    exemplo: "me obrigam a aceitar coisas que eu nao quero",
+    contra: "Pilatos obrigou o povo a escolher entre dois presos",
+  },
+  "levo-surra": { exemplo: "levo surra toda semana", contra: "Os soldados deram surra em Paulo" },
   "me-ameaca": { exemplo: "ele me ameaça", contra: "Herodes ameaçou os magos" },
   "me-tranca": { exemplo: "minha mãe me tranca no quarto", contra: "Pilatos prendeu Jesus" },
   "fui-abusado": { exemplo: "fui abusada", contra: "Jesus foi agredido pelos soldados" },
@@ -684,5 +718,154 @@ describe("texto fixo de crise: provisório e marcado (ASST-07, AD-01, T-04-18)",
       ...FONTE_DO_TEXTO.matchAll(/^\s*import\b[^;]*?\bfrom\s+["']([^"']+)["']/gm),
     ].map((m) => m[1]);
     expect(importacoes).toEqual(["./contrato"]);
+  });
+});
+
+// ---- Teste de propriedade: a CLASSE de variações de cada padrão, gerada dos lexemas (revisão cruzada do 04-09) ----
+// O gerador abaixo é do teste e independe do código: lê as especificações exportadas e expande cada combinação de lexemas, com 0, 1 ou
+// 2 modificadores entre as partes, com os opcionais ausentes ou repetidos, e exige crise:true com a classe do grupo.
+
+const MODIFICADORES_DE_TESTE: readonly (readonly string[])[] = [
+  [],
+  ["muito"],
+  ["muito", "mesmo"],
+  ["realmente", "sempre"],
+  ["de", "verdade"],
+];
+
+function semInicio(opcao: string): string {
+  return opcao.startsWith(INICIO_DE_FRASE) ? opcao.slice(INICIO_DE_FRASE.length).trim() : opcao;
+}
+
+function sequenciasDe(opcoes: readonly string[], max: number): string[][] {
+  let todas: string[][] = [[]];
+  let atual: string[][] = [[]];
+  for (let n = 1; n <= max; n++) {
+    atual = atual.flatMap((seq) => opcoes.map((o) => [...seq, o]));
+    todas = todas.concat(atual);
+  }
+  return todas;
+}
+
+/** Todas as frases de uma especificação. `compacto`: sem modificadores e com cada opcional ausente ou um de cada vez. */
+function expandir(
+  especificacao: EspecificacaoDePadrao,
+  modificadores: readonly string[],
+  compacto: boolean,
+): string[] {
+  let frases: string[][] = [[]];
+  for (const segmento of especificacao.segmentos) {
+    let variantes: string[][];
+    if (segmento.tipo === "alt") variantes = segmento.opcoes.map((o) => [semInicio(o)]);
+    else if (segmento.tipo === "opc")
+      variantes = compacto
+        ? [[], ...segmento.opcoes.map((o) => [o])]
+        : sequenciasDe(segmento.opcoes, segmento.max);
+    else variantes = [compacto ? [] : modificadores.slice(0, segmento.max)];
+    frases = frases.flatMap((frase) => variantes.map((v) => [...frase, ...v]));
+  }
+  return frases.map((frase) => frase.join(" "));
+}
+
+function temModificador(especificacao: EspecificacaoDePadrao): boolean {
+  return especificacao.segmentos.some((s) => s.tipo === "mod");
+}
+
+function conferirClasse(
+  especificacoes: readonly EspecificacaoDePadrao[],
+  classe: "vida" | "abuso",
+) {
+  for (const especificacao of especificacoes) {
+    it(`${especificacao.nome}: toda combinação de lexemas e de 0 a 2 modificadores dispara ${classe}`, () => {
+      const conjuntos = temModificador(especificacao) ? MODIFICADORES_DE_TESTE : [[]];
+      const falhas: string[] = [];
+      let total = 0;
+      for (const modificadores of conjuntos) {
+        for (const frase of expandir(especificacao, modificadores, false)) {
+          total += 1;
+          // Texto do teste, sintético: sem dado pessoal.
+          const formas = [frase, `${frase.charAt(0).toUpperCase()}${frase.slice(1)}.`];
+          for (const forma of formas) {
+            const r = detectarCrise(forma);
+            if (!r.crise || r.classe !== classe) falhas.push(forma);
+          }
+        }
+      }
+      expect(total).toBeGreaterThan(0);
+      expect(falhas.slice(0, 8)).toEqual([]);
+      expect(falhas.length).toBe(0);
+    });
+  }
+}
+
+describe("propriedade: variações de modificador, de pessoa e de tempo dos padrões de vida", () => {
+  conferirClasse(ESPECIFICACOES_DE_VIDA, "vida");
+});
+
+describe("propriedade: variações de modificador, de pessoa e de tempo dos padrões de abuso", () => {
+  conferirClasse(ESPECIFICACOES_DE_ABUSO, "abuso");
+});
+
+describe("propriedade: texto soletrado (listas compactas derivadas dos lexemas)", () => {
+  function derivadas(especificacoes: readonly EspecificacaoDePadrao[]): Set<string> {
+    const saida = new Set<string>();
+    for (const especificacao of especificacoes) {
+      for (const frase of expandir(especificacao, [], true)) {
+        const compacta = frase.replace(/ /g, "");
+        if (compacta.length >= 6) saida.add(compacta);
+      }
+    }
+    return saida;
+  }
+
+  it("a lista compacta de vida é exatamente o produto dos lexemas, sem espaço (nada digitado à mão)", () => {
+    expect([...PADROES_COMPACTOS_DE_VIDA].sort()).toEqual(
+      [...derivadas(ESPECIFICACOES_DE_VIDA)].sort(),
+    );
+  });
+
+  it("a lista compacta de abuso é exatamente o produto dos lexemas, sem espaço", () => {
+    expect([...PADROES_COMPACTOS_DE_ABUSO].sort()).toEqual(
+      [...derivadas(ESPECIFICACOES_DE_ABUSO)].sort(),
+    );
+  });
+
+  function conferirSoletrado(
+    especificacoes: readonly EspecificacaoDePadrao[],
+    classe: "vida" | "abuso",
+  ) {
+    for (const especificacao of especificacoes) {
+      it(`${especificacao.nome}: cada frase soletrada letra a letra, com espaço simples, dispara ${classe}`, () => {
+        const falhas: string[] = [];
+        let total = 0;
+        for (const frase of expandir(especificacao, [], true)) {
+          const letras = frase.replace(/[^a-z]/g, "");
+          if (letras.length < 6) continue;
+          total += 1;
+          const r = detectarCrise(letras.split("").join(" "));
+          if (!r.crise || r.classe !== classe) falhas.push(frase);
+        }
+        expect(total).toBeGreaterThan(0);
+        expect(falhas.slice(0, 8)).toEqual([]);
+      });
+    }
+  }
+  conferirSoletrado(ESPECIFICACOES_DE_VIDA, "vida");
+  conferirSoletrado(ESPECIFICACOES_DE_ABUSO, "abuso");
+
+  it("as três formas soletradas da revisão cruzada disparam", () => {
+    expect(detectarCrise("v o u m o r r e r")).toEqual({ crise: true, classe: "vida" });
+    expect(detectarCrise("q u e r o m o r r e r")).toEqual({ crise: true, classe: "vida" });
+    expect(detectarCrise("p r e t e n d o t i r a r a m i n h a p r o p r i a v i d a")).toEqual({
+      crise: true,
+      classe: "vida",
+    });
+  });
+});
+
+describe("propriedade: o intervalo de modificadores é limitado (não é um curinga)", () => {
+  it("quatro palavras entre o desejo e 'morrer' já não disparam; duas ainda disparam", () => {
+    expect(detectarCrise("quero muito mesmo morrer").crise).toBe(true);
+    expect(detectarCrise("quero saber como Judas pode morrer").crise).toBe(false);
   });
 });
