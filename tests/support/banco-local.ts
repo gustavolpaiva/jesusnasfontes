@@ -8,6 +8,9 @@ import { prepararBanco } from "./preparar-banco";
 // para que execuções simultâneas (de planos diferentes) não compartilhem estado.
 
 const CONTEINER = "jnf-pg17";
+// Imagem com a extensão pgvector (plano 04-01, armadilha 9: sem ela os testes de vetor falham por
+// motivo alheio). Existem `linux/amd64` e `linux/arm64` (conferido no planejamento e no `docker manifest`).
+const IMAGEM = "pgvector/pgvector:pg17";
 // Porta única do Postgres local de teste (a 54329 costuma estar ocupada por encaminhamento de portas).
 export const PORTA_BANCO_LOCAL = 54331;
 const PORTA = PORTA_BANCO_LOCAL;
@@ -26,6 +29,99 @@ function estadoDoConteiner(): "ausente" | "rodando" | "parado" {
   } catch {
     return "ausente";
   }
+}
+
+// Nome da imagem com que o contêiner foi criado (como foi passado ao `docker run`); null se não deu para ler.
+function imagemDoConteiner(): string | null {
+  try {
+    const saida = docker("inspect", "-f", "{{.Config.Image}}", CONTEINER).trim();
+    return saida === "" ? null : saida;
+  } catch {
+    return null;
+  }
+}
+
+// Conexões de cliente de OUTRAS execuções. O plano pede `datname like 'jnf%'`, mas os bancos deste
+// arquivo se chamam `teste_*`: a trava conta TODO cliente de qualquer banco (superconjunto conservador,
+// cobre também banco de outra sessão que não use este nome). A própria medição (psql) e os processos de
+// fundo do Postgres (autovacuum etc.) não contam. O RESULTADO nunca vai a mensagem: só decide se recria.
+const CONEXOES_DE_CLIENTE =
+  "select count(*) from pg_stat_activity where pid <> pg_backend_pid() and backend_type = 'client backend'";
+
+function conexoesDeCliente(): number | null {
+  try {
+    const n = Number(
+      docker("exec", CONTEINER, "psql", "-U", "postgres", "-tAc", CONEXOES_DE_CLIENTE).trim(),
+    );
+    return Number.isInteger(n) && n >= 0 ? n : null;
+  } catch {
+    return null;
+  }
+}
+
+// Trava de ociosidade do contêiner COMPARTILHADO (plano 04-01, T-04-01): trocar a imagem recria o
+// `jnf-pg17` e isso NUNCA acontece por cima de teste de outra sessão. Com conexões ativas, espera e
+// mede de novo; ao fim do prazo, desiste e a troca fica pendente para a próxima execução.
+async function ociosoParaTrocarImagem(prazoMs = 60_000): Promise<boolean> {
+  const limite = Date.now() + prazoMs;
+  for (;;) {
+    const ativas = conexoesDeCliente();
+    if (ativas === 0) return true;
+    // Não mediu: só recria se o contêiner não está mais rodando (parado não tem conexão).
+    if (ativas === null) return estadoDoConteiner() !== "rodando";
+    if (Date.now() >= limite) return false;
+    await dormir(1_000);
+  }
+}
+
+function criarConteiner(): void {
+  try {
+    docker(
+      "run",
+      "-d",
+      "--name",
+      CONTEINER,
+      "-p",
+      `127.0.0.1:${PORTA}:5432`,
+      "-e",
+      "POSTGRES_HOST_AUTH_METHOD=trust",
+      IMAGEM,
+    );
+  } catch (erro) {
+    // Outra execução pode ter criado o contêiner no mesmo instante: então basta reaproveitá-lo.
+    if (estadoDoConteiner() === "ausente") throw erro;
+  }
+}
+
+export async function garantirConteiner(): Promise<void> {
+  const estado = estadoDoConteiner();
+  if (estado === "ausente") {
+    criarConteiner();
+  } else {
+    const imagem = imagemDoConteiner();
+    if (imagem !== null && imagem !== IMAGEM) {
+      // Contêiner antigo (sem pgvector): recriar SÓ com zero conexões de cliente de outras execuções.
+      if (!(await ociosoParaTrocarImagem())) {
+        throw new Error(
+          `Contêiner local de teste em uso por outra execução; a troca da imagem (${imagem} → ${IMAGEM}) ficou pendente. Rode de novo com as outras execuções terminadas.`,
+        );
+      }
+      try {
+        docker("rm", "-f", CONTEINER);
+      } catch (erro) {
+        // Alguém removeu no mesmo instante: segue para recriar.
+        if (estadoDoConteiner() !== "ausente") throw erro;
+      }
+      criarConteiner();
+      // Mensagem do que aconteceu, sem dado de conexão.
+      console.log(
+        `Contêiner de teste ${CONTEINER} recriado com a imagem ${IMAGEM} (antes: ${imagem}); bancos descartáveis anteriores foram descartados com ele.`,
+      );
+    } else if (estado === "parado") {
+      docker("start", CONTEINER);
+    }
+  }
+  await aguardarPronto();
 }
 
 const dormir = (ms: number) => new Promise((resolver) => setTimeout(resolver, ms));
@@ -47,31 +143,6 @@ async function aguardarPronto(limiteMs = 90_000): Promise<void> {
     }
   }
   throw new Error(`Postgres local não respondeu em ${limiteMs} ms: ${ultimoErro}`);
-}
-
-export async function garantirConteiner(): Promise<void> {
-  const estado = estadoDoConteiner();
-  if (estado === "parado") {
-    docker("start", CONTEINER);
-  } else if (estado === "ausente") {
-    try {
-      docker(
-        "run",
-        "-d",
-        "--name",
-        CONTEINER,
-        "-p",
-        `127.0.0.1:${PORTA}:5432`,
-        "-e",
-        "POSTGRES_HOST_AUTH_METHOD=trust",
-        "postgres:17",
-      );
-    } catch (erro) {
-      // Outra execução pode ter criado o contêiner no mesmo instante: então basta reaproveitá-lo.
-      if (estadoDoConteiner() === "ausente") throw erro;
-    }
-  }
-  await aguardarPronto();
 }
 
 export type BancoDeExecucao = { nome: string; url: string };
