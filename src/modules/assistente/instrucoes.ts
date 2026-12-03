@@ -19,6 +19,17 @@ export const GRAMATICA_VERSAO = 1;
 /** Tamanho da pergunta que as instruções aceitam (o orquestrador já recusa acima disso, antes de chegar aqui). */
 export const MAX_CARACTERES_DA_PERGUNTA = 2_000;
 
+// Orçamento das mensagens (plano 04-10, tarefa 2). Os limites do roteador são 8.000 caracteres por mensagem e 32.000 no pedido; as
+// folgas abaixo (7.500 e 30.000) cobrem a contagem em unidades UTF-16 contra a contagem do provedor e as quebras de linha.
+export const MAX_TRECHOS = 8;
+export const MAX_CARACTERES_POR_MENSAGEM_DO_PROMPT = 7_500;
+export const MAX_CARACTERES_NO_PEDIDO_DO_PROMPT = 30_000;
+/** O que o modelo vê do texto de um trecho (marca de corte incluída). O validador recebe o texto INTEIRO. */
+export const MAX_CARACTERES_DO_TRECHO_MOSTRADO = 2_800;
+/** O que o modelo vê do Resumo de um trecho (marca de corte incluída); o validador recebe o resumo inteiro. */
+export const MAX_CARACTERES_DO_RESUMO_MOSTRADO = 800;
+export const MARCA_DE_CORTE = " (trecho cortado)";
+
 const BYTES_DA_FRONTEIRA = 8;
 const FRONTEIRA_VALIDA = /^[0-9a-f]{16}$/;
 
@@ -73,9 +84,31 @@ function idiomaSeguro(idioma: string): string {
   return /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$/.test(idioma) ? idioma : "?";
 }
 
+/**
+ * Corta na palavra: o resultado (marca incluída) nunca passa de `limite`. Sem espaço para cortar na palavra (uma "palavra" maior que o
+ * limite), corta duro. Nunca deixa meio par substituto no fim.
+ */
+function cortar(texto: string, limite: number): string {
+  if (texto.length <= limite) return texto;
+  const util = limite - MARCA_DE_CORTE.length;
+  let fim = util;
+  while (fim > 0 && !/\s/u.test(texto.charAt(fim))) fim--;
+  if (fim <= 0) {
+    fim = util;
+    const ultimo = texto.charCodeAt(fim - 1);
+    if (ultimo >= 0xd800 && ultimo <= 0xdbff) fim--;
+  }
+  return `${texto.slice(0, fim).trimEnd()}${MARCA_DE_CORTE}`;
+}
+
 function blocoDoTrecho(t: TrechoParaOPrompt, fronteira: string): string {
-  const linhas = [`${fronteira} ABRE FONTE ${t.n} (idioma: ${idiomaSeguro(t.idioma)})`, t.texto];
-  if (t.apoioPt !== null && t.apoioPt.trim().length > 0) linhas.push(`Resumo: ${t.apoioPt}`);
+  const linhas = [
+    `${fronteira} ABRE FONTE ${t.n} (idioma: ${idiomaSeguro(t.idioma)})`,
+    cortar(t.texto, MAX_CARACTERES_DO_TRECHO_MOSTRADO),
+  ];
+  if (t.apoioPt !== null && t.apoioPt.trim().length > 0) {
+    linhas.push(`Resumo: ${cortar(t.apoioPt, MAX_CARACTERES_DO_RESUMO_MOSTRADO)}`);
+  }
   linhas.push(`${fronteira} FECHA FONTE ${t.n}`);
   return linhas.join("\n");
 }
@@ -90,10 +123,64 @@ function mensagemFinal(pergunta: string, fronteira: string): string {
   ].join("\n");
 }
 
+/** Pior caso do que não é trecho: o prompt de sistema e a mensagem final com a pergunta no tamanho máximo. */
+const RESERVA_FIXA =
+  PROMPT_DE_SISTEMA.length +
+  mensagemFinal("x".repeat(MAX_CARACTERES_DA_PERGUNTA), "0".repeat(16)).length;
+const ORCAMENTO_DOS_BLOCOS = MAX_CARACTERES_NO_PEDIDO_DO_PROMPT - RESERVA_FIXA;
+
+function contemAFronteira(t: TrechoParaOPrompt, fronteira: string): boolean {
+  return t.texto.includes(fronteira) || (t.apoioPt?.includes(fronteira) ?? false);
+}
+
 /**
- * Monta as mensagens do pedido: `system` (só instruções), uma ou mais `user` com os blocos FONTE e uma `user` final com a pergunta em
- * bloco próprio e a instrução repetida. Nenhum papel `developer`. Lança `ErroDeInstrucoes` (texto fixo) para fronteira malformada ou
- * pergunta vazia ou acima do limite.
+ * Os trechos que ENTRAM no pedido, na ordem de `n`. É a lista única: o prompt e o conjunto que o validador recebe saem dela, para
+ * que o modelo nunca cite o que não viu e o validador nunca aceite o que o modelo não viu. Sai da lista:
+ *   - trecho cujo texto ou resumo contém a fronteira do pedido (tentativa de forjar o fechamento do bloco; o `n` dele fica sem
+ *     trecho e o marcador `[n]` vira `marcador_inexistente` no validador);
+ *   - `n` repetido ou que não é inteiro de 1 em diante;
+ *   - o que passa de 8 trechos, ou estouraria o orçamento de 30.000 caracteres no pior caso (prompt de sistema e pergunta de 2.000
+ *     caracteres reservados). O orçamento só corta de trás para frente: a ordem de `n` é a de relevância.
+ * A lista devolvida é a mesma para a mesma fronteira, então chamá-la de novo (como `montarMensagens` faz) não muda nada.
+ */
+export function trechosSemFronteira<T extends TrechoParaOPrompt>(
+  trechos: readonly T[],
+  fronteira: string,
+): T[] {
+  const candidatos = trechos
+    .filter((t) => Number.isInteger(t.n) && t.n >= 1 && !contemAFronteira(t, fronteira))
+    .sort((a, b) => a.n - b.n);
+  const saida: T[] = [];
+  let usado = 0;
+  let anterior = 0;
+  for (const t of candidatos) {
+    if (saida.length >= MAX_TRECHOS) break;
+    if (t.n === anterior) continue;
+    const tamanho = blocoDoTrecho(t, fronteira).length;
+    if (tamanho > MAX_CARACTERES_POR_MENSAGEM_DO_PROMPT) break;
+    // +1 por causa do separador entre blocos da mesma mensagem.
+    if (usado + tamanho + 1 > ORCAMENTO_DOS_BLOCOS) break;
+    saida.push(t);
+    usado += tamanho + 1;
+    anterior = t.n;
+  }
+  return saida;
+}
+
+/** Quantos trechos da lista de entrada NÃO entram no pedido (fronteira, duplicado, mais de 8 ou fora do orçamento). */
+export function contagemDeTrechosOmitidos(
+  trechos: readonly TrechoParaOPrompt[],
+  fronteira: string,
+): number {
+  return trechos.length - trechosSemFronteira(trechos, fronteira).length;
+}
+
+/**
+ * Monta as mensagens do pedido: `system` (só instruções), uma ou mais `user` com os blocos FONTE (até 7.500 caracteres cada, sem
+ * partir bloco ao meio) e uma `user` final com a pergunta em bloco próprio e a instrução repetida. Nenhum papel `developer`. O trecho
+ * mostrado é cortado em 2.800 caracteres, na palavra, com marca de corte: LIMITAÇÃO CONHECIDA, o modelo não consegue citar além do
+ * corte (parágrafo p90 de 2.197 caracteres e p99 de 4.388 no Acervo; só os maiores perdem a cauda). Lança `ErroDeInstrucoes` (texto
+ * fixo) para fronteira malformada ou pergunta vazia ou acima do limite.
  */
 export function montarMensagens(entrada: {
   pergunta: string;
@@ -106,11 +193,20 @@ export function montarMensagens(entrada: {
     throw new ErroDeInstrucoes();
   }
 
-  const ordenados = [...entrada.trechos].sort((a, b) => a.n - b.n);
   const mensagens: MensagemDoPedido[] = [{ papel: "system", conteudo: PROMPT_DE_SISTEMA }];
-  for (const t of ordenados) {
-    mensagens.push({ papel: "user", conteudo: blocoDoTrecho(t, fronteira) });
+  let atual = "";
+  for (const t of trechosSemFronteira(entrada.trechos, fronteira)) {
+    const bloco = blocoDoTrecho(t, fronteira);
+    if (atual === "") {
+      atual = bloco;
+    } else if (atual.length + 1 + bloco.length <= MAX_CARACTERES_POR_MENSAGEM_DO_PROMPT) {
+      atual = `${atual}\n${bloco}`;
+    } else {
+      mensagens.push({ papel: "user", conteudo: atual });
+      atual = bloco;
+    }
   }
+  if (atual !== "") mensagens.push({ papel: "user", conteudo: atual });
   mensagens.push({ papel: "user", conteudo: mensagemFinal(pergunta, fronteira) });
   return mensagens;
 }
