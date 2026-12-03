@@ -14,6 +14,10 @@ const CONTEINER = "jnf-pg17";
 // Imagem com a extensão pgvector (plano 04-01, armadilha 9: sem ela os testes de vetor falham por
 // motivo alheio). Existem `linux/amd64` e `linux/arm64` (conferido no planejamento e no `docker manifest`).
 const IMAGEM = "pgvector/pgvector:pg17";
+// Só a execução que criou o contêiner pode removê-lo: o rótulo carrega um token desta execução.
+const CHAVE_ROTULO = "jnf.banco-local";
+const TOKEN_DESTA_EXECUCAO = `${process.pid}-${randomBytes(4).toString("hex")}`;
+const FORMATO_ROTULO = `{{index .Config.Labels "${CHAVE_ROTULO}"}}`;
 // Porta única do Postgres local de teste (a 54329 costuma estar ocupada por encaminhamento de portas).
 export const PORTA_BANCO_LOCAL = 54331;
 const PORTA = PORTA_BANCO_LOCAL;
@@ -54,6 +58,20 @@ function idDoConteiner(docker: ComandoDocker): string | null {
   } catch {
     return null;
   }
+}
+
+function rotuloDoConteiner(docker: ComandoDocker): string | null {
+  try {
+    const saida = docker("inspect", "-f", FORMATO_ROTULO, CONTEINER).trim();
+    if (saida === "" || saida === "<no value>") return null;
+    return saida;
+  } catch {
+    return null;
+  }
+}
+
+function criadoPorEstaExecucao(docker: ComandoDocker): boolean {
+  return rotuloDoConteiner(docker) === TOKEN_DESTA_EXECUCAO;
 }
 
 const TRAVA_EXPIRA_MS = 120_000;
@@ -159,9 +177,8 @@ function conexoesDeCliente(docker: ComandoDocker): number | null {
   }
 }
 
-// Trava de ociosidade do contêiner COMPARTILHADO (plano 04-01, T-04-01): trocar a imagem recria o
-// `jnf-pg17` e isso NUNCA acontece por cima de teste de outra sessão. Com conexões ativas, espera e
-// mede de novo; ao fim do prazo, desiste e a troca fica pendente para a próxima execução.
+// Trava de ociosidade só para o contêiner que ESTA execução criou (rótulo com o token). Contêiner
+// alheio com imagem diferente não entra aqui: recusa com o comando de recriar à mão.
 async function ociosoParaTrocarImagem(docker: ComandoDocker, prazoMs = 60_000): Promise<boolean> {
   const limite = Date.now() + prazoMs;
   for (;;) {
@@ -181,6 +198,8 @@ function criarConteiner(docker: ComandoDocker): void {
       "-d",
       "--name",
       CONTEINER,
+      "--label",
+      `${CHAVE_ROTULO}=${TOKEN_DESTA_EXECUCAO}`,
       "-p",
       `127.0.0.1:${PORTA}:5432`,
       "-e",
@@ -193,12 +212,21 @@ function criarConteiner(docker: ComandoDocker): void {
   }
 }
 
+function comandoDeRecriar(): string {
+  return `docker rm -f ${CONTEINER} && docker run -d --name ${CONTEINER} -p 127.0.0.1:${PORTA}:5432 -e POSTGRES_HOST_AUTH_METHOD=trust ${IMAGEM}`;
+}
+
+function mensagemMigracaoExplicita(imagem: string): string {
+  return `Contêiner ${CONTEINER} usa a imagem ${imagem}; este conjunto de testes precisa de ${IMAGEM} e não remove um contêiner que não criou. Recrie à mão: ${comandoDeRecriar()}`;
+}
+
 function mensagemTrocaPendente(imagem: string): string {
   return `Contêiner local de teste em uso por outra execução; a troca da imagem (${imagem} → ${IMAGEM}) ficou pendente. Rode de novo com as outras execuções terminadas.`;
 }
 
 // Identidade, imagem e ociosidade são relidas AQUI: a checagem de fora da trava só evita o mkdir no
-// caminho feliz. Nunca `docker rm -f` de um contêiner que outra execução acabou de criar.
+// caminho feliz. `docker rm -f` só no contêiner que esta execução criou (rótulo). Imagem divergente
+// em contêiner alheio: recusa com o comando de recriar; nunca remove o de outra suíte.
 async function trocarImagemDentroDaTrava(docker: ComandoDocker): Promise<void> {
   const estado = estadoDoConteiner(docker);
   if (estado === "ausente") {
@@ -210,6 +238,9 @@ async function trocarImagemDentroDaTrava(docker: ComandoDocker): Promise<void> {
     if (estado === "parado") docker("start", CONTEINER);
     return;
   }
+  if (!criadoPorEstaExecucao(docker)) {
+    throw new Error(mensagemMigracaoExplicita(imagem));
+  }
   const id = idDoConteiner(docker);
   if (!id) return;
   if (!(await ociosoParaTrocarImagem(docker))) {
@@ -217,6 +248,9 @@ async function trocarImagemDentroDaTrava(docker: ComandoDocker): Promise<void> {
   }
   if (idDoConteiner(docker) !== id) return;
   if (imagemDoConteiner(docker) !== imagem) return;
+  if (!criadoPorEstaExecucao(docker)) {
+    throw new Error(mensagemMigracaoExplicita(imagemDoConteiner(docker) ?? imagem));
+  }
   const ativas = conexoesDeCliente(docker);
   const ocioso = ativas === 0 || (ativas === null && estadoDoConteiner(docker) !== "rodando");
   if (!ocioso) throw new Error(mensagemTrocaPendente(imagem));
