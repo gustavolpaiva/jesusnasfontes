@@ -1,0 +1,228 @@
+import { analisar } from "./analisador";
+import { afirmacaoExibida } from "./citacao-exibida";
+import type { AfirmacaoExibida, MetaDoPedido, RespostaDoAssistente } from "./contrato";
+import { exaustivo } from "./contrato";
+import type { ResultadoDeCrise } from "./crise";
+import type { ConsultaExpandida } from "./expansao";
+import {
+  gerarFronteira as gerarFronteiraPadrao,
+  MAX_CARACTERES_DA_PERGUNTA,
+  MAX_TRECHOS,
+  montarMensagens,
+  trechosSemFronteira,
+} from "./instrucoes";
+import type { PortaDeProvedor } from "./porta";
+import {
+  type PedidoDeRecuperacao,
+  paraTrechosDoValidador,
+  type TrechoRecuperado,
+} from "./recuperacao";
+import type { PedidoDoRoteador, Resposta } from "./roteador";
+import { type Limiar, validarComSemantico } from "./validador-citacao";
+import type { VerificadorSemantico } from "./verificador-semantico";
+
+// Orquestrador do Assistente (plano 04-11, TRACER 1 de 3; ASST-01, ASST-02, ASST-03, ASST-07; D-25): a pergunta do Estudante percorre,
+// NESTA ordem, a crise, a recuperação, as mensagens, o roteador, o analisador estrito e o validador (com o verificador semântico) e
+// sai como UMA resposta do contrato, com a Citação lida do banco por `paragrafoId` (nunca do texto do modelo).
+//
+// Ordem e o porquê de cada passo:
+//   1. a pergunta é aparada e não pode ser vazia; a CRISE é decidida antes de qualquer outra coisa, inclusive do limite de tamanho (uma
+//      pergunta longa que declara risco recebe a ajuda, não um erro). Acusou: devolve `crise` e NADA mais roda (sem recuperação, sem
+//      consentimento, sem cota, sem livro, sem provedor), porque a ajuda não pode depender de provedor, de cota nem de interruptor
+//      (T-04-22, Armadilha 1). A crise não guarda a pergunta, o modo nem a hora (AD-05);
+//   2. a pergunta tem de ter de 1 a 2.000 caracteres, senão `PerguntaInvalidaError`, de texto fixo e sem eco;
+//   3. recuperação (até 8 trechos). Zero trechos devolve `sem_fonte` sem chamar o provedor (poupa a chamada; a recusa nunca depende só de
+//      busca vazia: o plano 04-26b acrescenta as outras camadas);
+//   4. `trechosSemFronteira` é a lista ÚNICA: o prompt e o conjunto que o validador recebe saem dela (o modelo nunca cita o que não viu e
+//      o validador nunca aceita o que o modelo não viu);
+//   5. o roteador decide interruptor, cota e provedor; os quatro estados que não são `ok` viram os estados do contrato;
+//   6. o texto do modelo passa pelo analisador estrito (recusa `SEM_FONTE` vira `sem_fonte`);
+//   7. CADA afirmação passa por `validarComSemantico` sozinha; só as aceitas viram `AfirmacaoExibida`, com a Citação do banco; as outras
+//      só são contadas;
+//   8. nenhuma aceita vira `sem_fonte` com a contagem; senão, `resposta`.
+//
+// Privacidade (PRIV-04, regra 2 da Fase 4): a pergunta do Estudante é dado pessoal e nunca vai a log, a erro nem a retorno. O módulo não
+// escreve em saída alguma, não registra a pergunta e não lê o ambiente nem importa nada de `src/app`; os erros são de texto fixo e sem
+// `cause`. A composição real (motores, portas, livro, glossário, embeddings) é dos planos 04-12a e 04-12b: aqui tudo entra por `deps`.
+//
+// ADIADO: os campos de uso e de hora dos estados `cota_do_estudante` e `indisponivel` (usadas, limite, voltaEm do provedor).
+// RAZÃO:  3 dependência — o livro devolve só "coube ou não"; a leitura do uso e a hora do provedor são do plano 04-30.
+// ONDE:   plano 04-30 (valores neutros aqui: usadas 0, limite 0; `voltaEm` do provedor nulo).
+
+/** Tamanho de saída pedido ao modelo; é o teto de `maxTokens` do pedido e o que a estimativa de unidades reserva (SP-13 mede o real). */
+export const MAX_TOKENS_DA_RESPOSTA = 1_024;
+/** Quantos trechos a recuperação traz (o mesmo teto do prompt). */
+export const LIMITE_DE_TRECHOS_RECUPERADOS = MAX_TRECHOS;
+
+const DESLOCAMENTO_DE_SAO_PAULO_MS = 3 * 60 * 60 * 1_000;
+const DIA_MS = 24 * 60 * 60 * 1_000;
+
+/** Pergunta vazia ou fora de 1 a 2.000 caracteres. Texto fixo: nunca ecoa a pergunta nem o tamanho que ela tinha. */
+export class PerguntaInvalidaError extends Error {
+  constructor() {
+    super("pergunta invalida: precisa ter de 1 a 2000 caracteres");
+    this.name = "PerguntaInvalidaError";
+  }
+}
+
+export type EtapaDoErro = "recuperacao" | "mensagens" | "roteador" | "validacao" | "inesperada";
+
+/**
+ * Erro inesperado do pipeline. Texto fixo, sem `cause`, sem a pergunta e sem o texto do modelo; só a ETAPA onde falhou (conjunto
+ * fechado), para o chamador registrar o contexto sem dado pessoal.
+ */
+export class ErroDoAssistente extends Error {
+  readonly etapa: EtapaDoErro;
+  constructor(etapa: EtapaDoErro) {
+    super("falha ao responder a pergunta do assistente");
+    this.name = "ErroDoAssistente";
+    this.etapa = etapa;
+  }
+}
+
+/**
+ * O próximo dia do Estudante: a meia-noite de São Paulo seguinte ao instante dado (03:00Z; o Brasil não tem horário de verão desde 2019).
+ * Sempre estritamente depois de `agora` (às 03:00Z em ponto vale a do dia seguinte). Pura.
+ */
+export function proximoDiaDeSaoPaulo(agora: Date): Date {
+  const local = agora.getTime() - DESLOCAMENTO_DE_SAO_PAULO_MS;
+  const diaLocal = Math.floor(local / DIA_MS);
+  return new Date((diaLocal + 1) * DIA_MS + DESLOCAMENTO_DE_SAO_PAULO_MS);
+}
+
+export type DependenciasDoOrquestrador = {
+  /** `detectarCrise` de `crise.ts` (síncrona, sem E/S). */
+  detectarCrise: (pergunta: unknown) => ResultadoDeCrise;
+  /** `expandirConsulta` com o glossário; a composição real é do plano 04-12b. */
+  expandir: (consultaPt: string) => ConsultaExpandida;
+  recuperar: (pedido: PedidoDeRecuperacao) => Promise<TrechoRecuperado[]>;
+  /** O `responder` do roteador (ou um falso nos testes). */
+  responder: (pedido: PedidoDoRoteador) => Promise<Resposta>;
+  motores: readonly string[];
+  portas: Readonly<Record<string, PortaDeProvedor>>;
+  /** Um verificador por pedido do Estudante: a contagem de chamadas dele vale UM pedido (plano 04-07). */
+  criarVerificador: (estudanteId: string) => VerificadorSemantico;
+  limiar: Limiar;
+  /** Unidades que a chamada reserva, a partir do tamanho da entrada e de `maxTokens`. */
+  estimar: (entrada: { caracteresDeEntrada: number; maxTokens: number }) => number;
+  /** 16 hexadecimais por pedido; só os testes trocam o gerador aleatório do servidor. */
+  gerarFronteira?: () => string;
+  agora?: () => Date;
+  versaoInstrucoes: string;
+};
+
+export type PedidoDePergunta = { estudanteId: string; pergunta: string };
+
+export type SaidaDoOrquestrador = { resposta: RespostaDoAssistente; meta: MetaDoPedido };
+
+export function fabricarPerguntar(deps: DependenciasDoOrquestrador) {
+  const gerarFronteira = deps.gerarFronteira ?? (() => gerarFronteiraPadrao());
+  const agora = deps.agora ?? (() => new Date());
+
+  const saida = (resposta: RespostaDoAssistente, motor: string | null): SaidaDoOrquestrador => ({
+    resposta,
+    meta: { motor, versaoInstrucoes: deps.versaoInstrucoes },
+  });
+
+  /** Os quatro estados do roteador que não são `ok`, no vocabulário do contrato (campos neutros que o plano 04-30 preenche). */
+  function estadoSemTexto(estado: Exclude<Resposta["estado"], "ok">): RespostaDoAssistente {
+    switch (estado) {
+      case "desligado":
+        return { estado: "desligado" };
+      case "ocupado":
+        return { estado: "ocupado" };
+      case "cota_do_estudante":
+        return {
+          estado: "cota_do_estudante",
+          usadas: 0,
+          limite: 0,
+          voltaEm: proximoDiaDeSaoPaulo(agora()).toISOString(),
+        };
+      case "indisponivel":
+        return { estado: "indisponivel", motivo: "motor", voltaEm: null };
+      default:
+        return exaustivo(estado);
+    }
+  }
+
+  return async function perguntar(pedido: PedidoDePergunta): Promise<SaidaDoOrquestrador> {
+    const pergunta = typeof pedido?.pergunta === "string" ? pedido.pergunta.trim() : "";
+    if (pergunta === "") throw new PerguntaInvalidaError();
+
+    // (1) A crise vem ANTES de tudo, inclusive do limite de tamanho: nada abaixo roda se ela acusar.
+    const crise = deps.detectarCrise(pergunta);
+    if (crise.crise) return saida({ estado: "crise", classe: crise.classe }, null);
+
+    // (2) Tamanho.
+    if (pergunta.length > MAX_CARACTERES_DA_PERGUNTA) throw new PerguntaInvalidaError();
+
+    const { estudanteId } = pedido;
+    let etapa: EtapaDoErro = "recuperacao";
+    try {
+      // (3) Recuperação.
+      const consulta = deps.expandir(pergunta);
+      const recuperados = await deps.recuperar({
+        consultaPt: consulta.consultaPt,
+        consultaEn: consulta.consultaEn,
+        limite: LIMITE_DE_TRECHOS_RECUPERADOS,
+      });
+      if (recuperados.length === 0) return saida({ estado: "sem_fonte", descartadas: 0 }, null);
+
+      // (4) A lista única de trechos: o que o modelo vê é o que o validador recebe.
+      etapa = "mensagens";
+      const fronteira = gerarFronteira();
+      const trechos = trechosSemFronteira(recuperados, fronteira);
+      if (trechos.length === 0) return saida({ estado: "sem_fonte", descartadas: 0 }, null);
+      const mensagens = montarMensagens({ pergunta, trechos, fronteira });
+      const unidadesEstimadas = deps.estimar({
+        caracteresDeEntrada: mensagens.reduce((soma, m) => soma + m.conteudo.length, 0),
+        maxTokens: MAX_TOKENS_DA_RESPOSTA,
+      });
+
+      // (5) Roteador.
+      etapa = "roteador";
+      const dadoPeloRoteador = await deps.responder({
+        estudanteId,
+        mensagens,
+        motores: deps.motores,
+        portas: deps.portas,
+        unidadesEstimadas,
+        maxTokens: MAX_TOKENS_DA_RESPOSTA,
+      });
+      if (dadoPeloRoteador.estado !== "ok")
+        return saida(estadoSemTexto(dadoPeloRoteador.estado), null);
+      const { motor, texto, uso } = dadoPeloRoteador;
+
+      // (6) Analisador estrito. O roteador não expõe o motivo de parada: `uso.saida` no teto de `maxTokens` é o sinal de corte, e a
+      // última linha, possivelmente cortada, é descartada pelo analisador.
+      etapa = "validacao";
+      const truncado = uso.saida !== null && uso.saida >= MAX_TOKENS_DA_RESPOSTA;
+      const analise = analisar(texto, { truncado });
+      if (analise.tipo === "recusa") return saida({ estado: "sem_fonte", descartadas: 0 }, motor);
+
+      // (7) Cada afirmação sozinha: léxico, depois o verificador semântico.
+      const paraOValidador = paraTrechosDoValidador(trechos);
+      const porN = new Map(trechos.map((t) => [t.n, t] as const));
+      const verificador = deps.criarVerificador(estudanteId);
+      const afirmacoes: AfirmacaoExibida[] = [];
+      let descartadas = analise.descartadas;
+      for (const afirmacao of analise.afirmacoes) {
+        const veredito = await validarComSemantico(
+          afirmacao,
+          paraOValidador,
+          deps.limiar,
+          verificador,
+        );
+        if (veredito.aceita) afirmacoes.push(afirmacaoExibida(afirmacao, veredito, porN));
+        else descartadas += 1;
+      }
+
+      // (8) Nenhuma sobreviveu: sem fonte, com a contagem.
+      if (afirmacoes.length === 0) return saida({ estado: "sem_fonte", descartadas }, motor);
+      return saida({ estado: "resposta", afirmacoes, descartadas }, motor);
+    } catch {
+      // O erro pode carregar a pergunta ou texto do modelo: descarta sem ler; só a etapa (conjunto fechado) sobra.
+      throw new ErroDoAssistente(etapa);
+    }
+  };
+}
