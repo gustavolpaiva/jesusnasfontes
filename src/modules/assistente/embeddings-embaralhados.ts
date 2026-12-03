@@ -47,23 +47,35 @@ function permutacaoSemPontoFixo(n: number, aleatorio: () => number): number[] {
  * A porta embrulhada: `embutir` troca cada texto da chamada pelo texto da consulta com que ele foi embaralhado, numa
  * CHAMADA só à porta de baixo (os vetores voltam na ordem do pedido, cada um o vetor de OUTRA consulta).
  *
- * - consulta CONHECIDA (está na lista, com duas ou mais): o vetor da consulta π(i), sempre outra;
- * - consulta DESCONHECIDA: o vetor de um texto AO ACASO da lista (fora dela, um texto fixo e alheio);
- * - lista com menos de duas consultas: sem permutação sem ponto fixo possível, todo mundo cai no caso anterior.
+ * - consultas com texto REPETIDO são DEDUPLICADAS antes da permutação (correção pós-Codex, achado 3): a lista
+ *   ["Pilatos", "Pilatos"] tem UMA consulta distinta — permutar índices mandaria o próprio texto e devolveria o
+ *   vetor CORRETO com cara de embaralhado, anulando o controle negativo;
+ * - consulta CONHECIDA (está na lista deduplicada, com duas ou mais distintas): o vetor da consulta π(i), sempre
+ *   OUTRA — o derangement é garantido pela construção (permutação sem ponto fixo sobre textos distintos) e uma
+ *   guarda de defesa cai no fallback se a construção um dia quebrar;
+ * - consulta DESCONHECIDA: o vetor de um texto AO ACASO da lista (ela não está na lista, nunca é o vetor dela);
+ * - menos de DUAS consultas distintas: sem derangement possível, todo mundo cai no fallback declarado
+ *   `TEXTO_DESCONHECIDO` — nunca o vetor da própria consulta.
  */
 export function embaralharConsultas(
   porta: PortaDeEmbeddings,
   consultas: readonly string[],
   semente: number,
 ): PortaDeEmbeddings {
-  const n = consultas.length;
-  const permutacao = n >= 2 ? permutacaoSemPontoFixo(n, sorteio(semente)) : [];
+  const distintos = [...new Set(consultas)];
+  const m = distintos.length;
+  const permutacao = m >= 2 ? permutacaoSemPontoFixo(m, sorteio(semente)) : [];
 
   const embaralhado = (texto: string): string => {
-    const i = consultas.indexOf(texto);
-    if (i >= 0 && n >= 2) return consultas[permutacao[i] as number] as string;
-    if (n <= 1) return TEXTO_DESCONHECIDO;
-    return consultas[Math.floor(Math.random() * n)] as string;
+    const i = distintos.indexOf(texto);
+    if (i < 0) {
+      // consulta desconhecida: um texto ao acaso da lista — nunca o vetor dela (ela não está na lista)
+      return m <= 1 ? TEXTO_DESCONHECIDO : (distintos[Math.floor(Math.random() * m)] as string);
+    }
+    if (m <= 1) return TEXTO_DESCONHECIDO;
+    const alvo = distintos[permutacao[i] as number] as string;
+    // derangement garantido: π(i) ≠ i sobre textos distintos; a guarda é defesa em profundidade
+    return alvo !== texto ? alvo : TEXTO_DESCONHECIDO;
   };
 
   return {

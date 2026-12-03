@@ -26,11 +26,12 @@ import {
 // o limite e as consultas lexical já tratadas pelo braço lexical. Falha de banco vira `ErroDeRecuperacao`, com texto
 // fixo e sem `cause`; o registro leva só o contexto, o código e a classe do erro.
 //
-// DEGRADAÇÃO DECLARADA (T-04-54): o braço vetorial nunca derruba a recuperação. Porta de embeddings que falha, banco
-// sem nenhum vetor ou função fora do ar (extensão ausente) devolvem só o lexical com `vetorIndisponivel` verdadeiro,
-// sem lançar — a resposta degrada para o braço que não depende de provedor nenhum. O LEXICAL é o braço de base: sem
-// ele não há para onde degradar, então a falha dele é `ErroDeRecuperacao`. Os braços vetor e grafo têm o erro tratado
-// dentro de si: nenhum derruba os outros.
+// DEGRADAÇÃO DECLARADA (T-04-54): NENHUM braço opcional derruba a recuperação. Porta de embeddings que falha (devolve
+// erro OU rejeita), banco sem nenhum vetor ou função fora do ar (extensão ausente) devolvem só o lexical com
+// `vetorIndisponivel` verdadeiro; braço do grafo ausente ou que falha devolve o resto com `grafoIndisponivel`
+// verdadeiro — o sinal é honesto, nunca engolido em silêncio. O LEXICAL é o braço de base: sem ele não há para onde
+// degradar, então a falha dele é `ErroDeRecuperacao`. Os braços vetor e grafo têm o erro tratado dentro de si: nenhum
+// derruba os outros.
 
 type Porta = <T>(fn: (tx: Tx) => Promise<T>) => Promise<T>;
 
@@ -66,8 +67,10 @@ export type RecuperacaoHibrida = {
   melhorDistancia: number | null;
   /** Os braços que responderam (devolveram pelo menos um candidato). */
   bracosUsados: Braco[];
-  /** True quando o braço vetorial foi LIGADO e não respondeu: porta falhou, banco sem vetores ou função fora do ar. */
+  /** True quando o braço vetorial foi LIGADO e não respondeu: porta falhou (erro, rejeição ou sem vetor), banco sem vetores ou função fora do ar. */
   vetorIndisponivel: boolean;
+  /** True quando o braço do grafo foi LIGADO e não respondeu: função ausente ou falha dele — nunca derruba os outros braços. */
+  grafoIndisponivel: boolean;
 };
 
 export type PedidoDeRecuperacaoHibrida = {
@@ -180,32 +183,36 @@ export function fabricarRecuperarHibrida(deps: DepsDaRecuperacaoHibrida) {
     })();
 
     // ── braço vetorial: embute a pergunta (UMA chamada) e busca os vizinhos; nunca derruba ninguém ─────────────
+    // A chamada de embeddings é DENTRO do try (correção pós-Codex, achado 2): porta que REJEITA (exception) degrada
+    // SÓ este braço, com o sinal honesto `vetorIndisponivel` — `Promise.all` não derruba o lexical junto.
     const vetorPromise = (async (): Promise<{ achados: CandidatoVetorial[]; indisponivel: boolean }> => {
       if (!bracos.vetor) return { achados: [], indisponivel: false };
-      const embutido = await deps.embutir.embutir([pergunta], sinal);
-      if (!embutido.ok) return { achados: [], indisponivel: true };
-      const vetor = embutido.valor.vetores[0];
-      if (vetor === undefined) return { achados: [], indisponivel: true };
       try {
+        const embutido = await deps.embutir.embutir([pergunta], sinal);
+        if (!embutido.ok) return { achados: [], indisponivel: true };
+        const vetor = embutido.valor.vetores[0];
+        if (vetor === undefined) return { achados: [], indisponivel: true };
         const achados = await deps.recuperarVetor(vetor, deps.embutir.modelo, K_POR_BRACO);
         // banco sem NENHUM vetor para o modelo também é indisponibilidade declarada
         return { achados, indisponivel: achados.length === 0 };
       } catch (erro) {
-        // função fora do ar (extensão ausente), dimensão errada, banco fora: degrada sem lançar
+        // porta que rejeita, função fora do ar (extensão ausente), dimensão errada, banco fora: degrada sem lançar
         registrarErro("assistente-recuperar-hibrido-vetor", erro);
         return { achados: [], indisponivel: true };
       }
     })();
 
-    // ── braço do grafo: só quando ligado; o erro dele degrada em silêncio (o braço é opcional por desenho) ─────
-    const grafoPromise = (async (): Promise<Candidato[]> => {
-      if (!bracos.grafo || deps.recuperarGrafo === undefined) return [];
+    // ── braço do grafo: só quando ligado; a falha dele degrada SÓ ele, com o sinal honesto `grafoIndisponivel` ─
+    const grafoPromise = (async (): Promise<{ achados: Candidato[]; indisponivel: boolean }> => {
+      if (!bracos.grafo) return { achados: [], indisponivel: false };
+      if (deps.recuperarGrafo === undefined) return { achados: [], indisponivel: true };
       try {
-        return await deps.recuperarGrafo(pergunta, K_POR_BRACO);
+        const achados = await deps.recuperarGrafo(pergunta, K_POR_BRACO);
+        return { achados, indisponivel: false };
       } catch (erro) {
-        if (erro instanceof ErroDeRecuperacao) return []; // já registrado pelo braço (grafo.ts)
-        registrarErro("assistente-recuperar-hibrido-grafo", erro);
-        return [];
+        // o braço (grafo.ts) já registrou o ErroDeRecuperacao dele; erro crú é registrado aqui — nenhum derruba ninguém
+        if (!(erro instanceof ErroDeRecuperacao)) registrarErro("assistente-recuperar-hibrido-grafo", erro);
+        return { achados: [], indisponivel: true };
       }
     })();
 
@@ -215,14 +222,14 @@ export function fabricarRecuperarHibrida(deps: DepsDaRecuperacaoHibrida) {
     const doLexical = new Map(lexical.map((t) => [idDoTrecho(t), t] as const));
     const foraDoLexical = new Map<string, Candidato>();
     for (const { candidato } of vetor.achados) foraDoLexical.set(idDoCandidato(candidato), candidato);
-    for (const c of grafo) {
+    for (const c of grafo.achados) {
       if (!foraDoLexical.has(idDoCandidato(c))) foraDoLexical.set(idDoCandidato(c), c);
     }
     const fundidos = fundirRrf(
       [
         lexical.map(idDoTrecho),
         vetor.achados.map(({ candidato }) => idDoCandidato(candidato)),
-        grafo.map(idDoCandidato),
+        grafo.achados.map(idDoCandidato),
       ],
       K_DO_RRF,
       TOP_DA_FUSAO,
@@ -248,25 +255,55 @@ export function fabricarRecuperarHibrida(deps: DepsDaRecuperacaoHibrida) {
         throw new ErroDeRecuperacao();
       }
     }
-    const lidosPorId = new Map(lidos.map((t) => [idDoTrecho(t), t] as const));
+
+    // ── reconciliação por chave canônica (correção pós-Codex, achado 1), ANTES de reconstruir a lista final ────
+    // `lerTextoDosCandidatos` resolve `secao:S` no PRIMEIRO PARÁGRAFO dela, e o trecho lido sai com a chave de
+    // leitura `paragrafo:S/p1` — enquanto a vaga da fusão procura `secao:S`. Sem reconciliação o trecho desaparece
+    // e a recuperação pode ficar vazia. Os trechos lidos voltam a ser associados ao CANDIDATO que os pediu, dos
+    // três braços, em duas passadas: a EXATA (parágrafo, ficha e item, casamento direto pela chave de leitura) e
+    // a de SEÇÃO (o trecho ainda não reclamado da seção pedida, que é o primeiro parágrafo dela).
+    const lidosPorId = new Map<string, TrechoRecuperado>();
+    const exatos = new Map(lidos.map((t) => [idDoTrecho(t), t] as const));
+    for (const c of aLer) {
+      if (c.tipo === "secao") continue; // a segunda passada resolve a seção
+      const t = exatos.get(idDoCandidato(c));
+      if (t !== undefined) lidosPorId.set(idDoCandidato(c), t);
+    }
+    const reclamados = new Set(lidosPorId.values());
+    for (const c of aLer) {
+      if (c.tipo !== "secao" || c.secaoId === null) continue;
+      const t = lidos.find((x) => x.tipo === "paragrafo" && x.secaoId === c.secaoId && !reclamados.has(x));
+      if (t !== undefined) {
+        lidosPorId.set(idDoCandidato(c), t);
+        reclamados.add(t);
+      }
+    }
+
     const trechos: TrechoRecuperado[] = [];
+    const alvos = new Set<string>();
     for (const vaga of vagas) {
       const trecho = vaga.trecho ?? lidosPorId.get(vaga.id);
-      // candidato que a política de linha esconde não vira trecho (defesa em profundidade, T-04-53)
+      // candidato que a política de linha esconde (ou sem texto legível) não vira trecho — e não derruba os demais
+      // (defesa em profundidade, T-04-53)
       if (trecho === undefined) continue;
+      // seção do grafo e parágrafo dela (lexical ou vetor) fundem como alvos diferentes: o MESMO texto, UMA vez só
+      const alvo = idDoTrecho(trecho);
+      if (alvos.has(alvo)) continue;
+      alvos.add(alvo);
       trechos.push({ ...trecho, n: trechos.length + 1 });
     }
 
     const bracosUsados: Braco[] = [];
     if (bracos.lexical && lexical.length > 0) bracosUsados.push("lexical");
     if (bracos.vetor && vetor.achados.length > 0) bracosUsados.push("vetor");
-    if (bracos.grafo && grafo.length > 0) bracosUsados.push("grafo");
+    if (bracos.grafo && grafo.achados.length > 0) bracosUsados.push("grafo");
 
     return {
       trechos,
       melhorDistancia: vetor.achados.length > 0 ? (vetor.achados[0] as CandidatoVetorial).distancia : null,
       bracosUsados,
       vetorIndisponivel: bracos.vetor && vetor.indisponivel,
+      grafoIndisponivel: bracos.grafo && grafo.indisponivel,
     };
   };
 }

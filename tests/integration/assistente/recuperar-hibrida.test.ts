@@ -363,6 +363,111 @@ describe.skipIf(emNeon())("recuperar-hibrida: fusão de lexical e vetor, com deg
     });
   });
 
+  describe("correção pós-Codex do 04-20: chave canônica da seção, rejeição da porta e degradação com sinal honesto", () => {
+    const soGrafo: BracosDeRecuperacao = { lexical: false, vetor: false, grafo: true };
+    const candidatoDeSecao = (): Candidato => ({
+      tipo: "secao",
+      fonteId: fonteHibrida,
+      secaoId: "hibrida-vetores/s1",
+      paragrafoId: null,
+      itemId: null,
+    });
+
+    it("achado 1: candidato de SEÇÃO do grafo devolve o primeiro parágrafo dela na vaga da própria seção (chave canônica)", async () => {
+      const h = fabricarRecuperarHibrida({
+        embutir: simulada,
+        recuperarLexical,
+        recuperarVetor,
+        recuperarGrafo: async () => [candidatoDeSecao()],
+        porta,
+        bracos: soGrafo,
+      });
+      const r = await perguntar(h, q(0).pergunta, CONSULTA_MUDA, CONSULTA_MUDA);
+      expect(r.trechos.map((t) => t.paragrafoId)).toEqual([idDoParagrafo(0)]);
+      expect(r.bracosUsados).toEqual(["grafo"]);
+    });
+
+    it("achado 1: a seção do grafo e o parágrafo dela no lexical são o MESMO alvo — aparece uma vez só", async () => {
+      const h = fabricarRecuperarHibrida({
+        embutir: simulada,
+        recuperarLexical,
+        recuperarVetor,
+        recuperarGrafo: async () => [candidatoDeSecao()],
+        porta,
+        bracos: { ...BRACOS_PADRAO, vetor: false, grafo: true },
+      });
+      const r = await perguntar(h, q(0).pergunta, q(0).pergunta, q(0).pergunta);
+      const alvos = r.trechos.map((t) => `${t.tipo}:${t.paragrafoId}`);
+      expect(r.trechos.map((t) => t.paragrafoId)).toEqual([q(0).esperado]);
+      expect(new Set(alvos).size).toBe(r.trechos.length);
+      expect(r.bracosUsados).toEqual(["lexical", "grafo"]);
+    });
+
+    it("achado 1 (controle negativo): candidato sem texto legível é descartado SEM derrubar os demais", async () => {
+      const semTexto: Candidato = {
+        tipo: "secao",
+        fonteId: fonteHibrida,
+        secaoId: "hibrida-vetores/secao-que-nao-existe",
+        paragrafoId: null,
+        itemId: null,
+      };
+      const legivel: Candidato = {
+        tipo: "paragrafo",
+        fonteId: fonteHibrida,
+        secaoId: "hibrida-vetores/s1",
+        paragrafoId: idDoParagrafo(9),
+        itemId: null,
+      };
+      const h = fabricarRecuperarHibrida({
+        embutir: simulada,
+        recuperarLexical,
+        recuperarVetor,
+        recuperarGrafo: async () => [semTexto, legivel],
+        porta,
+        bracos: soGrafo,
+      });
+      const r = await perguntar(h, q(0).pergunta, CONSULTA_MUDA, CONSULTA_MUDA);
+      expect(r.trechos.map((t) => t.paragrafoId)).toEqual([idDoParagrafo(9)]);
+    });
+
+    it("achado 2: porta de embeddings que REJEITA degrada SÓ o braço vetorial, com sinal honesto, sem lançar e sem ecoar a pergunta", async () => {
+      const portaQueRejeita: PortaDeEmbeddings = {
+        id: "porta-que-rejeita",
+        modelo: MODELO,
+        dimensao: 1024,
+        embutir: async () => {
+          throw new Error(SENTINELA);
+        },
+      };
+      const r = await perguntar(hibrida(portaQueRejeita), SENTINELA, q(1).pergunta, q(1).pergunta);
+      expect(r.trechos.map((t) => t.paragrafoId)).toEqual([q(1).esperado]);
+      expect(r.bracosUsados).toEqual(["lexical"]);
+      expect(r.vetorIndisponivel).toBe(true);
+      expect(r.melhorDistancia).toBeNull();
+      // controle positivo: o espião enxerga o registro (senão a asserção de não-eco não provaria nada)
+      expect(logs.erro).toHaveBeenCalled();
+      expect(tudoQueFoiLogado()).not.toContain(SENTINELA);
+    });
+
+    it("achado 2: braço do grafo que falha degrada SÓ ele, com o sinal honesto grafoIndisponivel", async () => {
+      const h = fabricarRecuperarHibrida({
+        embutir: simulada,
+        recuperarLexical,
+        recuperarVetor,
+        recuperarGrafo: async () => {
+          throw new Error(SENTINELA);
+        },
+        porta,
+        bracos: { ...BRACOS_PADRAO, grafo: true },
+      });
+      const r = await perguntar(h, q(1).pergunta, q(1).pergunta, q(1).pergunta);
+      expect(r.trechos[0]?.paragrafoId).toBe(q(1).esperado);
+      expect(r.bracosUsados).toEqual(["lexical", "vetor"]);
+      expect(r.grafoIndisponivel).toBe(true);
+      expect(r.vetorIndisponivel).toBe(false);
+    });
+  });
+
   describe("a pergunta não aparece em console nem em erro; falha de banco vira ErroDeRecuperacao", () => {
     it("erro crú dos braços, com a pergunta no texto: vira ErroDeRecuperacao, sem ecoar a pergunta", async () => {
       const h = fabricarRecuperarHibrida({
@@ -508,6 +613,28 @@ describe.skipIf(emNeon())("recuperar-hibrida: fusão de lexical e vetor, com deg
       await soUma.embutir(["única consulta da lista"], new AbortController().signal);
       expect(deUma).toHaveLength(1);
       expect(deUma[0]?.[0]).not.toBe("única consulta da lista");
+    });
+
+    it("achado 3: consultas REPETIDAS são deduplicadas antes da permutação — nenhum texto recebe o próprio vetor", async () => {
+      const recebidos: string[][] = [];
+      const comRepetida = ["Pilatos", "Herodes", "Pilatos"];
+      const embaralhada = embaralharConsultas(portaQueRegistra(recebidos), comRepetida, SEMENTA_DO_EMBARALHAMENTO);
+      const sinal = new AbortController().signal;
+      await embaralhada.embutir(["Pilatos"], sinal);
+      await embaralhada.embutir(["Herodes"], sinal);
+      expect(recebidos).toHaveLength(2);
+      // com a duplicata removida sobram DOIS textos distintos, e o único derangement deles é a troca: cada consulta
+      // recebe o vetor da OUTRA (não o fallback) — isso prende a dedup, não só a propriedade de nunca ser o próprio
+      expect(recebidos[0]?.[0], "Pilatos recebeu o próprio vetor").toBe("Herodes");
+      expect(recebidos[1]?.[0], "Herodes recebeu o próprio vetor").toBe("Pilatos");
+    });
+
+    it("achado 3: lista SEM dois textos distintos usa o fallback declarado, nunca o vetor da própria consulta", async () => {
+      const recebidos: string[][] = [];
+      const embaralhada = embaralharConsultas(portaQueRegistra(recebidos), ["Pilatos", "Pilatos"], SEMENTA_DO_EMBARALHAMENTO);
+      await embaralhada.embutir(["Pilatos"], new AbortController().signal);
+      expect(recebidos).toHaveLength(1);
+      expect(recebidos[0]?.[0], "a lista duplicada devolveu o vetor correto").not.toBe("Pilatos");
     });
   });
 
