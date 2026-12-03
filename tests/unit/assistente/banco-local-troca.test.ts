@@ -55,8 +55,8 @@ function dockerSimulado(inicial: EstadoSimulado | null) {
       const imagem = args[args.length - 1] ?? IMAGEM_NOVA;
       let rotulo: string | null = null;
       const i = args.indexOf("--label");
-      if (i >= 0 && args[i + 1]) {
-        const texto = args[i + 1];
+      const texto = i >= 0 ? args[i + 1] : undefined;
+      if (texto !== undefined) {
         const eq = texto.indexOf("=");
         if (eq >= 0) rotulo = texto.slice(eq + 1);
       }
