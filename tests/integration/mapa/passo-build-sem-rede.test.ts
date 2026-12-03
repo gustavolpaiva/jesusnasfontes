@@ -184,7 +184,12 @@ async function semearTextoDosEvangelhos(): Promise<void> {
 }
 
 describe.skipIf(emNeon())("o passo do Mapa do build sem rede", () => {
-  it("termina com saída 0 duas vezes, sem nenhuma tentativa de rede; a segunda não insere nem atualiza nada", async () => {
+  // O trabalho do teste é carregar os dados REAIS do Mapa (cerca de 90 mil linhas) duas vezes num processo filho: leva 11 a 18 s
+  // sozinho e passa de 30 s sob carga de máquina (medido: 40 s a carga 49). Nada aqui afirma latência, então o prazo acompanha o
+  // `beforeAll` do arquivo (180 s) em vez do padrão de 30 s; cada asserção sobre a carga continua igual.
+  it("termina com saída 0 duas vezes, sem nenhuma tentativa de rede; a segunda não insere nem atualiza nada", {
+    timeout: 180_000,
+  }, async () => {
     const c = copiaDosVersionados();
     await semearTextoDosEvangelhos();
     const primeira = rodar(c.argumentos);
