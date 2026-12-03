@@ -39,6 +39,10 @@ import type {
 //   ocupado            nenhum motor chamou e algum só foi pulado por falta de slot ("tente em instantes")
 //   indisponivel       nenhum motor serviu ("Assistente indisponível agora")
 //
+// A opção `semCotaDoEstudante` (plano 04-07, AD-13) pula SÓ o passo da cota do Estudante e existe apenas para a sub-chamada de
+// verificação semântica do MESMO pedido do Estudante, que já gastou a sua unidade (sem ela, cada pergunta queimaria 5 da cota). Todo o
+// resto, na mesma ordem, continua valendo para ela. A Server Action e a tela nunca recebem essa opção do cliente.
+//
 // Tudo é fechado por padrão: interruptor desligado, cota 0, provedor inativo ou com limite nulo (que vale 0) NÃO fazem chamada alguma.
 // Não há laço: no máximo UMA chamada por motor e no máximo dois motores por pedido. `pedido_invalido` é erro nosso e encerra o pedido
 // sem tentar o próximo motor. A lista de motores é ordenada e genérica porque a PORTA é genérica (D-24); a configuração de produção
@@ -89,6 +93,12 @@ export type PedidoDoRoteador = {
   temperatura?: number;
   /** Prazo da chamada, entre 1 s e `TIMEOUT_MAXIMO_MS` (abaixo do prazo da sonda do disjuntor). */
   timeoutMs?: number;
+  /**
+   * Pula SÓ o passo da cota diária do Estudante (AD-13, plano 04-07); interruptor, limites do provedor, disjuntor, minuto, dia,
+   * unidades, mês e slot seguem iguais. Existe apenas para a sub-chamada de verificação do MESMO pedido do Estudante, que já gastou a
+   * sua unidade. Padrão falso; a Server Action e a tela NUNCA a recebem do cliente.
+   */
+  semCotaDoEstudante?: boolean;
 };
 
 type Livro = Pick<
@@ -148,6 +158,7 @@ const entrada = z
       .min(TIMEOUT_MINIMO_MS)
       .max(TIMEOUT_MAXIMO_MS)
       .default(TIMEOUT_PADRAO_MS),
+    semCotaDoEstudante: z.boolean().default(false),
   })
   .refine(
     (p) => p.mensagens.reduce((soma, m) => soma + m.conteudo.length, 0) <= MAX_CARACTERES_NO_PEDIDO,
@@ -442,14 +453,16 @@ export function fabricarRoteador(deps: {
     if (!configuracao.ligado) return DESLIGADO;
     if (pedido.motores.length === 0) return INDISPONIVEL;
 
-    try {
-      const coube = await livro.consumirDoEstudante({
-        estudanteId: pedido.estudanteId,
-        cota: configuracao.cotaDiariaEstudante,
-      });
-      if (!coube) return SEM_COTA;
-    } catch {
-      return INDISPONIVEL;
+    if (!pedido.semCotaDoEstudante) {
+      try {
+        const coube = await livro.consumirDoEstudante({
+          estudanteId: pedido.estudanteId,
+          cota: configuracao.cotaDiariaEstudante,
+        });
+        if (!coube) return SEM_COTA;
+      } catch {
+        return INDISPONIVEL;
+      }
     }
 
     let chamou = false;

@@ -895,6 +895,121 @@ describe.skipIf(emNeon())(
       });
     });
 
+    // Plano 04-07 (AD-13): a sub-chamada de verificação do MESMO pedido do Estudante não gasta a cota dele de novo. Só esse passo
+    // (`consumirDoEstudante`) é pulado: interruptor, limites do provedor, disjuntor, minuto, dia, unidades, mês e slot seguem.
+    describe("`semCotaDoEstudante`: só a cota do Estudante é pulada", () => {
+      const pedirSemCota = (
+        id: string,
+        porta: PortaDeProvedor,
+        estudanteId: string,
+        opcao: unknown,
+      ) =>
+        roteador.responder({
+          estudanteId,
+          mensagens: MENSAGENS,
+          motores: [id],
+          portas: { [id]: porta },
+          unidadesEstimadas: 100,
+          ...(opcao === undefined ? {} : { semCotaDoEstudante: opcao as boolean }),
+        });
+
+      it("padrão (sem a opção e com `false`): a cota do Estudante é gasta uma vez e a do terceiro pedido acaba (controle negativo)", async () => {
+        await configurar(true, 2);
+        const p = await novoProvedor();
+        const m = motor(p, REPETIR(5, OK()));
+        const e = estudante();
+        expect((await pedirSemCota(p, m.sim, e, undefined)).estado).toBe("ok");
+        expect(await usadoDoEstudante(e)).toBe(1);
+        expect((await pedirSemCota(p, m.sim, e, false)).estado).toBe("ok");
+        expect(await usadoDoEstudante(e)).toBe(2);
+        expect(await pedirSemCota(p, m.sim, e, false)).toEqual({ estado: "cota_do_estudante" });
+        expect(m.sim.chamadas()).toBe(2);
+      });
+
+      it("com a opção: a linha do Estudante no livro não muda, mas pedidos e unidades do provedor mudam e o slot volta", async () => {
+        await configurar(true, 5);
+        const p = await novoProvedor();
+        const m = motor(p, [OK("SUSTENTA", 30)]);
+        const e = estudante();
+        const r = await pedirSemCota(p, m.sim, e, true);
+        expect(r.estado).toBe("ok");
+        expect(m.sim.chamadas()).toBe(1);
+        expect(await usadoDoEstudante(e)).toBe(0);
+        expect(await usado(p, "pedidos", "minuto")).toBe(1);
+        expect(await usado(p, "pedidos", "dia")).toBe(1);
+        expect(await usado(p, "unidades", "dia")).toBe(30);
+        expect(await usado(p, "unidades", "mes")).toBe(30);
+        expect(await slotsOcupados(p)).toBe(0);
+      });
+
+      it("a opção não substitui a cota: sub-chamada de Estudante com a cota inteira gasta ainda serve, e a cota gasta continua gasta", async () => {
+        await configurar(true, 1);
+        const p = await novoProvedor();
+        const m = motor(p, REPETIR(5, OK()));
+        const e = estudante();
+        expect((await pedirSemCota(p, m.sim, e, undefined)).estado).toBe("ok");
+        expect(await pedirSemCota(p, m.sim, e, undefined)).toEqual({ estado: "cota_do_estudante" });
+        // a sub-chamada passa mesmo com a cota esgotada (o pedido que a gerou já pagou a sua unidade) e não altera a linha
+        expect((await pedirSemCota(p, m.sim, e, true)).estado).toBe("ok");
+        expect(await usadoDoEstudante(e)).toBe(1);
+        expect(await pedirSemCota(p, m.sim, e, undefined)).toEqual({ estado: "cota_do_estudante" });
+      });
+
+      it("a opção não fura o resto: interruptor desligado, provedor inativo, limite nulo, minuto, dia e mês continuam fechando sem chamar", async () => {
+        await configurar(false, 5);
+        const desligadoP = await novoProvedor();
+        const d = motor(desligadoP, REPETIR(3, OK()));
+        expect(await pedirSemCota(desligadoP, d.sim, estudante(), true)).toEqual({
+          estado: "desligado",
+        });
+        expect(d.sim.chamadas()).toBe(0);
+        expect(await usado(desligadoP, "pedidos", "dia")).toBe(0);
+
+        await configurar(true, 5);
+        for (const caso of [{ ativo: false }, { rpm: null }, { unidades: null }, { rpd: 0 }]) {
+          const p = await novoProvedor(caso);
+          const m = motor(p, REPETIR(3, OK()));
+          expect(await pedirSemCota(p, m.sim, estudante(), true), JSON.stringify(caso)).toEqual({
+            estado: "indisponivel",
+          });
+          expect(m.sim.chamadas(), JSON.stringify(caso)).toBe(0);
+        }
+
+        // limite de pedidos por dia: o segundo pedido, com a opção, não chama
+        const pUm = await novoProvedor({ rpd: 1 });
+        const u = motor(pUm, REPETIR(3, OK()));
+        expect((await pedirSemCota(pUm, u.sim, estudante(), true)).estado).toBe("ok");
+        expect(await pedirSemCota(pUm, u.sim, estudante(), true)).toEqual({
+          estado: "indisponivel",
+        });
+        expect(u.sim.chamadas()).toBe(1);
+
+        // crédito mensal 0 fecha também com a opção
+        await configurar(true, 5, 0);
+        const pm = await novoProvedor();
+        const mm = motor(pm, REPETIR(3, OK()));
+        expect(await pedirSemCota(pm, mm.sim, estudante(), true)).toEqual({
+          estado: "indisponivel",
+        });
+        expect(mm.sim.chamadas()).toBe(0);
+      });
+
+      it("valor não booleano da opção reprova a validação do pedido: lança antes de gastar qualquer coisa", async () => {
+        await configurar(true, 5);
+        const p = await novoProvedor();
+        const m = motor(p, REPETIR(3, OK()));
+        const e = estudante();
+        for (const ruim of ["true", 1, 0, null, {}, []]) {
+          await expect(pedirSemCota(p, m.sim, e, ruim), JSON.stringify(ruim)).rejects.toThrow(
+            /semCotaDoEstudante/,
+          );
+        }
+        expect(m.sim.chamadas()).toBe(0);
+        expect(await usadoDoEstudante(e)).toBe(0);
+        expect(await usado(p, "pedidos", "dia")).toBe(0);
+      });
+    });
+
     describe("argumentos do chamador", () => {
       it("Estudante que não é uuid, estimativa inválida ou prazo acima do da sonda são erro do chamador, sem gasto", async () => {
         await configurar(true, 50);
