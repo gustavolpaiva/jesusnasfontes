@@ -1,4 +1,5 @@
 import pg from "pg";
+import { PORTA_BANCO_LOCAL } from "./banco-local";
 
 // Fiação de teste do Assistente (plano 04-13a, ASST-01, AD-02, AD-08, G10; T-04-127). Só para o e2e e os testes de integração; nada daqui é
 // importado por código do produto.
@@ -13,8 +14,9 @@ import pg from "pg";
 //                                          inativo e sem limite conhecido).
 //
 // Segurança: a chave de teste é uma constante FICTÍCIA e fixa, sem forma de segredo de nenhum provedor; o servidor fictício a recebe como
-// `Authorization: Bearer` e a descarta. O token REAL nunca entra aqui (G10). As duas funções de banco só aceitam o banco descartável LOCAL
-// (host 127.0.0.1 ou localhost, sem parâmetros na URL) e, ao recusar, a mensagem NUNCA traz a URL, o host nem o nome do banco.
+// `Authorization: Bearer` e a descarta. O token REAL nunca entra aqui (G10). As duas funções de banco só aceitam o banco descartável da execução
+// (a forma exata `postgres://postgres@127.0.0.1:<porta do harness>/teste_<pid>_<8 hex>`, confirmada no próprio banco) e, ao recusar, a mensagem
+// NUNCA traz a URL, o host, a porta nem o nome do banco. Um Postgres local PERSISTENTE (porta 5432) é recusado, embora também seja 127.0.0.1.
 
 /** Chave de teste do e2e: fictícia e fixa (o fictício só confere que o cabeçalho existe). */
 export const CHAVE_DE_TESTE_DO_E2E = "chave-de-teste-do-e2e-ficticia";
@@ -62,25 +64,58 @@ export function ambienteDoAssistenteParaE2E(baseUrlDoFicticio: string): Record<s
 
 type FonteDeEnv = Record<string, string | undefined>;
 
-/** Abre o cliente do DONO do banco da execução, recusando tudo que não seja o descartável local. */
-async function comDono<T>(env: FonteDeEnv, fn: (c: pg.Client) => Promise<T>): Promise<T> {
-  const url = env.DATABASE_URL_OWNER;
-  let alvoLocal = false;
-  if (typeof url === "string" && url !== "" && !/[?#]/.test(url)) {
-    try {
-      alvoLocal = ["127.0.0.1", "localhost"].includes(new URL(url).hostname);
-    } catch {
-      alvoLocal = false;
-    }
-  }
-  if (!alvoLocal || url === undefined) {
-    throw new Error(
-      "Recusado: o Assistente de teste só liga e desliga no banco descartável local.",
-    );
-  }
-  const cliente = new pg.Client({ connectionString: url });
+/** O que o ajudante usa de um cliente de banco (o `pg.Client` serve; os testes de unidade passam um simulado). */
+export type ClienteDeTeste = {
+  connect(): Promise<unknown>;
+  query(texto: string, valores?: unknown[]): Promise<{ rows: Record<string, unknown>[] }>;
+  end(): Promise<unknown>;
+};
+export type OpcoesDoAjudante = { abrirCliente?: (url: string) => ClienteDeTeste };
+
+const abrirClienteReal = (url: string): ClienteDeTeste =>
+  new pg.Client({ connectionString: url }) as unknown as ClienteDeTeste;
+
+const RECUSA =
+  "Recusado: o Assistente de teste só liga e desliga no banco descartável da execução do e2e.";
+
+// A forma EXATA que `criarBancoDeExecucao` (tests/support/banco-local.ts) devolve: `postgres://postgres@127.0.0.1:<porta do descartável>/teste_<pid>_<8 hex>`.
+// Casa a URL inteira (âncoras, sem consulta, fragmento, senha, host por nome nem porta outra): a porta 5432 e qualquer banco de desenvolvimento
+// local, que TAMBÉM são 127.0.0.1, ficam de fora. Mensagem de recusa fixa: nunca a URL, o host, a porta nem o banco.
+const URL_DO_DESCARTAVEL = new RegExp(
+  `^postgres://postgres@127\\.0\\.0\\.1:${PORTA_BANCO_LOCAL}/(teste_[0-9]+_[0-9a-f]{8})$`,
+);
+
+/** O nome do banco da URL do descartável, ou lança a recusa. */
+function bancoDoDescartavel(url: string | undefined): string {
+  const nome = typeof url === "string" ? URL_DO_DESCARTAVEL.exec(url)?.[1] : undefined;
+  if (nome === undefined) throw new Error(RECUSA);
+  return nome;
+}
+
+/**
+ * Abre o cliente do DONO do banco da execução. Duas barreiras, nesta ordem: (1) a URL tem de ser a forma exata do descartável (nenhum cliente é
+ * aberto antes); (2) já conectado, o PRÓPRIO banco confirma o nome (`current_database()`) e o marcador de ambiente (`acervo.ambiente` = `dev`)
+ * ANTES de qualquer escrita; falha ao conferir é recusa. Limite conhecido: o conjunto de bancos criados é do processo do executor, que o spec
+ * não enxerga; por isso a identidade é a forma do nome, a porta exclusiva do harness e a conferência no banco, não um registro em memória.
+ */
+async function comDono<T>(
+  env: FonteDeEnv,
+  opcoes: OpcoesDoAjudante,
+  fn: (c: ClienteDeTeste) => Promise<T>,
+): Promise<T> {
+  const nome = bancoDoDescartavel(env.DATABASE_URL_OWNER);
+  const cliente = (opcoes.abrirCliente ?? abrirClienteReal)(env.DATABASE_URL_OWNER as string);
   await cliente.connect();
   try {
+    let confere = false;
+    try {
+      const banco = await cliente.query("select current_database() as banco");
+      const ambiente = await cliente.query("select nome from acervo.ambiente");
+      confere = banco.rows[0]?.banco === nome && ambiente.rows[0]?.nome === "dev";
+    } catch {
+      confere = false;
+    }
+    if (!confere) throw new Error(RECUSA);
     return await fn(cliente);
   } finally {
     await cliente.end().catch(() => {});
@@ -88,8 +123,11 @@ async function comDono<T>(env: FonteDeEnv, fn: (c: pg.Client) => Promise<T>): Pr
 }
 
 /** Liga o Assistente no banco da execução (interruptor, cota 20 por dia, crédito 300000 unidades, provedor ativo com limites). */
-export async function ligarAssistenteDeTeste(env: FonteDeEnv = process.env): Promise<void> {
-  await comDono(env, async (c) => {
+export async function ligarAssistenteDeTeste(
+  env: FonteDeEnv = process.env,
+  opcoes: OpcoesDoAjudante = {},
+): Promise<void> {
+  await comDono(env, opcoes, async (c) => {
     await c.query("begin");
     try {
       await c.query(
@@ -114,8 +152,11 @@ export async function ligarAssistenteDeTeste(env: FonteDeEnv = process.env): Pro
 }
 
 /** Desliga o Assistente no banco da execução e o devolve ao estado de fábrica da migração. */
-export async function desligarAssistenteDeTeste(env: FonteDeEnv = process.env): Promise<void> {
-  await comDono(env, async (c) => {
+export async function desligarAssistenteDeTeste(
+  env: FonteDeEnv = process.env,
+  opcoes: OpcoesDoAjudante = {},
+): Promise<void> {
+  await comDono(env, opcoes, async (c) => {
     await c.query("begin");
     try {
       await c.query(
