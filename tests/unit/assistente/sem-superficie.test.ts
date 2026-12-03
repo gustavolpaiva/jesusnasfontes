@@ -483,9 +483,10 @@ describe("superficie do Assistente: as formas de importação são todas pegas",
 });
 
 describe("superficie do Assistente: custo da varredura", () => {
-  it("a árvore real é varrida em menos de 3 s (arquivo por arquivo, sem rede)", () => {
+  it("a árvore real é varrida em menos de 3 s (arquivo por arquivo, sem rede), com as entradas declaradas", async () => {
+    const entradas = [...fase3, ...(await carregarEntradas(PASTA_DE_ENTRADAS))];
     const inicio = performance.now();
-    const r = varrer(RAIZ, fase3);
+    const r = varrer(RAIZ, entradas);
     const gasto = performance.now() - inicio;
     expect(r.violacoes).toEqual([]);
     expect(gasto).toBeLessThan(3000);
@@ -525,21 +526,50 @@ describe("superficie do Assistente: carregador das entradas por plano", () => {
   });
 });
 
+describe("superficie do Assistente: acrescentar um plano 04-NN", () => {
+  it("um 04-NN.ts válido com o importador declarado NÃO reprova; sem a declaração, reprova (mutação)", async () => {
+    const importador = "src/components/chat.tsx";
+    const raiz = arvore({
+      [importador]: IMPORTA,
+      "tests/support/superficie/04-99.ts": `export default [{ arquivo: "${importador}", razao: "tela do plano 99" }];\n`,
+    });
+    const entradas = await carregarEntradas(join(raiz, "tests/support/superficie"));
+    const r = varrer(raiz, entradas);
+    expect(r.violacoes).toEqual([]);
+    expect(r.importadores).toEqual([importador]);
+    // mutação: sem a declaração, o mesmo importador reprova
+    expect(varrer(raiz, []).violacoes).toEqual([`importador-fora-da-lista: ${importador}`]);
+  });
+});
+
 describe("superficie do Assistente: o HEAD real", () => {
-  it("a pasta de entradas não tem nenhum 04-NN.ts hoje (cada plano cria o seu no mesmo commit do importador)", async () => {
-    const nomes = readdirSync(PASTA_DE_ENTRADAS).sort();
-    expect(nomes.filter((nome) => /^04-/.test(nome))).toEqual([]);
-    expect(await carregarEntradas(PASTA_DE_ENTRADAS)).toEqual([]);
+  /** Arquivos da lista que de fato importam o módulo (lidos do disco; o texto-só não conta). */
+  const queImportam = (entradas: EntradaDeSuperficie[]): string[] =>
+    entradas
+      .map((e) => e.arquivo)
+      .filter((arquivo) =>
+        especificadores(readFileSync(join(RAIZ, arquivo), "utf8")).some((e) =>
+          importaAssistente(arquivo, e),
+        ),
+      )
+      .sort();
+
+  it("todo 04-NN.ts da pasta é válido e foi carregado (nome e forma conferidos pelo carregador)", async () => {
+    const nomes = readdirSync(PASTA_DE_ENTRADAS).filter((nome) => /^04-/.test(nome));
+    for (const nome of nomes) expect(nome, nome).toMatch(/^04-\d{2}[a-z]?\.ts$/);
+    // o carregador falha alto em nome inesperado, sem lista ou item malformado
+    await expect(carregarEntradas(PASTA_DE_ENTRADAS)).resolves.toBeInstanceOf(Array);
   });
 
-  it("a árvore real passa e só as duas ferramentas da Fase 3 importam o módulo", async () => {
+  it("a árvore real passa e os importadores são exatamente os declarados que importam (mais as duas ferramentas da Fase 3)", async () => {
     const entradas = [...fase3, ...(await carregarEntradas(PASTA_DE_ENTRADAS))];
     const r = varrer(RAIZ, entradas);
     expect(r.violacoes).toEqual([]);
-    expect(r.importadores).toEqual([
-      "scripts/assistente/arnes.ts",
-      "scripts/assistente/avaliar.ts",
-    ]);
+    const esperados = queImportam(entradas);
+    expect(esperados).toEqual(
+      expect.arrayContaining(["scripts/assistente/arnes.ts", "scripts/assistente/avaliar.ts"]),
+    );
+    expect([...r.importadores].sort()).toEqual(esperados);
     // controle positivo: a varredura leu de fato cada área (diretório renomeado não pode virar "limpo")
     for (const area of ["src/app", "src/components", MODULO, "scripts"]) {
       expect(r.lidos[area], area).toBeGreaterThan(0);
