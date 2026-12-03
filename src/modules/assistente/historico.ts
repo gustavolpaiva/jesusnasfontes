@@ -159,23 +159,27 @@ export type ItemDoHistorico = {
 
 export type PaginaDoHistorico = {
   itens: ItemDoHistorico[];
-  /** Cursor (UTC, microssegundos) para a página seguinte, ou `null` no fim. Passar como `antes`. */
+  /** Cursor (data em UTC com microssegundos, `|` e o id da última linha) da página seguinte, ou `null` no fim. Passar como `antes`. */
   proximo: string | null;
 };
 
-const CURSOR = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/;
+// O cursor é a chave COMPLETA da ordenação: (data, id). Só a data não basta: linhas gravadas na mesma transação têm o mesmo `criada_em`, e um
+// corte por `<` na data sozinha excluiria todas as irmãs da última linha da página (as não vistas ficariam inalcançáveis).
+const CURSOR =
+  /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z)\|([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 
 type LinhaLida = {
   id: string;
   modo: string;
   pergunta: string;
   resposta: unknown;
-  cursor: string;
+  instante: string;
 };
 
 /**
  * Os últimos 90 dias do Estudante, do mais novo ao mais antigo, filtrados no SQL (a linha vencida nunca sai, mesmo que a purga falhe).
- * `antes` é o `proximo` da página anterior (microssegundos, para não repetir nem pular linha); `limite` fica entre 1 e 100 (padrão 50).
+ * `antes` é o `proximo` da página anterior (data com microssegundos e id: a chave inteira da ordenação, para não repetir nem pular linha, nem
+ * com datas iguais); `limite` fica entre 1 e 100 (padrão 50).
  * Linha cuja resposta já não cumpre o contrato (o esquema evoluiu) é omitida da lista, e a leitura não cai.
  */
 export async function lerHistorico(
@@ -184,20 +188,22 @@ export async function lerHistorico(
   porta: Porta = comEstudante,
 ): Promise<PaginaDoHistorico> {
   const antes = opcoes.antes;
-  if (antes !== undefined && (typeof antes !== "string" || !CURSOR.test(antes))) {
-    throw new ErroDoHistorico("cursor");
-  }
+  const corteLido =
+    antes === undefined ? null : typeof antes === "string" ? CURSOR.exec(antes) : null;
+  if (antes !== undefined && corteLido === null) throw new ErroDoHistorico("cursor");
   const pedido = Number.isInteger(opcoes.limite) ? (opcoes.limite as number) : LIMITE_PADRAO;
   const limite = Math.min(LIMITE_MAXIMO, Math.max(1, pedido));
-  const corteDeCursor: SQL =
-    antes === undefined ? sql`` : sql`and criada_em < ${antes}::timestamptz`;
+  // Mesma ordenação do `order by` (data e id, decrescentes): a linha seguinte é a que vem DEPOIS do par inteiro.
+  const corteDeCursor: SQL = corteLido
+    ? sql`and (criada_em, id) < (${corteLido[1]}::timestamptz, ${corteLido[2]}::uuid)`
+    : sql``;
 
   let linhas: LinhaLida[];
   try {
     const r = await porta(estudanteId, (tx) =>
       tx.execute<LinhaLida>(sql`
         select id::text as id, modo, pergunta, resposta,
-               to_char(criada_em at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as cursor
+               to_char(criada_em at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as instante
           from privado.assistente_pergunta
          where estudante_id = ${estudanteId}::uuid
            and criada_em > now() - make_interval(days => ${DIAS_DE_RETENCAO})
@@ -217,14 +223,17 @@ export async function lerHistorico(
     itens.push({
       id: l.id,
       // `Date` guarda milissegundos: os três primeiros dígitos da fração; o cursor da página guarda os seis.
-      criadaEm: new Date(`${l.cursor.slice(0, 23)}Z`),
+      criadaEm: new Date(`${l.instante.slice(0, 23)}Z`),
       modo: resposta.data.estado,
       pergunta: l.pergunta,
       resposta: resposta.data,
     });
   }
   const ultima = linhas.at(-1);
-  return { itens, proximo: linhas.length === limite && ultima ? ultima.cursor : null };
+  return {
+    itens,
+    proximo: linhas.length === limite && ultima ? `${ultima.instante}|${ultima.id}` : null,
+  };
 }
 
 /** Apaga TODAS as linhas do Estudante (inclusive as vencidas) e só as dele (RLS); devolve quantas apagou. */

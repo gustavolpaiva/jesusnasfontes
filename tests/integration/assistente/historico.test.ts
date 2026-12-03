@@ -406,7 +406,9 @@ describe.skipIf(emNeon())("histórico do Assistente contra o banco descartável 
         await inserirAntiga(a, `${i} hours ${i * 111} milliseconds`, `p${i}`);
       const p1 = await lerHistorico(a, { limite: 2 }, porta);
       expect(p1.itens.map((i) => i.pergunta)).toEqual(["p1", "p2"]);
-      expect(p1.proximo).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/);
+      expect(p1.proximo).toMatch(
+        /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z\|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+      );
       const p2 = await lerHistorico(a, { limite: 2, antes: p1.proximo ?? undefined }, porta);
       expect(p2.itens.map((i) => i.pergunta)).toEqual(["p3", "p4"]);
       const p3 = await lerHistorico(a, { limite: 2, antes: p2.proximo ?? undefined }, porta);
@@ -414,10 +416,66 @@ describe.skipIf(emNeon())("histórico do Assistente contra o banco descartável 
       expect(p3.proximo).toBeNull();
     });
 
+    it("EMPATE na data (inserções na mesma transação têm o mesmo `criada_em`): a paginação não perde linha, com qualquer limite", async () => {
+      // seis linhas com a MESMA data, duas com outra, todas distintas pelo texto; o cursor precisa de chave única (data e id)
+      await admin.query(
+        `insert into ${TABELA} (estudante_id, criada_em, modo, pergunta, resposta, versao_instrucoes)
+         select $1, now() - interval '2 hours', 'resposta', 'empate-' || n, $2::jsonb, 'instrucoes-teste-1'
+           from generate_series(1, 6) as n`,
+        [a, JSON.stringify(respostaBoa())],
+      );
+      await inserirAntiga(a, "1 hour", "mais-nova");
+      await inserirAntiga(a, "3 hours", "mais-velha");
+      const todas = [
+        "mais-nova",
+        "empate-1",
+        "empate-2",
+        "empate-3",
+        "empate-4",
+        "empate-5",
+        "empate-6",
+        "mais-velha",
+      ];
+      for (const limite of [1, 2, 3, 4, 7, 8, 9]) {
+        const vistas: string[] = [];
+        let antes: string | undefined;
+        for (let guarda = 0; guarda < 20; guarda++) {
+          const pagina = await lerHistorico(a, { limite, antes }, porta);
+          vistas.push(...pagina.itens.map((i) => i.pergunta));
+          if (pagina.proximo === null) break;
+          antes = pagina.proximo;
+        }
+        // cada linha exatamente UMA vez (nenhuma perdida, nenhuma repetida); o conjunto é o mesmo da leitura sem limite
+        expect([...vistas].sort(), `limite ${limite}`).toEqual([...todas].sort());
+        // a ordem entre as de mesma data é a do desempate (id decrescente), e a data decrescente vale entre os grupos
+        expect(vistas[0], `limite ${limite}`).toBe("mais-nova");
+        expect(vistas.at(-1), `limite ${limite}`).toBe("mais-velha");
+      }
+    });
+
+    it("controle negativo do empate: sem empate a paginação é a mesma de antes (cada página, na ordem da data)", async () => {
+      for (let i = 1; i <= 4; i++) await inserirAntiga(a, `${i} days`, `d${i}`);
+      const p1 = await lerHistorico(a, { limite: 3 }, porta);
+      expect(p1.itens.map((i) => i.pergunta)).toEqual(["d1", "d2", "d3"]);
+      const p2 = await lerHistorico(a, { limite: 3, antes: p1.proximo ?? undefined }, porta);
+      expect(p2.itens.map((i) => i.pergunta)).toEqual(["d4"]);
+      expect(p2.proximo).toBeNull();
+    });
+
     it("cursor inválido recusa com erro fixo, sem tocar o banco; limite fora de 1 a 100 é corrigido", async () => {
       await expect(lerHistorico(a, { antes: "ontem' or 1=1 --" }, porta)).rejects.toMatchObject({
         motivo: "cursor",
       });
+      for (const ruim of [
+        "2026-12-03T20:57:15.230737Z", // só a data: o cursor tem a chave inteira
+        "2026-12-03T20:57:15.230737Z|nao-e-uuid",
+        "2026-12-03T20:57:15.230737Z|00000000-0000-4000-8000-000000000001'; --",
+        "|00000000-0000-4000-8000-000000000001",
+      ]) {
+        await expect(lerHistorico(a, { antes: ruim }, porta)).rejects.toMatchObject({
+          motivo: "cursor",
+        });
+      }
       await inserirAntiga(a, "1 day", "x");
       expect((await lerHistorico(a, { limite: 0 }, porta)).itens).toHaveLength(1);
       expect((await lerHistorico(a, { limite: 100_000 }, porta)).itens).toHaveLength(1);
