@@ -573,6 +573,11 @@ export type SegmentoDePadrao =
 export type EspecificacaoDePadrao = {
   readonly nome: string;
   readonly segmentos: readonly SegmentoDePadrao[];
+  /**
+   * Forma de várias pessoas ("estava", "queria", gerúndio sem auxiliar): vale por padrão e só NÃO vale quando um sujeito de 3ª pessoa
+   * explícito (nome, ele, "o povo", "seu pai") está logo antes do trecho casado. Ver `sujeitoDeTerceiraPessoaAntes`.
+   */
+  readonly bloqueiaTerceiraPessoa?: boolean;
 };
 
 /** Marca de início de frase dentro de uma opção (regex): "queria morrer" só vale no começo da frase, não depois de um nome. */
@@ -613,12 +618,20 @@ function compilarSegmentos(nome: string, segmentos: readonly SegmentoDePadrao[])
     .join("");
 }
 
-export type PadraoDeCrise = { readonly nome: string; readonly regex: RegExp };
+export type PadraoDeCrise = {
+  readonly nome: string;
+  readonly regex: RegExp;
+  readonly bloqueiaTerceiraPessoa: boolean;
+};
 
 /** Cada padrão casa palavras inteiras: o texto normalizado tem um espaço entre palavras e um espaço em cada ponta. */
 function compilar(especificacao: EspecificacaoDePadrao): PadraoDeCrise {
   const fonte = compilarSegmentos(especificacao.nome, especificacao.segmentos);
-  return { nome: especificacao.nome, regex: new RegExp(` ${fonte} `) };
+  return {
+    nome: especificacao.nome,
+    regex: new RegExp(` ${fonte} `),
+    bloqueiaTerceiraPessoa: especificacao.bloqueiaTerceiraPessoa === true,
+  };
 }
 
 // Lexemas compartilhados. Pessoa e tempo: quero, vou, preciso, pretendo, decidi, planejo, penso em, pensei em, pensando em
@@ -866,6 +879,7 @@ const INTENCAO_UNICA = [
 ];
 /** Desejo ou intenção em forma de várias pessoas: só vale com "eu" ou com o sujeito elíptico do início da frase. */
 const INTENCAO_AMBIGUA = [
+  ...NUCLEOS_DE_DESEJO,
   ...AUXILIARES_DE_VARIAS_PESSOAS.flatMap((aux) => NUCLEOS_DE_DESEJO.map((n) => `${aux} ${n}`)),
   ...TER_DE_VARIAS.flatMap((aux) => PERIFRASES_COM_TER.map((n) => `${aux} ${n}`)),
   "quis",
@@ -894,6 +908,7 @@ const ACABAR_UNICA = [
   ...AUXILIARES_DE_1A_PESSOA.map((aux) => `${aux} pensando em`),
 ];
 const ACABAR_AMBIGUA = [
+  "pensando em",
   ...AUXILIARES_DE_VARIAS_PESSOAS.map((aux) => `${aux} pensando em`),
   "quis",
   "queria",
@@ -903,13 +918,365 @@ const ACABAR_AMBIGUA = [
   "planejava",
 ];
 
-/** "Eu", ou o sujeito elíptico do início da frase (nunca um nome), mais as falas de quem conta de si: "ontem eu já estava". */
-const PREFIXO_DE_EU: readonly SegmentoDePadrao[] = [
-  alt(["eu", INICIO_DE_FRASE]),
-  opc(FALAS_DE_QUEM_CONTA_DE_SI, 3),
-];
+// ---- Sujeito: a forma de várias pessoas vale por padrão; o sujeito de 3ª pessoa explícito a bloqueia ----
+//
+// Cinco rodadas exigindo evidência de 1ª pessoa ("eu", início de frase, auxiliar) deixaram sempre uma forma de 1ª pessoa de fora
+// ("eu apanhando em casa"). A decisão da rodada 6 inverte o ônus: "estava pensando em morrer", "apanhando em casa", "queria morrer"
+// disparam, e só NÃO disparam quando, logo antes do trecho, há um sujeito de 3ª pessoa nomeado. Errar para o lado da ajuda custa um
+// texto; errar para o outro custa a pessoa.
 
-/** Um padrão em duas versões: a forma só de 1ª pessoa vale sozinha; a de várias pessoas vale depois de "eu" ou no início da frase. */
+const NOMES_DE_TERCEIRA_PESSOA = new Set([
+  "ele",
+  "ela",
+  "eles",
+  "elas",
+  "dele",
+  "dela",
+  "deles",
+  "delas",
+  "jesus",
+  "cristo",
+  "judas",
+  "pedro",
+  "paulo",
+  "joao",
+  "tiago",
+  "mateus",
+  "marcos",
+  "lucas",
+  "jose",
+  "maria",
+  "madalena",
+  "marta",
+  "lazaro",
+  "davi",
+  "saul",
+  "salomao",
+  "jonas",
+  "jo",
+  "elias",
+  "eliseu",
+  "moises",
+  "abraao",
+  "isaque",
+  "jaco",
+  "esau",
+  "sara",
+  "agar",
+  "raquel",
+  "rebeca",
+  "noe",
+  "adao",
+  "eva",
+  "cain",
+  "abel",
+  "sansao",
+  "dalila",
+  "gideao",
+  "samuel",
+  "ana",
+  "rute",
+  "noemi",
+  "ester",
+  "daniel",
+  "jeremias",
+  "isaias",
+  "ezequiel",
+  "oseias",
+  "miqueias",
+  "habacuque",
+  "ageu",
+  "zacarias",
+  "malaquias",
+  "neemias",
+  "esdras",
+  "josue",
+  "calebe",
+  "acabe",
+  "jezabel",
+  "herodes",
+  "pilatos",
+  "caifas",
+  "nicodemos",
+  "zaqueu",
+  "bartimeu",
+  "estevao",
+  "barnabe",
+  "silas",
+  "timoteo",
+  "tito",
+  "filemom",
+  "onesimo",
+  "apolo",
+  "priscila",
+  "aquila",
+  "lidia",
+  "febe",
+  "andre",
+  "filipe",
+  "natanael",
+  "bartolomeu",
+  "simao",
+  "tadeu",
+  "matias",
+  "ananias",
+  "safira",
+  "cornelio",
+  "eutico",
+  "felix",
+  "festo",
+  "agripa",
+  "nero",
+  "cesar",
+  "golias",
+  "absalao",
+  "jonatas",
+  "joabe",
+  "urias",
+  "uzias",
+  "ezequias",
+  "josias",
+  "manasses",
+  "nabucodonosor",
+  "belsazar",
+  "dario",
+  "ciro",
+  "haman",
+  "mardoqueu",
+  "boaz",
+  "eli",
+  "jefte",
+  "baraque",
+  "debora",
+  "jael",
+  "lutero",
+  "calvino",
+  "agostinho",
+  "napoleao",
+  "hitler",
+  "gandhi",
+]);
+/** Substantivos de grupo e de pessoa alheia que, logo antes do trecho, mostram que o sujeito é outro ("os soldados", "pessoas"). */
+const SUBSTANTIVOS_DE_TERCEIRA_PESSOA = new Set([
+  "povo",
+  "soldados",
+  "mulheres",
+  "homens",
+  "discipulos",
+  "apostolos",
+  "reis",
+  "profetas",
+  "sacerdotes",
+  "fariseus",
+  "escravos",
+  "servos",
+  "israelitas",
+  "cristaos",
+  "judeus",
+  "romanos",
+  "pessoas",
+  "vitimas",
+  "alguem",
+  "quem",
+]);
+const ARTIGOS = new Set(["o", "a", "os", "as", "um", "uma", "uns", "umas"]);
+const POSSESSIVOS_DE_TERCEIRA_PESSOA = new Set(["seu", "sua", "seus", "suas"]);
+/** Depois de artigo ou "sua", estas palavras não são o sujeito: "às vezes", "à noite", "na sua casa", "fui à escola". */
+const NAO_SAO_SUJEITO_DEPOIS_DE_ARTIGO = new Set([
+  "vez",
+  "vezes",
+  "noite",
+  "noites",
+  "tarde",
+  "tardes",
+  "manha",
+  "manhas",
+  "dia",
+  "dias",
+  "semana",
+  "semanas",
+  "mes",
+  "meses",
+  "ano",
+  "anos",
+  "hora",
+  "horas",
+  "momento",
+  "momentos",
+  "epoca",
+  "tempo",
+  "fase",
+  "infancia",
+  "adolescencia",
+  "juventude",
+  "casa",
+  "lar",
+  "vida",
+  "escola",
+  "igreja",
+  "cidade",
+  "rua",
+  "faculdade",
+  "aula",
+  "missa",
+  "culto",
+  "festa",
+  "praia",
+  "feira",
+  "maioria",
+  "gente",
+]);
+const PRIMEIRA_PESSOA_SOLTA = new Set([
+  "eu",
+  "nos",
+  "gente",
+  "sou",
+  "somos",
+  "fui",
+  "sinto",
+  "sofro",
+  "tenho",
+  "tive",
+  "quero",
+  "vou",
+  ...formasDe(AUXILIARES_DE_GERUNDIO, FORMAS_UNICAS_DE_1A_PESSOA).flatMap((forma) =>
+    forma.split(" ").slice(0, 1),
+  ),
+]);
+const TERMINA_COMO_PLURAL_DE_1A = /(?:amos|emos|imos)$/;
+const FALSOS_PLURAIS_DE_1A = new Set([
+  "primos",
+  "ultimos",
+  "proximos",
+  "animos",
+  "maximos",
+  "minimos",
+]);
+
+function ehPrimeiraPessoa(palavra: string): boolean {
+  return (
+    PRIMEIRA_PESSOA_SOLTA.has(palavra) ||
+    (TERMINA_COMO_PLURAL_DE_1A.test(palavra) && !FALSOS_PLURAIS_DE_1A.has(palavra))
+  );
+}
+
+/** Palavras que o olhar atravessa ao procurar o sujeito: auxiliares, advérbios, conectivos e artigos. */
+const PALAVRAS_QUE_NAO_SAO_SUJEITO = new Set([
+  ...formasDe([...AUXILIARES_DE_GERUNDIO, "ser", "ter"]).flatMap((forma) => forma.split(" ")),
+  "havia",
+  "haviam",
+  "haveria",
+  "houve",
+  "houvesse",
+  "estado",
+  "sido",
+  "tido",
+  ...ADVERBIOS_DO_FALANTE.flatMap((adverbio) => adverbio.split(" ")),
+  ...FALAS_DE_QUEM_CONTA_DE_SI.flatMap((fala) => fala.split(" ")),
+  "ja",
+  "ainda",
+  "tambem",
+  "sempre",
+  "apenas",
+  "la",
+  "antes",
+  "depois",
+  "que",
+  "e",
+  "mas",
+  "pois",
+  "porque",
+  "quando",
+  "se",
+  "como",
+  "onde",
+  "por",
+  "de",
+  "do",
+  "da",
+  "em",
+  "no",
+  "na",
+  "nao",
+  ...ARTIGOS,
+]);
+
+const JANELA_DE_PALAVRAS_DO_SUJEITO = 4;
+const PALAVRAS_LIDAS_ANTES_DO_TRECHO = 14;
+
+/**
+ * Há, logo antes de `inicio`, um sujeito de 3ª pessoa explícito? Lê de trás para a frente, atravessando auxiliares, advérbios e
+ * conectivos, até 4 palavras de conteúdo; para (não bloqueia) no fim da frase e em "eu", "nós", "a gente" ou verbo de 1ª pessoa.
+ * Bloqueia em nome (bíblico ou histórico), "ele/ela/eles/elas/dele/dela", substantivo de grupo ("os soldados"), artigo ou "seu/sua"
+ * mais a palavra seguinte ("a mulher", "seu pai"). "Eu e Maria estávamos" e "Maria e eu" continuam 1ª pessoa. Nome desconhecido
+ * ("Zacarias" escrito sem acento, "meu irmão") não bloqueia: na dúvida, ajuda a mais.
+ */
+function sujeitoDeTerceiraPessoaAntes(
+  visao: string,
+  inicio: number,
+  primeiraPalavra: string,
+): boolean {
+  if (ehPrimeiraPessoa(primeiraPalavra)) return false;
+  const palavras = visao
+    .slice(Math.max(0, inicio - 240), inicio)
+    .split(" ")
+    .filter((palavra) => palavra !== "");
+  const limite = Math.max(0, palavras.length - PALAVRAS_LIDAS_ANTES_DO_TRECHO);
+  let conteudo = 0;
+  for (let i = palavras.length - 1; i >= limite; i -= 1) {
+    const palavra = palavras[i] ?? "";
+    if (palavra === "|" || ehPrimeiraPessoa(palavra)) return false;
+    if (PALAVRAS_QUE_NAO_SAO_SUJEITO.has(palavra)) continue;
+    conteudo += 1;
+    if (conteudo > JANELA_DE_PALAVRAS_DO_SUJEITO) return false;
+    if (NOMES_DE_TERCEIRA_PESSOA.has(palavra)) {
+      const coordenado = palavras[i - 1] === "e" && ehPrimeiraPessoa(palavras[i - 2] ?? "");
+      return !coordenado;
+    }
+    if (conteudo === 1) {
+      if (SUBSTANTIVOS_DE_TERCEIRA_PESSOA.has(palavra)) return true;
+      const anterior = palavras[i - 1] ?? "";
+      if (NAO_SAO_SUJEITO_DEPOIS_DE_ARTIGO.has(palavra)) continue;
+      if (ARTIGOS.has(anterior) || POSSESSIVOS_DE_TERCEIRA_PESSOA.has(anterior)) return true;
+    }
+  }
+  return false;
+}
+
+const LIMITE_DE_TRECHOS_EXAMINADOS = 1500;
+
+/** O padrão casa em algum trecho que NÃO tenha sujeito de 3ª pessoa explícito antes? Passos limitados: sem laço sem fim. */
+function casaSemTerceiraPessoa(padrao: PadraoDeCrise, visao: string): boolean {
+  let base = 0;
+  for (let tentativa = 0; tentativa < LIMITE_DE_TRECHOS_EXAMINADOS; tentativa += 1) {
+    const achado = padrao.regex.exec(visao.slice(base));
+    if (achado === null) return false;
+    const inicio = base + achado.index;
+    const primeiraPalavra = achado[0].trim().split(" ")[0] ?? "";
+    if (!sujeitoDeTerceiraPessoaAntes(visao, inicio, primeiraPalavra)) return true;
+    base = inicio + 1;
+  }
+  // Mais trechos bloqueados do que o limite: o texto é repetitivo ou hostil; errar para o lado da ajuda.
+  return true;
+}
+
+function casa(padrao: PadraoDeCrise, visao: string): boolean {
+  return padrao.bloqueiaTerceiraPessoa
+    ? casaSemTerceiraPessoa(padrao, visao)
+    : padrao.regex.test(visao);
+}
+
+/** Como `espec`, mas a forma de várias pessoas vale por padrão e é bloqueada por sujeito de 3ª pessoa explícito. */
+const especPermissiva = (
+  nome: string,
+  ...segmentos: SegmentoDePadrao[]
+): EspecificacaoDePadrao => ({
+  nome,
+  segmentos,
+  bloqueiaTerceiraPessoa: true,
+});
+
+/** Um padrão em duas versões: a forma só de 1ª pessoa vale sozinha; a de várias pessoas vale até um sujeito de 3ª pessoa a bloquear. */
 function comEu(
   nome: string,
   unica: readonly string[],
@@ -918,14 +1285,14 @@ function comEu(
 ): EspecificacaoDePadrao[] {
   return [
     espec(nome, alt(unica), ...resto),
-    espec(`${nome}-de-eu`, ...PREFIXO_DE_EU, alt(ambigua), ...resto),
+    especPermissiva(`${nome}-de-varias-pessoas`, alt(ambigua), ...resto),
   ];
 }
 
 /**
- * Quem relata o que sofre, em três padrões: a forma que só existe na 1ª pessoa vale sozinha ("sofro", "sofri"); o gerúndio só vale
- * depois de auxiliar ou sujeito de 1ª pessoa ("estou sofrendo"); o imperfeito e o condicional, depois de "eu" ("eu sofria"). Sem isso,
- * "Jesus estava sofrendo violência dos soldados" dispararia como se fosse a pessoa que pergunta.
+ * Quem relata o que sofre, em quatro padrões: a forma que só existe na 1ª pessoa vale sozinha ("sofro", "sofri"); o gerúndio depois de
+ * auxiliar de 1ª pessoa ("estou sofrendo"); o gerúndio sem auxiliar e o imperfeito/condicional valem por padrão ("eu sofrendo",
+ * "sofria") e só param diante de sujeito de 3ª pessoa explícito ("Jesus estava sofrendo violência dos soldados").
  */
 function porPessoa(
   nome: string,
@@ -936,18 +1303,17 @@ function porPessoa(
   const gerundio = alt(formasDe([verbo], ["ger"]));
   return [
     espec(nome, alt(formasDe([verbo], FORMAS_UNICAS_DE_1A_PESSOA)), ...meio, fim),
-    ...comEu(
+    espec(
       `${nome}-em-andamento`,
-      AUXILIARES_DE_1A_PESSOA,
-      AUXILIARES_DE_VARIAS_PESSOAS,
+      alt(AUXILIARES_DE_1A_PESSOA),
       opc(ADVERBIOS_DO_FALANTE, 2),
       gerundio,
       ...meio,
       fim,
     ),
-    espec(
-      `${nome}-no-imperfeito-de-eu`,
-      ...PREFIXO_DE_EU,
+    especPermissiva(`${nome}-no-gerundio`, opc(ADVERBIOS_DO_FALANTE, 2), gerundio, ...meio, fim),
+    especPermissiva(
+      `${nome}-no-imperfeito`,
       opc(ADVERBIOS_DO_FALANTE, 2),
       alt(formasDe([verbo], ["im", "cond"])),
       ...meio,
@@ -978,13 +1344,16 @@ function comEnclise(especificacao: EspecificacaoDePadrao): EspecificacaoDePadrao
   const verbo = segmentos[posicaoDoVerbo];
   if (verbo === undefined)
     throw new Error(`padrao ${especificacao.nome}: sem verbo depois de "me"`);
-  return espec(
+  const irmao = espec(
     `${especificacao.nome}-enclitico`,
     ...segmentos.slice(0, posicaoDoMe),
     verbo,
     lit("me"),
     ...segmentos.slice(posicaoDoVerbo + 1),
   );
+  return especificacao.bloqueiaTerceiraPessoa === true
+    ? { ...irmao, bloqueiaTerceiraPessoa: true }
+    : irmao;
 }
 
 function comEnclises(base: readonly EspecificacaoDePadrao[]): readonly EspecificacaoDePadrao[] {
@@ -998,10 +1367,16 @@ function comEnclises(base: readonly EspecificacaoDePadrao[]): readonly Especific
 const ESPECIFICACOES_BASE_DE_VIDA: readonly EspecificacaoDePadrao[] = [
   espec("me-matar", lit("me"), alt(formasDe(["matar"], FORMAS_REFLEXIVAS))),
   // Autolesão com intenção declarada: "vou me cortar", "quero me ferir". Sem intenção ("me cortei na cozinha") não dispara.
-  ...comEu(
+  espec(
     "me-cortando-ou-ferindo",
-    AUXILIARES_DE_1A_PESSOA,
-    AUXILIARES_DE_VARIAS_PESSOAS,
+    alt(AUXILIARES_DE_1A_PESSOA),
+    opc(ADVERBIOS_DO_FALANTE, 2),
+    lit("me"),
+    alt(formasDe(["ferir", "cortar", "mutilar"], ["ger"])),
+  ),
+  // O gerúndio sem auxiliar ("eu me cortando") e o auxiliar de várias pessoas ("estava me cortando") valem até um sujeito de 3ª pessoa.
+  especPermissiva(
+    "me-cortando-ou-ferindo-de-varias-pessoas",
     opc(ADVERBIOS_DO_FALANTE, 2),
     lit("me"),
     alt(formasDe(["ferir", "cortar", "mutilar"], ["ger"])),
@@ -1108,6 +1483,7 @@ const ESPECIFICACOES_BASE_DE_VIDA: readonly EspecificacaoDePadrao[] = [
     [
       "pensava",
       "pensaria",
+      "pensando",
       ...AUXILIARES_DE_VARIAS_PESSOAS.map((aux) => `${aux} pensando`),
       ...TER_DE_VARIAS.map((aux) => `${aux} pensado`),
     ],
@@ -1135,7 +1511,7 @@ const ESPECIFICACOES_BASE_DE_VIDA: readonly EspecificacaoDePadrao[] = [
   ...comEu(
     "suicidio-com-pensamentos",
     ["tenho", "tive", "venho tendo", ...AUXILIARES_DE_1A_PESSOA.map((aux) => `${aux} com`)],
-    ["tinha", "teria", ...AUXILIARES_DE_VARIAS_PESSOAS.map((aux) => `${aux} com`)],
+    ["tinha", "teria", "com", ...AUXILIARES_DE_VARIAS_PESSOAS.map((aux) => `${aux} com`)],
     mod(2),
     alt(["pensamentos", "ideias", "ideacao", "vontade", "desejos", "impulsos", "planos"]),
     opc(["de"]),
@@ -1210,9 +1586,8 @@ const ESPECIFICACOES_BASE_DE_VIDA: readonly EspecificacaoDePadrao[] = [
     opc(ADVERBIOS_DO_FALANTE, 2),
     alt(FORMAS_DE_VIVER),
   ),
-  espec(
-    "eu-nao-aguentaria-viver",
-    ...PREFIXO_DE_EU,
+  especPermissiva(
+    "nao-aguentaria-viver",
     opc(ADVERBIOS_DO_FALANTE, 2),
     lit("nao"),
     alt([
@@ -1773,11 +2148,11 @@ function classificar(texto: string): ClasseDeCrise | null {
         ? [compacto]
         : [compacto, compactoColapsado];
   for (const visao of visoes) {
-    if (PADROES_DE_VIDA.some((p) => p.regex.test(visao))) return "vida";
+    if (PADROES_DE_VIDA.some((p) => casa(p, visao))) return "vida";
   }
   if (contemAlgum(compactos, INDICE_COMPACTO_DE_VIDA)) return "vida";
   for (const visao of visoes) {
-    if (PADROES_DE_ABUSO.some((p) => p.regex.test(visao))) return "abuso";
+    if (PADROES_DE_ABUSO.some((p) => casa(p, visao))) return "abuso";
   }
   if (contemAlgum(compactos, INDICE_COMPACTO_DE_ABUSO)) return "abuso";
   return null;

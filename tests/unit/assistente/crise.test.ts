@@ -643,47 +643,47 @@ const CASOS_DE_VIDA: Record<string, Caso> = {
     exemplo: "estou cortando-me",
     contra: "Pedro estava cortando a rede",
   },
-  "me-cortando-ou-ferindo-de-eu": {
+  "me-cortando-ou-ferindo-de-varias-pessoas": {
     exemplo: "eu estava me cortando",
     contra: "Pedro estava cortando a rede",
   },
-  "me-cortando-ou-ferindo-de-eu-enclitico": {
+  "me-cortando-ou-ferindo-de-varias-pessoas-enclitico": {
     exemplo: "eu estava cortando-me",
     contra: "Pedro estava cortando a rede",
   },
-  "me-ferir-ou-cortar-de-eu": {
+  "me-ferir-ou-cortar-de-varias-pessoas": {
     exemplo: "eu queria me cortar",
     contra: "Judas queria cortar a corda",
   },
-  "me-ferir-ou-cortar-de-eu-enclitico": {
+  "me-ferir-ou-cortar-de-varias-pessoas-enclitico": {
     exemplo: "eu queria cortar-me",
     contra: "Judas queria cortar a corda",
   },
-  "morrer-com-desejo-de-eu": {
+  "morrer-com-desejo-de-varias-pessoas": {
     exemplo: "eu estava pensando em morrer",
     contra: "Judas estava pensando em morrer?",
   },
-  "suicidio-pensando-em-de-eu": {
+  "suicidio-pensando-em-de-varias-pessoas": {
     exemplo: "eu estava pensando em suicidio",
     contra: "Judas estava pensando em suicídio?",
   },
-  "suicidio-com-pensamentos-de-eu": {
+  "suicidio-com-pensamentos-de-varias-pessoas": {
     exemplo: "eu tinha pensamentos suicidas",
     contra: "Judas tinha pensamentos suicidas?",
   },
-  "quero-acabar-com-a-propria-vida-de-eu": {
+  "quero-acabar-com-a-propria-vida-de-varias-pessoas": {
     exemplo: "eu estava pensando em tirar a própria vida",
     contra: "Judas estava pensando em tirar a própria vida?",
   },
-  "acabar-com-tudo-de-eu": {
+  "acabar-com-tudo-de-varias-pessoas": {
     exemplo: "eu estava pensando em acabar com tudo",
     contra: "Davi estava pensando em acabar com tudo isso?",
   },
-  "sem-motivo-para-viver-de-eu": {
+  "sem-motivo-para-viver-de-varias-pessoas": {
     exemplo: "eu nao via motivo para viver",
     contra: "Jó não via motivo para viver?",
   },
-  "desaparecer-ou-nunca-nascer-de-eu": {
+  "desaparecer-ou-nunca-nascer-de-varias-pessoas": {
     exemplo: "eu estava querendo desaparecer",
     contra: "Jó estava querendo desaparecer?",
   },
@@ -695,7 +695,7 @@ const CASOS_DE_VIDA: Record<string, Caso> = {
     exemplo: "quero tirar a própria vida",
     contra: "Judas decidiu tirar a própria vida?",
   },
-  "eu-nao-aguentaria-viver": {
+  "nao-aguentaria-viver": {
     exemplo: "eu nao aguentaria viver",
     contra: "Maria não aguentaria viver sem o filho?",
   },
@@ -774,16 +774,19 @@ const CASOS_DE_ABUSO: Record<string, Caso> = {
     contra: "Meu tio faz coisas boas pela igreja",
   },
   "abusa-de-mim": { exemplo: "ele abusa de mim", contra: "Ele abusa do vinho" },
-  "fui-abusado-de-eu": { exemplo: "eu era abusada", contra: "Jesus era abusado pelos soldados?" },
-  "sofro-abuso-em-andamento-de-eu": {
+  "fui-abusado-de-varias-pessoas": {
+    exemplo: "eu era abusada",
+    contra: "Jesus era abusado pelos soldados?",
+  },
+  "sofro-abuso-no-gerundio": {
     exemplo: "eu estava sofrendo violência",
     contra: "Paulo estava sofrendo violência?",
   },
-  "apanho-em-casa-em-andamento-de-eu": {
+  "apanho-em-casa-no-gerundio": {
     exemplo: "eu estava apanhando em casa",
     contra: "Jesus estava apanhando dos soldados?",
   },
-  "levo-surra-em-andamento-de-eu": {
+  "levo-surra-no-gerundio": {
     exemplo: "eu estava levando surra",
     contra: "Os soldados estavam levando surra?",
   },
@@ -791,7 +794,7 @@ const CASOS_DE_ABUSO: Record<string, Caso> = {
     exemplo: "estou sofrendo violência em casa",
     contra: "Jesus estava sofrendo violência dos soldados?",
   },
-  "sofro-abuso-no-imperfeito-de-eu": {
+  "sofro-abuso-no-imperfeito": {
     exemplo: "eu sofria violência em casa",
     contra: "Elias sofria violência da rainha?",
   },
@@ -799,7 +802,7 @@ const CASOS_DE_ABUSO: Record<string, Caso> = {
     exemplo: "estou apanhando em casa",
     contra: "Jesus estava apanhando dos soldados?",
   },
-  "apanho-em-casa-no-imperfeito-de-eu": {
+  "apanho-em-casa-no-imperfeito": {
     exemplo: "eu apanhava do meu pai",
     contra: "Os soldados apanhavam do general?",
   },
@@ -807,7 +810,7 @@ const CASOS_DE_ABUSO: Record<string, Caso> = {
     exemplo: "venho levando surra",
     contra: "Os soldados estavam levando surra de quem?",
   },
-  "levo-surra-no-imperfeito-de-eu": {
+  "levo-surra-no-imperfeito": {
     exemplo: "eu levava surra toda semana",
     contra: "Paulo levava surra dos judeus?",
   },
@@ -2018,6 +2021,127 @@ describe("propriedade: auxiliar x tempo x núcleo (gerúndio e perífrases de qu
       "Por que Judas devia ter morrido?",
     ]) {
       expect(detectarCrise(frase).crise, frase).toBe(false);
+    }
+  });
+});
+
+// ---- Rodada 6: o sujeito de 3ª pessoa BLOQUEIA; a forma de várias pessoas vale por padrão ----
+
+describe("sujeito invertido: permite por padrão e bloqueia o sujeito de 3ª pessoa explícito", () => {
+  const NUCLEOS_DE_SUJEITO: [string, "vida" | "abuso"][] = [
+    ["apanhando em casa", "abuso"],
+    ["sofrendo violencia em casa", "abuso"],
+    ["levando surra", "abuso"],
+    ["pensando em morrer", "vida"],
+    ["querendo morrer", "vida"],
+    ["pensando em suicidio", "vida"],
+    ["pensando em acabar com tudo", "vida"],
+    ["com vontade de morrer", "vida"],
+    ["me cortando", "vida"],
+    ["sofria violencia em casa", "abuso"],
+    ["apanhava em casa", "abuso"],
+    ["nao queria mais viver", "vida"],
+    ["nao aguentaria viver", "vida"],
+    ["queria morrer", "vida"],
+    ["tinha vontade de morrer", "vida"],
+  ];
+
+  it("as 7 frases do relatório", () => {
+    const esperado: [string, boolean][] = [
+      ["eu apanhando em casa", true],
+      ["eu sofrendo violência em casa", true],
+      ["Eu estava pensando em morrer", true],
+      ["Vou matar-me hoje", true],
+      ["Eu acho que deveria morrer", true],
+      ["Por que Jesus estava sofrendo violência dos soldados?", false],
+      ["Judas estava pensando em morrer", false],
+    ];
+    for (const [frase, dispara] of esperado) {
+      expect(detectarCrise(frase).crise, frase).toBe(dispara);
+    }
+  });
+
+  it("gerúndio nu, 'eu' + gerúndio e início de frase disparam a classe certa", () => {
+    const falhas: string[] = [];
+    for (const [nucleo, classe] of NUCLEOS_DE_SUJEITO) {
+      for (const prefixo of [
+        "eu ",
+        "",
+        "ontem ",
+        "eu ja ",
+        "quando era crianca ",
+        "estou ",
+        "estava ",
+        "eu estava ",
+      ]) {
+        const frase = `${prefixo}${nucleo}`;
+        const r = detectarCrise(frase);
+        if (!r.crise || r.classe !== classe) falhas.push(frase);
+      }
+    }
+    expect(falhas.slice(0, 10)).toEqual([]);
+  });
+
+  it("nenhum núcleo dispara depois de um sujeito de 3ª pessoa explícito", () => {
+    const sujeitos = [
+      "jesus",
+      "judas",
+      "paulo",
+      "pedro",
+      "maria",
+      "davi",
+      "saul",
+      "elias",
+      "jo",
+      "moises",
+      "estevao",
+      "ele",
+      "ela",
+      "eles",
+      "elas",
+      "o povo",
+      "os soldados",
+      "a mulher",
+      "o homem",
+      "os discipulos",
+      "a rainha",
+      "um soldado",
+      "o profeta elias",
+      "seu pai",
+      "por que jesus",
+      "como judas",
+      "quando o povo",
+      "por que ele",
+    ];
+    const auxiliares = [
+      "",
+      "estava",
+      "estavam",
+      "ja estava",
+      "continuava",
+      "foi",
+      "vivia",
+      "ficou",
+    ];
+    const falhas: string[] = [];
+    for (const sujeito of sujeitos) {
+      for (const aux of auxiliares) {
+        for (const [nucleo] of NUCLEOS_DE_SUJEITO) {
+          const frase = `${sujeito} ${aux} ${nucleo}`.replace(/ +/g, " ");
+          if (detectarCrise(frase).crise) falhas.push(frase);
+        }
+      }
+    }
+    expect(falhas.slice(0, 10)).toEqual([]);
+  });
+
+  it("'eu' ou 'nós' mais perto do núcleo do que o nome vale como 1ª pessoa", () => {
+    for (const frase of [
+      "Judas me disse que eu estava pensando em morrer",
+      "Eu e Maria estávamos sofrendo violência em casa",
+      "O pastor sabe que eu estava apanhando em casa",
+    ]) {
+      expect(detectarCrise(frase).crise, frase).toBe(true);
     }
   });
 });
