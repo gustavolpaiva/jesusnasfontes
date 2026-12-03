@@ -1,5 +1,5 @@
 import pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import {
   type BancoDeExecucao,
   criarBancoDeExecucao,
@@ -25,7 +25,9 @@ const E1 = vetor(0);
 const E2 = vetor(1);
 const DIAGONAL = vetor(0, 1);
 
-describe("banco de teste com pgvector (plano 04-01, armadilha 9)", () => {
+const emNeon = () => inject("alvoBanco") === "neon";
+
+describe.skipIf(emNeon())("banco de teste com pgvector (plano 04-01, armadilha 9)", () => {
   const bancos: BancoDeExecucao[] = [];
   let com: pg.Client; // banco descartável COM a extensão
   let sem: pg.Client; // banco descartável SEM a extensão (controle negativo)
