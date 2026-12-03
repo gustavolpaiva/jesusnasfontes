@@ -16,6 +16,10 @@ import { createHash } from "node:crypto";
 // o envio das perguntas à Cloudflare (nomeada: a transparência exige o nome), o histórico de 90 dias, a pergunta de crise
 // que não é guardada (AD-05), apagar o histórico e a conta, e o serviço gratuito que o provedor pode encerrar; sem endereço
 // de internet, sem e-mail e sem telefone.
+//
+// TERRITÓRIO DE SERVIDOR: o hash exige node:crypto e este módulo NÃO pode ser importado (direta ou transitivamente) por
+// componente "use client" — quem o fizer puxa o Node para o bundle do navegador (tests/unit/assistente/sem-node-no-cliente.test.ts).
+// Por isso modules/assistente/textos.ts, que os componentes importam, NÃO o reexporta.
 
 /** Versão do texto provisório; o dono a troca junto com o texto. */
 export const VERSAO_DO_CONSENTIMENTO = "provisorio-1";

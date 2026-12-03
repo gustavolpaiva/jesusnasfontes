@@ -2,19 +2,17 @@
 // do contrato"). Todo texto que a tela do Assistente escreve mora em constantes DAQUI — uma ocorrência de cada frase em `src`, como
 // o Mapa faz em `modules/mapa/textos.ts` —, no tom do 03-UI-SPEC: português do Brasil, curto, sem ponto de exclamação, sem promessa.
 //
-// Os textos PROVISÓRIOS do dono (crise, plano 04-09; consentimento, plano 04-18b) NÃO são duplicados aqui: são REEXPORTADOS das
-// suas origens, e a marca de provisório de cada um continua presa à constante `*_CONFIRMADO_PELO_DONO` da origem. Nenhum texto de
+// Os textos PROVISÓRIOS do dono NÃO são duplicados aqui: vêm das suas origens, e a marca de provisório de cada um continua presa à
+// constante `*_CONFIRMADO_PELO_DONO` da origem. O da CRISE (plano 04-09) é REEXPORTADO de `texto-de-crise` (puro, vai ao cliente). O
+// do CONSENTIMENTO (plano 04-18b) NÃO passa por aqui: a origem `texto-de-consentimento` calcula o hash com node:crypto e é território
+// de servidor — este arquivo é importado por componentes "use client" e nenhum módulo do grafo do cliente pode alcançar node:*
+// (correção pos-Codex da ALTA do 04-18a; tests/unit/assistente/sem-node-no-cliente.test.ts prende a classe). Quem precisa do
+// texto/versão/hash do consentimento importa a origem direto (`consentimento-assistente`, `perguntar-do-app`). Nenhum texto de
 // estado cita provedor, endereço de internet nem e-mail: o Estudante não vê quem é o motor (a exceção é o texto do consentimento,
 // que nomeia o provedor por obrigação de transparência e é do plano 04-18b).
 //
 // O que varia entra por função (singular e plural, contagens, a hora formatada em Brasília). Sem JSX neste arquivo.
 
-export {
-  CONSENTIMENTO_CONFIRMADO_PELO_DONO,
-  HASH_DO_CONSENTIMENTO,
-  TEXTO_DE_CONSENTIMENTO_PROVISORIO,
-  VERSAO_DO_CONSENTIMENTO,
-} from "./texto-de-consentimento";
 export {
   NUMEROS_DO_TEXTO_DE_CRISE,
   TEXTO_DE_CRISE_CONFIRMADO_PELO_DONO,

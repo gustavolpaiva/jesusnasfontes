@@ -16,15 +16,16 @@ import {
   RESPOSTA,
   ROTULO_DE_IA,
   SEM_FONTE,
-  TEXTO_DE_CONSENTIMENTO_PROVISORIO,
   TEXTO_DE_CRISE_CONFIRMADO_PELO_DONO,
   TEXTO_DE_CRISE_PROVISORIO,
 } from "@/modules/assistente/textos";
 
 // Os textos de apresentação do Assistente (plano 04-18a; ASST-04, ASST-06, ASST-07, ASST-09, ASST-10; AD-01, AD-03; T-04-128): cada
-// estado fala por constantes DAQUI (uma ocorrência de cada frase em `src`), os PROVISÓRIOS do dono (crise e consentimento) vêm só das
-// suas origens e são REEXPORTADOS sem duplicar, e nenhum texto de estado cita provedor, endereço nem e-mail: o Estudante não vê quem é
-// o motor (a exceção é o texto do consentimento, do plano 04-18b, que nomeia o provedor por obrigação de transparência).
+// estado fala por constantes DAQUI (uma ocorrência de cada frase em `src`), o PROVISÓRIO da crise vem da origem e é REEXPORTADO sem
+// duplicar, e o do consentimento fica SÓ na origem (texto-de-consentimento, território de servidor: o hash exige node:crypto e não
+// pode alcançar o bundle do cliente — correção pos-Codex da ALTA deste plano). Nenhum texto de estado cita provedor, endereço nem
+// e-mail: o Estudante não vê quem é o motor (a exceção é o texto do consentimento, do plano 04-18b, que nomeia o provedor por
+// obrigação de transparência).
 
 const RAIZ = join(__dirname, "..", "..", "..");
 const FONTE_DO_MODULO = readFileSync(
@@ -67,7 +68,7 @@ const TEXTOS_DE_ESTADO = [
   ...FRASES_COM_NUMERO,
 ];
 
-describe("textos de apresentação: os provisórios do dono são reexportados, nunca duplicados", () => {
+describe("textos de apresentação: os provisórios do dono vêm da origem, nunca duplicados", () => {
   it("o valor reexportado de crise é IDÊNTICO ao da origem (mesma referência)", () => {
     expect(TEXTO_DE_CRISE_PROVISORIO).toBe(criseOrigem.TEXTO_DE_CRISE_PROVISORIO);
     expect(TEXTO_DE_CRISE_CONFIRMADO_PELO_DONO).toBe(
@@ -75,15 +76,18 @@ describe("textos de apresentação: os provisórios do dono são reexportados, n
     );
   });
 
-  it("o valor reexportado de consentimento é IDÊNTICO ao da origem (mesma referência)", () => {
-    expect(TEXTO_DE_CONSENTIMENTO_PROVISORIO).toBe(
-      consentimentoOrigem.TEXTO_DE_CONSENTIMENTO_PROVISORIO,
-    );
+  it("o consentimento NÃO passa por textos.ts: a origem do hash (node:crypto) fica fora do grafo do cliente", () => {
+    // Correção pos-Codex da ALTA do plano 04-18a: textos.ts é importado por componentes "use client", então não pode
+    // reexportar nada de texto-de-consentimento (o hash exige node:crypto). A origem continua sendo a única dona do
+    // texto, da versão e do hash para o servidor (consentimento-assistente, perguntar-do-app); a classe inteira é
+    // prendida por tests/unit/assistente/sem-node-no-cliente.test.ts.
+    expect(consentimentoOrigem.TEXTO_DE_CONSENTIMENTO_PROVISORIO).toContain("O Admin do centro");
+    expect(FONTE_DO_MODULO).not.toMatch(/from\s+["'][^"']*texto-de-consentimento["']/);
+    expect(FONTE_DO_MODULO).not.toContain("HASH_DO_CONSENTIMENTO");
   });
 
-  it("o corpo dos provisórios NÃO foi copiado para textos.ts (reexportação, não duplicação)", () => {
+  it("o corpo dos provisórios NÃO foi copiado para textos.ts (crise reexportada, consentimento na origem)", () => {
     expect(FONTE_DO_MODULO).toContain('from "./texto-de-crise"');
-    expect(FONTE_DO_MODULO).toContain('from "./texto-de-consentimento"');
     expect(FONTE_DO_MODULO).not.toContain("Sinto muito que você esteja passando");
     expect(FONTE_DO_MODULO).not.toContain("O Admin do centro pode ler as perguntas");
   });
