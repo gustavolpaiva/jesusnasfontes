@@ -55,8 +55,8 @@ function exigirTokens(tokensDeEntrada: number, tokensDeSaida: number): void {
 
 export function neuronsDe(modelo: string, tokensDeEntrada: number, tokensDeSaida: number): number {
   exigirTokens(tokensDeEntrada, tokensDeSaida);
+  if (!Object.hasOwn(TABELA_DE_NEURONS, modelo)) throw new ModeloSemPrecoError();
   const precos = TABELA_DE_NEURONS[modelo];
-  if (precos === undefined) throw new ModeloSemPrecoError();
   const bruto =
     (tokensDeEntrada * precos.entradaPorMilhao + tokensDeSaida * precos.saidaPorMilhao) / 1_000_000;
   return Math.ceil(bruto);

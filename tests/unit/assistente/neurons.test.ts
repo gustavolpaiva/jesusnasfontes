@@ -46,6 +46,12 @@ describe("neuronsDe: modelo sem preço", () => {
     expect(TABELA_DE_NEURONS[QWEN_DESCONTINUADO]).toBeUndefined();
     expect(() => neuronsDe(QWEN_DESCONTINUADO, 3200, 350)).toThrow(ModeloSemPrecoError);
   });
+
+  it("nome herdado do objeto (toString, constructor, __proto__) lança ModeloSemPrecoError", () => {
+    expect(() => neuronsDe("toString", 1, 1)).toThrow(ModeloSemPrecoError);
+    expect(() => neuronsDe("constructor", 1, 1)).toThrow(ModeloSemPrecoError);
+    expect(() => neuronsDe("__proto__", 1, 1)).toThrow(ModeloSemPrecoError);
+  });
 });
 
 describe("neuronsDe: entrada inválida", () => {
