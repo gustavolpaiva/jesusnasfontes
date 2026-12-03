@@ -118,11 +118,14 @@ describe("banco de teste com pgvector (plano 04-01, armadilha 9)", () => {
   it("CONTROLE NEGATIVO: sem a extensão, a mesma consulta falha com erro de tipo inexistente", async () => {
     // A mesma DDL da prova positiva e o mesmo cast da consulta de distância: sem `create extension`,
     // o tipo não existe e nada disso funciona — a prova mede a extensão, não o contêiner.
-    await expect(sem.query("create table t_neg (id text primary key, v halfvec(1024))")).rejects
-      .toMatchObject({ code: "42704" });
+    await expect(
+      sem.query("create table t_neg (id text primary key, v halfvec(1024))"),
+    ).rejects.toMatchObject({ code: "42704" });
     await expect(sem.query("select '[1]'::halfvec")).rejects.toMatchObject({ code: "42704" });
     await expect(sem.query("select '[1]'::vector")).rejects.toMatchObject({ code: "42704" });
     // A mensagem de erro é do TIPO, não do contêiner nem da versão do Postgres.
-    await expect(sem.query("select '[1]'::halfvec")).rejects.toThrow(/type "halfvec" does not exist/);
+    await expect(sem.query("select '[1]'::halfvec")).rejects.toThrow(
+      /type "halfvec" does not exist/,
+    );
   });
 });
