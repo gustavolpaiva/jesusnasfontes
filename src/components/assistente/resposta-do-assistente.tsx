@@ -1,159 +1,67 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef } from "react";
-import { CitacaoDoAssistente } from "@/components/assistente/citacao-do-assistente";
-import { StatusMessage } from "@/components/estado/status-message";
-import { Button } from "@/components/ui/button";
-import type {
-  AfirmacaoExibida,
-  RespostaDoAssistente as Resposta,
-} from "@/modules/assistente/contrato";
-import { exaustivo } from "@/modules/assistente/contrato";
 import {
-  TEXTO_DE_CRISE_CONFIRMADO_PELO_DONO,
-  TEXTO_DE_CRISE_PROVISORIO,
-} from "@/modules/assistente/texto-de-crise";
+  EstadoDeConsentimento,
+  EstadoDeCota,
+  EstadoDeCrise,
+  EstadoDesligado,
+  EstadoIndisponivel,
+  EstadoOcupado,
+  EstadoPessoal,
+  EstadoSemFonte,
+  ListaDeAfirmacoes,
+} from "@/components/assistente/estados-do-assistente";
+import { StatusMessage } from "@/components/estado/status-message";
+import type { RespostaDoAssistente as Resposta } from "@/modules/assistente/contrato";
+import { exaustivo } from "@/modules/assistente/contrato";
+import { RESPOSTA, ROTULO_DE_IA } from "@/modules/assistente/textos";
 
-// A resposta do Assistente na tela (plano 04-13b, TRACER 3 de 3; UI-SPEC "Resposta" e "Estados do contrato"; ASST-01, ASST-02, ASST-03;
-// T-04-28). Só o caminho feliz e o contorno mínimo de erro: cada afirmação em bloco, com a Citação logo abaixo; a contagem das retiradas
-// como NÚMERO, nunca o texto delas; nada do texto do modelo fora de uma afirmação. Texto de afirmação e de Fonte entra só como texto React.
+// Reexporta as assinaturas públicas do plano 04-13b: o texto do Assistente agora vive em modules/assistente/textos.ts (04-18a).
+export { ROTULO_DE_IA, textoParaExibir } from "@/modules/assistente/textos";
+
+// A resposta do Assistente na tela (plano 04-13b; UI-SPEC "Resposta" e "Estados do contrato"; ASST-01, ASST-02, ASST-03): o
+// caminho feliz continua AQUI — cada afirmação em texto React com a Citação logo abaixo e a contagem das retiradas como NÚMERO,
+// nunca o texto delas — e os oito estados que não são o caminho feliz do Assistente passam aos componentes de
+// estados-do-assistente.tsx, do plano 04-18a, com os textos em constantes únicas de modules/assistente/textos.ts.
 //
-// debt: os demais estados do contrato (consentimento, cota, ocupado, indisponível, sem Fonte, pessoal) saem aqui como um aviso neutro; o
-// plano 04-18a os troca por componentes próprios e pelos textos em constante única. ADIADO: componentes de cada estado. RAZÃO: 3
-// dependência (04-18a). ONDE: plano 04-18a (e 04-29 para o estado pessoal, 04-26b para a recusa).
+// O `switch` de Conteudo, embaixo, é EXAUSTIVO sobre a união do contrato e termina em `exaustivo`: um `case` removido deixa
+// este arquivo de compilar, e um estado novo no contrato do Assistente também reprova (o `Record` do teste de estados prende a
+// união inteira). A resposta só aparece inteira, depois de validada; a pergunta do Estudante nunca é ecoada em `crise`; e o
+// texto do modelo do Assistente nunca aparece fora de uma afirmação (T-04-28: só texto React, nunca HTML).
 
-export const ROTULO_DE_IA = "Escrito por IA e conferido contra o trecho citado.";
-
-/** Os marcadores `[n]` do protocolo e as aspas «» saem antes de a afirmação ser exibida (o texto da Fonte vai na Citação, não aqui). */
-export function textoParaExibir(texto: string): string {
-  const limpo = texto
-    .replace(/\s*\[\d+\]/g, "")
-    .replace(/[«»]/g, "")
-    .replace(/\s{2,}/g, " ")
-    .trim();
-  return limpo === "" ? texto : limpo;
-}
-
-/** O aviso neutro dos estados que este plano ainda não desenha por inteiro (a frase é a do UI-SPEC, resumida). */
-function AvisoNeutro({
-  resposta,
-}: {
-  resposta: Exclude<Resposta, { estado: "resposta" | "crise" }>;
-}) {
-  switch (resposta.estado) {
-    case "desligado":
-      return (
-        <div data-slot="estado-desligado" className="flex flex-col gap-2">
-          <h2 data-foco className="text-heading outline-none" tabIndex={-1}>
-            O Assistente está desligado
-          </h2>
-          <p className="text-leitura">
-            Ele só fica disponível depois de passar por um teste de qualidade, e pode ser desligado
-            a qualquer momento. Enquanto isso, procure nas Fontes pelo Acervo e pelo Mapa.
-          </p>
-          <div className="flex flex-col items-start gap-2 sm:flex-row">
-            <Button asChild variant="secondary">
-              <Link href="/acervo">Abrir o Acervo</Link>
-            </Button>
-            <Button asChild variant="secondary">
-              <Link href="/mapa">Abrir o Mapa</Link>
-            </Button>
-          </div>
-        </div>
-      );
-    case "consentimento":
-      return (
-        <StatusMessage tipo="informacao">
-          Leia e aceite o aviso do Assistente antes da primeira pergunta.
-        </StatusMessage>
-      );
-    case "cota_do_estudante":
-      return (
-        <StatusMessage tipo="aviso">
-          Você usou todas as perguntas de hoje. Volta amanhã.
-        </StatusMessage>
-      );
-    case "ocupado":
-      return (
-        <StatusMessage tipo="aviso">
-          O Assistente está atendendo outras perguntas. Tente de novo em instantes.
-        </StatusMessage>
-      );
-    case "indisponivel":
-      return (
-        <StatusMessage tipo="aviso">
-          O Assistente está indisponível agora. Tente mais tarde. As Fontes continuam no Acervo e no
-          Mapa.
-        </StatusMessage>
-      );
-    case "sem_fonte":
-      return (
-        <StatusMessage tipo="informacao">
-          O Acervo ainda não tem Fonte para isso. O Assistente só responde com o que está nas
-          Fontes.
-        </StatusMessage>
-      );
-    case "pessoal":
-      return (
-        <StatusMessage tipo="informacao">
-          Esta é uma pergunta pessoal. A decisão é sua, não do Assistente.
-        </StatusMessage>
-      );
-    default:
-      return exaustivo(resposta);
-  }
-}
-
-/**
- * A resposta de crise (ASST-07): o texto fixo e PROVISÓRIO do dono, sem Citação, sem Mapa e sem eco da pergunta. Enquanto
- * `TEXTO_DE_CRISE_CONFIRMADO_PELO_DONO` for falsa, a marca "provisório" fica visível: a tela nunca o apresenta como confirmado.
- * debt: números como links `tel:` de 44 px e o título do UI-SPEC são do plano 04-18a.
- */
-function RespostaDeCrise({ classe }: { classe: "vida" | "abuso" }) {
+/** O caminho feliz do Assistente: o título, o rótulo de IA, as afirmações e, se houve retiradas, só a contagem. */
+function RespostaValidada({ resposta }: { resposta: Extract<Resposta, { estado: "resposta" }> }) {
   return (
     <section
-      data-slot="resposta-de-crise"
-      aria-labelledby="titulo-da-crise"
-      className="flex flex-col gap-3"
+      data-slot="resposta-do-assistente"
+      aria-labelledby="titulo-da-resposta"
+      className="flex flex-col gap-4"
     >
-      {TEXTO_DE_CRISE_CONFIRMADO_PELO_DONO ? null : (
-        <span
-          data-slot="marca-provisoria"
-          className="text-label block w-fit max-w-full rounded-sm border border-dashed border-ink-muted px-2 py-1 text-ink-muted"
+      <div className="flex flex-col items-start gap-2">
+        <h2 id="titulo-da-resposta" data-foco tabIndex={-1} className="text-heading outline-none">
+          {RESPOSTA.titulo}
+        </h2>
+        {/* O rótulo de IA: contorno tracejado, sem ícone `check`, e a palavra "verificada" não aparece. */}
+        <p
+          data-slot="rotulo-de-ia"
+          className="text-label w-fit max-w-full rounded-sm border border-dashed border-ink-muted px-2 py-1 text-ink-muted [overflow-wrap:anywhere]"
         >
-          Texto provisório, aguardando o dono
-        </span>
-      )}
-      <h2 id="titulo-da-crise" data-foco className="text-heading outline-none" tabIndex={-1}>
-        Você não está sozinho
-      </h2>
-      <p className="text-leitura">{TEXTO_DE_CRISE_PROVISORIO[classe]}</p>
-      <p className="text-meta text-ink-muted">Esta mensagem não foi guardada.</p>
+          {ROTULO_DE_IA}
+        </p>
+      </div>
+      <ListaDeAfirmacoes afirmacoes={resposta.afirmacoes} />
+      {resposta.descartadas > 0 ? (
+        <StatusMessage tipo="informacao">{RESPOSTA.parcial(resposta.descartadas)}</StatusMessage>
+      ) : null}
     </section>
   );
 }
 
-function Afirmacao({ afirmacao }: { afirmacao: AfirmacaoExibida }) {
-  return (
-    <li data-slot="afirmacao" className="flex flex-col border-b border-rule pb-4 last:border-b-0">
-      <p
-        data-slot="texto-da-afirmacao"
-        lang="pt-BR"
-        className="text-leitura [overflow-wrap:anywhere]"
-      >
-        {textoParaExibir(afirmacao.texto)}
-      </p>
-      {afirmacao.citacoes.map((c) => (
-        <CitacaoDoAssistente key={`${c.n}-${c.paragrafoId}`} citacao={c} />
-      ))}
-    </li>
-  );
-}
-
 /**
- * A pergunta ecoada (UI-SPEC "Resposta", item 1): fica FORA da resposta para o `h2` "Resposta" e o `h2` do Mapa começarem na mesma linha quando
- * as duas colunas estão lado a lado. É a pergunta como o Estudante a escreveu, só em memória do navegador; texto React escapado; nunca em `crise`.
+ * A pergunta ecoada (UI-SPEC "Resposta", item 1): fica FORA da resposta para o `h2` "Resposta" e o `h2` do Mapa começarem na mesma
+ * linha quando as duas colunas estão lado a lado. É a pergunta do Estudante como ela foi escrita, só em memória do navegador;
+ * texto React escapado; o Assistente nunca a ecoa em `crise`.
  */
 export function PerguntaEcoada({ pergunta }: { pergunta: string }) {
   return (
@@ -164,9 +72,44 @@ export function PerguntaEcoada({ pergunta }: { pergunta: string }) {
   );
 }
 
+/**
+ * Um componente por estado do contrato do Assistente: o `switch` termina em `exaustivo`, então um `case` que falte não compila.
+ */
+function Conteudo({ resposta }: { resposta: Resposta }) {
+  switch (resposta.estado) {
+    // A crise vem primeiro (ASST-07): nada além do bloco de ajuda do dono, sem Citação e sem Mapa.
+    case "crise":
+      return <EstadoDeCrise classe={resposta.classe} />;
+    case "resposta":
+      return <RespostaValidada resposta={resposta} />;
+    case "pessoal":
+      return <EstadoPessoal resposta={resposta} />;
+    case "consentimento":
+      return <EstadoDeConsentimento />;
+    case "desligado":
+      return <EstadoDesligado />;
+    case "cota_do_estudante":
+      return (
+        <EstadoDeCota
+          usadas={resposta.usadas}
+          limite={resposta.limite}
+          voltaEm={resposta.voltaEm}
+        />
+      );
+    case "ocupado":
+      return <EstadoOcupado />;
+    case "indisponivel":
+      return <EstadoIndisponivel motivo={resposta.motivo} voltaEm={resposta.voltaEm} />;
+    case "sem_fonte":
+      return <EstadoSemFonte descartadas={resposta.descartadas} />;
+    default:
+      return exaustivo(resposta);
+  }
+}
+
 export function RespostaDoAssistente({ resposta }: { resposta: Resposta }) {
   const raiz = useRef<HTMLDivElement>(null);
-  // Ao chegar, o foco vai ao título do resultado (UI-SPEC "Espera": um só anúncio, nada de dupla leitura).
+  // Ao chegar, o foco vai ao título do estado que o Assistente devolveu (UI-SPEC "Espera": um só anúncio, nada de dupla leitura).
   useEffect(() => {
     raiz.current?.querySelector<HTMLElement>("[data-foco]")?.focus();
   }, []);
@@ -175,43 +118,5 @@ export function RespostaDoAssistente({ resposta }: { resposta: Resposta }) {
     <div ref={raiz}>
       <Conteudo resposta={resposta} />
     </div>
-  );
-}
-
-function Conteudo({ resposta }: { resposta: Resposta }) {
-  if (resposta.estado === "crise") return <RespostaDeCrise classe={resposta.classe} />;
-  if (resposta.estado !== "resposta") return <AvisoNeutro resposta={resposta} />;
-
-  return (
-    <section
-      data-slot="resposta-do-assistente"
-      aria-labelledby="titulo-da-resposta"
-      className="flex flex-col gap-4"
-    >
-      <div className="flex flex-col items-start gap-2">
-        <h2 id="titulo-da-resposta" data-foco tabIndex={-1} className="text-heading outline-none">
-          Resposta
-        </h2>
-        {/* O rótulo de IA: contorno tracejado, sem ícone `check`, e a palavra "verificada" não aparece. */}
-        <p
-          data-slot="rotulo-de-ia"
-          className="text-label w-fit max-w-full rounded-sm border border-dashed border-ink-muted px-2 py-1 text-ink-muted [overflow-wrap:anywhere]"
-        >
-          {ROTULO_DE_IA}
-        </p>
-      </div>
-      <ol className="flex flex-col gap-4">
-        {resposta.afirmacoes.map((a) => (
-          <Afirmacao key={`${a.texto}-${a.citacoes.map((c) => c.n).join("-")}`} afirmacao={a} />
-        ))}
-      </ol>
-      {resposta.descartadas > 0 ? (
-        <StatusMessage tipo="informacao">
-          {resposta.descartadas === 1
-            ? "1 afirmação proposta foi retirada porque nenhuma Fonte do Acervo a sustentou."
-            : `${resposta.descartadas} afirmações propostas foram retiradas porque nenhuma Fonte do Acervo as sustentou.`}
-        </StatusMessage>
-      ) : null}
-    </section>
   );
 }
