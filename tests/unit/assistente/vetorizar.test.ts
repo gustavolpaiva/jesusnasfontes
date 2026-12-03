@@ -8,6 +8,7 @@ import {
   lerOpcoes,
   MSG_PULADO_SEM_CREDENCIAL,
   MSG_SEM_EMBEDDINGS,
+  montarLotesDeVetorizacao,
   USO,
 } from "../../../scripts/assistente/vetorizar";
 import {
@@ -42,6 +43,7 @@ const completo: ResultadoDaVetorizacao = {
   considerados: 5,
   gravados: 5,
   pulados: 0,
+  descartados: 0,
   neuronsUsados: 12,
   restantes: 0,
   parouPor: "completo",
@@ -105,6 +107,33 @@ describe("codigoDeSaida", () => {
     expect(codigoDeSaida({ ...completo, parouPor: "completo" })).toBe(0);
     expect(codigoDeSaida({ ...completo, parouPor: "teto", restantes: 1 })).toBe(0);
     expect(codigoDeSaida({ ...completo, parouPor: "provedor", gravados: 2, restantes: 3 })).toBe(3);
+  });
+
+  it("descartado nao e erro: saida 0", () => {
+    expect(codigoDeSaida({ ...completo, gravados: 4, descartados: 1 })).toBe(0);
+  });
+});
+
+describe("montarLotesDeVetorizacao (achado A pos-Codex)", () => {
+  it("paragrafo de 36000 caracteres entra na fila, nao e omitido pela estimativa caracteres/4", () => {
+    const item = { id: "p-36k", texto: "x".repeat(36_000), fonte_id: "f" };
+    const lotes = montarLotesDeVetorizacao([item], 32);
+    expect(lotes.flat().map((i) => i.id)).toEqual(["p-36k"]);
+    expect(lotes).toHaveLength(1);
+    expect(lotes[0]).toHaveLength(1);
+  });
+
+  it("controle negativo: textos curtos seguem agrupados em lotes de no maximo N", () => {
+    const itens = [0, 1, 2, 3, 4].map((i) => ({
+      id: `p${i}`,
+      texto: "curto",
+      fonte_id: "f",
+    }));
+    expect(montarLotesDeVetorizacao(itens, 2)).toEqual([
+      [itens[0], itens[1]],
+      [itens[2], itens[3]],
+      [itens[4]],
+    ]);
   });
 });
 
@@ -249,6 +278,7 @@ describe("executar contra o servidor ficticio", () => {
           considerados: 5,
           gravados: 2,
           pulados: 0,
+          descartados: 0,
           neuronsUsados: 4,
           restantes: 3,
           parouPor: "provedor" as const,
@@ -261,5 +291,29 @@ describe("executar contra o servidor ficticio", () => {
     expect(texto).not.toContain(CHAVE);
     expect(texto).not.toContain(TEXTO);
     expect(r.stdout ?? "").toMatch(/parou=provedor|falha do provedor/);
+  });
+
+  it("descartado nao e erro: sai 0 e imprime descartados (achado B)", async () => {
+    const r = await executar([], {
+      ambiente: ambienteCom(),
+      porta: {
+        id: "x",
+        modelo: "m",
+        dimensao: 1024,
+        embutir: async () => ({ ok: false, erro: { classe: "indisponivel" } }),
+      },
+      abrirBanco: vi.fn(),
+      vetorizar: async () => ({
+        considerados: 1,
+        gravados: 0,
+        pulados: 0,
+        descartados: 1,
+        neuronsUsados: 3,
+        restantes: 0,
+        parouPor: "completo" as const,
+      }),
+    });
+    expect(r.codigo).toBe(0);
+    expect(r.stdout ?? "").toMatch(/descartados=1/);
   });
 });

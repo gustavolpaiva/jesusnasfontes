@@ -255,21 +255,29 @@ describe.skipIf(emNeon())("vetorizarAcervo: so elegiveis, idempotente, em lotes"
   it("texto de um paragrafo alterado: so ele e refeito e o sha muda", async () => {
     await vetorizar();
     const alvo = PUB[0];
+    const original = textoDe(alvo);
     const novo = `Texto sintetico ALTERADO ${alvo} ${CANARIO}.`;
     await carga.query("update acervo.fonte_paragrafo set texto = $2 where id = $1", [alvo, novo]);
-    const porta = portaSimulada();
-    const { resultado } = await vetorizar({ porta });
-    expect(porta.chamadas()).toBe(1);
-    expect(resultado).toMatchObject({ considerados: 1, gravados: 1, parouPor: "completo" });
-    const gravadas = await linhas();
-    expect(gravadas).toHaveLength(5);
-    const refeito = gravadas.find((l) => l.paragrafo_id === alvo);
-    expect(refeito?.texto_sha256).toBe(sha(novo));
-    expect(refeito?.texto_sha256).not.toBe(sha(textoDe(alvo)));
-    for (const id of PUB.slice(1)) {
-      expect(gravadas.find((l) => l.paragrafo_id === id)?.texto_sha256).toBe(sha(textoDe(id)));
+    try {
+      const porta = portaSimulada();
+      const { resultado } = await vetorizar({ porta });
+      expect(porta.chamadas()).toBe(1);
+      expect(resultado).toMatchObject({ considerados: 1, gravados: 1, parouPor: "completo" });
+      const gravadas = await linhas();
+      expect(gravadas).toHaveLength(5);
+      const refeito = gravadas.find((l) => l.paragrafo_id === alvo);
+      expect(refeito?.texto_sha256).toBe(sha(novo));
+      expect(refeito?.texto_sha256).not.toBe(sha(original));
+      for (const id of PUB.slice(1)) {
+        expect(gravadas.find((l) => l.paragrafo_id === id)?.texto_sha256).toBe(sha(textoDe(id)));
+      }
+      expect(saidaJunta()).not.toContain(CANARIO);
+    } finally {
+      await admin.query("update acervo.fonte_paragrafo set texto = $2 where id = $1", [
+        alvo,
+        original,
+      ]);
     }
-    expect(saidaJunta()).not.toContain(CANARIO);
   });
 
   it("teto de neurons para depois do lote que o atingiu e a seguinte continua", async () => {
@@ -334,9 +342,9 @@ describe.skipIf(emNeon())("vetorizarAcervo: so elegiveis, idempotente, em lotes"
     expect(saidaJunta()).not.toContain(CANARIO);
   });
 
-  it("paragrafo maior que o limite do modelo e pulado, sem truncar e sem chamada extra", async () => {
+  it("paragrafo de 36000 caracteres (estimativa acima de 8192) e enviado e gravado, nao pulado", async () => {
     const longoId = "vetorizar-pub/s1/p-longo";
-    const longo = `${"x".repeat(40_000)} ${CANARIO}`;
+    const longo = `${"x".repeat(36_000)} ${CANARIO}`;
     await carga.query(
       `insert into acervo.fonte_paragrafo (id, secao_id, ordem, ref, idioma, texto)
        values ($1, 'vetorizar-pub/s1', 99, '1.99', 'en', $2)`,
@@ -345,13 +353,117 @@ describe.skipIf(emNeon())("vetorizarAcervo: so elegiveis, idempotente, em lotes"
     try {
       const porta = portaSimulada();
       const { resultado } = await vetorizar({ porta });
-      expect(resultado.pulados).toBe(1);
+      expect(resultado.pulados).toBe(0);
+      expect(resultado.gravados).toBe(6);
+      expect(resultado.parouPor).toBe("completo");
+      expect(porta.chamadas()).toBeGreaterThanOrEqual(1);
+      expect((await linhas()).some((l) => l.paragrafo_id === longoId)).toBe(true);
+      expect(saidaJunta()).not.toContain(CANARIO);
+    } finally {
+      await carga.query("delete from acervo.fonte_paragrafo where id = $1", [longoId]);
+    }
+  });
+
+  it("controle negativo A: recusa do provedor no longo e parouPor provedor, nao pulo permanente", async () => {
+    const longoId = "vetorizar-pub/s1/p-longo";
+    const longo = `${"x".repeat(36_000)} ${CANARIO}`;
+    await carga.query(
+      `insert into acervo.fonte_paragrafo (id, secao_id, ordem, ref, idioma, texto)
+       values ($1, 'vetorizar-pub/s1', 99, '1.99', 'en', $2)`,
+      [longoId, longo],
+    );
+    try {
+      const inner = portaSimulada();
+      let n = 0;
+      const porta: PortaDeEmbeddings & { chamadas(): number } = {
+        id: inner.id,
+        modelo: inner.modelo,
+        dimensao: inner.dimensao,
+        async embutir(textos, sinal) {
+          n += 1;
+          if (textos.some((t) => t.length >= 36_000)) {
+            return { ok: false, erro: { classe: "pedido_invalido" } };
+          }
+          return inner.embutir(textos, sinal);
+        },
+        chamadas: () => n,
+      };
+      const { resultado } = await vetorizar({ porta });
+      expect(resultado.parouPor).toBe("provedor");
+      expect(resultado.pulados).toBe(0);
       expect(resultado.gravados).toBe(5);
-      expect(porta.chamadas()).toBe(1);
       expect((await linhas()).some((l) => l.paragrafo_id === longoId)).toBe(false);
       expect(saidaJunta()).not.toContain(CANARIO);
     } finally {
       await carga.query("delete from acervo.fonte_paragrafo where id = $1", [longoId]);
     }
+  });
+
+  it("execucao A intercalada com B nao sobrescreve o vetor do texto atual (achado B)", async () => {
+    const alvo = PUB[0];
+    const textoAntigo = textoDe(alvo);
+    const textoNovo = `Texto sintetico CORRIDA-B ${alvo} ${CANARIO}.`;
+    const inner = portaSimulada();
+    let n = 0;
+    let bRodou = false;
+    const portaA: PortaDeEmbeddings & { chamadas(): number } = {
+      id: inner.id,
+      modelo: inner.modelo,
+      dimensao: inner.dimensao,
+      async embutir(textos, sinal) {
+        n += 1;
+        if (!bRodou) {
+          bRodou = true;
+          await admin.query("update acervo.fonte_paragrafo set texto = $2 where id = $1", [
+            alvo,
+            textoNovo,
+          ]);
+          await vetorizar({ porta: portaSimulada() });
+        }
+        return inner.embutir(textos, sinal);
+      },
+      chamadas: () => n,
+    };
+    try {
+      const a = await vetorizar({ porta: portaA });
+      const refeito = (await linhas()).find((l) => l.paragrafo_id === alvo);
+      expect(refeito?.texto_sha256).toBe(sha(textoNovo));
+      expect(refeito?.texto_sha256).not.toBe(sha(textoAntigo));
+      expect(a.resultado.parouPor).not.toBe("provedor");
+      expect(a.resultado.descartados).toBe(1);
+      expect(saidaJunta()).not.toContain(CANARIO);
+    } finally {
+      await admin.query("update acervo.fonte_paragrafo set texto = $2 where id = $1", [
+        alvo,
+        textoAntigo,
+      ]);
+    }
+  });
+
+  it("controle negativo B: dois executores intercalados sem edicao nao descartam", async () => {
+    const inner = portaSimulada();
+    let n = 0;
+    let bRodou = false;
+    const portaA: PortaDeEmbeddings & { chamadas(): number } = {
+      id: inner.id,
+      modelo: inner.modelo,
+      dimensao: inner.dimensao,
+      async embutir(textos, sinal) {
+        n += 1;
+        if (!bRodou) {
+          bRodou = true;
+          await vetorizar({ porta: portaSimulada() });
+        }
+        return inner.embutir(textos, sinal);
+      },
+      chamadas: () => n,
+    };
+    const a = await vetorizar({ porta: portaA });
+    expect(a.resultado.descartados).toBe(0);
+    expect(a.resultado.parouPor).toBe("completo");
+    for (const l of await linhas()) {
+      expect(l.texto_sha256).toBe(sha(textoDe(l.paragrafo_id)));
+    }
+    expect(saidaJunta()).not.toContain(CANARIO);
   });
 });

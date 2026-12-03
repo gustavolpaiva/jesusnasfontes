@@ -29,7 +29,8 @@ export const TETO_DE_NEURONS_PADRAO = 3_000;
 export const TETO_DE_NEURONS_MAXIMO = 10_000;
 export const TAMANHO_DO_LOTE_PADRAO = 32;
 export const CHAVE_DA_TRAVA = "jnf-carga-assistente-vetor";
-/** bge-m3 recusa texto acima de 8.192 tokens; o passo PULA (não trunca) e conta em `pulados`. */
+/** bge-m3 recusa texto acima de 8.192 tokens. A estimativa caracteres/4 NÃO pula permanente:
+ * só isola o parágrafo em lote próprio. Recusa do provedor é falha recuperável (`parouPor: "provedor"`). */
 export const LIMITE_DE_TOKENS_DO_MODELO = 8_192;
 
 export type ParouPor = "completo" | "teto" | "provedor";
@@ -38,6 +39,7 @@ export type ResultadoDaVetorizacao = {
   considerados: number;
   gravados: number;
   pulados: number;
+  descartados: number;
   neuronsUsados: number;
   restantes: number;
   parouPor: ParouPor;
@@ -52,7 +54,35 @@ export type OpcoesDeVetorizar = {
   estimarNeurons?: (modelo: string, tokensDeEntrada: number) => number;
 };
 
-type Elegivel = { id: string; texto: string; fonte_id: string };
+export type ItemDeVetorizacao = { id: string; texto: string; fonte_id: string };
+type Elegivel = ItemDeVetorizacao & { sha: string };
+
+/** Estimativa caracteres/4 só agrupa: texto acima do teto vai sozinho, nunca sai da fila. */
+export function montarLotesDeVetorizacao<T extends ItemDeVetorizacao>(
+  itens: readonly T[],
+  tamanhoDoLote: number,
+): T[][] {
+  const teto = Math.max(1, Math.min(MAXIMO_DE_TEXTOS_POR_LOTE, tamanhoDoLote));
+  const lotes: T[][] = [];
+  let corrente: T[] = [];
+  for (const item of itens) {
+    if (entradaEstimada([item.texto]) > LIMITE_DE_TOKENS_DO_MODELO) {
+      if (corrente.length > 0) {
+        lotes.push(corrente);
+        corrente = [];
+      }
+      lotes.push([item]);
+      continue;
+    }
+    if (corrente.length >= teto) {
+      lotes.push(corrente);
+      corrente = [];
+    }
+    corrente.push(item);
+  }
+  if (corrente.length > 0) lotes.push(corrente);
+  return lotes;
+}
 
 const shaDoTexto = (texto: string): string =>
   createHash("sha256").update(texto, "utf8").digest("hex");
@@ -100,8 +130,14 @@ async function selecionarElegiveis(cliente: pg.Client, modelo: string): Promise<
   );
   const saida: Elegivel[] = [];
   for (const linha of r.rows) {
-    if (linha.sha_gravado !== shaDoTexto(linha.texto)) {
-      saida.push({ id: linha.id, texto: linha.texto, fonte_id: linha.fonte_id });
+    const sha = shaDoTexto(linha.texto);
+    if (linha.sha_gravado !== sha) {
+      saida.push({
+        id: linha.id,
+        texto: `${linha.texto}`,
+        fonte_id: linha.fonte_id,
+        sha,
+      });
     }
   }
   return saida;
@@ -112,12 +148,12 @@ async function gravarLote(
   modelo: string,
   itens: readonly Elegivel[],
   vetores: readonly number[][],
-): Promise<boolean> {
-  if (itens.length !== vetores.length) return false;
+): Promise<{ gravados: number; descartados: number } | null> {
+  if (itens.length !== vetores.length) return null;
   const literais: string[] = [];
   for (const vetor of vetores) {
     const literal = literalDeHalfvec(vetor);
-    if (literal === null) return false;
+    if (literal === null) return null;
     literais.push(literal);
   }
   await cliente.query("begin");
@@ -125,7 +161,18 @@ async function gravarLote(
     await cliente.query("set local lock_timeout = '120s'");
     await cliente.query("select pg_advisory_xact_lock(hashtext($1))", [CHAVE_DA_TRAVA]);
     await cliente.query("set local lock_timeout = 0");
+    let gravados = 0;
+    let descartados = 0;
     for (const [i, item] of itens.entries()) {
+      const relido = await cliente.query<{ texto: string }>(
+        "select texto from acervo.fonte_paragrafo where id = $1 for update",
+        [item.id],
+      );
+      const atual = relido.rows[0];
+      if (atual === undefined || shaDoTexto(atual.texto) !== item.sha) {
+        descartados += 1;
+        continue;
+      }
       await cliente.query(
         `insert into acervo.assistente_vetor
            (paragrafo_id, fonte_id, modelo, dim, texto_sha256, v)
@@ -137,11 +184,12 @@ async function gravarLote(
                v = excluded.v,
                atualizado_em = now()
          where acervo.assistente_vetor.texto_sha256 is distinct from excluded.texto_sha256`,
-        [item.id, item.fonte_id, modelo, DIMENSAO_DO_BGE_M3, shaDoTexto(item.texto), literais[i]],
+        [item.id, item.fonte_id, modelo, DIMENSAO_DO_BGE_M3, item.sha, literais[i]],
       );
+      gravados += 1;
     }
     await cliente.query("commit");
-    return true;
+    return { gravados, descartados };
   } catch (erro) {
     await cliente.query("rollback").catch(() => {});
     throw sanitizarErroDeBanco(erro);
@@ -157,25 +205,23 @@ export async function vetorizarAcervo(opcoes: OpcoesDeVetorizar): Promise<Result
   const estimar = opcoes.estimarNeurons ?? ((modelo, tokens) => neuronsDe(modelo, tokens, 0));
   const cliente = await opcoes.abrirBanco();
   let gravados = 0;
-  let pulados = 0;
+  const pulados = 0;
+  let descartados = 0;
   let neuronsUsados = 0;
   let parouPor: ParouPor = "completo";
   let considerados = 0;
   try {
     const elegiveis = await selecionarElegiveis(cliente, opcoes.modelo);
     considerados = elegiveis.length;
-    const fila: Elegivel[] = [];
-    for (const item of elegiveis) {
-      if (entradaEstimada([item.texto]) > LIMITE_DE_TOKENS_DO_MODELO) pulados += 1;
-      else fila.push(item);
-    }
+    const lotes = montarLotesDeVetorizacao(elegiveis, tamanhoDoLote);
+    const totalNaFila = lotes.reduce((n, lote) => n + lote.length, 0);
     const sinal = new AbortController().signal;
-    for (let i = 0; i < fila.length; i += tamanhoDoLote) {
+    let processados = 0;
+    for (const lote of lotes) {
       if (neuronsUsados >= teto) {
         parouPor = "teto";
         break;
       }
-      const lote = fila.slice(i, i + tamanhoDoLote);
       const embutido = await opcoes.porta.embutir(
         lote.map((item) => item.texto),
         sinal,
@@ -184,19 +230,21 @@ export async function vetorizarAcervo(opcoes: OpcoesDeVetorizar): Promise<Result
         parouPor = "provedor";
         break;
       }
-      const gravou = await gravarLote(cliente, opcoes.modelo, lote, embutido.valor.vetores);
-      if (!gravou) {
+      const gravacao = await gravarLote(cliente, opcoes.modelo, lote, embutido.valor.vetores);
+      if (gravacao === null) {
         parouPor = "provedor";
         break;
       }
-      gravados += lote.length;
+      gravados += gravacao.gravados;
+      descartados += gravacao.descartados;
+      processados += lote.length;
       neuronsUsados += neuronsDoLote(
         embutido.valor.uso,
         lote.map((item) => item.texto),
         opcoes.modelo,
         estimar,
       );
-      if (neuronsUsados >= teto && i + tamanhoDoLote < fila.length) {
+      if (neuronsUsados >= teto && processados < totalNaFila) {
         parouPor = "teto";
         break;
       }
@@ -205,8 +253,9 @@ export async function vetorizarAcervo(opcoes: OpcoesDeVetorizar): Promise<Result
       considerados,
       gravados,
       pulados,
+      descartados,
       neuronsUsados,
-      restantes: considerados - gravados - pulados,
+      restantes: considerados - gravados - pulados - descartados,
       parouPor,
     };
   } finally {
@@ -306,7 +355,7 @@ function montarPortaDeEmbeddings(ambiente: Record<string, string | undefined>): 
 }
 
 function rotuloDoResultado(r: ResultadoDaVetorizacao): string {
-  return `vetorizar: considerados=${r.considerados} gravados=${r.gravados} pulados=${r.pulados} neurons=${r.neuronsUsados} restantes=${r.restantes} parou=${r.parouPor}`;
+  return `vetorizar: considerados=${r.considerados} gravados=${r.gravados} pulados=${r.pulados} descartados=${r.descartados} neurons=${r.neuronsUsados} restantes=${r.restantes} parou=${r.parouPor}`;
 }
 
 export async function executar(
