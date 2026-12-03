@@ -3,7 +3,7 @@ import pg from "pg";
 import { envBanco, envBootstrap } from "../../src/lib/env";
 import { registrarErro } from "../../src/lib/registro";
 
-// Cria (ou ajusta) papéis, extensão, configuração de busca, esquemas e privilégios.
+// Cria (ou ajusta) papéis, extensões, configuração de busca, esquemas e privilégios.
 // Idempotente. Conecta como dono do banco (ou superusuário do contêiner local). As senhas vêm do
 // ambiente e nunca são impressas nem gravadas em SQL versionado.
 
@@ -80,6 +80,8 @@ export async function bootstrapPapeis(urlDono: string, senhas: Senhas): Promise<
 
     etapa = "extensao e busca";
     await cliente.query("create extension if not exists unaccent");
+    // Busca vetorial do Assistente (migração 0047, AD-04): a extensão é ato do bootstrap do dono; a migração não a cria e falha alto sem ela.
+    await cliente.query("create extension if not exists vector");
     const busca = await cliente.query("select 1 from pg_ts_config where cfgname = 'pt_unaccent'");
     if (busca.rowCount === 0) {
       await cliente.query(
