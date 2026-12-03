@@ -30,7 +30,9 @@ export const TETO_DE_NEURONS_MAXIMO = 10_000;
 export const TAMANHO_DO_LOTE_PADRAO = 32;
 export const CHAVE_DA_TRAVA = "jnf-carga-assistente-vetor";
 /** bge-m3 recusa texto acima de 8.192 tokens. A estimativa caracteres/4 NÃO pula permanente:
- * só isola o parágrafo em lote próprio. Recusa do provedor é falha recuperável (`parouPor: "provedor"`). */
+ * só isola o parágrafo em lote próprio. Recusa DEFINITIVA do serviço por tamanho (`pedido_invalido`)
+ * registra o item como pulado, conta e segue a fila. Falha transitória (rede/cota) continua
+ * `parouPor: "provedor"` (saída 3). */
 export const LIMITE_DE_TOKENS_DO_MODELO = 8_192;
 
 export type ParouPor = "completo" | "teto" | "provedor";
@@ -43,7 +45,17 @@ export type ResultadoDaVetorizacao = {
   neuronsUsados: number;
   restantes: number;
   parouPor: ParouPor;
+  /** Identificadores dos parágrafos recusados por tamanho; nunca o texto. */
+  idsPulados?: readonly string[];
 };
+
+/** Recusa definitiva por tamanho: veio do serviço/limite real (`pedido_invalido`), não da estimativa. */
+export function eRecusaDefinitivaPorTamanho(erro: {
+  readonly classe: string;
+  readonly http?: number;
+}): boolean {
+  return erro.classe === "pedido_invalido";
+}
 
 export type OpcoesDeVetorizar = {
   porta: PortaDeEmbeddings;
@@ -205,28 +217,44 @@ export async function vetorizarAcervo(opcoes: OpcoesDeVetorizar): Promise<Result
   const estimar = opcoes.estimarNeurons ?? ((modelo, tokens) => neuronsDe(modelo, tokens, 0));
   const cliente = await opcoes.abrirBanco();
   let gravados = 0;
-  const pulados = 0;
+  let pulados = 0;
   let descartados = 0;
   let neuronsUsados = 0;
   let parouPor: ParouPor = "completo";
   let considerados = 0;
+  const idsPulados: string[] = [];
   try {
     const elegiveis = await selecionarElegiveis(cliente, opcoes.modelo);
     considerados = elegiveis.length;
-    const lotes = montarLotesDeVetorizacao(elegiveis, tamanhoDoLote);
-    const totalNaFila = lotes.reduce((n, lote) => n + lote.length, 0);
+    const fila: Elegivel[][] = montarLotesDeVetorizacao(elegiveis, tamanhoDoLote);
+    const totalNaFila = fila.reduce((n, lote) => n + lote.length, 0);
     const sinal = new AbortController().signal;
     let processados = 0;
-    for (const lote of lotes) {
+    while (fila.length > 0) {
       if (neuronsUsados >= teto) {
         parouPor = "teto";
         break;
       }
+      const lote = fila.shift();
+      if (lote === undefined) break;
       const embutido = await opcoes.porta.embutir(
         lote.map((item) => item.texto),
         sinal,
       );
       if (!embutido.ok) {
+        if (eRecusaDefinitivaPorTamanho(embutido.erro)) {
+          if (lote.length === 1) {
+            const item = lote[0];
+            if (item !== undefined) {
+              pulados += 1;
+              idsPulados.push(item.id);
+              processados += 1;
+            }
+            continue;
+          }
+          fila.unshift(...lote.map((item) => [item]));
+          continue;
+        }
         parouPor = "provedor";
         break;
       }
@@ -257,6 +285,7 @@ export async function vetorizarAcervo(opcoes: OpcoesDeVetorizar): Promise<Result
       neuronsUsados,
       restantes: considerados - gravados - pulados - descartados,
       parouPor,
+      idsPulados,
     };
   } finally {
     await cliente.end().catch(() => {});
@@ -355,7 +384,10 @@ function montarPortaDeEmbeddings(ambiente: Record<string, string | undefined>): 
 }
 
 function rotuloDoResultado(r: ResultadoDaVetorizacao): string {
-  return `vetorizar: considerados=${r.considerados} gravados=${r.gravados} pulados=${r.pulados} descartados=${r.descartados} neurons=${r.neuronsUsados} restantes=${r.restantes} parou=${r.parouPor}`;
+  const base = `vetorizar: considerados=${r.considerados} gravados=${r.gravados} pulados=${r.pulados} descartados=${r.descartados} neurons=${r.neuronsUsados} restantes=${r.restantes} parou=${r.parouPor}`;
+  const ids = r.idsPulados ?? [];
+  if (ids.length === 0) return base;
+  return `${base} recusadosPorTamanho=${ids.length} ids=${ids.join(",")}`;
 }
 
 export async function executar(

@@ -1,15 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { criarAdaptadorDeEmbeddings } from "@/modules/assistente/adaptador-embeddings";
-import type { PortaDeEmbeddings } from "@/modules/assistente/porta-embeddings";
+import {
+  criarEmbeddingsSimulado,
+  type PortaDeEmbeddings,
+} from "@/modules/assistente/porta-embeddings";
 import type { ResultadoDaVetorizacao } from "../../../scripts/assistente/vetorizar";
 import {
   codigoDeSaida,
+  eRecusaDefinitivaPorTamanho,
   executar,
+  LIMITE_DE_TOKENS_DO_MODELO,
   lerOpcoes,
+  MODELO_DE_EMBEDDINGS,
   MSG_PULADO_SEM_CREDENCIAL,
   MSG_SEM_EMBEDDINGS,
   montarLotesDeVetorizacao,
   USO,
+  vetorizarAcervo,
 } from "../../../scripts/assistente/vetorizar";
 import {
   type CloudflareFicticia,
@@ -21,6 +28,66 @@ import {
 const CHAVE = "SENTINELA-chave-NAO-PODE-VAZAR-p0419";
 const TEXTO = "texto-sintetico-p0419-nao-imprimir";
 const URL_CANARIO = "postgres://jnf_carga:segredo@127.0.0.1:54331/teste";
+const CANARIO_TAMANHO = "CANARIO-p0419c-texto-nao-sair";
+/** Acima de 8.192 tokens REAIS do serviço (palavras, NÃO caracteres/4). */
+const TEXTO_ACIMA_DO_LIMITE_REAL = `${Array.from({ length: LIMITE_DE_TOKENS_DO_MODELO + 8 }, (_, i) => `w${i}`).join(" ")} ${CANARIO_TAMANHO}`;
+/** Um token real; estimativa caracteres/4 passa de 8.192 — não pode ser pulo permanente. */
+const TEXTO_LONGO_POR_ESTIMATIVA = `${"x".repeat(36_000)} ${CANARIO_TAMANHO}`;
+
+const tokensReaisDoServico = (texto: string): number =>
+  texto
+    .trim()
+    .split(/\s+/)
+    .filter((t) => t.length > 0).length;
+
+function clienteMemoria(itens: readonly { id: string; texto: string; fonte_id: string }[]): {
+  query: (sql: string, params?: unknown[]) => Promise<{ rows: unknown[] }>;
+  end: () => Promise<void>;
+} {
+  const porId = new Map(itens.map((i) => [i.id, i]));
+  return {
+    async query(sql: string, params?: unknown[]) {
+      const texto = sql.toLowerCase();
+      if (texto.includes("acervo.ambiente")) {
+        return { rows: [{ nome: "dev" }] };
+      }
+      if (texto.includes("fonte_paragrafo p") && texto.includes("left join")) {
+        return {
+          rows: itens.map((i) => ({
+            id: i.id,
+            texto: i.texto,
+            fonte_id: i.fonte_id,
+            sha_gravado: null,
+          })),
+        };
+      }
+      if (texto.includes("select texto from acervo.fonte_paragrafo")) {
+        const item = porId.get(String(params?.[0]));
+        return { rows: item ? [{ texto: item.texto }] : [] };
+      }
+      return { rows: [] };
+    },
+    async end() {},
+  };
+}
+
+function portaQueRecusaPorTamanhoReal(): PortaDeEmbeddings & { chamadas(): number } {
+  const inner = criarEmbeddingsSimulado({ id: "sim-p0419c", dimensao: 1024, modelo: "m" });
+  let n = 0;
+  return {
+    id: inner.id,
+    modelo: inner.modelo,
+    dimensao: inner.dimensao,
+    async embutir(textos, sinal) {
+      n += 1;
+      if (textos.some((t) => tokensReaisDoServico(t) > LIMITE_DE_TOKENS_DO_MODELO)) {
+        return { ok: false, erro: { classe: "pedido_invalido", http: 400 } };
+      }
+      return inner.embutir(textos, sinal);
+    },
+    chamadas: () => n,
+  };
+}
 
 const MOTOR = (baseUrl: string) => ({
   id: "cloudflare-workers-ai",
@@ -315,5 +382,160 @@ describe("executar contra o servidor ficticio", () => {
     });
     expect(r.codigo).toBe(0);
     expect(r.stdout ?? "").toMatch(/descartados=1/);
+  });
+});
+
+describe("eRecusaDefinitivaPorTamanho (classe da recusa)", () => {
+  it("pedido_invalido e recusa definitiva por tamanho; transitorias nao", () => {
+    expect(eRecusaDefinitivaPorTamanho({ classe: "pedido_invalido" })).toBe(true);
+    expect(eRecusaDefinitivaPorTamanho({ classe: "pedido_invalido", http: 400 })).toBe(true);
+    for (const classe of [
+      "limite_de_taxa",
+      "indisponivel",
+      "timeout",
+      "cota_esgotada",
+      "autenticacao",
+      "modelo_aposentado",
+      "resposta_invalida",
+    ] as const) {
+      expect(eRecusaDefinitivaPorTamanho({ classe }), classe).toBe(false);
+    }
+  });
+});
+
+describe("vetorizarAcervo: recusa definitiva por tamanho nao bloqueia a fila (achado C)", () => {
+  it("paragrafo REALMENTE acima de 8192 tokens antes dos validos: pula so ele e grava os seguintes", async () => {
+    const itens = [
+      { id: "p-gigante", texto: TEXTO_ACIMA_DO_LIMITE_REAL, fonte_id: "f1" },
+      { id: "p-ok-1", texto: "curto um", fonte_id: "f1" },
+      { id: "p-ok-2", texto: "curto dois", fonte_id: "f1" },
+    ];
+    const porta = portaQueRecusaPorTamanhoReal();
+    const r = await vetorizarAcervo({
+      porta,
+      modelo: MODELO_DE_EMBEDDINGS,
+      abrirBanco: async () => clienteMemoria(itens) as never,
+    });
+    expect(r.parouPor).toBe("completo");
+    expect(r.pulados).toBe(1);
+    expect(r.gravados).toBe(2);
+    expect(r.restantes).toBe(0);
+    expect(r.idsPulados).toEqual(["p-gigante"]);
+    expect(porta.chamadas()).toBeGreaterThanOrEqual(2);
+    expect(codigoDeSaida(r)).toBe(0);
+  });
+
+  it("lote misto: um item acima do limite real nao afunda os validos do mesmo lote", async () => {
+    const acimaSemEstourarEstimativa = `${Array.from(
+      { length: LIMITE_DE_TOKENS_DO_MODELO + 8 },
+      () => "a",
+    ).join(" ")} ${CANARIO_TAMANHO}`;
+    const itens = [
+      { id: "p-a", texto: acimaSemEstourarEstimativa, fonte_id: "f1" },
+      { id: "p-b", texto: "valido", fonte_id: "f1" },
+    ];
+    const r = await vetorizarAcervo({
+      porta: portaQueRecusaPorTamanhoReal(),
+      modelo: MODELO_DE_EMBEDDINGS,
+      abrirBanco: async () => clienteMemoria(itens) as never,
+      tamanhoDoLote: 32,
+    });
+    expect(r.parouPor).toBe("completo");
+    expect(r.pulados).toBe(1);
+    expect(r.gravados).toBe(1);
+    expect(r.idsPulados).toEqual(["p-a"]);
+  });
+
+  it("controle negativo: falha transitoria (429) continua interrompendo com parouPor provedor", async () => {
+    const inner = criarEmbeddingsSimulado({ id: "sim-429", dimensao: 1024, modelo: "m" });
+    let n = 0;
+    const porta: PortaDeEmbeddings & { chamadas(): number } = {
+      id: inner.id,
+      modelo: inner.modelo,
+      dimensao: inner.dimensao,
+      async embutir(textos, sinal) {
+        n += 1;
+        if (n === 1) return { ok: false, erro: { classe: "limite_de_taxa", http: 429 } };
+        return inner.embutir(textos, sinal);
+      },
+      chamadas: () => n,
+    };
+    const itens = [
+      { id: "p-gigante", texto: TEXTO_ACIMA_DO_LIMITE_REAL, fonte_id: "f1" },
+      { id: "p-ok-1", texto: "curto um", fonte_id: "f1" },
+    ];
+    const r = await vetorizarAcervo({
+      porta,
+      modelo: MODELO_DE_EMBEDDINGS,
+      abrirBanco: async () => clienteMemoria(itens) as never,
+    });
+    expect(r.parouPor).toBe("provedor");
+    expect(r.pulados).toBe(0);
+    expect(r.gravados).toBe(0);
+    expect(codigoDeSaida(r)).toBe(3);
+    expect(porta.chamadas()).toBe(1);
+  });
+
+  it("mutante: 36000 caracteres (1 token real) nao e pulo permanente — o servico aceita e grava", async () => {
+    const itens = [
+      { id: "p-36k", texto: TEXTO_LONGO_POR_ESTIMATIVA, fonte_id: "f1" },
+      { id: "p-ok", texto: "curto", fonte_id: "f1" },
+    ];
+    const porta = portaQueRecusaPorTamanhoReal();
+    const r = await vetorizarAcervo({
+      porta,
+      modelo: MODELO_DE_EMBEDDINGS,
+      abrirBanco: async () => clienteMemoria(itens) as never,
+    });
+    expect(r.pulados).toBe(0);
+    expect(r.gravados).toBe(2);
+    expect(r.parouPor).toBe("completo");
+  });
+
+  it("mutante: indisponivel no gigante nao vira pulo — para com provedor e nao grava os seguintes", async () => {
+    const inner = criarEmbeddingsSimulado({ id: "sim-5xx", dimensao: 1024, modelo: "m" });
+    const porta: PortaDeEmbeddings = {
+      id: inner.id,
+      modelo: inner.modelo,
+      dimensao: inner.dimensao,
+      async embutir(textos, sinal) {
+        if (textos.some((t) => tokensReaisDoServico(t) > LIMITE_DE_TOKENS_DO_MODELO)) {
+          return { ok: false, erro: { classe: "indisponivel", http: 503 } };
+        }
+        return inner.embutir(textos, sinal);
+      },
+    };
+    const itens = [
+      { id: "p-gigante", texto: TEXTO_ACIMA_DO_LIMITE_REAL, fonte_id: "f1" },
+      { id: "p-ok-1", texto: "curto um", fonte_id: "f1" },
+    ];
+    const r = await vetorizarAcervo({
+      porta,
+      modelo: MODELO_DE_EMBEDDINGS,
+      abrirBanco: async () => clienteMemoria(itens) as never,
+    });
+    expect(r.parouPor).toBe("provedor");
+    expect(r.pulados).toBe(0);
+    expect(r.gravados).toBe(0);
+    expect(codigoDeSaida(r)).toBe(3);
+  });
+
+  it("saida lista a contagem e o id do paragrafo, sem o texto", async () => {
+    const itens = [
+      { id: "p-gigante", texto: TEXTO_ACIMA_DO_LIMITE_REAL, fonte_id: "f1" },
+      { id: "p-ok-1", texto: "curto um", fonte_id: "f1" },
+    ];
+    const r = await executar([], {
+      ambiente: ambienteCom(),
+      porta: portaQueRecusaPorTamanhoReal(),
+      abrirBanco: async () => clienteMemoria(itens) as never,
+    });
+    expect(r.codigo).toBe(0);
+    expect(r.stdout ?? "").toMatch(/pulados=1/);
+    expect(r.stdout ?? "").toMatch(/recusadosPorTamanho=1/);
+    expect(r.stdout ?? "").toMatch(/p-gigante/);
+    const texto = junta() + (r.stdout ?? "") + (r.stderr ?? "");
+    expect(texto).not.toContain(CANARIO_TAMANHO);
+    expect(texto).not.toContain(CHAVE);
   });
 });

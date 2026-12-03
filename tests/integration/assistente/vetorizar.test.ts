@@ -12,6 +12,7 @@ import {
   vi,
 } from "vitest";
 import {
+  LIMITE_DE_TOKENS_DO_MODELO,
   type ResultadoDaVetorizacao,
   vetorizarAcervo,
 } from "../../../scripts/assistente/vetorizar";
@@ -364,13 +365,13 @@ describe.skipIf(emNeon())("vetorizarAcervo: so elegiveis, idempotente, em lotes"
     }
   });
 
-  it("controle negativo A: recusa do provedor no longo e parouPor provedor, nao pulo permanente", async () => {
-    const longoId = "vetorizar-pub/s1/p-longo";
-    const longo = `${"x".repeat(36_000)} ${CANARIO}`;
+  it("paragrafo REALMENTE acima de 8192 tokens antes dos validos: pula so ele e grava os seguintes", async () => {
+    const giganteId = "vetorizar-pub/s1/p0-gigante";
+    const gigante = `${Array.from({ length: LIMITE_DE_TOKENS_DO_MODELO + 8 }, (_, i) => `w${i}`).join(" ")} ${CANARIO}`;
     await carga.query(
       `insert into acervo.fonte_paragrafo (id, secao_id, ordem, ref, idioma, texto)
-       values ($1, 'vetorizar-pub/s1', 99, '1.99', 'en', $2)`,
-      [longoId, longo],
+       values ($1, 'vetorizar-pub/s1', 0, '1.0', 'en', $2)`,
+      [giganteId, gigante],
     );
     try {
       const inner = portaSimulada();
@@ -381,22 +382,50 @@ describe.skipIf(emNeon())("vetorizarAcervo: so elegiveis, idempotente, em lotes"
         dimensao: inner.dimensao,
         async embutir(textos, sinal) {
           n += 1;
-          if (textos.some((t) => t.length >= 36_000)) {
-            return { ok: false, erro: { classe: "pedido_invalido" } };
-          }
+          const acima = textos.some(
+            (t) =>
+              t
+                .trim()
+                .split(/\s+/)
+                .filter((p) => p.length > 0).length > LIMITE_DE_TOKENS_DO_MODELO,
+          );
+          if (acima) return { ok: false, erro: { classe: "pedido_invalido", http: 400 } };
           return inner.embutir(textos, sinal);
         },
         chamadas: () => n,
       };
       const { resultado } = await vetorizar({ porta });
-      expect(resultado.parouPor).toBe("provedor");
-      expect(resultado.pulados).toBe(0);
+      expect(resultado.parouPor).toBe("completo");
+      expect(resultado.pulados).toBe(1);
       expect(resultado.gravados).toBe(5);
-      expect((await linhas()).some((l) => l.paragrafo_id === longoId)).toBe(false);
+      expect(resultado.idsPulados).toEqual([giganteId]);
+      expect((await linhas()).some((l) => l.paragrafo_id === giganteId)).toBe(false);
+      expect((await linhas()).map((l) => l.paragrafo_id)).toEqual([...PUB]);
       expect(saidaJunta()).not.toContain(CANARIO);
     } finally {
-      await carga.query("delete from acervo.fonte_paragrafo where id = $1", [longoId]);
+      await carga.query("delete from acervo.fonte_paragrafo where id = $1", [giganteId]);
     }
+  });
+
+  it("controle negativo A: falha transitoria (429) no primeiro lote interrompe com parouPor provedor", async () => {
+    const inner = portaSimulada();
+    let n = 0;
+    const porta: PortaDeEmbeddings & { chamadas(): number } = {
+      id: inner.id,
+      modelo: inner.modelo,
+      dimensao: inner.dimensao,
+      async embutir() {
+        n += 1;
+        return { ok: false, erro: { classe: "limite_de_taxa", http: 429 } };
+      },
+      chamadas: () => n,
+    };
+    const { resultado } = await vetorizar({ porta, tamanhoDoLote: 2 });
+    expect(resultado.parouPor).toBe("provedor");
+    expect(resultado.pulados).toBe(0);
+    expect(resultado.gravados).toBe(0);
+    expect(await linhas()).toEqual([]);
+    expect(saidaJunta()).not.toContain(CANARIO);
   });
 
   it("execucao A intercalada com B nao sobrescreve o vetor do texto atual (achado B)", async () => {
