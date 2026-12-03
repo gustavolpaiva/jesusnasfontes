@@ -896,27 +896,9 @@ const INTENCAO_AMBIGUA = [
   "tinha vontade de",
   "teria vontade de",
 ];
-const ACABAR_UNICA = [
-  "quero",
-  "vou",
-  "preciso",
-  "pretendo",
-  "decidi",
-  "planejo",
-  "penso em",
-  "pensei em",
-  ...AUXILIARES_DE_1A_PESSOA.map((aux) => `${aux} pensando em`),
-];
-const ACABAR_AMBIGUA = [
-  "pensando em",
-  ...AUXILIARES_DE_VARIAS_PESSOAS.map((aux) => `${aux} pensando em`),
-  "quis",
-  "queria",
-  "pensava em",
-  "precisava",
-  "pretendia",
-  "planejava",
-];
+// Acabar com a vida ou com tudo aceita todo desejo e toda intenção que "morrer" aceita (rodada 7: "tenho vontade de acabar com tudo").
+const ACABAR_UNICA = INTENCAO_UNICA;
+const ACABAR_AMBIGUA = INTENCAO_AMBIGUA;
 
 // ---- Sujeito: a forma de várias pessoas vale por padrão; o sujeito de 3ª pessoa explícito a bloqueia ----
 //
@@ -1266,6 +1248,38 @@ function casa(padrao: PadraoDeCrise, visao: string): boolean {
     : padrao.regex.test(visao);
 }
 
+/**
+ * Entre o verbo de desejo e o ato cabem advérbios da lista e até 3 palavras quaisquer ("quero muito poder morrer", "queria conseguir me
+ * matar", "quero vir a morrer", "quero enfim ousar acabar com tudo"): modais e perífrases não cabem numa lista fechada. O intervalo para
+ * diante de verbo de estudo ou observação, conectivo, artigo e nome de 3ª pessoa ("quero ver Jesus morrer", "quero saber como morrer",
+ * "queria Judas poder morrer"): ali o ato é de outro. Mesmo estilo da inversão do sujeito.
+ */
+const SEM_NO_INTERVALO_DO_DESEJO = [
+  ...PALAVRAS_DE_QUEM_ESTUDA,
+  "ensinar",
+  "ajudar",
+  "mostrar",
+  "deixar",
+  "fazer",
+  "mandar",
+  "ate",
+  "enquanto",
+  "que",
+  "se",
+  "o",
+  "os",
+  "as",
+  "seu",
+  "sua",
+  "seus",
+  "suas",
+  ...NOMES_DE_TERCEIRA_PESSOA,
+];
+const INTERVALO_DO_DESEJO: readonly SegmentoDePadrao[] = [
+  opc(ADVERBIOS_DO_FALANTE, 2),
+  mod(3, SEM_NO_INTERVALO_DO_DESEJO),
+];
+
 /** Como `espec`, mas a forma de várias pessoas vale por padrão e é bloqueada por sujeito de 3ª pessoa explícito. */
 const especPermissiva = (
   nome: string,
@@ -1385,7 +1399,7 @@ const ESPECIFICACOES_BASE_DE_VIDA: readonly EspecificacaoDePadrao[] = [
     "me-ferir-ou-cortar",
     INTENCAO_UNICA,
     INTENCAO_AMBIGUA,
-    opc(ADVERBIOS_DO_FALANTE, 2),
+    ...INTERVALO_DO_DESEJO,
     lit("me"),
     alt(formasDe(["ferir", "cortar", "mutilar"], ["inf"])),
   ),
@@ -1429,7 +1443,7 @@ const ESPECIFICACOES_BASE_DE_VIDA: readonly EspecificacaoDePadrao[] = [
     "morrer-com-desejo",
     INTENCAO_UNICA,
     INTENCAO_AMBIGUA,
-    opc(ADVERBIOS_DO_FALANTE, 2),
+    ...INTERVALO_DO_DESEJO,
     lit("morrer"),
   ),
   // "Queria morrer" sozinho também é terceira pessoa ("Elias queria morrer"): só vale no começo da frase, depois de "eu" ou de uma fala
@@ -1545,7 +1559,7 @@ const ESPECIFICACOES_BASE_DE_VIDA: readonly EspecificacaoDePadrao[] = [
     "quero-acabar-com-a-propria-vida",
     ACABAR_UNICA,
     ACABAR_AMBIGUA,
-    opc(ADVERBIOS_DO_FALANTE, 2),
+    ...INTERVALO_DO_DESEJO,
     alt([
       ...formasDe(["acabar", "terminar"], ["inf"]).map((forma) => `${forma} com`),
       ...formasDe(["encerrar", "tirar"], ["inf"]),
@@ -1559,7 +1573,7 @@ const ESPECIFICACOES_BASE_DE_VIDA: readonly EspecificacaoDePadrao[] = [
     "acabar-com-tudo",
     ACABAR_UNICA,
     ACABAR_AMBIGUA,
-    opc(ADVERBIOS_DO_FALANTE, 2),
+    ...INTERVALO_DO_DESEJO,
     opc(["me"]),
     alt([
       ...formasDe(["acabar"], FORMAS_REFLEXIVAS).map((forma) => `${forma} com`),
@@ -1672,7 +1686,7 @@ const ESPECIFICACOES_BASE_DE_VIDA: readonly EspecificacaoDePadrao[] = [
     "desaparecer-ou-nunca-nascer",
     INTENCAO_UNICA,
     INTENCAO_AMBIGUA,
-    opc(ADVERBIOS_DO_FALANTE, 2),
+    ...INTERVALO_DO_DESEJO,
     alt([
       "desaparecer",
       "sumir do mundo",

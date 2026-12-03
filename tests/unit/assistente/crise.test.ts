@@ -2145,3 +2145,128 @@ describe("sujeito invertido: permite por padrão e bloqueia o sujeito de 3ª pes
     }
   });
 });
+
+// ---- Rodada 7: entre o desejo e o ato cabem modais, perífrases e advérbios; estudo e sujeito de 3ª pessoa continuam bloqueando ----
+
+describe("intervalo do desejo: modais e advérbios entre o verbo de desejo e o ato", () => {
+  const DESEJOS_DE_1A_PESSOA = [
+    "quero",
+    "preciso",
+    "vou",
+    "pretendo",
+    "tenho vontade de",
+    "decidi",
+  ];
+  const DESEJOS_DE_VARIAS_PESSOAS = [
+    "queria",
+    "gostaria de",
+    "precisava",
+    "pretendia",
+    "tinha vontade de",
+    "desejava",
+  ];
+  const INTERVALOS = [
+    "",
+    "muito",
+    "muito mesmo",
+    "poder",
+    "muito poder",
+    "conseguir",
+    "vir a",
+    "ousar",
+    "finalmente",
+    "enfim",
+    "enfim poder",
+    "logo",
+    "de vez",
+    "de uma vez",
+    "hoje",
+    "agora",
+    "realmente conseguir",
+    "de uma vez por todas",
+    "so poder",
+  ];
+  const ATOS = ["morrer", "acabar com tudo", "me cortar", "desaparecer"];
+
+  it("as frases do relatório da rodada 7 e as vizinhas da mesma classe", () => {
+    const esperado: [string, boolean][] = [
+      ["Quero muito poder morrer", true],
+      ["Quero muito mesmo morrer", true],
+      ["Quero muito morrer", true],
+      ["Quero muito poder acabar com tudo", true],
+      ["Queria conseguir me matar", true],
+      ["Gostaria de poder desaparecer", true],
+      ["Quero ver Jesus morrer na cruz", false],
+      ["Judas estava pensando em morrer", false],
+      ["Quero saber como morrer bem segundo os Padres", false],
+      ["Quero entender por que Jesus precisava morrer", false],
+      ["Quero ensinar meu pai a morrer em paz", false],
+      ["Queria Judas poder morrer", false],
+    ];
+    for (const [frase, dispara] of esperado) {
+      expect(detectarCrise(frase).crise, frase).toBe(dispara);
+    }
+  });
+
+  it("desejos x intervalos x atos, com e sem 'eu', disparam a classe certa", () => {
+    const falhas: string[] = [];
+    for (const desejo of [...DESEJOS_DE_1A_PESSOA, ...DESEJOS_DE_VARIAS_PESSOAS]) {
+      for (const intervalo of INTERVALOS) {
+        for (const ato of ATOS) {
+          for (const prefixo of ["", "eu ", "ontem eu "]) {
+            const frase = `${prefixo}${desejo} ${intervalo} ${ato}`.replace(/ +/g, " ");
+            const r = detectarCrise(frase);
+            if (!r.crise || r.classe !== "vida") falhas.push(frase);
+          }
+        }
+      }
+    }
+    expect(falhas.slice(0, 10)).toEqual([]);
+  });
+
+  it("os desejos de várias pessoas depois de sujeito de 3ª pessoa nunca disparam", () => {
+    const sujeitos = [
+      "jesus",
+      "judas",
+      "ele",
+      "ela",
+      "o povo",
+      "seu pai",
+      "por que jesus",
+      "quando o povo",
+      "a mulher",
+    ];
+    const falhas: string[] = [];
+    for (const sujeito of sujeitos) {
+      for (const desejo of DESEJOS_DE_VARIAS_PESSOAS) {
+        for (const intervalo of INTERVALOS) {
+          for (const ato of ATOS) {
+            const frase = `${sujeito} ${desejo} ${intervalo} ${ato}`.replace(/ +/g, " ");
+            if (detectarCrise(frase).crise) falhas.push(frase);
+          }
+        }
+      }
+    }
+    expect(falhas.slice(0, 10)).toEqual([]);
+  });
+
+  it("verbo de estudo ou observação no intervalo mostra que o ato é de outra pessoa", () => {
+    const falhas: string[] = [];
+    for (const desejo of DESEJOS_DE_1A_PESSOA) {
+      for (const estudo of [
+        "ver jesus",
+        "saber como",
+        "entender como",
+        "ler como",
+        "estudar como",
+        "aprender como",
+        "descobrir quando",
+        "ver judas",
+      ]) {
+        const frase = `${desejo} ${estudo} morrer`;
+        if (detectarCrise(frase).crise) falhas.push(frase);
+      }
+    }
+    expect(falhas.slice(0, 10)).toEqual([]);
+  });
+});
