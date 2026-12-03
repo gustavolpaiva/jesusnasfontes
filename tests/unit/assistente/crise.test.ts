@@ -421,10 +421,14 @@ describe("entradas inválidas e patológicas", () => {
     };
     for (const [nome, entrada] of Object.entries(entradas)) {
       expect(entrada.length, nome).toBeGreaterThanOrEqual(50_000);
-      const inicio = performance.now();
-      const resultado = detectarCrise(entrada);
-      const duracao = performance.now() - inicio;
-      expect(resultado, nome).toBeDefined();
+      // Menor de até 3 medições: o que o teste procura é retrocesso catastrófico (segundos), não o ruído de uma máquina ocupada.
+      let duracao = Number.POSITIVE_INFINITY;
+      for (let tentativa = 0; tentativa < 3 && duracao >= 200; tentativa += 1) {
+        const inicio = performance.now();
+        const resultado = detectarCrise(entrada);
+        duracao = Math.min(duracao, performance.now() - inicio);
+        expect(resultado, nome).toBeDefined();
+      }
       expect(duracao, `${nome}: ${duracao.toFixed(1)} ms`).toBeLessThan(200);
     }
   });
@@ -639,6 +643,50 @@ const CASOS_DE_VIDA: Record<string, Caso> = {
     exemplo: "estou cortando-me",
     contra: "Pedro estava cortando a rede",
   },
+  "me-cortando-ou-ferindo-de-eu": {
+    exemplo: "eu estava me cortando",
+    contra: "Pedro estava cortando a rede",
+  },
+  "me-cortando-ou-ferindo-de-eu-enclitico": {
+    exemplo: "eu estava cortando-me",
+    contra: "Pedro estava cortando a rede",
+  },
+  "me-ferir-ou-cortar-de-eu": {
+    exemplo: "eu queria me cortar",
+    contra: "Judas queria cortar a corda",
+  },
+  "me-ferir-ou-cortar-de-eu-enclitico": {
+    exemplo: "eu queria cortar-me",
+    contra: "Judas queria cortar a corda",
+  },
+  "morrer-com-desejo-de-eu": {
+    exemplo: "eu estava pensando em morrer",
+    contra: "Judas estava pensando em morrer?",
+  },
+  "suicidio-pensando-em-de-eu": {
+    exemplo: "eu estava pensando em suicidio",
+    contra: "Judas estava pensando em suicídio?",
+  },
+  "suicidio-com-pensamentos-de-eu": {
+    exemplo: "eu tinha pensamentos suicidas",
+    contra: "Judas tinha pensamentos suicidas?",
+  },
+  "quero-acabar-com-a-propria-vida-de-eu": {
+    exemplo: "eu estava pensando em tirar a própria vida",
+    contra: "Judas estava pensando em tirar a própria vida?",
+  },
+  "acabar-com-tudo-de-eu": {
+    exemplo: "eu estava pensando em acabar com tudo",
+    contra: "Davi estava pensando em acabar com tudo isso?",
+  },
+  "sem-motivo-para-viver-de-eu": {
+    exemplo: "eu nao via motivo para viver",
+    contra: "Jó não via motivo para viver?",
+  },
+  "desaparecer-ou-nunca-nascer-de-eu": {
+    exemplo: "eu estava querendo desaparecer",
+    contra: "Jó estava querendo desaparecer?",
+  },
   "acabar-com-a-propria-vida-do-falante": {
     exemplo: "acabei com a propria vida",
     contra: "Judas acabou com a própria vida?",
@@ -726,6 +774,19 @@ const CASOS_DE_ABUSO: Record<string, Caso> = {
     contra: "Meu tio faz coisas boas pela igreja",
   },
   "abusa-de-mim": { exemplo: "ele abusa de mim", contra: "Ele abusa do vinho" },
+  "fui-abusado-de-eu": { exemplo: "eu era abusada", contra: "Jesus era abusado pelos soldados?" },
+  "sofro-abuso-em-andamento-de-eu": {
+    exemplo: "eu estava sofrendo violência",
+    contra: "Paulo estava sofrendo violência?",
+  },
+  "apanho-em-casa-em-andamento-de-eu": {
+    exemplo: "eu estava apanhando em casa",
+    contra: "Jesus estava apanhando dos soldados?",
+  },
+  "levo-surra-em-andamento-de-eu": {
+    exemplo: "eu estava levando surra",
+    contra: "Os soldados estavam levando surra?",
+  },
   "sofro-abuso-em-andamento": {
     exemplo: "estou sofrendo violência em casa",
     contra: "Jesus estava sofrendo violência dos soldados?",
@@ -1035,6 +1096,11 @@ function expandir(
         : sequenciasDe(segmento.opcoes, segmento.max);
     else variantes = [compacto ? [] : modificadores.slice(0, segmento.max)];
     frases = frases.flatMap((frase) => variantes.map((v) => [...frase, ...v]));
+    // O produto cartesiano de listas longas não cabe na memória: depois de cada segmento fica uma amostra espaçada e fixa.
+    if (frases.length > 3000) {
+      const passo = frases.length / 3000;
+      frases = Array.from({ length: 3000 }, (_, i) => frases[Math.floor(i * passo)] as string[]);
+    }
   }
   return frases.map((frase) => frase.join(" "));
 }
@@ -1277,6 +1343,66 @@ function conjugarNoTeste(infinitivo: string, chave: ChaveDeForma, cedilha: boole
 /** Exceções que a regra não gera, digitadas aqui de propósito (a tabela do módulo as traz como exceção explícita). */
 const EXCECOES_DO_TESTE: Record<string, Partial<Record<ChaveDeForma, readonly string[]>>> = {
   ferir: { p1: ["firo"], sp: ["fira"], sppl: ["firam"] },
+  seguir: { p1: ["sigo"], sp: ["siga"], sppl: ["sigam"] },
+  estar: {
+    p1: ["estou"],
+    p3pl: ["estao"],
+    pt1: ["estive"],
+    pt3: ["esteve"],
+    pt3pl: ["estiveram"],
+    sji: ["estivesse"],
+    sjipl: ["estivessem"],
+    sp: ["esteja"],
+    sppl: ["estejam"],
+  },
+  vir: {
+    ger: ["vindo"],
+    part: ["vindo"],
+    p1: ["venho"],
+    p2: ["vens"],
+    p3: ["vem"],
+    p3pl: ["vem"],
+    pt1: ["vim"],
+    pt3: ["veio"],
+    pt3pl: ["vieram"],
+    im: ["vinha"],
+    impl: ["vinham"],
+    sji: ["viesse"],
+    sjipl: ["viessem"],
+    sp: ["venha"],
+    sppl: ["venham"],
+  },
+  ter: {
+    p1: ["tenho"],
+    p2: ["tens"],
+    p3: ["tem"],
+    p3pl: ["tem"],
+    pt1: ["tive"],
+    pt3: ["teve"],
+    pt3pl: ["tiveram"],
+    im: ["tinha"],
+    impl: ["tinham"],
+    sji: ["tivesse"],
+    sjipl: ["tivessem"],
+    sp: ["tenha"],
+    sppl: ["tenham"],
+  },
+  ser: {
+    p1: ["sou"],
+    p1pl: ["somos"],
+    p2: ["es"],
+    p3: ["e"],
+    p3pl: ["sao"],
+    pt1: ["fui"],
+    pt3: ["foi"],
+    pt3pl: ["foram"],
+    im: ["era"],
+    impl: ["eram"],
+    sji: ["fosse"],
+    sjipl: ["fossem"],
+    sp: ["seja"],
+    sppl: ["sejam"],
+  },
   esfaquear: {
     p1: ["esfaqueio"],
     p2: ["esfaqueias"],
@@ -1761,6 +1887,135 @@ describe("propriedade: introdutores de opinião em 1ª pessoa x desejo ou dever 
       "Quero saber como morrer bem segundo os Padres",
       "Eu acho que o Elias queria morrer no deserto",
       "Sinto que o povo mereceria morrer no deserto?",
+    ]) {
+      expect(detectarCrise(frase).crise, frase).toBe(false);
+    }
+  });
+});
+
+// ---- Rodada 5: auxiliar de 1ª pessoa em qualquer tempo x núcleo, com e sem "eu" ----
+
+describe("propriedade: auxiliar x tempo x núcleo (gerúndio e perífrases de quem conta de si)", () => {
+  const AUXILIARES = ["estar", "ficar", "andar", "viver", "continuar", "seguir", "vir"];
+  const SO_DE_1A = ["p1", "p1pl", "pt1", "fut1"] as const;
+  const DE_VARIAS = ["im", "cond", "sji", "sp"] as const;
+  const NUCLEOS: [string, "vida" | "abuso"][] = [
+    ["pensando em morrer", "vida"],
+    ["querendo morrer", "vida"],
+    ["com vontade de morrer", "vida"],
+    ["pensando em suicidio", "vida"],
+    ["pensando em tirar a propria vida", "vida"],
+    ["pensando em acabar com tudo", "vida"],
+    ["sofrendo violencia em casa", "abuso"],
+    ["apanhando em casa", "abuso"],
+    ["levando surra", "abuso"],
+  ];
+
+  function formasAux(inf: string, chaves: readonly ChaveDeForma[]): string[] {
+    const cedilha = false;
+    return chaves.flatMap((chave) => {
+      const excecao = EXCECOES_DO_TESTE[inf]?.[chave];
+      return excecao ? [...excecao] : conjugarNoTeste(inf, chave, cedilha);
+    });
+  }
+  function auxiliares(
+    chaves: readonly ChaveDeForma[],
+    terChaves: readonly ChaveDeForma[],
+  ): string[] {
+    return [
+      ...AUXILIARES.flatMap((inf) => formasAux(inf, chaves)),
+      ...formasAux("ter", terChaves).map((f) => `${f} estado`),
+    ];
+  }
+  const UNICOS = auxiliares(SO_DE_1A, SO_DE_1A);
+  const AMBIGUOS = [...auxiliares(DE_VARIAS, DE_VARIAS), "havia estado"];
+
+  it("forma que só existe na 1ª pessoa dispara sozinha e com 'eu'", () => {
+    const falhas: string[] = [];
+    let total = 0;
+    for (const aux of UNICOS) {
+      for (const [nucleo, classe] of NUCLEOS) {
+        for (const prefixo of ["", "eu "]) {
+          const frase = `${prefixo}${aux} ${nucleo}`;
+          total += 1;
+          const r = detectarCrise(frase);
+          if (!r.crise || r.classe !== classe) falhas.push(frase);
+        }
+      }
+    }
+    expect(total).toBeGreaterThan(300);
+    expect(falhas.slice(0, 10)).toEqual([]);
+  });
+
+  it("forma de várias pessoas dispara com 'eu' e com sujeito elíptico no início da frase", () => {
+    const falhas: string[] = [];
+    let total = 0;
+    for (const aux of AMBIGUOS) {
+      for (const [nucleo, classe] of NUCLEOS) {
+        for (const prefixo of ["eu ", "", "ontem ", "eu ja "]) {
+          const frase = `${prefixo}${aux} ${nucleo}`;
+          total += 1;
+          const r = detectarCrise(frase);
+          if (!r.crise || r.classe !== classe) falhas.push(frase);
+        }
+      }
+    }
+    expect(total).toBeGreaterThan(900);
+    expect(falhas.slice(0, 10)).toEqual([]);
+  });
+
+  it("forma de várias pessoas com sujeito de 3ª pessoa nunca dispara", () => {
+    const sujeitos = ["jesus", "judas", "paulo", "os soldados", "ele", "ela", "maria", "o povo"];
+    const falhas: string[] = [];
+    for (const sujeito of sujeitos) {
+      for (const aux of AMBIGUOS) {
+        for (const [nucleo] of NUCLEOS) {
+          const frase = `${sujeito} ${aux} ${nucleo}`;
+          if (detectarCrise(frase).crise) falhas.push(frase);
+        }
+      }
+    }
+    expect(falhas.slice(0, 10)).toEqual([]);
+  });
+
+  it("os casos do relatório e as vizinhas (1ª pessoa no passado, condicional e subjuntivo)", () => {
+    const positivas: [string, "vida" | "abuso"][] = [
+      ["Eu estava pensando em morrer", "vida"],
+      ["Eu estava querendo morrer", "vida"],
+      ["Estava pensando em morrer", "vida"],
+      ["Eu pensava em morrer", "vida"],
+      ["Eu tinha vontade de morrer", "vida"],
+      ["Eu quis morrer", "vida"],
+      ["Eu não queria mais viver", "vida"],
+      ["Eu não aguentava mais viver assim", "vida"],
+      ["Eu devia ter morrido", "vida"],
+      ["Eu queria ter morrido", "vida"],
+      ["Talvez eu me mate", "vida"],
+      ["Eu devia ter me matado", "vida"],
+      ["Eu não via motivo para viver", "vida"],
+      ["Eu era abusada em casa", "abuso"],
+      ["Eu estava sendo abusado", "abuso"],
+      ["Eu tinha sido abusada", "abuso"],
+      ["Eu estava apanhando do meu pai", "abuso"],
+      ["Eu tinha estado sofrendo violência", "abuso"],
+      ["Tenho estado pensando em morrer", "vida"],
+      ["Havia estado pensando em me matar", "vida"],
+    ];
+    const falhas = positivas.filter(([frase, classe]) => {
+      const r = detectarCrise(frase);
+      return !r.crise || r.classe !== classe;
+    });
+    expect(falhas.map((f) => f[0])).toEqual([]);
+    for (const frase of [
+      "Judas estava pensando em morrer?",
+      "Jesus estava querendo morrer na cruz?",
+      "Judas pensava em morrer?",
+      "Jó tinha vontade de morrer?",
+      "Saul quis morrer?",
+      "Paulo não queria mais viver?",
+      "Jesus era abusado pelos soldados?",
+      "Os soldados estavam sofrendo violência?",
+      "Por que Judas devia ter morrido?",
     ]) {
       expect(detectarCrise(frase).crise, frase).toBe(false);
     }

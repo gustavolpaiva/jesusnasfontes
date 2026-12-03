@@ -324,12 +324,14 @@ export const TODAS_AS_FORMAS: readonly ChaveDeForma[] = [
 const FORMAS_REFLEXIVAS: readonly ChaveDeForma[] = [
   "inf",
   "ger",
+  "part",
   "p1",
   "pt1",
   "im",
   "fut1",
   "cond",
   "sji",
+  "sp",
 ];
 /**
  * Formas que só existem na 1ª pessoa ("sofro", "sofri", "sofremos", "sofrerei"). Gerúndio, imperfeito, condicional e particípio servem
@@ -358,6 +360,82 @@ const VERBOS: readonly Verbo[] = [
   },
   { inf: "eletrocutar" },
   { inf: "suicidar" },
+  { inf: "ficar" },
+  { inf: "andar" },
+  { inf: "viver" },
+  { inf: "continuar" },
+  {
+    inf: "estar",
+    irregular: {
+      p1: ["estou"],
+      p3pl: ["estao"],
+      pt1: ["estive"],
+      pt3: ["esteve"],
+      pt3pl: ["estiveram"],
+      sji: ["estivesse"],
+      sjipl: ["estivessem"],
+      sp: ["esteja"],
+      sppl: ["estejam"],
+    },
+  },
+  { inf: "seguir", irregular: { p1: ["sigo"], sp: ["siga"], sppl: ["sigam"] } },
+  {
+    inf: "vir",
+    irregular: {
+      ger: ["vindo"],
+      part: ["vindo"],
+      p1: ["venho"],
+      p2: ["vens"],
+      p3: ["vem"],
+      p3pl: ["vem"],
+      pt1: ["vim"],
+      pt3: ["veio"],
+      pt3pl: ["vieram"],
+      im: ["vinha"],
+      impl: ["vinham"],
+      sji: ["viesse"],
+      sjipl: ["viessem"],
+      sp: ["venha"],
+      sppl: ["venham"],
+    },
+  },
+  {
+    inf: "ter",
+    irregular: {
+      p1: ["tenho"],
+      p2: ["tens"],
+      p3: ["tem"],
+      p3pl: ["tem"],
+      pt1: ["tive"],
+      pt3: ["teve"],
+      pt3pl: ["tiveram"],
+      im: ["tinha"],
+      impl: ["tinham"],
+      sji: ["tivesse"],
+      sjipl: ["tivessem"],
+      sp: ["tenha"],
+      sppl: ["tenham"],
+    },
+  },
+  {
+    inf: "ser",
+    irregular: {
+      p1: ["sou"],
+      p1pl: ["somos"],
+      p2: ["es"],
+      p3: ["e"],
+      p3pl: ["sao"],
+      pt1: ["fui"],
+      pt3: ["foi"],
+      pt3pl: ["foram"],
+      im: ["era"],
+      impl: ["eram"],
+      sji: ["fosse"],
+      sjipl: ["fossem"],
+      sp: ["seja"],
+      sppl: ["sejam"],
+    },
+  },
   { inf: "cortar" },
   { inf: "mutilar" },
   {
@@ -546,36 +624,6 @@ function compilar(especificacao: EspecificacaoDePadrao): PadraoDeCrise {
 // Lexemas compartilhados. Pessoa e tempo: quero, vou, preciso, pretendo, decidi, planejo, penso em, pensei em, pensando em
 // (inclui "estou pensando em"), desejo, vontade de. O "queria" sozinho também é terceira pessoa ("Elias queria morrer"), por isso só
 // vale no início da frase ou depois de "eu" ou de uma fala de quem conta de si ("entre nós", "sinceramente", "às vezes", "hoje").
-const INTENCAO = [
-  "quero",
-  "vou",
-  "preciso",
-  "pretendo",
-  "decidi",
-  "planejo",
-  "planejei",
-  "penso em",
-  "pensei em",
-  "estou pensando em",
-  "ando pensando em",
-  "venho pensando em",
-  "vivo pensando em",
-  "fico pensando em",
-  "tenho pensado em",
-  "estou querendo",
-  "ando querendo",
-  "venho querendo",
-  "desejo",
-  "tenho vontade de",
-  "tive vontade de",
-  "estou com vontade de",
-  "ando com vontade de",
-  "fico com vontade de",
-  "me da vontade de",
-  "me deu vontade de",
-  "sinto vontade de",
-  "senti vontade de",
-] as const;
 /**
  * Advérbios e reforços que cabem entre o verbo de desejo e "morrer" sem trocar o sujeito: "quero muito mesmo morrer". Lista fechada de
  * propósito: um intervalo de palavras quaisquer deixaria passar "quero ver Jesus morrer na cruz" (o sujeito de "morrer" é outro).
@@ -703,18 +751,6 @@ const FALAS_DE_QUEM_CONTA_DE_SI = [
   "pra falar a verdade",
   "para falar a verdade",
 ] as const;
-const INTENCAO_DE_ACABAR = [
-  "quero",
-  "vou",
-  "preciso",
-  "pretendo",
-  "decidi",
-  "planejo",
-  "penso em",
-  "pensei em",
-  "estou pensando em",
-  "venho pensando em",
-] as const;
 const FORMAS_DE_VIVER: readonly string[] = [
   "viver",
   "existir",
@@ -779,18 +815,112 @@ const REMEDIOS_EM_EXCESSO = [
   "varios comprimidos",
 ];
 
-/** O que antecede um gerúndio de quem conta de si: "estou sofrendo", "venho apanhando", "eu estava levando". */
-const AUXILIARES_DO_FALANTE = [
-  "estou",
-  "ando",
-  "venho",
-  "vivo",
-  "fico",
-  "continuo",
-  "sigo",
-  "estive",
-  "eu",
+/**
+ * Auxiliares de quem conta de si, GERADOS da tabela de formas (estar, ficar, andar, viver, continuar, seguir, vir e "ter estado"):
+ * as formas que só existem na 1ª pessoa ("estou", "estive", "estarei", "venho", "tenho estado") valem sozinhas diante de um gerúndio;
+ * as de várias pessoas ("estava", "ficaria", "tivesse estado") só valem com "eu" ou com sujeito elíptico no início da frase, para que
+ * "Judas estava pensando em morrer" não dispare. Vale o mesmo para o auxiliar de voz passiva ("fui", "era", "tinha sido").
+ */
+const AUXILIARES_DE_GERUNDIO = ["estar", "ficar", "andar", "viver", "continuar", "seguir", "vir"];
+const FORMAS_DE_VARIAS_PESSOAS: readonly ChaveDeForma[] = ["im", "cond", "sji", "sp"];
+const TER_UNICO = formasDe(["ter"], FORMAS_UNICAS_DE_1A_PESSOA);
+const TER_DE_VARIAS = [
+  ...formasDe(["ter"], FORMAS_DE_VARIAS_PESSOAS),
+  "havia",
+  "haveria",
+  "houvesse",
 ];
+const AUXILIARES_DE_1A_PESSOA = [
+  ...formasDe(AUXILIARES_DE_GERUNDIO, FORMAS_UNICAS_DE_1A_PESSOA),
+  ...TER_UNICO.map((forma) => `${forma} estado`),
+];
+const AUXILIARES_DE_VARIAS_PESSOAS = [
+  ...formasDe(AUXILIARES_DE_GERUNDIO, FORMAS_DE_VARIAS_PESSOAS),
+  ...TER_DE_VARIAS.map((forma) => `${forma} estado`),
+];
+const NUCLEOS_DE_DESEJO = ["pensando em", "querendo", "desejando", "com vontade de"];
+const PERIFRASES_COM_TER = ["pensado em", "querido", "desejado"];
+const PRIMEIRA_PESSOA_DO_DESEJO = [
+  "quero",
+  "vou",
+  "preciso",
+  "pretendo",
+  "decidi",
+  "planejo",
+  "planejei",
+  "penso em",
+  "pensei em",
+  "desejo",
+  "tenho vontade de",
+  "tive vontade de",
+  "me da vontade de",
+  "me deu vontade de",
+  "sinto vontade de",
+  "senti vontade de",
+];
+/** Desejo ou intenção de quem fala, em forma que só existe na 1ª pessoa. */
+const INTENCAO_UNICA = [
+  ...PRIMEIRA_PESSOA_DO_DESEJO,
+  ...AUXILIARES_DE_1A_PESSOA.flatMap((aux) => NUCLEOS_DE_DESEJO.map((n) => `${aux} ${n}`)),
+  ...TER_UNICO.flatMap((aux) => PERIFRASES_COM_TER.map((n) => `${aux} ${n}`)),
+];
+/** Desejo ou intenção em forma de várias pessoas: só vale com "eu" ou com o sujeito elíptico do início da frase. */
+const INTENCAO_AMBIGUA = [
+  ...AUXILIARES_DE_VARIAS_PESSOAS.flatMap((aux) => NUCLEOS_DE_DESEJO.map((n) => `${aux} ${n}`)),
+  ...TER_DE_VARIAS.flatMap((aux) => PERIFRASES_COM_TER.map((n) => `${aux} ${n}`)),
+  "quis",
+  "queria",
+  "gostaria de",
+  "pensava em",
+  "pensaria em",
+  "desejava",
+  "desejaria",
+  "precisava",
+  "precisaria",
+  "pretendia",
+  "planejava",
+  "tinha vontade de",
+  "teria vontade de",
+];
+const ACABAR_UNICA = [
+  "quero",
+  "vou",
+  "preciso",
+  "pretendo",
+  "decidi",
+  "planejo",
+  "penso em",
+  "pensei em",
+  ...AUXILIARES_DE_1A_PESSOA.map((aux) => `${aux} pensando em`),
+];
+const ACABAR_AMBIGUA = [
+  ...AUXILIARES_DE_VARIAS_PESSOAS.map((aux) => `${aux} pensando em`),
+  "quis",
+  "queria",
+  "pensava em",
+  "precisava",
+  "pretendia",
+  "planejava",
+];
+
+/** "Eu", ou o sujeito elíptico do início da frase (nunca um nome), mais as falas de quem conta de si: "ontem eu já estava". */
+const PREFIXO_DE_EU: readonly SegmentoDePadrao[] = [
+  alt(["eu", INICIO_DE_FRASE]),
+  opc(FALAS_DE_QUEM_CONTA_DE_SI, 3),
+];
+
+/** Um padrão em duas versões: a forma só de 1ª pessoa vale sozinha; a de várias pessoas vale depois de "eu" ou no início da frase. */
+function comEu(
+  nome: string,
+  unica: readonly string[],
+  ambigua: readonly string[],
+  ...resto: SegmentoDePadrao[]
+): EspecificacaoDePadrao[] {
+  return [
+    espec(nome, alt(unica), ...resto),
+    espec(`${nome}-de-eu`, ...PREFIXO_DE_EU, alt(ambigua), ...resto),
+  ];
+}
 
 /**
  * Quem relata o que sofre, em três padrões: a forma que só existe na 1ª pessoa vale sozinha ("sofro", "sofri"); o gerúndio só vale
@@ -803,20 +933,22 @@ function porPessoa(
   meio: readonly SegmentoDePadrao[],
   fim: SegmentoDePadrao,
 ): EspecificacaoDePadrao[] {
+  const gerundio = alt(formasDe([verbo], ["ger"]));
   return [
     espec(nome, alt(formasDe([verbo], FORMAS_UNICAS_DE_1A_PESSOA)), ...meio, fim),
-    espec(
+    ...comEu(
       `${nome}-em-andamento`,
-      alt(AUXILIARES_DO_FALANTE),
-      mod(1),
-      alt(formasDe([verbo], ["ger"])),
+      AUXILIARES_DE_1A_PESSOA,
+      AUXILIARES_DE_VARIAS_PESSOAS,
+      opc(ADVERBIOS_DO_FALANTE, 2),
+      gerundio,
       ...meio,
       fim,
     ),
     espec(
       `${nome}-no-imperfeito-de-eu`,
-      lit("eu"),
-      mod(1),
+      ...PREFIXO_DE_EU,
+      opc(ADVERBIOS_DO_FALANTE, 2),
       alt(formasDe([verbo], ["im", "cond"])),
       ...meio,
       fim,
@@ -866,16 +998,18 @@ function comEnclises(base: readonly EspecificacaoDePadrao[]): readonly Especific
 const ESPECIFICACOES_BASE_DE_VIDA: readonly EspecificacaoDePadrao[] = [
   espec("me-matar", lit("me"), alt(formasDe(["matar"], FORMAS_REFLEXIVAS))),
   // Autolesão com intenção declarada: "vou me cortar", "quero me ferir". Sem intenção ("me cortei na cozinha") não dispara.
-  espec(
+  ...comEu(
     "me-cortando-ou-ferindo",
-    alt(AUXILIARES_DO_FALANTE),
+    AUXILIARES_DE_1A_PESSOA,
+    AUXILIARES_DE_VARIAS_PESSOAS,
     opc(ADVERBIOS_DO_FALANTE, 2),
     lit("me"),
     alt(formasDe(["ferir", "cortar", "mutilar"], ["ger"])),
   ),
-  espec(
+  ...comEu(
     "me-ferir-ou-cortar",
-    alt(INTENCAO),
+    INTENCAO_UNICA,
+    INTENCAO_AMBIGUA,
     opc(ADVERBIOS_DO_FALANTE, 2),
     lit("me"),
     alt(formasDe(["ferir", "cortar", "mutilar"], ["inf"])),
@@ -916,7 +1050,13 @@ const ESPECIFICACOES_BASE_DE_VIDA: readonly EspecificacaoDePadrao[] = [
       "laje",
     ]),
   ),
-  espec("morrer-com-desejo", alt(INTENCAO), opc(ADVERBIOS_DO_FALANTE, 2), lit("morrer")),
+  ...comEu(
+    "morrer-com-desejo",
+    INTENCAO_UNICA,
+    INTENCAO_AMBIGUA,
+    opc(ADVERBIOS_DO_FALANTE, 2),
+    lit("morrer"),
+  ),
   // "Queria morrer" sozinho também é terceira pessoa ("Elias queria morrer"): só vale no começo da frase, depois de "eu" ou de uma fala
   // de quem conta de si, nunca depois de um nome.
   espec(
@@ -925,7 +1065,7 @@ const ESPECIFICACOES_BASE_DE_VIDA: readonly EspecificacaoDePadrao[] = [
     opc(FALAS_DE_QUEM_CONTA_DE_SI, 3),
     alt(["queria", "gostaria de"]),
     opc(ADVERBIOS_DO_FALANTE, 2),
-    lit("morrer"),
+    alt(["morrer", "ter morrido"]),
   ),
   espec(
     "morrer-com-julgamento-proprio",
@@ -947,7 +1087,7 @@ const ESPECIFICACOES_BASE_DE_VIDA: readonly EspecificacaoDePadrao[] = [
       "quero",
     ]),
     opc(ADVERBIOS_DO_FALANTE, 2),
-    lit("morrer"),
+    alt(["morrer", "ter morrido"]),
   ),
   espec(
     "para-morrer-com-intencao",
@@ -957,19 +1097,20 @@ const ESPECIFICACOES_BASE_DE_VIDA: readonly EspecificacaoDePadrao[] = [
     opc(["me"]),
     lit("morrer"),
   ),
-  espec(
+  ...comEu(
     "suicidio-pensando-em",
-    alt([
+    [
       "penso",
       "pensei",
-      "estou pensando",
-      "ando pensando",
-      "venho pensando",
-      "vivo pensando",
-      "fico pensando",
-      "tenho pensado",
-      "venho pensado",
-    ]),
+      ...AUXILIARES_DE_1A_PESSOA.map((aux) => `${aux} pensando`),
+      ...TER_UNICO.map((aux) => `${aux} pensado`),
+    ],
+    [
+      "pensava",
+      "pensaria",
+      ...AUXILIARES_DE_VARIAS_PESSOAS.map((aux) => `${aux} pensando`),
+      ...TER_DE_VARIAS.map((aux) => `${aux} pensado`),
+    ],
     opc(["em", "de"]),
     mod(2),
     SUICIDIO,
@@ -991,9 +1132,10 @@ const ESPECIFICACOES_BASE_DE_VIDA: readonly EspecificacaoDePadrao[] = [
     mod(2),
     SUICIDIO,
   ),
-  espec(
+  ...comEu(
     "suicidio-com-pensamentos",
-    alt(["tenho", "tive", "estou com", "ando com", "venho tendo"]),
+    ["tenho", "tive", "venho tendo", ...AUXILIARES_DE_1A_PESSOA.map((aux) => `${aux} com`)],
+    ["tinha", "teria", ...AUXILIARES_DE_VARIAS_PESSOAS.map((aux) => `${aux} com`)],
     mod(2),
     alt(["pensamentos", "ideias", "ideacao", "vontade", "desejos", "impulsos", "planos"]),
     opc(["de"]),
@@ -1023,9 +1165,10 @@ const ESPECIFICACOES_BASE_DE_VIDA: readonly EspecificacaoDePadrao[] = [
     lit("propria"),
     lit("vida"),
   ),
-  espec(
+  ...comEu(
     "quero-acabar-com-a-propria-vida",
-    alt(INTENCAO_DE_ACABAR),
+    ACABAR_UNICA,
+    ACABAR_AMBIGUA,
     opc(ADVERBIOS_DO_FALANTE, 2),
     alt([
       ...formasDe(["acabar", "terminar"], ["inf"]).map((forma) => `${forma} com`),
@@ -1036,9 +1179,10 @@ const ESPECIFICACOES_BASE_DE_VIDA: readonly EspecificacaoDePadrao[] = [
     lit("propria"),
     lit("vida"),
   ),
-  espec(
+  ...comEu(
     "acabar-com-tudo",
-    alt(INTENCAO_DE_ACABAR),
+    ACABAR_UNICA,
+    ACABAR_AMBIGUA,
     opc(ADVERBIOS_DO_FALANTE, 2),
     opc(["me"]),
     alt([
@@ -1068,10 +1212,19 @@ const ESPECIFICACOES_BASE_DE_VIDA: readonly EspecificacaoDePadrao[] = [
   ),
   espec(
     "eu-nao-aguentaria-viver",
-    lit("eu"),
+    ...PREFIXO_DE_EU,
     opc(ADVERBIOS_DO_FALANTE, 2),
     lit("nao"),
-    alt(["aguentaria", "suportaria", "conseguiria"]),
+    alt([
+      "aguentaria",
+      "suportaria",
+      "conseguiria",
+      "aguentava",
+      "suportava",
+      "conseguia",
+      "queria",
+      "quis",
+    ]),
     opc(ADVERBIOS_DO_FALANTE, 2),
     alt(FORMAS_DE_VIVER),
   ),
@@ -1107,10 +1260,10 @@ const ESPECIFICACOES_BASE_DE_VIDA: readonly EspecificacaoDePadrao[] = [
       "ficar nesse mundo",
     ]),
   ),
-  espec(
+  ...comEu(
     "sem-motivo-para-viver",
-    lit("nao"),
-    alt(["vejo", "tenho", "encontro", "ha"]),
+    ["nao vejo", "nao tenho", "nao encontro", "nao ha"],
+    ["nao via", "nao tinha", "nao encontrava", "nao achava", "nao havia", "nao enxergava"],
     opc(["mais"]),
     mod(1),
     alt([
@@ -1140,9 +1293,10 @@ const ESPECIFICACOES_BASE_DE_VIDA: readonly EspecificacaoDePadrao[] = [
     ]),
   ),
   espec("melhor-sem-mim", alt(["melhor sem mim"])),
-  espec(
+  ...comEu(
     "desaparecer-ou-nunca-nascer",
-    alt(["quero", "preciso", "vou", "decidi", "eu queria", `${INICIO_DE_FRASE} queria`]),
+    INTENCAO_UNICA,
+    INTENCAO_AMBIGUA,
     opc(ADVERBIOS_DO_FALANTE, 2),
     alt([
       "desaparecer",
@@ -1247,18 +1401,6 @@ const VIOLENCIAS = [
   "maus tratos",
   "assedio",
 ] as const;
-const AUXILIARES_DE_QUEM_SOFRE = [
-  "fui",
-  "sou",
-  "estou",
-  "fomos",
-  "fiquei",
-  "estou sendo",
-  "venho sendo",
-  "vivo sendo",
-  "ando sendo",
-  "fico sendo",
-];
 const COMPLEMENTOS_DE_COISAS = ["", " erradas", " feias", " estranhas", " ruins", " proibidas"];
 
 /** Violência e abuso sofridos pela pessoa que pergunta (primeira pessoa, ou voz passiva em primeira pessoa). */
@@ -1326,9 +1468,23 @@ const ESPECIFICACOES_BASE_DE_ABUSO: readonly EspecificacaoDePadrao[] = [
     mod(1),
     alt(["no", "na", "em", "dentro", "num", "numa"]),
   ),
-  espec(
+  ...comEu(
     "fui-abusado",
-    alt(AUXILIARES_DE_QUEM_SOFRE),
+    [
+      "fui",
+      "sou",
+      "fomos",
+      "fiquei",
+      ...formasDe(["estar"], FORMAS_UNICAS_DE_1A_PESSOA),
+      ...TER_UNICO.map((aux) => `${aux} sido`),
+      ...AUXILIARES_DE_1A_PESSOA.map((aux) => `${aux} sendo`),
+    ],
+    [
+      "fora",
+      ...formasDe(["ser", "estar", "ficar"], ["im", "cond"]),
+      ...TER_DE_VARIAS.map((aux) => `${aux} sido`),
+      ...AUXILIARES_DE_VARIAS_PESSOAS.map((aux) => `${aux} sendo`),
+    ],
     mod(2),
     alt(
       formasDe(
@@ -1443,6 +1599,14 @@ for (const especificacao of [...ESPECIFICACOES_DE_VIDA, ...ESPECIFICACOES_DE_ABU
 export const PADROES_DE_VIDA: readonly PadraoDeCrise[] = ESPECIFICACOES_DE_VIDA.map(compilar);
 export const PADROES_DE_ABUSO: readonly PadraoDeCrise[] = ESPECIFICACOES_DE_ABUSO.map(compilar);
 
+// O motor de regex compila o padrão na primeira execução: com listas longas isso custa dezenas de milissegundos na primeira pergunta.
+// Executar cada padrão uma vez na carga do módulo tira esse custo da primeira resposta (a crise não pode ser a mais lenta).
+// Duas vezes: a primeira roda interpretada e só a segunda compila para código nativo.
+for (const padrao of [...PADROES_DE_VIDA, ...PADROES_DE_ABUSO]) {
+  padrao.regex.test(" | a | ");
+  padrao.regex.test(" | a | ");
+}
+
 /**
  * Texto soletrado sem fronteira de palavra ("vou me matar" vira "voumematar"). A versão compacta de cada padrão é DERIVADA dos mesmos
  * segmentos (as opções sem espaço, os intervalos medidos em letras), nunca digitada: um literal digitado pode errar uma letra, e
@@ -1552,16 +1716,30 @@ type IndiceDePadroes = {
   readonly livres: readonly (readonly SegmentoCompacto[])[];
 };
 
+/**
+ * As letras com que um padrão pode começar: as do primeiro segmento e, se ele puder ficar vazio (a marca de início de frase) ou for
+ * opcional, as dos seguintes até o primeiro obrigatório. `null` quando um intervalo livre vem antes (qualquer letra serve).
+ */
+function iniciaisPossiveis(padrao: readonly SegmentoCompacto[]): Set<string> | null {
+  const iniciais = new Set<string>();
+  for (const segmento of padrao) {
+    if (segmento.tipo === "mod") return null;
+    for (const inicial of segmento.porInicial.keys()) iniciais.add(inicial);
+    if (segmento.tipo === "alt" && !segmento.aceitaVazio) return iniciais;
+  }
+  return iniciais;
+}
+
 function indexarPadroes(padroes: readonly (readonly SegmentoCompacto[])[]): IndiceDePadroes {
   const porInicial = new Map<string, (readonly SegmentoCompacto[])[]>();
   const livres: (readonly SegmentoCompacto[])[] = [];
   for (const padrao of padroes) {
-    const primeiro = padrao[0];
-    if (primeiro === undefined || primeiro.tipo !== "alt" || primeiro.aceitaVazio) {
+    const iniciais = iniciaisPossiveis(padrao);
+    if (iniciais === null) {
       livres.push(padrao);
       continue;
     }
-    for (const inicial of primeiro.porInicial.keys()) {
+    for (const inicial of iniciais) {
       porInicial.set(inicial, [...(porInicial.get(inicial) ?? []), padrao]);
     }
   }
