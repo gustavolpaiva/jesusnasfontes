@@ -8,6 +8,17 @@ import {
   marcadoresSeguros,
 } from "@/modules/assistente/adaptador-openai";
 import type { PedidoGerar } from "@/modules/assistente/porta";
+import {
+  type CloudflareFicticia,
+  cenarioCapacidadeExcedida,
+  cenarioContentNulo,
+  cenarioLimiteDeNeurons,
+  cenarioModeloAposentado,
+  cenarioOkComUsage,
+  cenarioPlanoPago,
+  iniciarCloudflareFicticia,
+  type Roteiro,
+} from "../../support/cloudflare-ficticia";
 
 // Nenhum teste faz chamada real: `fetch` injetado ou servidor HTTP em 127.0.0.1 (D-31, D-37).
 
@@ -682,6 +693,373 @@ describe("achados do Codex (rodada 2)", () => {
         erro: { classe: "limite_de_taxa", http: 429 },
       });
     }
+  });
+});
+
+// ---- Plano 04-14, tarefa 1: parâmetros extras de lista fechada, `content: null` e código numérico do erro (AD-06) ----
+
+describe("corpo do pedido: parâmetros extras de lista fechada e campo do teto (04-14)", () => {
+  async function corpoEnviado(config: ConfiguracaoDoAdaptador, p: PedidoGerar = pedido()) {
+    const fetchFalso = vi.fn(async (..._a: Parameters<typeof fetch>) => resposta(CORPO_OK));
+    const r = await criarAdaptadorOpenAi(config, { fetch: fetchFalso, ambiente: AMBIENTE }).gerar(
+      p,
+    );
+    expect(r.ok).toBe(true);
+    return String(fetchFalso.mock.calls[0]?.[1]?.body);
+  }
+
+  it("sem a configuração nova o corpo é BYTE A BYTE o de antes", async () => {
+    expect(await corpoEnviado(CONFIG)).toBe(
+      '{"model":"modelo-de-teste","messages":[{"role":"system","content":"Responda em português."},{"role":"user","content":"Quem foi Davi?"}],"max_tokens":256,"temperature":0.2,"stream":false}',
+    );
+    expect(await corpoEnviado(CONFIG, pedido({ semente: 7 }))).toBe(
+      '{"model":"modelo-de-teste","messages":[{"role":"system","content":"Responda em português."},{"role":"user","content":"Quem foi Davi?"}],"max_tokens":256,"temperature":0.2,"seed":7,"stream":false}',
+    );
+    // configuração presente mas vazia também não muda nada
+    expect(await corpoEnviado({ ...CONFIG, parametrosExtras: {} })).toBe(
+      await corpoEnviado(CONFIG),
+    );
+  });
+
+  it("enableThinking vira chat_template_kwargs.enable_thinking (false e true)", async () => {
+    for (const valor of [false, true]) {
+      const corpo = JSON.parse(
+        await corpoEnviado({ ...CONFIG, parametrosExtras: { enableThinking: valor } }),
+      );
+      expect(corpo.chat_template_kwargs).toEqual({ enable_thinking: valor });
+      expect(corpo).not.toHaveProperty("options");
+      expect(corpo.max_tokens).toBe(256);
+    }
+  });
+
+  it("rejectIfBusy: true vira options.rejectIfBusy; false não manda nada (é o padrão do provedor)", async () => {
+    const com = JSON.parse(
+      await corpoEnviado({ ...CONFIG, parametrosExtras: { rejectIfBusy: true } }),
+    );
+    expect(com.options).toEqual({ rejectIfBusy: true });
+    expect(com).not.toHaveProperty("chat_template_kwargs");
+    const sem = JSON.parse(
+      await corpoEnviado({ ...CONFIG, parametrosExtras: { rejectIfBusy: false } }),
+    );
+    expect(sem).not.toHaveProperty("options");
+  });
+
+  it("os dois juntos, e nada além da lista fechada: chave desconhecida e valor que não é booleano não saem", async () => {
+    const ambos = JSON.parse(
+      await corpoEnviado({
+        ...CONFIG,
+        parametrosExtras: { enableThinking: false, rejectIfBusy: true },
+      }),
+    );
+    expect(Object.keys(ambos).sort()).toEqual(
+      [
+        "chat_template_kwargs",
+        "max_tokens",
+        "messages",
+        "model",
+        "options",
+        "stream",
+        "temperature",
+      ].sort(),
+    );
+    // construído por código (sem passar por lerMotores): o adaptador também só repassa a lista fechada
+    const hostil = JSON.parse(
+      await corpoEnviado({
+        ...CONFIG,
+        parametrosExtras: {
+          enableThinking: "sim",
+          rejectIfBusy: 1,
+          tools: [{ nome: "x" }],
+          model: "outro",
+        } as never,
+      }),
+    );
+    expect(hostil).toEqual(JSON.parse(await corpoEnviado(CONFIG)));
+  });
+
+  it("campoDeMaxTokens: o teto vai no campo configurado e NÃO no outro", async () => {
+    const novo = JSON.parse(
+      await corpoEnviado({ ...CONFIG, campoDeMaxTokens: "max_completion_tokens" }),
+    );
+    expect(novo.max_completion_tokens).toBe(256);
+    expect(novo).not.toHaveProperty("max_tokens");
+    const antigo = JSON.parse(await corpoEnviado({ ...CONFIG, campoDeMaxTokens: "max_tokens" }));
+    expect(antigo.max_tokens).toBe(256);
+    expect(antigo).not.toHaveProperty("max_completion_tokens");
+    // nome fora da união: cai no padrão, nunca vira campo arbitrário
+    const estranho = JSON.parse(
+      await corpoEnviado({ ...CONFIG, campoDeMaxTokens: "seed" as never }),
+    );
+    expect(estranho.max_tokens).toBe(256);
+    expect(estranho).not.toHaveProperty("seed");
+  });
+});
+
+describe("contra o servidor fictício da Cloudflare (04-14)", () => {
+  let ficticia: CloudflareFicticia;
+  beforeEach(async () => {
+    ficticia = await iniciarCloudflareFicticia();
+  });
+  afterEach(async () => {
+    await ficticia.parar();
+  });
+
+  const AMB = { [NOME_CHAVE]: CHAVE };
+  const configFicticia = (
+    extra: Partial<ConfiguracaoDoAdaptador> = {},
+  ): ConfiguracaoDoAdaptador => ({
+    ...CONFIG,
+    baseUrl: ficticia.baseUrl,
+    timeoutMs: 5_000,
+    ...extra,
+  });
+  const gerarContra = (
+    extra: Partial<ConfiguracaoDoAdaptador> = {},
+    deps: { agora?: () => number } = {},
+  ) => criarAdaptadorOpenAi(configFicticia(extra), { ambiente: AMB, ...deps }).gerar(pedido());
+
+  const erro =
+    (corpo: unknown, status: number, cabecalhos?: Record<string, string>): Roteiro =>
+    () => ({
+      status,
+      corpo,
+      ...(cabecalhos ? { cabecalhos } : {}),
+    });
+  const envelope = (code: unknown, message = "fictício") => ({
+    success: false,
+    errors: [{ code, message }],
+  });
+
+  it("os parâmetros extras e o campo do teto chegam ao provedor como configurados", async () => {
+    let visto: Readonly<Record<string, unknown>> = {};
+    ficticia.definirRoteiro((p) => {
+      visto = p.parametros;
+      return cenarioOkComUsage(p);
+    });
+    const r = await gerarContra({
+      parametrosExtras: { enableThinking: false, rejectIfBusy: true },
+      campoDeMaxTokens: "max_completion_tokens",
+    });
+    expect(r.ok).toBe(true);
+    expect(visto.chat_template_kwargs).toEqual({ enable_thinking: false });
+    expect(visto.options).toEqual({ rejectIfBusy: true });
+    expect(visto.max_completion_tokens).toBe(256);
+    expect(visto).not.toHaveProperty("max_tokens");
+  });
+
+  it("`content: null` (finish_reason length) é resposta_invalida e NÃO repete: um pedido só", async () => {
+    ficticia.definirRoteiro(cenarioContentNulo);
+    expect(await gerarContra()).toEqual({
+      ok: false,
+      erro: { classe: "resposta_invalida", http: 200 },
+    });
+    expect(ficticia.pedidos()).toBe(1);
+    // com o raciocínio desligado o desfecho é o mesmo
+    expect(await gerarContra({ parametrosExtras: { enableThinking: false } })).toEqual({
+      ok: false,
+      erro: { classe: "resposta_invalida", http: 200 },
+    });
+    expect(ficticia.pedidos()).toBe(2);
+  });
+
+  it("3036 (neurons do dia) é limite_de_taxa com retryAposMs até as 00:00 UTC seguintes", async () => {
+    ficticia.definirRoteiro(cenarioLimiteDeNeurons);
+    const casos: Array<[string, number]> = [
+      ["2026-12-03T18:30:00.000Z", 5.5 * 3_600_000],
+      ["2026-12-03T23:59:59.500Z", 500],
+      ["2026-12-03T00:00:00.000Z", 86_400_000], // o teto é o do disjuntor: nunca passa de 24 h
+      ["2026-12-31T23:00:00.000Z", 3_600_000], // virada de ano
+      ["2028-02-28T12:00:00.000Z", 12 * 3_600_000], // ano bissexto: 29/02 existe
+      ["2028-02-29T12:00:00.000Z", 12 * 3_600_000],
+    ];
+    for (const [instante, esperado] of casos) {
+      const r = await gerarContra({}, { agora: () => Date.parse(instante) });
+      expect(r, instante).toEqual({
+        ok: false,
+        erro: { classe: "limite_de_taxa", http: 429, retryAposMs: esperado },
+      });
+    }
+  });
+
+  it("3036 ignora o Retry-After do cabeçalho (o dia do provedor reinicia às 00:00 UTC)", async () => {
+    ficticia.definirRoteiro(erro(envelope(3036), 429, { "retry-after": "5" }));
+    const r = await gerarContra({}, { agora: () => Date.parse("2026-12-03T22:00:00.000Z") });
+    expect(r).toEqual({
+      ok: false,
+      erro: { classe: "limite_de_taxa", http: 429, retryAposMs: 2 * 3_600_000 },
+    });
+  });
+
+  it("3040 é limite_de_taxa transitório, SEM retryAposMs fixo (e com Retry-After, respeita o do provedor)", async () => {
+    ficticia.definirRoteiro(cenarioCapacidadeExcedida);
+    expect(await gerarContra()).toEqual({
+      ok: false,
+      erro: { classe: "limite_de_taxa", http: 429 },
+    });
+    ficticia.definirRoteiro(erro(envelope(3040), 429, { "retry-after": "7" }));
+    expect(await gerarContra()).toEqual({
+      ok: false,
+      erro: { classe: "limite_de_taxa", http: 429, retryAposMs: 7_000 },
+    });
+  });
+
+  it("5035 (403, exige plano pago) é modelo_aposentado, NÃO autenticacao; 5028 (410) também", async () => {
+    ficticia.definirRoteiro(cenarioPlanoPago);
+    expect(await gerarContra()).toEqual({
+      ok: false,
+      erro: { classe: "modelo_aposentado", http: 403 },
+    });
+    ficticia.definirRoteiro(cenarioModeloAposentado);
+    expect(await gerarContra()).toEqual({
+      ok: false,
+      erro: { classe: "modelo_aposentado", http: 410 },
+    });
+    ficticia.definirRoteiro(erro(envelope(5028), 404));
+    expect(await gerarContra()).toEqual({
+      ok: false,
+      erro: { classe: "modelo_aposentado", http: 404 },
+    });
+  });
+
+  it("403 sem código, com código desconhecido ou ilegível continua autenticacao", async () => {
+    const corposDe403: unknown[] = [
+      {},
+      "texto solto",
+      { success: false },
+      { success: false, errors: [] },
+      envelope(9999),
+      envelope("5035"), // texto, não inteiro
+      envelope(5035.5),
+      envelope(null),
+      envelope([5035]),
+      { errors: { code: 5035 } }, // forma errada: `errors` não é lista
+      { errors: [5035] },
+    ];
+    for (const corpo of corposDe403) {
+      ficticia.definirRoteiro(erro(corpo, 403));
+      expect(await gerarContra(), JSON.stringify(corpo)).toEqual({
+        ok: false,
+        erro: { classe: "autenticacao", http: 403 },
+      });
+    }
+  });
+
+  it("o código só REFINA: nunca cria classe para status que já tem classe de segurança", async () => {
+    const casos: Array<[number, number, string]> = [
+      [401, 5035, "autenticacao"], // 5035 num 401 não vira modelo_aposentado
+      [401, 3036, "autenticacao"],
+      [403, 3036, "autenticacao"],
+      [403, 3040, "autenticacao"],
+      [429, 5035, "limite_de_taxa"], // 5035 num 429 segue 429
+      [500, 3036, "indisponivel"],
+      [503, 5035, "indisponivel"],
+      [400, 3036, "pedido_invalido"],
+      [400, 5035, "pedido_invalido"],
+    ];
+    for (const [status, code, classe] of casos) {
+      ficticia.definirRoteiro(erro(envelope(code), status));
+      const r = await gerarContra();
+      expect(r, `${status}/${code}`).toEqual({ ok: false, erro: { classe, http: status } });
+    }
+  });
+
+  it("corpo de erro hostil que ecoa a chave: só o inteiro é lido, e a chave não aparece em retorno nem em log", async () => {
+    ficticia.definirRoteiro(
+      erro(
+        {
+          success: false,
+          errors: [{ code: 3036, message: `chave ${CHAVE}`, detail: CHAVE }],
+          eco: CHAVE,
+          messages: [`Bearer ${CHAVE}`],
+        },
+        429,
+      ),
+    );
+    const r = await gerarContra({}, { agora: () => Date.parse("2026-12-03T20:00:00.000Z") });
+    expect(r).toEqual({
+      ok: false,
+      erro: { classe: "limite_de_taxa", http: 429, retryAposMs: 4 * 3_600_000 },
+    });
+    expect(JSON.stringify(r)).not.toContain(CHAVE);
+    ficticia.definirRoteiro(erro({ errors: [{ code: 5035, message: CHAVE }], eco: CHAVE }, 403));
+    const r2 = await gerarContra();
+    expect(r2).toEqual({ ok: false, erro: { classe: "modelo_aposentado", http: 403 } });
+    expect(JSON.stringify(r2)).not.toContain(CHAVE);
+    expect(saidaDeErro.join("\n")).not.toContain(CHAVE);
+  });
+
+  it("corpo de erro com mais de 4 KiB é ignorado (o código não é lido) e o resultado é o do status", async () => {
+    ficticia.definirRoteiro(
+      erro({ success: false, errors: [{ code: 3036, message: "x".repeat(10_000) }] }, 429),
+    );
+    expect(await gerarContra({}, { agora: () => Date.parse("2026-12-03T20:00:00.000Z") })).toEqual({
+      ok: false,
+      erro: { classe: "limite_de_taxa", http: 429 },
+    });
+    ficticia.definirRoteiro(
+      erro({ success: false, errors: [{ code: 5035, message: "x".repeat(10_000) }] }, 403),
+    );
+    expect(await gerarContra()).toEqual({ ok: false, erro: { classe: "autenticacao", http: 403 } });
+  });
+});
+
+describe("corpo de erro: leitura limitada e descartada (04-14, T-04-31)", () => {
+  const chamar = (resp: () => Response, agora?: () => number) =>
+    criarAdaptadorOpenAi(CONFIG, {
+      fetch: async () => resp(),
+      ambiente: AMBIENTE,
+      ...(agora ? { agora } : {}),
+    }).gerar(pedido());
+
+  it("corpo que nunca termina: lê no máximo ~4 KiB, cancela o resto e devolve a classe do status", async () => {
+    let puxados = 0;
+    let cancelado = false;
+    const corpo = new ReadableStream<Uint8Array>({
+      pull(controle) {
+        puxados += 1;
+        controle.enqueue(new TextEncoder().encode("x".repeat(1024)));
+        // finito de propósito (200 KiB): um adaptador sem o teto leria tudo e reprovaria a contagem, em vez de travar o teste
+        if (puxados >= 200) controle.close();
+      },
+      cancel() {
+        cancelado = true;
+      },
+    });
+    const r = await chamar(() => new Response(corpo, { status: 429 }));
+    expect(r).toEqual({ ok: false, erro: { classe: "limite_de_taxa", http: 429 } });
+    expect(cancelado).toBe(true);
+    expect(puxados).toBeLessThanOrEqual(8);
+  });
+
+  it("corpo que não é JSON, ecoa a chave ou tem `code` não inteiro: classe do status, sem vazamento", async () => {
+    const corpos = [
+      `eco ${CHAVE}`,
+      "",
+      "null",
+      "[3036]",
+      `{"errors":[{"code":"3036","message":"${CHAVE}"}]}`,
+      `{"errors":[{"code":3036.5,"message":"${CHAVE}"}]}`,
+      `{"errors":[{"code":1e999}]}`,
+      `{"errors":[{"code":3036`, // JSON cortado
+    ];
+    for (const texto of corpos) {
+      const r = await chamar(() => resposta(texto, { status: 429 }));
+      expect(r, texto).toEqual({ ok: false, erro: { classe: "limite_de_taxa", http: 429 } });
+      expect(JSON.stringify(r)).not.toContain(CHAVE);
+    }
+    expect(saidaDeErro.join("\n")).not.toContain(CHAVE);
+  });
+
+  it("falha na leitura do corpo (conexão cai no meio) mantém a classe do status", async () => {
+    const corpo = new ReadableStream<Uint8Array>({
+      pull(controle) {
+        controle.error(new TypeError(`queda ${CHAVE}`));
+      },
+    });
+    const r = await chamar(() => new Response(corpo, { status: 403 }));
+    expect(r).toEqual({ ok: false, erro: { classe: "autenticacao", http: 403 } });
+    expect(JSON.stringify(r)).not.toContain(CHAVE);
+    expect(saidaDeErro.join("\n")).not.toContain(CHAVE);
   });
 });
 

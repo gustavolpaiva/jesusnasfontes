@@ -6,6 +6,7 @@
 import { z } from "zod";
 import {
   baseUrlPermitida,
+  CAMPOS_DE_MAX_TOKENS,
   type ConfiguracaoDoAdaptador,
   marcadoresSeguros,
 } from "./adaptador-openai";
@@ -31,6 +32,16 @@ function montarEsquemaDaLista(aceitarLoopbackHttp: boolean) {
       modelo: z.string().regex(/^[\x21-\x7e]{1,200}$/),
       nomeDaVariavelDaChave: z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/),
       timeoutMs: z.number().int().min(1_000).max(60_000),
+      // Lista FECHADA (plano 04-14, T-04-33): só estes dois booleanos viram campo do corpo do pedido; chave desconhecida ou valor que
+      // não é booleano reprova a leitura. Nenhum campo arbitrário chega ao provedor por configuração.
+      parametrosExtras: z
+        .strictObject({
+          enableThinking: z.boolean().optional(),
+          rejectIfBusy: z.boolean().optional(),
+        })
+        .optional(),
+      // Nome do campo do teto de tokens: união fechada, nunca texto livre.
+      campoDeMaxTokens: z.enum(CAMPOS_DE_MAX_TOKENS).optional(),
     })
     // Marcador do caminho só nomeia identificador (`..._ID`), nunca a chave nem nome de segredo.
     .refine((m) => marcadoresSeguros(m.baseUrl, m.nomeDaVariavelDaChave), { path: ["baseUrl"] });

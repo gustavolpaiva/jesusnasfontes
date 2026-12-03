@@ -228,3 +228,79 @@ describe("lerMotores com a opção de loopback http (só de teste, plano 04-12a,
     }
   });
 });
+
+describe("lerMotores: parâmetros extras de lista fechada e campo do teto (plano 04-14, T-04-33)", () => {
+  const com = (extra: Record<string, unknown>) => amb(JSON.stringify([{ ...MOTOR, ...extra }]));
+
+  it("sem os campos novos nada muda (a leitura devolve o motor exatamente como veio)", () => {
+    expect(lerMotores(amb(JSON.stringify([MOTOR])))).toEqual([MOTOR]);
+    expect(lerMotores(amb(JSON.stringify([MOTOR])))[0]).not.toHaveProperty("parametrosExtras");
+    expect(lerMotores(amb(JSON.stringify([MOTOR])))[0]).not.toHaveProperty("campoDeMaxTokens");
+  });
+
+  it("aceita os dois booleanos e a união fechada do nome do teto", () => {
+    const completo = {
+      parametrosExtras: { enableThinking: false, rejectIfBusy: true },
+      campoDeMaxTokens: "max_completion_tokens",
+    };
+    expect(lerMotores(com(completo))).toEqual([{ ...MOTOR, ...completo }]);
+    expect(lerMotores(com({ parametrosExtras: {} }))).toEqual([{ ...MOTOR, parametrosExtras: {} }]);
+    expect(lerMotores(com({ parametrosExtras: { enableThinking: true } }))).toHaveLength(1);
+    expect(lerMotores(com({ campoDeMaxTokens: "max_tokens" }))).toHaveLength(1);
+  });
+
+  it("chave desconhecida em parametrosExtras reprova (esquema estrito, nada de campo arbitrário ao provedor)", () => {
+    for (const extras of [
+      { enableThinking: false, tools: [] },
+      { response_format: { type: "json_object" } },
+      { chat_template_kwargs: { enable_thinking: false } },
+      { options: { rejectIfBusy: true } },
+      { model: "outro" },
+      { enable_thinking: false },
+    ]) {
+      expect(() => lerMotores(com({ parametrosExtras: extras })), JSON.stringify(extras)).toThrow(
+        /parametrosExtras/,
+      );
+    }
+  });
+
+  it("só booleanos: texto, número, nulo, lista e objeto reprovam", () => {
+    for (const valor of ["sim", "false", 0, 1, null, [], {}]) {
+      expect(() => lerMotores(com({ parametrosExtras: { enableThinking: valor } }))).toThrow(
+        /parametrosExtras/,
+      );
+      expect(() => lerMotores(com({ parametrosExtras: { rejectIfBusy: valor } }))).toThrow(
+        /parametrosExtras/,
+      );
+    }
+    for (const forma of ["texto", 1, null, true, [true]]) {
+      expect(() => lerMotores(com({ parametrosExtras: forma }))).toThrow(/parametrosExtras/);
+    }
+  });
+
+  it("campoDeMaxTokens fora da união reprova (inclusive nome de outro campo do corpo)", () => {
+    for (const campo of ["seed", "temperature", "max_output_tokens", "", "MAX_TOKENS", 5, null]) {
+      expect(() => lerMotores(com({ campoDeMaxTokens: campo })), String(campo)).toThrow(
+        /campoDeMaxTokens/,
+      );
+    }
+  });
+
+  it("a recusa lista só o caminho do campo, nunca o valor lido", () => {
+    const SEGREDO = "SENTINELA-EM-PARAMETRO";
+    for (const extra of [
+      { parametrosExtras: { [SEGREDO]: true } },
+      { parametrosExtras: { enableThinking: SEGREDO } },
+      { campoDeMaxTokens: SEGREDO },
+    ]) {
+      try {
+        lerMotores(com(extra));
+        expect.unreachable();
+      } catch (e) {
+        const m = String((e as Error).message);
+        expect(m).toMatch(/ASSISTENTE_MOTORES inválida/);
+        expect(m).not.toContain(SEGREDO);
+      }
+    }
+  });
+});
