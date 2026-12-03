@@ -3,7 +3,13 @@ import { randomBytes } from "node:crypto";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import path from "node:path";
+import { ambienteDoAssistenteParaE2E } from "../../tests/support/assistente-ligado";
 import { criarBancoPreparado, removerBancoDeExecucao } from "../../tests/support/banco-local";
+import {
+  type CloudflareFicticia,
+  iniciarCloudflareFicticia,
+  roteiroEco,
+} from "../../tests/support/cloudflare-ficticia";
 import {
   semearAcervo,
   semearAcervoReal,
@@ -42,6 +48,9 @@ async function main(): Promise<number> {
   const { banco, env: envBanco } = await criarBancoPreparado();
 
   let codigo = 1;
+  // O servidor HTTP fictício da Cloudflare (plano 04-13a, G10, AD-08): só em 127.0.0.1, roteiro `eco`, nenhuma chamada sai da máquina. É parado no
+  // `finally` abaixo, também quando a preparação ou os testes falham.
+  let cloudflareFicticia: CloudflareFicticia | undefined;
   try {
     // Texto e Estudos no banco da execução, para que todo e2e tenha o que ler: os quatro evangelhos
     // e 1 Coríntios (livros 40 a 43 e 46) e a pasta de conteúdo de `E2E_CONTEUDO_DIR` (padrão content/).
@@ -56,6 +65,7 @@ async function main(): Promise<number> {
     await semearFontesDoRegistro(path.resolve("content/acervo/fontes"), envBanco);
     // A semente do Mapa (plano 03-35): sete versículos com texto de teste, falas, lemas, nós e Ligações dos cenários nomeados.
     await semearMapaDeTeste(envBanco);
+    cloudflareFicticia = await iniciarCloudflareFicticia({ roteiro: roteiroEco });
     const porta = await portaLivre();
     const filho = spawn("pnpm", ["exec", "playwright", "test", ...process.argv.slice(2)], {
       stdio: "inherit",
@@ -76,6 +86,10 @@ async function main(): Promise<number> {
         MAIL_DIR: `test-results/correio-${id}`,
         // Saída do servidor, lida pelos testes que provam que texto privado não vai a registro.
         JNF_LOG_SERVIDOR: `test-results/servidor-${id}.log`,
+        // O Assistente de teste (plano 04-13a): marcador do loopback, conta e chave FICTÍCIAS e `ASSISTENTE_MOTORES` apontando para o servidor
+        // fictício. Entra só aqui, no ambiente do filho (nunca em `process.env` deste processo) e por último, para vencer qualquer valor do
+        // ambiente de quem rodou: nenhum token real chega ao Next (G10). Nada disto é impresso.
+        ...ambienteDoAssistenteParaE2E(cloudflareFicticia.baseUrl),
       },
     });
     for (const sinal of ["SIGINT", "SIGTERM"] as const) {
@@ -85,6 +99,7 @@ async function main(): Promise<number> {
       filho.on("exit", (saida, sinal) => resolver(saida ?? (sinal ? 1 : 0)));
     });
   } finally {
+    await cloudflareFicticia?.parar().catch(() => {});
     await removerBancoDeExecucao(banco.nome).catch((erro) => {
       console.error(`Não foi possível remover o banco ${banco.nome}: ${String(erro)}`);
     });

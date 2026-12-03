@@ -33,6 +33,11 @@ const config: NextConfig = {
       "./data/mapa-ia/temas-vocabulario.yaml",
       "./data/mapa-ia/precisao-temas.json",
     ],
+    // O Assistente (plano 04-13a, ASST-01, D-29) lê o glossário pt para en do disco pelo servidor, a partir de `process.cwd()`
+    // (`glossario-do-app.ts`): é o mesmo caso da lição do plano 03-46. Sem a entrada o rastreamento do build não o enxerga, a
+    // função da Vercel vai sem o arquivo, a leitura falha e a expansão segue SEM os termos ingleses (recuperação mais pobre, sem erro
+    // visível). A entrada vale para a rota da página do Assistente; a Server Action roda dentro dela.
+    "/assistente": ["./data/mapa-ia/glossario-pt-en.yaml"],
   },
   async headers() {
     const cabecalhos = [
