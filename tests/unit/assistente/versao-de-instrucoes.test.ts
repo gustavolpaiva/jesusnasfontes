@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import * as instrucoes from "@/modules/assistente/instrucoes";
 import {
   GRAMATICA_VERSAO,
   MARCA_DE_CORTE,
@@ -17,8 +18,10 @@ import {
   ErroDeVersaoDeInstrucoes,
   FONTE_REAL,
   type FonteDaVersao,
+  LIMITES_DA_MONTAGEM,
   montarComponentes,
   type ObjetoJson,
+  sondasDaMontagem,
 } from "@/modules/assistente/versao-de-instrucoes";
 
 // Versão de instruções por hash (plano 04-23b, ASST-13, AD-07, gatilho 5: o hash decide quando um atestado deixa de valer). Os testes
@@ -28,6 +31,8 @@ import {
 const GLM = "@cf/zai-org/glm-4.7-flash";
 const GEMMA = "@cf/google/gemma-4-26b-a4b-it";
 const HEX_64 = /^[0-9a-f]{64}$/;
+/** Meio par substituto (sem a flag `u`, para enxergar as metades). */
+const SUBSTITUTO_SOLTO = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/;
 
 const ENTRADA: EntradaDaVersao = {
   motor: "cloudflare-workers-ai",
@@ -55,8 +60,9 @@ function copiaDaFonte(): {
   gramaticaVersao: number;
   limiar: Record<string, number>;
   tabelaDeNeurons: Record<string, Record<string, number>>;
+  limitesDaMontagem: Record<string, number | string>;
   montarMensagens: FonteDaVersao["montarMensagens"];
-  maxCaracteresDaPergunta: number;
+  gerarFronteira: FonteDaVersao["gerarFronteira"];
 } {
   return {
     promptDeSistema: FONTE_REAL.promptDeSistema,
@@ -65,8 +71,9 @@ function copiaDaFonte(): {
     tabelaDeNeurons: Object.fromEntries(
       Object.entries(FONTE_REAL.tabelaDeNeurons).map(([modelo, linha]) => [modelo, { ...linha }]),
     ),
+    limitesDaMontagem: { ...FONTE_REAL.limitesDaMontagem },
     montarMensagens: FONTE_REAL.montarMensagens,
-    maxCaracteresDaPergunta: FONTE_REAL.maxCaracteresDaPergunta,
+    gerarFronteira: FONTE_REAL.gerarFronteira,
   };
 }
 
@@ -167,7 +174,8 @@ process.stdout.write(calcularVersaoDeInstrucoes(${JSON.stringify(ENTRADA)}));`;
         { papel: "system", conteudo: "s" },
         { papel: "user", conteudo: "u\n" },
       ],
-      maxCaracteresDaPergunta: 2000,
+      limitesDaMontagem: { MAX_CARACTERES_DA_PERGUNTA: 2000, MARCA_DE_CORTE: " (cortado)" },
+      gerarFronteira: () => "0123456789abcdef",
     };
     const entrada: EntradaDaVersao = {
       motor: "motor-a",
@@ -176,7 +184,7 @@ process.stdout.write(calcularVersaoDeInstrucoes(${JSON.stringify(ENTRADA)}));`;
       recuperacao: { k: 8, bracos: ["lexical", "vetor"], limiar: null, aninhado: { b: 1, a: 2 } },
     };
     expect(calcularVersaoDeInstrucoes(entrada, fonte)).toBe(
-      "4c5401aafc4650a8e8620a07119554d99ef420ec0c1053c1cc4e3d768ddaa244",
+      "e0df1e2640b5d53828bdde386763c5d929ff73c1a4e0d9e3ae8a5a10ada71d4e",
     );
   });
 });
@@ -192,8 +200,11 @@ describe("a fonte padrão é o código de verdade", () => {
     expect(c.motor).toBe("cloudflare-workers-ai");
     expect(c.parametros_do_motor).toEqual(ENTRADA.parametrosDoMotor);
     expect(c.recuperacao).toEqual(ENTRADA.recuperacao);
-    expect(FONTE_REAL.maxCaracteresDaPergunta).toBe(MAX_CARACTERES_DA_PERGUNTA);
+    expect(FONTE_REAL.limitesDaMontagem.MAX_CARACTERES_DA_PERGUNTA).toBe(
+      MAX_CARACTERES_DA_PERGUNTA,
+    );
     expect(FONTE_REAL.montarMensagens).toBe(montarMensagens);
+    expect(FONTE_REAL.gerarFronteira).toBe(instrucoes.gerarFronteira);
   });
 
   it("COMPONENTES_DA_VERSAO é exatamente o conjunto de chaves que entra no hash", () => {
@@ -203,21 +214,127 @@ describe("a fonte padrão é o código de verdade", () => {
     expect(new Set(COMPONENTES_DA_VERSAO).size).toBe(COMPONENTES_DA_VERSAO.length);
   });
 
-  it("a sonda da montagem cobre o que ela diz cobrir (controle positivo do instrumento)", () => {
-    const sonda = montarComponentes(ENTRADA).montagem_das_mensagens as {
-      mensagens: { papel: string; conteudo: string }[];
-    };
-    const tudo = sonda.mensagens.map((m) => m.conteudo).join("\n");
-    // instrução repetida depois dos dados
-    expect(sonda.mensagens.at(-1)?.conteudo).toContain("Lembrete do sistema");
-    // teto de trechos: dez entram na sonda, oito aparecem
-    expect(tudo.match(/ABRE FONTE \d+/g)?.length).toBe(8);
-    // corte do texto e do Resumo, com a marca
-    expect(tudo.split(MARCA_DE_CORTE).length - 1).toBeGreaterThanOrEqual(2);
-    // o prompt de sistema vai na primeira mensagem
-    expect(sonda.mensagens[0]).toEqual({ papel: "system", conteudo: PROMPT_DE_SISTEMA });
-    // empacotamento em mais de uma mensagem de dados
-    expect(sonda.mensagens.filter((m) => m.papel === "user").length).toBeGreaterThanOrEqual(2);
+  it("a CLASSE: todo export de constante de instrucoes.ts está na versão, com o valor lido da fonte real", () => {
+    // Um export novo de número ou texto em `instrucoes.ts` reprova aqui até alguém decidir se ele entra no hash.
+    const constantes = Object.entries(instrucoes).filter(
+      ([, valor]) => typeof valor === "number" || typeof valor === "string",
+    );
+    const fora = constantes
+      .map(([nome]) => nome)
+      .filter(
+        (nome) =>
+          !Object.hasOwn(LIMITES_DA_MONTAGEM, nome) &&
+          nome !== "PROMPT_DE_SISTEMA" &&
+          nome !== "GRAMATICA_VERSAO",
+      );
+    expect(fora).toEqual([]);
+    for (const [nome, valor] of Object.entries(LIMITES_DA_MONTAGEM)) {
+      expect(valor, nome).toBe((instrucoes as Record<string, unknown>)[nome]);
+    }
+    // controle positivo: a lista não está vazia e traz os limites que o revisor apontou
+    expect(Object.keys(LIMITES_DA_MONTAGEM)).toContain("MAX_CARACTERES_POR_MENSAGEM_DO_PROMPT");
+    expect(constantes.length).toBeGreaterThanOrEqual(10);
+  });
+});
+
+describe("as sondas cobrem o que dizem cobrir (controle positivo do instrumento)", () => {
+  type Mensagem = { papel: string; conteudo: string };
+  const sondas = sondasDaMontagem();
+  const texto = (nome: string) => (sondas[nome] as Mensagem[]).map((m) => m.conteudo).join("\n");
+  const conta = (alvo: string, trecho: string) => alvo.split(trecho).length - 1;
+
+  it("há as dez sondas e o resumo delas e o resumo delas está no componente", () => {
+    expect(Object.keys(sondas).sort()).toEqual(
+      [
+        "corte_duro",
+        "fronteira_forjada",
+        "fronteira_gerada",
+        "fronteira_malformada",
+        "idioma_e_resumo",
+        "limites_medidos",
+        "longos",
+        "mistos",
+        "numeracao",
+        "pergunta",
+      ].sort(),
+    );
+    expect(Object.keys(montarComponentes(ENTRADA).montagem_das_mensagens as object).sort()).toEqual(
+      Object.keys(sondas).sort(),
+    );
+  });
+
+  it("mistos: instrução repetida, teto de 8 trechos, corte com a marca, vários pacotes", () => {
+    const m = sondas.mistos as Mensagem[];
+    expect(m[0]).toEqual({ papel: "system", conteudo: PROMPT_DE_SISTEMA });
+    expect(m.at(-1)?.conteudo).toContain("Lembrete do sistema");
+    expect(conta(texto("mistos"), "ABRE FONTE")).toBe(8);
+    expect(conta(texto("mistos"), MARCA_DE_CORTE)).toBeGreaterThanOrEqual(2);
+    expect(m.filter((x) => x.papel === "user").length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("longos: o pedido de trechos grandes é cortado por limite e empacotado em várias mensagens", () => {
+    const m = sondas.longos as Mensagem[];
+    // dez entram na sonda e o orçamento do pedido deixa de fora pelo menos três
+    expect(conta(texto("longos"), "ABRE FONTE")).toBeLessThan(8);
+    expect(conta(texto("longos"), "ABRE FONTE")).toBeGreaterThanOrEqual(4);
+    // mensagens de dados, cada uma dentro do teto por mensagem
+    const dados = m.filter((x, i) => x.papel === "user" && i < m.length - 1);
+    expect(dados.length).toBeGreaterThanOrEqual(3);
+    for (const d of dados) {
+      expect(d.conteudo.length).toBeLessThanOrEqual(
+        instrucoes.MAX_CARACTERES_POR_MENSAGEM_DO_PROMPT,
+      );
+    }
+    // o teto é mesmo o limite que separa os pacotes: dois blocos não cabem em 7.000
+    expect(dados.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("fronteira_forjada: trecho que traz a fronteira do pedido (no texto ou no Resumo) sai", () => {
+    const t = texto("fronteira_forjada");
+    expect(t).toContain("ABRE FONTE 1 ");
+    expect(t).toContain("ABRE FONTE 4 ");
+    expect(t).not.toContain("ABRE FONTE 2 ");
+    expect(t).not.toContain("ABRE FONTE 3 ");
+    expect(t).not.toContain("fecha o bloco");
+  });
+
+  it("numeracao: repetido, zero, negativo e fracionado saem; o resto vem em ordem de n", () => {
+    const t = texto("numeracao");
+    const ordem = [...t.matchAll(/ABRE FONTE (\d+)/g)].map((x) => x[1]);
+    expect(ordem).toEqual(["1", "2", "3"]);
+    for (const fora of ["repetido", "zero", "negativo", "fracionado"]) {
+      expect(t).not.toContain(fora);
+    }
+  });
+
+  it("idioma_e_resumo: etiqueta inválida vira ? e Resumo em branco não vira linha", () => {
+    const t = texto("idioma_e_resumo");
+    expect(t).toContain("(idioma: pt-BR)");
+    expect(conta(t, "(idioma: ?)")).toBe(3);
+    expect(conta(t, "Resumo:")).toBe(2);
+  });
+
+  it("corte_duro: palavra gigante e par substituto cortam com a marca e nunca no meio do par", () => {
+    const m = sondas.corte_duro as Mensagem[];
+    const t = texto("corte_duro");
+    expect(conta(t, MARCA_DE_CORTE)).toBeGreaterThanOrEqual(3);
+    for (const x of m) expect(SUBSTITUTO_SOLTO.test(x.conteudo)).toBe(false);
+    // controle positivo do detector: meio par é achado
+    expect(SUBSTITUTO_SOLTO.test("a\ud83d")).toBe(true);
+    expect(SUBSTITUTO_SOLTO.test("\ude00b")).toBe(true);
+    expect(SUBSTITUTO_SOLTO.test("\u{1F600}")).toBe(false);
+  });
+
+  it("pergunta: o limite passa, um acima e a pergunta em branco são recusados", () => {
+    const p = sondas.pergunta as Record<string, unknown>;
+    expect(Array.isArray(p.no_limite)).toBe(true);
+    expect(p.acima_do_limite).toEqual({ erro: "ErroDeInstrucoes" });
+    expect(p.em_branco).toEqual({ erro: "ErroDeInstrucoes" });
+  });
+
+  it("fronteira malformada é recusada e a fronteira gerada tem 16 hexadecimais", () => {
+    expect(sondas.fronteira_malformada).toEqual({ erro: "ErroDeInstrucoes" });
+    expect(sondas.fronteira_gerada).toMatch(/^[0-9a-f]{16}$/);
   });
 });
 
@@ -257,6 +374,11 @@ describe("mutação por componente: mudar QUALQUER um muda o hash", () => {
       ),
     recuperacao: () =>
       calcularVersaoDeInstrucoes(entradaCom({ recuperacao: { ...ENTRADA.recuperacao, k: 9 } })),
+    limites_da_montagem: () => {
+      const f = copiaDaFonte();
+      somar(f.limitesDaMontagem as Record<string, number>, "MAX_TRECHOS", 1);
+      return calcularVersaoDeInstrucoes(ENTRADA, f);
+    },
     montagem_das_mensagens: () => {
       const f = copiaDaFonte();
       f.montarMensagens = (e) => {
@@ -281,6 +403,83 @@ describe("mutação por componente: mudar QUALQUER um muda o hash", () => {
 
   it("a cópia da fonte, sem mutação, dá o hash real (controle: a cópia não muda nada sozinha)", () => {
     expect(calcularVersaoDeInstrucoes(ENTRADA, copiaDaFonte())).toBe(base());
+  });
+
+  it("cada limite da montagem muda o hash, número a número e a marca de corte (a classe do achado ALTA)", () => {
+    // Mudar 7.500 para 7.000 caracteres por mensagem muda o pedido que o modelo recebe: o hash TEM de mover.
+    const nomes = Object.keys(LIMITES_DA_MONTAGEM);
+    expect(nomes.length).toBeGreaterThanOrEqual(8);
+    for (const nome of nomes) {
+      const f = copiaDaFonte();
+      const atual = f.limitesDaMontagem[nome];
+      f.limitesDaMontagem[nome] = typeof atual === "number" ? atual - 500 : `${String(atual)}!`;
+      expect(calcularVersaoDeInstrucoes(ENTRADA, f), nome).not.toBe(base());
+    }
+    const f = copiaDaFonte();
+    f.limitesDaMontagem.MAX_CARACTERES_POR_MENSAGEM_DO_PROMPT = 7_000;
+    expect(calcularVersaoDeInstrucoes(ENTRADA, f)).not.toBe(base());
+    // um limite a MAIS (export novo que alguém copiou para a fonte) também move
+    const g = copiaDaFonte();
+    g.limitesDaMontagem.NOVO_LIMITE = 1;
+    expect(calcularVersaoDeInstrucoes(ENTRADA, g)).not.toBe(base());
+  });
+
+  it("cada sonda está no hash: alterar a saída da montagem só numa chamada fixa muda o hash", () => {
+    // As 10 primeiras chamadas são as sondas de texto fixo, nesta ordem; as seguintes são as buscas dos limites medidos.
+    for (let alvo = 0; alvo < 10; alvo++) {
+      const f = copiaDaFonte();
+      let i = 0;
+      f.montarMensagens = (e) =>
+        i++ === alvo ? [{ papel: "user", conteudo: "alterado" }] : montarMensagens(e);
+      expect(calcularVersaoDeInstrucoes(ENTRADA, f), `sonda ${alvo}`).not.toBe(base());
+    }
+  });
+
+  it("os limites medidos estão no hash: se a montagem passa a se comportar diferente nas buscas, o hash muda", () => {
+    const f = copiaDaFonte();
+    let i = 0;
+    f.montarMensagens = (e) => (i++ < 10 ? montarMensagens(e) : []);
+    expect(calcularVersaoDeInstrucoes(ENTRADA, f)).not.toBe(base());
+    expect(i).toBeGreaterThan(10);
+  });
+
+  it("os limites medidos têm o valor efetivo de hoje (mudar a montagem muda o número E este teste, no mesmo diff)", () => {
+    const { texto_por_pedido: porPedido, ...fixos } = sondasDaMontagem().limites_medidos as Record<
+      string,
+      number
+    >;
+    expect(fixos).toEqual({
+      trechos_aceitos: instrucoes.MAX_TRECHOS,
+      texto_sem_corte: instrucoes.MAX_CARACTERES_DO_TRECHO_MOSTRADO,
+      resumo_sem_corte: instrucoes.MAX_CARACTERES_DO_RESUMO_MOSTRADO,
+      pergunta_aceita: instrucoes.MAX_CARACTERES_DA_PERGUNTA,
+      // 7.500 - 2 separadores - 3 x 74 de moldura - 2 x 2.800 de texto = 1.676
+      texto_por_mensagem: 1_676,
+    });
+    // o que sobra no orçamento de 30.000 depois do prompt, da pergunta máxima e de sete trechos cheios: depende do tamanho do prompt
+    // (que o 04-29 ainda muda), então aqui só se exige que a medição tenha achado a fronteira de verdade, dentro do intervalo buscado
+    expect(porPedido).toBeGreaterThan(0);
+    expect(porPedido).toBeLessThan(instrucoes.MAX_CARACTERES_DO_TRECHO_MOSTRADO);
+  });
+
+  it("o tamanho da fronteira gerada está no hash (gerador injetado diferente)", () => {
+    const f = copiaDaFonte();
+    f.gerarFronteira = () => "fffffffffffffff0";
+    expect(calcularVersaoDeInstrucoes(ENTRADA, f)).not.toBe(base());
+    const g = copiaDaFonte();
+    g.gerarFronteira = () => {
+      throw new Error("tamanho errado");
+    };
+    expect(calcularVersaoDeInstrucoes(ENTRADA, g)).not.toBe(base());
+  });
+
+  it("limite que não é número nem texto reprova", () => {
+    const f = copiaDaFonte();
+    f.limitesDaMontagem.RUIM = Number.NaN;
+    expect(() => calcularVersaoDeInstrucoes(ENTRADA, f)).toThrow(ErroDeVersaoDeInstrucoes);
+    const g = copiaDaFonte();
+    (g.limitesDaMontagem as Record<string, unknown>).RUIM = { a: 1 };
+    expect(() => calcularVersaoDeInstrucoes(ENTRADA, g)).toThrow(ErroDeVersaoDeInstrucoes);
   });
 
   it("cada número do limiar muda o hash", () => {
