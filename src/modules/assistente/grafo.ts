@@ -36,10 +36,29 @@ const ALCANCE_DO_NOME = 48;
 /** Palavras do nome do livro: "Cantares de Salomão", "1 João". */
 const MAX_PALAVRAS_DO_NOME = 4;
 
-// capítulo, separador (dois-pontos, ponto ou vírgula), versículo e, opcionalmente, o fim: "-21" ou "-4:11" (só dois-pontos separa o capítulo do fim, para
-// "Mt 14:13-21, 22" não virar "até o capítulo 21"). Número de mais de três algarismos não conta ("14:1300").
-const RE_PASSAGEM =
-  /(\d{1,3})\s*[:.,]\s*(\d{1,3})(?!\d)(?:\s*[-–—]\s*(\d{1,3})(?!\d)(?:\s*:\s*(\d{1,3})(?!\d))?)?/gu;
+// Começo da Passagem: capítulo, separador (dois-pontos, ponto ou vírgula) e versículo. Número de mais de três algarismos não conta ("14:1300").
+const RE_INICIO = /(\d{1,3})\s*([:.,])\s*(\d{1,3})(?!\d)/gu;
+// Fim do intervalo, logo depois do começo: traço (hífen, meia-risca ou travessão) ou "a", "até", "ao" entre espaços; só o número do versículo (ou do capítulo).
+const RE_FIM = /(?:\s*[-–—]\s*|\s+(?:a|até|ao)\s+)(\d{1,3})(?!\d)/iuy;
+// Versículo do fim quando o fim atravessa capítulo ("4:11"): dois-pontos (com ou sem espaço) ou o MESMO separador do começo, colado ("Mt 3.13-4.11"). Com
+// espaço, ponto e vírgula não separam capítulo de versículo, para "Mt 14.13-21, 22" não virar "até o capítulo 21".
+const RE_FIM_VERSICULO: Record<string, RegExp> = {
+  ":": /\s*:\s*(\d{1,3})(?!\d)/uy,
+  ".": /(?:\s*:\s*|\.)(\d{1,3})(?!\d)/uy,
+  ",": /(?:\s*:\s*|,)(\d{1,3})(?!\d)/uy,
+};
+
+/** Lê `re` (pegajosa) exatamente em `posicao`; nunca mexe no estado de quem chama. */
+function lerEm(re: RegExp, texto: string, posicao: number): RegExpExecArray | null {
+  re.lastIndex = posicao;
+  return re.exec(texto);
+}
+
+/** O número que acabou de ser lido como fim é, na verdade, o algarismo de um livro que vem a seguir ("Mt 5:1 a 2 Co 3:4")? */
+function ehNumeroDeLivro(texto: string, numero: string, depois: number): boolean {
+  const seguinte = /^\s*(\p{L}[\p{L}.]*)/u.exec(texto.slice(depois, depois + 40));
+  return seguinte?.[1] !== undefined && buscarLivro(`${numero} ${seguinte[1]}`) !== undefined;
+}
 
 /** O nome do livro escrito logo antes do número: o sufixo mais longo (até quatro palavras) que a tabela de livros conhece. */
 function nomeDoLivroAntes(antes: string): string | null {
@@ -65,15 +84,28 @@ export function passagensDaPergunta(texto: unknown): Intervalo[] {
   const lido = texto.slice(0, MAX_TEXTO);
   const achadas: Intervalo[] = [];
   let tentativas = 0;
-  for (const m of lido.matchAll(RE_PASSAGEM)) {
+  const inicios = new RegExp(RE_INICIO.source, RE_INICIO.flags);
+  for (let m = inicios.exec(lido); m !== null; m = inicios.exec(lido)) {
     if (achadas.length >= MAX_PASSAGENS || tentativas >= MAX_TENTATIVAS) break;
     tentativas++;
+    const [comeco, capitulo, separador, versiculo] = m;
+    // O intervalo INTEIRO: o fim (traço, "a", "até" ou "ao") e, se atravessa capítulo, o versículo do fim. A leitura continua depois dele.
+    let ate = m.index + comeco.length;
+    let fim = "";
+    const f = lerEm(RE_FIM, lido, ate);
+    if (f?.[1] !== undefined && !ehNumeroDeLivro(lido, f[1], ate + f[0].length)) {
+      ate += f[0].length;
+      fim = `-${f[1]}`;
+      const v = lerEm(RE_FIM_VERSICULO[separador as string] as RegExp, lido, ate);
+      if (v?.[1] !== undefined) {
+        ate += v[0].length;
+        fim += `:${v[1]}`;
+      }
+    }
+    inicios.lastIndex = ate;
     try {
-      const posicao = m.index ?? 0;
-      const nome = nomeDoLivroAntes(lido.slice(Math.max(0, posicao - ALCANCE_DO_NOME), posicao));
+      const nome = nomeDoLivroAntes(lido.slice(Math.max(0, m.index - ALCANCE_DO_NOME), m.index));
       if (nome === null) continue;
-      const [, capitulo, versiculo, fimA, fimB] = m;
-      const fim = fimA === undefined ? "" : fimB === undefined ? `-${fimA}` : `-${fimA}:${fimB}`;
       const itens = parsearItens(`${nome} ${capitulo}:${versiculo}${fim}`);
       const intervalo = itens[0]?.intervalo;
       if (itens.length !== 1 || intervalo === undefined) continue;

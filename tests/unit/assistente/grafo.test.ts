@@ -43,6 +43,68 @@ describe("passagensDaPergunta: a Passagem escrita na pergunta", () => {
     expect(passagensDaPergunta("Jo 3:16")).toEqual([{ inicio: 43_003_016, fim: 43_003_016 }]);
   });
 
+  it("o intervalo INTEIRO vai ao interpretador, qualquer que seja o separador: traço, meia-risca, travessão, 'a', 'até' e 'ao', dentro do capítulo e atravessando capítulo", () => {
+    const dentro = { inicio: 40_014_013, fim: 40_014_021 };
+    for (const texto of [
+      "Mt 14:13-21",
+      "Mt 14:13–21",
+      "Mt 14:13—21",
+      "Mt 14:13 - 21",
+      "Mt 14:13 a 21",
+      "Mt 14:13 A 21",
+      "Mt 14:13 até 21",
+      "Mt 14:13 ao 21",
+    ]) {
+      expect(passagensDaPergunta(texto), texto).toEqual([dentro]);
+    }
+    const atravessa = { inicio: 40_003_013, fim: 40_004_011 };
+    for (const texto of [
+      "Mt 3:13-4:11",
+      "Mt 3:13 a 4:11",
+      "Mt 3:13 até 4:11",
+      "Mt 3:13 ao 4:11",
+      "Mt 3:13 — 4:11",
+      "Mt 3:13 a 4 : 11",
+      "Mt 3.13 a 4:11",
+      "Mt 3.13-4.11",
+      "Mt 3,13-4,11",
+      "Mateus 3:13 a 4:11?",
+    ]) {
+      expect(passagensDaPergunta(texto), texto).toEqual([atravessa]);
+    }
+  });
+
+  it("controle negativo do intervalo: o fim não vira Passagem à parte, e o que não é fim não é consumido como fim", () => {
+    // O fim não é Passagem própria: uma só Passagem, a do intervalo (e não duas, nem só o começo).
+    expect(passagensDaPergunta("Mt 3:13 a 4:11")).toHaveLength(1);
+    expect(passagensDaPergunta("Mt 3:13 a 4:11")[0]?.fim).toBe(40_004_011);
+    // "a" sem número depois é a preposição: o começo fica sozinho.
+    expect(passagensDaPergunta("Mt 14:13 a multidão comeu")).toEqual([
+      { inicio: 40_014_013, fim: 40_014_013 },
+    ]);
+    // O número depois do "a" que é o algarismo do livro seguinte não é o fim ("2 Co" é livro): as duas Passagens, cada uma inteira.
+    expect(passagensDaPergunta("Mt 5:1 a 2 Co 3:4")).toEqual([
+      { inicio: 40_005_001, fim: 40_005_001 },
+      { inicio: 47_003_004, fim: 47_003_004 },
+    ]);
+    // Com espaço, vírgula e ponto não separam capítulo de versículo no fim; o ", 22" fica de fora.
+    expect(passagensDaPergunta("Mt 14.13-21, 22")).toEqual([
+      { inicio: 40_014_013, fim: 40_014_021 },
+    ]);
+    expect(passagensDaPergunta("Mt 14.13 a 21. 22")).toEqual([
+      { inicio: 40_014_013, fim: 40_014_021 },
+    ]);
+    // Fim fora do domínio ou invertido: a Passagem toda é ignorada, nunca encolhida ao começo.
+    expect(passagensDaPergunta("Mt 3:13 a 4:99")).toEqual([]);
+    expect(passagensDaPergunta("Mt 4:11 a 3:13")).toEqual([]);
+    expect(passagensDaPergunta("Mt 14:21 até 13")).toEqual([]);
+    // A leitura continua depois do fim: duas Passagens com intervalo, a segunda com outro livro.
+    expect(passagensDaPergunta("Mt 3:13 a 4:11 e Lc 9:10 até 17")).toEqual([
+      { inicio: 40_003_013, fim: 40_004_011 },
+      { inicio: 42_009_010, fim: 42_009_017 },
+    ]);
+  });
+
   it("depois do fim, vírgula e número não viram capítulo ('Mt 14:13-21, 22' é só 14:13-21)", () => {
     expect(passagensDaPergunta("Mt 14:13-21, 22")).toEqual([MT_14_13_A_21]);
   });

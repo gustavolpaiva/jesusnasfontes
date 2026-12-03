@@ -13,6 +13,7 @@ import {
 } from "../../support/banco-local";
 import { semearTexto } from "../../support/preparar-banco";
 import { type CasoDeSessao, criarSessaoDeTeste } from "../../support/sessao-admin-banco";
+import { comTravaDePapeis } from "../../support/trava-de-papeis";
 
 // Recuperação por GRAFO do Assistente (plano 04-17, ASST-01, ASST-05; AD-10, D-35): a função `acervo.recuperar_por_grafo` sobe da Passagem aos
 // Estudos que a cobrem, às Citações das Afirmações com APROVAÇÃO VÁLIDA desses Estudos e aos parágrafos de Fonte `publicada` e `integral` que
@@ -684,7 +685,9 @@ describe.skipIf(emNeon())("a migração 0049: idempotência e autoverificação"
   it("a autoverificação passa no estado limpo e reprova cada privilégio fora da matriz (e volta a passar ao restaurar)", async () => {
     const bloco = blocoDeAutoverificacao(textoDaMigracao);
     const F = FUNCAO;
-    const casos: { nome: string; quebra: string; restaura: string }[] = [
+    // `papel: true`: a concessão mexe em PAPEL, que é global ao cluster (uma concessão confirmada num banco é vista por TODOS os outros, e a
+    // autoverificação de outro arquivo em paralelo reprovaria). Esses casos rodam sob a trava de papéis, numa transação que nunca é confirmada.
+    const casos: { nome: string; quebra: string; restaura: string; papel?: boolean }[] = [
       {
         nome: "Assistente com select em conteudo.estudo_passagem",
         quebra: "grant select on conteudo.estudo_passagem to jnf_assistente",
@@ -744,16 +747,42 @@ describe.skipIf(emNeon())("a migração 0049: idempotência e autoverificação"
         nome: "Assistente membro de papel de leitura geral",
         quebra: "grant pg_read_all_data to jnf_assistente",
         restaura: "revoke pg_read_all_data from jnf_assistente",
+        papel: true,
       },
     ];
+    const falhaDoBloco = (cliente: pg.Client) =>
+      cliente.query(bloco).then(
+        () => undefined,
+        (e: unknown) => e as { code?: string; message?: string },
+      );
     await admin.query(bloco);
     for (const caso of casos) {
+      if (caso.papel) {
+        const erro = await comTravaDePapeis(banco?.url ?? "", async () => {
+          const c = new pg.Client({ connectionString: banco?.url });
+          await c.connect();
+          try {
+            await c.query("begin");
+            await c.query(caso.quebra);
+            return await falhaDoBloco(c);
+          } finally {
+            await c.query("rollback").catch(() => {});
+            await c.end();
+          }
+        });
+        expect(erro?.code, caso.nome).toBe("42501");
+        expect(erro?.message, caso.nome).toMatch(/^privilegio fora da matriz/);
+        // Nada ficou confirmado: nenhum papel da aplicação é membro de papel algum, e o bloco volta a passar.
+        const membros = await admin.query(
+          "select 1 from pg_auth_members where member in ('jnf_app'::regrole, 'jnf_carga'::regrole, 'jnf_assistente'::regrole)",
+        );
+        expect(membros.rowCount, caso.nome).toBe(0);
+        await admin.query(bloco);
+        continue;
+      }
       await admin.query(caso.quebra);
       try {
-        const erro = await admin.query(bloco).then(
-          () => undefined,
-          (e: unknown) => e as { code?: string; message?: string },
-        );
+        const erro = await falhaDoBloco(admin);
         expect(erro?.code, caso.nome).toBe("42501");
         expect(erro?.message, caso.nome).toMatch(/^privilegio fora da matriz/);
       } finally {
