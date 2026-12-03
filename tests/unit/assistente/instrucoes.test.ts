@@ -8,6 +8,7 @@ import {
   MAX_CARACTERES_DO_TRECHO_MOSTRADO,
   MAX_CARACTERES_NO_PEDIDO_DO_PROMPT,
   MAX_CARACTERES_POR_MENSAGEM_DO_PROMPT,
+  MAX_MENSAGENS_DO_PROMPT,
   MAX_TRECHOS,
   montarMensagens,
   PROMPT_DE_SISTEMA,
@@ -383,6 +384,79 @@ describe("orcamento das mensagens", () => {
     expect(paraTrechosDoValidador(trechosSemFronteira(trechos, FRONTEIRA)).get(1)?.apoioPt).toBe(
       resumo,
     );
+  });
+});
+
+describe("limites do roteador (achado da revisao: 20 trechos viravam 22 mensagens)", () => {
+  /** Reproduz o que o roteador confere antes de chamar o modelo: contagem, tamanho por mensagem, total e mensagem nao vazia. */
+  function cabeNoRoteador(m: readonly { conteudo: string }[]): boolean {
+    return (
+      m.length >= 1 &&
+      m.length <= MAX_MENSAGENS &&
+      m.every(
+        (x) => x.conteudo.length <= MAX_CARACTERES_POR_MENSAGEM && x.conteudo.trim().length > 0,
+      ) &&
+      soma(m) <= MAX_CARACTERES_NO_PEDIDO
+    );
+  }
+
+  it("as margens proprias ficam dentro dos valores do roteador (se o roteador baixar um limite, reprova aqui)", () => {
+    expect(MAX_MENSAGENS_DO_PROMPT).toBeLessThanOrEqual(MAX_MENSAGENS);
+    expect(MAX_CARACTERES_POR_MENSAGEM_DO_PROMPT).toBeLessThanOrEqual(MAX_CARACTERES_POR_MENSAGEM);
+    expect(MAX_CARACTERES_NO_PEDIDO_DO_PROMPT).toBeLessThanOrEqual(MAX_CARACTERES_NO_PEDIDO);
+    // Pior caso estrutural: um bloco por mensagem, mais a `system` e a final.
+    expect(MAX_TRECHOS + 2).toBeLessThanOrEqual(MAX_MENSAGENS);
+  });
+
+  it("20 trechos curtos (a quantidade padrao da recuperacao) montam um pedido que o roteador aceita", () => {
+    const trechos = Array.from({ length: 20 }, (_v, i) =>
+      recuperado(i + 1, `Texto curto ${i + 1}.`),
+    );
+    const m = montarMensagens({ pergunta: PERGUNTA, trechos, fronteira: FRONTEIRA });
+    expect(m.length).toBeLessThanOrEqual(MAX_MENSAGENS);
+    expect(cabeNoRoteador(m)).toBe(true);
+    // Falha segura: so 8 entram; os outros 12 sao omitidos, contados, e saem tambem do conjunto do validador.
+    expect(trechosSemFronteira(trechos, FRONTEIRA)).toHaveLength(8);
+    expect(contagemDeTrechosOmitidos(trechos, FRONTEIRA)).toBe(12);
+  });
+
+  it("varredura: de 0 a 25 trechos, curtos, medios ou enormes, com e sem resumo, o pedido sempre cabe no roteador", () => {
+    const formas: [string, (n: number) => TrechoRecuperado][] = [
+      ["curto", (n) => recuperado(n, `Texto curto ${n}.`)],
+      ["medio", (n) => recuperado(n, textoLongo(2000), "Resumo medio de teste.")],
+      ["enorme", (n) => recuperado(n, textoLongo(30_000), textoLongo(9000))],
+      ["sem-espaco", (n) => recuperado(n, "z".repeat(9000), "y".repeat(3000))],
+    ];
+    for (const [nome, fazer] of formas) {
+      for (let k = 0; k <= 25; k++) {
+        const trechos = Array.from({ length: k }, (_v, i) => fazer(i + 1));
+        const m = montarMensagens({ pergunta: "p".repeat(2000), trechos, fronteira: FRONTEIRA });
+        expect(cabeNoRoteador(m), `${nome} x ${k}`).toBe(true);
+      }
+    }
+  });
+
+  it("fronteira do orcamento: N trechos cabem, o N+1 nao (e N e o maior que cabe com a pergunta de 2.000 caracteres)", () => {
+    const grande = (n: number) => recuperado(n, textoLongo(5000), textoLongo(5000));
+    const lista = (k: number) => Array.from({ length: k }, (_v, i) => grande(i + 1));
+    const aceitos = (k: number) => trechosSemFronteira(lista(k), FRONTEIRA).length;
+    // Cresce com k ate saturar em N; depois de saturar, mais trechos nao entram.
+    let n = 0;
+    while (aceitos(n + 1) === n + 1) n++;
+    expect(n).toBeGreaterThanOrEqual(1);
+    expect(n).toBeLessThan(MAX_TRECHOS);
+    expect(aceitos(n + 1)).toBe(n);
+    expect(aceitos(25)).toBe(n);
+    // N cabem: total no pior caso (pergunta de 2.000) dentro do limite.
+    const comN = montarMensagens({
+      pergunta: "p".repeat(2000),
+      trechos: lista(n),
+      fronteira: FRONTEIRA,
+    });
+    expect(soma(comN)).toBeLessThanOrEqual(MAX_CARACTERES_NO_PEDIDO_DO_PROMPT);
+    // O N+1 nao caberia: somar mais um bloco passaria do limite do pedido.
+    const umBloco = (comN[1]?.conteudo ?? "").split(/\n(?=\S{16} ABRE FONTE)/)[0]?.length ?? 0;
+    expect(soma(comN) + umBloco + 1).toBeGreaterThan(MAX_CARACTERES_NO_PEDIDO_DO_PROMPT);
   });
 });
 

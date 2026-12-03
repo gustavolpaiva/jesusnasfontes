@@ -19,8 +19,14 @@ export const GRAMATICA_VERSAO = 1;
 /** Tamanho da pergunta que as instruções aceitam (o orquestrador já recusa acima disso, antes de chegar aqui). */
 export const MAX_CARACTERES_DA_PERGUNTA = 2_000;
 
-// Orçamento das mensagens (plano 04-10, tarefa 2). Os limites do roteador são 8.000 caracteres por mensagem e 32.000 no pedido; as
-// folgas abaixo (7.500 e 30.000) cobrem a contagem em unidades UTF-16 contra a contagem do provedor e as quebras de linha.
+// Orçamento das mensagens (plano 04-10, tarefa 2). O roteador rejeita, ANTES de chamar o modelo, o pedido com mais de 20 mensagens, com
+// mensagem de mais de 8.000 caracteres ou com mais de 32.000 no total (`MAX_MENSAGENS`, `MAX_CARACTERES_POR_MENSAGEM` e
+// `MAX_CARACTERES_NO_PEDIDO`, em `roteador.ts`). Este módulo é puro e não importa o roteador (ele puxa o banco); por isso as três
+// medidas abaixo são margens PRÓPRIAS (7.500 e 30.000 cobrem as quebras de linha e a diferença de contagem; 20 mensagens é o teto) e o
+// teste `instrucoes.test.ts` as ata aos valores do roteador: se o roteador baixar um limite abaixo da margem, o teste reprova.
+// Falha segura: o que não cabe é OMITIDO do fim da lista (nunca vai ao modelo nem ao validador) e contado em
+// `contagemDeTrechosOmitidos`; nunca se monta pedido que o roteador rejeitaria.
+export const MAX_MENSAGENS_DO_PROMPT = 20;
 export const MAX_TRECHOS = 8;
 export const MAX_CARACTERES_POR_MENSAGEM_DO_PROMPT = 7_500;
 export const MAX_CARACTERES_NO_PEDIDO_DO_PROMPT = 30_000;
@@ -128,9 +134,29 @@ const RESERVA_FIXA =
   PROMPT_DE_SISTEMA.length +
   mensagemFinal("x".repeat(MAX_CARACTERES_DA_PERGUNTA), "0".repeat(16)).length;
 const ORCAMENTO_DOS_BLOCOS = MAX_CARACTERES_NO_PEDIDO_DO_PROMPT - RESERVA_FIXA;
+/** Mensagens que sobram para os blocos: a `system` e a final já estão contadas. */
+const MENSAGENS_DOS_BLOCOS = MAX_MENSAGENS_DO_PROMPT - 2;
 
 function contemAFronteira(t: TrechoParaOPrompt, fronteira: string): boolean {
   return t.texto.includes(fronteira) || (t.apoioPt?.includes(fronteira) ?? false);
+}
+
+/** Junta os blocos, em ordem, em mensagens de até 7.500 caracteres, sem partir bloco ao meio. */
+function empacotar(blocos: readonly string[]): string[] {
+  const mensagens: string[] = [];
+  let atual = "";
+  for (const bloco of blocos) {
+    if (atual === "") {
+      atual = bloco;
+    } else if (atual.length + 1 + bloco.length <= MAX_CARACTERES_POR_MENSAGEM_DO_PROMPT) {
+      atual = `${atual}\n${bloco}`;
+    } else {
+      mensagens.push(atual);
+      atual = bloco;
+    }
+  }
+  if (atual !== "") mensagens.push(atual);
+  return mensagens;
 }
 
 /**
@@ -139,8 +165,8 @@ function contemAFronteira(t: TrechoParaOPrompt, fronteira: string): boolean {
  *   - trecho cujo texto ou resumo contém a fronteira do pedido (tentativa de forjar o fechamento do bloco; o `n` dele fica sem
  *     trecho e o marcador `[n]` vira `marcador_inexistente` no validador);
  *   - `n` repetido ou que não é inteiro de 1 em diante;
- *   - o que passa de 8 trechos, ou estouraria o orçamento de 30.000 caracteres no pior caso (prompt de sistema e pergunta de 2.000
- *     caracteres reservados). O orçamento só corta de trás para frente: a ordem de `n` é a de relevância.
+ *   - o que passa de 8 trechos, estouraria o orçamento de 30.000 caracteres no pior caso (prompt de sistema e pergunta de 2.000
+ *     caracteres reservados) ou levaria o pedido a mais de 20 mensagens. O orçamento só corta de trás para frente: a ordem de `n` é a de relevância.
  * A lista devolvida é a mesma para a mesma fronteira, então chamá-la de novo (como `montarMensagens` faz) não muda nada.
  */
 export function trechosSemFronteira<T extends TrechoParaOPrompt>(
@@ -151,17 +177,20 @@ export function trechosSemFronteira<T extends TrechoParaOPrompt>(
     .filter((t) => Number.isInteger(t.n) && t.n >= 1 && !contemAFronteira(t, fronteira))
     .sort((a, b) => a.n - b.n);
   const saida: T[] = [];
+  const blocos: string[] = [];
   let usado = 0;
   let anterior = 0;
   for (const t of candidatos) {
     if (saida.length >= MAX_TRECHOS) break;
     if (t.n === anterior) continue;
-    const tamanho = blocoDoTrecho(t, fronteira).length;
-    if (tamanho > MAX_CARACTERES_POR_MENSAGEM_DO_PROMPT) break;
+    const bloco = blocoDoTrecho(t, fronteira);
+    if (bloco.length > MAX_CARACTERES_POR_MENSAGEM_DO_PROMPT) break;
     // +1 por causa do separador entre blocos da mesma mensagem.
-    if (usado + tamanho + 1 > ORCAMENTO_DOS_BLOCOS) break;
+    if (usado + bloco.length + 1 > ORCAMENTO_DOS_BLOCOS) break;
+    if (empacotar([...blocos, bloco]).length > MENSAGENS_DOS_BLOCOS) break;
     saida.push(t);
-    usado += tamanho + 1;
+    blocos.push(bloco);
+    usado += bloco.length + 1;
     anterior = t.n;
   }
   return saida;
@@ -194,19 +223,10 @@ export function montarMensagens(entrada: {
   }
 
   const mensagens: MensagemDoPedido[] = [{ papel: "system", conteudo: PROMPT_DE_SISTEMA }];
-  let atual = "";
-  for (const t of trechosSemFronteira(entrada.trechos, fronteira)) {
-    const bloco = blocoDoTrecho(t, fronteira);
-    if (atual === "") {
-      atual = bloco;
-    } else if (atual.length + 1 + bloco.length <= MAX_CARACTERES_POR_MENSAGEM_DO_PROMPT) {
-      atual = `${atual}\n${bloco}`;
-    } else {
-      mensagens.push({ papel: "user", conteudo: atual });
-      atual = bloco;
-    }
-  }
-  if (atual !== "") mensagens.push({ papel: "user", conteudo: atual });
+  const blocos = trechosSemFronteira(entrada.trechos, fronteira).map((t) =>
+    blocoDoTrecho(t, fronteira),
+  );
+  for (const conteudo of empacotar(blocos)) mensagens.push({ papel: "user", conteudo });
   mensagens.push({ papel: "user", conteudo: mensagemFinal(pergunta, fronteira) });
   return mensagens;
 }
