@@ -155,6 +155,23 @@ describe.skipIf(emNeon())("consentimento do Assistente contra o banco descartáv
     ).toBe(true);
   });
 
+  it("o MESMO hash com OUTRA versão não vale (a versão é parte do aceite, não só o hash)", async () => {
+    const e = randomUUID();
+    await admin.query(`insert into auth."user" (id, email, role) values ($1, $2, 'estudante')`, [
+      e,
+      `e-${e.slice(0, 8)}@convite.example`,
+    ]);
+    await admin.query(
+      `insert into ${TABELA} (estudante_id, versao, texto_hash) values ($1, 'provisorio-0', $2)`,
+      [e, HASH_DO_CONSENTIMENTO],
+    );
+    expect(await consentimentoVigente(e, undefined, porta)).toBe(false);
+    // controle positivo: com a versão que a linha tem, o mesmo hash vale
+    expect(
+      await consentimentoVigente(e, { versao: "provisorio-0", hash: HASH_DO_CONSENTIMENTO }, porta),
+    ).toBe(true);
+  });
+
   it("o aceite grava o que foi passado como versão atual (versão e hash do texto que a pessoa viu)", async () => {
     const d = randomUUID();
     await admin.query(`insert into auth."user" (id, email, role) values ($1, $2, 'estudante')`, [
