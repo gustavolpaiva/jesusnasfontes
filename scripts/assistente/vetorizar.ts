@@ -9,8 +9,14 @@
 // arquivo nunca imprime valor de chave, URL de conexão nem texto de parágrafo.
 
 import { createHash } from "node:crypto";
-import type pg from "pg";
+import { pathToFileURL } from "node:url";
+import pg from "pg";
+import { decidirAmbiente } from "../../src/db/ambiente";
 import { sanitizarErroDeBanco } from "../../src/db/erro-banco";
+import { urlDoPapel } from "../../src/db/url";
+import { registrarErro } from "../../src/lib/registro";
+import { criarAdaptadorDeEmbeddings } from "../../src/modules/assistente/adaptador-embeddings";
+import { lerMotores } from "../../src/modules/assistente/motores";
 import { neuronsDe } from "../../src/modules/assistente/neurons";
 import {
   DIMENSAO_DO_BGE_M3,
@@ -206,4 +212,155 @@ export async function vetorizarAcervo(opcoes: OpcoesDeVetorizar): Promise<Result
   } finally {
     await cliente.end().catch(() => {});
   }
+}
+
+export const MODELO_DE_EMBEDDINGS = "@cf/baai/bge-m3";
+const NOME_DA_VARIAVEL_DA_CHAVE = "CLOUDFLARE_API_TOKEN";
+
+export const USO = "Uso: vetorizar [--teto-de-neurons N] [--lote N]";
+export const MSG_PULADO_SEM_CREDENCIAL = "pulado: sem credencial do provedor";
+export const MSG_SEM_EMBEDDINGS = "configuração do motor de embeddings ausente";
+
+export class ErroVetorizar extends Error {
+  override name = "ErroVetorizar";
+}
+
+export type OpcoesDaCli = { tetoDeNeurons: number; tamanhoDoLote: number };
+export type Saida = { codigo: 0 | 1 | 2 | 3; stdout?: string; stderr?: string };
+
+export type DependenciasDaCli = {
+  ambiente?: Record<string, string | undefined>;
+  vercelEnv?: string | undefined;
+  abrirBanco?: () => Promise<pg.Client>;
+  porta?: PortaDeEmbeddings;
+  vetorizar?: (opcoes: OpcoesDeVetorizar) => Promise<ResultadoDaVetorizacao>;
+};
+
+export function lerOpcoes(argv: readonly string[]): OpcoesDaCli {
+  let tetoDeNeurons = TETO_DE_NEURONS_PADRAO;
+  let tamanhoDoLote = TAMANHO_DO_LOTE_PADRAO;
+  for (let i = 0; i < argv.length; i++) {
+    const flag = argv[i];
+    const valor = argv[i + 1];
+    if (flag === "--teto-de-neurons") {
+      const n = Number(valor);
+      if (!Number.isInteger(n) || n < 1 || n > TETO_DE_NEURONS_MAXIMO) throw new ErroVetorizar(USO);
+      tetoDeNeurons = n;
+      i += 1;
+      continue;
+    }
+    if (flag === "--lote") {
+      const n = Number(valor);
+      if (!Number.isInteger(n) || n < 1 || n > MAXIMO_DE_TEXTOS_POR_LOTE)
+        throw new ErroVetorizar(USO);
+      tamanhoDoLote = n;
+      i += 1;
+      continue;
+    }
+    throw new ErroVetorizar(USO);
+  }
+  return { tetoDeNeurons, tamanhoDoLote };
+}
+
+export function codigoDeSaida(r: ResultadoDaVetorizacao): 0 | 3 {
+  return r.parouPor === "provedor" ? 3 : 0;
+}
+
+async function abrirCargaPadrao(): Promise<pg.Client> {
+  let url: string;
+  try {
+    url = urlDoPapel("carga", { agrupada: false });
+  } catch (erro) {
+    throw new ErroVetorizar(erro instanceof Error ? erro.message : "ambiente do banco inválido");
+  }
+  const cliente = new pg.Client({ connectionString: url });
+  try {
+    await cliente.connect();
+  } catch (erro) {
+    await cliente.end().catch(() => {});
+    throw sanitizarErroDeBanco(erro);
+  }
+  return cliente;
+}
+
+function montarPortaDeEmbeddings(ambiente: Record<string, string | undefined>): PortaDeEmbeddings {
+  const aceitarLoopbackHttp = ambiente.JNF_E2E === "1" && ambiente.VERCEL_ENV === undefined;
+  const motores = lerMotores(ambiente, { aceitarLoopbackHttp });
+  if (motores.length === 0) throw new ErroVetorizar(MSG_SEM_EMBEDDINGS);
+  const motor = motores[0];
+  if (motor === undefined || motor.nomeDaVariavelDaChave !== NOME_DA_VARIAVEL_DA_CHAVE) {
+    throw new ErroVetorizar("ASSISTENTE_MOTORES inválida: nomeDaVariavelDaChave");
+  }
+  neuronsDe(MODELO_DE_EMBEDDINGS, 0, 0);
+  return criarAdaptadorDeEmbeddings(
+    {
+      id: "embeddings",
+      baseUrl: motor.baseUrl,
+      modelo: MODELO_DE_EMBEDDINGS,
+      nomeDaVariavelDaChave: motor.nomeDaVariavelDaChave,
+      timeoutMs: motor.timeoutMs,
+      dimensao: DIMENSAO_DO_BGE_M3,
+    },
+    { ambiente },
+  );
+}
+
+function rotuloDoResultado(r: ResultadoDaVetorizacao): string {
+  return `vetorizar: considerados=${r.considerados} gravados=${r.gravados} pulados=${r.pulados} neurons=${r.neuronsUsados} restantes=${r.restantes} parou=${r.parouPor}`;
+}
+
+export async function executar(
+  argv: readonly string[],
+  deps: DependenciasDaCli = {},
+): Promise<Saida> {
+  const ambiente = deps.ambiente ?? process.env;
+  const vercelEnv = deps.vercelEnv !== undefined ? deps.vercelEnv : ambiente.VERCEL_ENV;
+  try {
+    const opcoes = lerOpcoes(argv);
+    const chave = ambiente[NOME_DA_VARIAVEL_DA_CHAVE];
+    if (chave === undefined || chave.trim() === "") {
+      return { codigo: 0, stdout: MSG_PULADO_SEM_CREDENCIAL };
+    }
+    const porta = deps.porta ?? montarPortaDeEmbeddings(ambiente);
+    const abrirComAmbiente = async (): Promise<pg.Client> => {
+      const c = await (deps.abrirBanco ?? abrirCargaPadrao)();
+      try {
+        const amb = await c.query<{ nome: string }>("select nome from acervo.ambiente");
+        if (amb.rows.length !== 1 || !amb.rows[0]) {
+          throw new ErroVetorizar("marcador de ambiente ausente no banco: rode as migrações");
+        }
+        decidirAmbiente(amb.rows[0].nome, vercelEnv);
+        return c;
+      } catch (erro) {
+        await c.end().catch(() => {});
+        throw erro;
+      }
+    };
+    const vetorizar = deps.vetorizar ?? vetorizarAcervo;
+    const r = await vetorizar({
+      porta,
+      modelo: MODELO_DE_EMBEDDINGS,
+      abrirBanco: abrirComAmbiente,
+      tetoDeNeurons: opcoes.tetoDeNeurons,
+      tamanhoDoLote: opcoes.tamanhoDoLote,
+    });
+    return { codigo: codigoDeSaida(r), stdout: rotuloDoResultado(r) };
+  } catch (erro) {
+    if (erro instanceof ErroVetorizar) {
+      return { codigo: erro.message === USO ? 2 : 1, stderr: erro.message };
+    }
+    if (erro instanceof Error && erro.name === "AmbienteRecusado") {
+      return { codigo: 1, stderr: erro.message };
+    }
+    registrarErro("assistente-vetorizar", erro);
+    return { codigo: 1, stderr: "falha ao vetorizar" };
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  executar(process.argv.slice(2)).then((s) => {
+    if (s.stdout) console.log(s.stdout);
+    if (s.stderr) console.error(s.stderr);
+    process.exit(s.codigo);
+  });
 }
