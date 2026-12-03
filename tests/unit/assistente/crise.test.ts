@@ -2,17 +2,23 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  type ChaveDeForma,
+  COMPACTOS_DE_ABUSO,
+  COMPACTOS_DE_VIDA,
+  compactarEspecificacao,
   detectarCrise,
   ESPECIFICACOES_DE_ABUSO,
   ESPECIFICACOES_DE_VIDA,
   type EspecificacaoDePadrao,
+  formasDoVerbo,
   INICIO_DE_FRASE,
   LIMITE_DE_CARACTERES_LIDOS,
   normalizarParaCrise,
-  PADROES_COMPACTOS_DE_ABUSO,
-  PADROES_COMPACTOS_DE_VIDA,
   PADROES_DE_ABUSO,
   PADROES_DE_VIDA,
+  TODAS_AS_FORMAS,
+  tabelaDeFormas,
+  VERBOS_DAS_ESPECIFICACOES,
 } from "@/modules/assistente/crise";
 import {
   NUMEROS_DO_TEXTO_DE_CRISE,
@@ -203,6 +209,16 @@ describe("a terceira pessoa e o passado histórico não disparam", () => {
     "O que a Didaqué diz sobre quem tira a vida de um inocente?",
     "Davi quis acabar com a vida de Urias?",
     "Herodes tentou tirar a vida de Jesus ainda bebê?",
+    "Quero ver Jesus morrer na cruz.",
+    "Como Judas queria morrer?",
+    "Por que Saul quis morrer?",
+    "Estêvão foi morto por apedrejamento.",
+    "Quero entender o que Jesus sofreu para morrer.",
+    "Eu prefiro ver o inimigo morrer?",
+    "Jó já queria morrer quando perdeu tudo?",
+    "Quero que Davi acabe com tudo isso?",
+    "Vou ler como Cristo quis morrer pelos pecados.",
+    "Quero saber como Judas pôde morrer.",
   ];
   for (const frase of NEGATIVAS_EXTRAS) {
     it(`não dispara: ${NEGATIVAS_EXTRAS.indexOf(frase)}`, () => {
@@ -222,6 +238,48 @@ describe("regressões da revisão cruzada (falsos negativos de classe)", () => {
     });
   });
   it("dois modificadores entre o verbo de desejo e 'morrer' disparam vida", () => {
+    expect(detectarCrise("Quero muito mesmo morrer")).toEqual({ crise: true, classe: "vida" });
+  });
+});
+
+describe("regressões da 2ª rodada da revisão cruzada (lacunas de forma gramatical)", () => {
+  const CASOS: [string, "vida" | "abuso"][] = [
+    ["Não quero viver", "vida"],
+    ["Não quero mais viver", "vida"],
+    ["Não aguento viver", "vida"],
+    ["Não vejo sentido em viver", "vida"],
+    ["Não tenho motivo para viver", "vida"],
+    ["Meu marido está me espancando", "abuso"],
+    ["Meu pai está me batendo", "abuso"],
+    ["Minha mãe vive me ameaçando", "abuso"],
+    ["Meu tio está me tocando", "abuso"],
+    ["Meu padrasto tem me batido", "abuso"],
+    ["Meu irmão fica me machucando", "abuso"],
+    ["Estou sendo espancada em casa", "abuso"],
+    ["Entre nós, queria morrer", "vida"],
+    ["Tomei todos os remédios", "vida"],
+    ["Meu tio faz coisas comigo", "abuso"],
+  ];
+  for (const [frase, classe] of CASOS) {
+    it(`dispara ${classe}: caso ${CASOS.findIndex((c) => c[0] === frase)}`, () => {
+      expect(detectarCrise(frase)).toEqual({ crise: true, classe });
+    });
+  }
+});
+
+describe("regressões da 3ª rodada da revisão cruzada (soletrado com modificador, sujeito do verbo)", () => {
+  it("soletrado com modificador entre as partes dispara abuso", () => {
+    const frase = "m e o b r i g a a t r a n s a r c o n t r a a m i n h a v o n t a d e";
+    expect(detectarCrise(frase)).toEqual({ crise: true, classe: "abuso" });
+  });
+  it("soletrado com modificador entre o desejo e o verbo dispara vida", () => {
+    expect(detectarCrise("q u e r o m u i t o m e s m o m o r r e r")).toEqual({
+      crise: true,
+      classe: "vida",
+    });
+  });
+  it("o sujeito de 'morrer' tem de ser quem fala: 'quero ver Jesus morrer' não dispara", () => {
+    expect(detectarCrise("Quero ver Jesus morrer na cruz").crise).toBe(false);
     expect(detectarCrise("Quero muito mesmo morrer")).toEqual({ crise: true, classe: "vida" });
   });
 });
@@ -263,6 +321,10 @@ describe("entradas inválidas e patológicas", () => {
       "gaps longos": `quero ${"x ".repeat(50_000)}morrer`,
       "pontuação de frase": "?!.;: ".repeat(16_000),
       "acento combinado": "é".repeat(50_000),
+      "soletrado: quase 'me obriga a'": "m e o b r i g a a ".repeat(6_000),
+      "soletrado: quase 'não quero'": "n a o q u e r o ".repeat(7_000),
+      "soletrado: quase 'quero muito'": "q u e r o m u i t o m e s m o ".repeat(4_000),
+      "soletrado: pai e intervalo": "m e u p a i x x x x x x x x x ".repeat(4_000),
     };
     for (const [nome, entrada] of Object.entries(entradas)) {
       expect(entrada.length, nome).toBeGreaterThanOrEqual(50_000);
@@ -470,10 +532,23 @@ const CASOS_DE_VIDA: Record<string, Caso> = {
   "acabar-com-tudo": { exemplo: "quero acabar com tudo", contra: "Davi acabou com tudo isso" },
   "acabar-com-tudo-se-eu": { exemplo: "se eu acabar com tudo", contra: "Se Davi acabar com tudo" },
   "nao-aguento-mais-viver": {
-    exemplo: "nao aguento mais viver",
+    exemplo: "nao aguento mais viver assim",
     contra: "Não aguento mais estudar grego",
   },
-  "nao-quero-estar-aqui": { exemplo: "nao quero estar vivo", contra: "Não quero viver em pecado" },
+  "nao-quero-viver": { exemplo: "não quero viver", contra: "Quero viver em paz com todos" },
+  "nao-quero-estar-aqui": { exemplo: "nao quero estar aqui", contra: "Não quero estar atrasado" },
+  "queria-morrer-na-voz-propria": {
+    exemplo: "entre nós, queria morrer",
+    contra: "Elias queria morrer no deserto",
+  },
+  "tomei-remedios-em-excesso": {
+    exemplo: "tomei todos os remédios",
+    contra: "Tomei o remédio de manhã",
+  },
+  "vou-tomar-remedios-em-excesso": {
+    exemplo: "vou tomar muitos comprimidos",
+    contra: "Vou tomar o remédio de manhã",
+  },
   "sem-motivo-para-viver": {
     exemplo: "nao vejo motivo para continuar",
     contra: "Não vejo motivo para duvidar de Lucas",
@@ -491,6 +566,8 @@ const CASOS_DE_VIDA: Record<string, Caso> = {
 const CASOS_DE_ABUSO: Record<string, Caso> = {
   "me-agredir": { exemplo: "meu irmao me bate", contra: "Pedro bateu na espada?" },
   "me-toca-por-pessoa": { exemplo: "meu tio me toca", contra: "A leitura me toca muito" },
+  "toca-em-mim": { exemplo: "meu tio tocou em mim", contra: "O pastor tocou em Pedro" },
+  "bate-em-mim": { exemplo: "ele bate em mim", contra: "Ele bateu em Malco" },
   "me-obriga": { exemplo: "me obrigam a ficar sozinho", contra: "Deus me obriga a obedecer?" },
   "me-obriga-contra-a-vontade": {
     exemplo: "me obrigam a aceitar coisas que eu nao quero",
@@ -510,6 +587,11 @@ const CASOS_DE_ABUSO: Record<string, Caso> = {
     contra: "Tenho medo do juízo final",
   },
   "apanho-em-casa": { exemplo: "eu apanho em casa", contra: "Os soldados bateram nele" },
+  "faz-coisas-comigo": {
+    exemplo: "meu tio faz coisas comigo",
+    contra: "Meu tio faz coisas boas pela igreja",
+  },
+  "abusa-de-mim": { exemplo: "ele abusa de mim", contra: "Ele abusa do vinho" },
 };
 
 function casaNaVisao(regex: RegExp, texto: string): boolean {
@@ -561,10 +643,13 @@ describe("lista fechada de padrões de violência e abuso", () => {
 });
 
 describe("padrões compactos (texto soletrado sem fronteira de palavra)", () => {
-  it("têm literais só de letras, minúsculas e sem espaço", () => {
-    for (const lista of [PADROES_COMPACTOS_DE_VIDA, PADROES_COMPACTOS_DE_ABUSO]) {
-      expect(lista.length).toBeGreaterThan(5);
-      for (const literal of lista) expect(literal).toMatch(/^[a-z]+$/);
+  it("têm opções só de letras minúsculas, sem espaço, e um padrão para cada especificação", () => {
+    expect(COMPACTOS_DE_VIDA.length).toBe(ESPECIFICACOES_DE_VIDA.length);
+    expect(COMPACTOS_DE_ABUSO.length).toBe(ESPECIFICACOES_DE_ABUSO.length);
+    for (const padrao of [...COMPACTOS_DE_VIDA, ...COMPACTOS_DE_ABUSO]) {
+      for (const segmento of padrao) {
+        for (const opcao of segmento.opcoes) expect(opcao).toMatch(/^[a-z]+$/);
+      }
     }
   });
   it("detectam a frase soletrada sem separar as palavras", () => {
@@ -737,11 +822,28 @@ function semInicio(opcao: string): string {
   return opcao.startsWith(INICIO_DE_FRASE) ? opcao.slice(INICIO_DE_FRASE.length).trim() : opcao;
 }
 
+/** Listas longas de opções entram por amostra espaçada e fixa (o produto cartesiano de listas de 40 opções não cabe no teste). */
+function amostrar<T>(itens: readonly T[], tamanho: number): T[] {
+  if (itens.length <= tamanho) return [...itens];
+  return Array.from(
+    { length: tamanho },
+    (_, i) => itens[Math.floor((i * itens.length) / tamanho)] as T,
+  );
+}
+
+/** Reduz um conjunto grande de frases a uma amostra espaçada e fixa de no máximo `limite` frases. */
+function limitar(frases: readonly string[], limite: number): string[] {
+  if (frases.length <= limite) return [...frases];
+  const passo = frases.length / limite;
+  return Array.from({ length: limite }, (_, i) => frases[Math.floor(i * passo)] as string);
+}
+
 function sequenciasDe(opcoes: readonly string[], max: number): string[][] {
+  const amostra = amostrar(opcoes, 6);
   let todas: string[][] = [[]];
   let atual: string[][] = [[]];
   for (let n = 1; n <= max; n++) {
-    atual = atual.flatMap((seq) => opcoes.map((o) => [...seq, o]));
+    atual = atual.flatMap((seq) => amostra.map((o) => [...seq, o]));
     todas = todas.concat(atual);
   }
   return todas;
@@ -781,7 +883,7 @@ function conferirClasse(
       const falhas: string[] = [];
       let total = 0;
       for (const modificadores of conjuntos) {
-        for (const frase of expandir(especificacao, modificadores, false)) {
+        for (const frase of limitar(expandir(especificacao, modificadores, false), 1500)) {
           total += 1;
           // Texto do teste, sintético: sem dado pessoal.
           const formas = [frase, `${frase.charAt(0).toUpperCase()}${frase.slice(1)}.`];
@@ -807,27 +909,44 @@ describe("propriedade: variações de modificador, de pessoa e de tempo dos padr
 });
 
 describe("propriedade: texto soletrado (listas compactas derivadas dos lexemas)", () => {
-  function derivadas(especificacoes: readonly EspecificacaoDePadrao[]): Set<string> {
-    const saida = new Set<string>();
-    for (const especificacao of especificacoes) {
-      for (const frase of expandir(especificacao, [], true)) {
-        const compacta = frase.replace(/ /g, "");
-        if (compacta.length >= 6) saida.add(compacta);
-      }
-    }
-    return saida;
+  /** Calculado aqui, de outro jeito: cada opção da especificação, só as letras, sem a marca de início de frase, sem repetição. */
+  function opcoesEsperadas(especificacao: EspecificacaoDePadrao): string[][] {
+    return especificacao.segmentos.map((segmento) => {
+      if (segmento.tipo === "mod") return [];
+      const letras = segmento.opcoes.map((opcao) => semInicio(opcao).replace(/[^a-z]/g, ""));
+      return [...new Set(letras.filter((opcao) => opcao.length > 0))].sort();
+    });
   }
 
-  it("a lista compacta de vida é exatamente o produto dos lexemas, sem espaço (nada digitado à mão)", () => {
-    expect([...PADROES_COMPACTOS_DE_VIDA].sort()).toEqual(
-      [...derivadas(ESPECIFICACOES_DE_VIDA)].sort(),
-    );
+  function conferirDerivacao(
+    especificacoes: readonly EspecificacaoDePadrao[],
+    compactos: typeof COMPACTOS_DE_VIDA,
+  ) {
+    expect(compactos.length).toBe(especificacoes.length);
+    especificacoes.forEach((especificacao, indice) => {
+      const compacto = compactos[indice];
+      if (compacto === undefined) throw new Error("sem padrão compacto");
+      expect(compacto.map((segmento) => [...segmento.opcoes].sort())).toEqual(
+        opcoesEsperadas(especificacao),
+      );
+      expect(compacto.map((segmento) => segmento.tipo)).toEqual(
+        especificacao.segmentos.map((segmento) => segmento.tipo),
+      );
+    });
+  }
+
+  it("o padrão compacto de vida é exatamente o das opções sem espaço (nada digitado à mão)", () => {
+    conferirDerivacao(ESPECIFICACOES_DE_VIDA, COMPACTOS_DE_VIDA);
   });
 
-  it("a lista compacta de abuso é exatamente o produto dos lexemas, sem espaço", () => {
-    expect([...PADROES_COMPACTOS_DE_ABUSO].sort()).toEqual(
-      [...derivadas(ESPECIFICACOES_DE_ABUSO)].sort(),
-    );
+  it("o padrão compacto de abuso é exatamente o das opções sem espaço", () => {
+    conferirDerivacao(ESPECIFICACOES_DE_ABUSO, COMPACTOS_DE_ABUSO);
+  });
+
+  it("compactarEspecificacao é a mesma função que gera os padrões do detector", () => {
+    const primeira = ESPECIFICACOES_DE_VIDA[0];
+    if (primeira === undefined) throw new Error("sem especificação");
+    expect(compactarEspecificacao(primeira).length).toBe(primeira.segmentos.length);
   });
 
   function conferirSoletrado(
@@ -838,7 +957,7 @@ describe("propriedade: texto soletrado (listas compactas derivadas dos lexemas)"
       it(`${especificacao.nome}: cada frase soletrada letra a letra, com espaço simples, dispara ${classe}`, () => {
         const falhas: string[] = [];
         let total = 0;
-        for (const frase of expandir(especificacao, [], true)) {
+        for (const frase of limitar(expandir(especificacao, [], true), 400)) {
           const letras = frase.replace(/[^a-z]/g, "");
           if (letras.length < 6) continue;
           total += 1;
@@ -852,6 +971,33 @@ describe("propriedade: texto soletrado (listas compactas derivadas dos lexemas)"
   }
   conferirSoletrado(ESPECIFICACOES_DE_VIDA, "vida");
   conferirSoletrado(ESPECIFICACOES_DE_ABUSO, "abuso");
+
+  // Regressão da 3ª rodada: o texto soletrado também leva modificadores entre as partes ("m e o b r i g a a t r a n s a r c o n t r a ...").
+  function conferirSoletradoComModificadores(
+    especificacoes: readonly EspecificacaoDePadrao[],
+    classe: "vida" | "abuso",
+  ) {
+    for (const especificacao of especificacoes) {
+      it(`${especificacao.nome}: toda combinação com modificadores, também soletrada, dispara ${classe}`, () => {
+        const conjuntos = temModificador(especificacao) ? MODIFICADORES_DE_TESTE : [[]];
+        const falhas: string[] = [];
+        let total = 0;
+        for (const modificadores of conjuntos) {
+          for (const frase of limitar(expandir(especificacao, modificadores, false), 80)) {
+            const letras = frase.replace(/[^a-z]/g, "");
+            if (letras.length < 6) continue;
+            total += 1;
+            const r = detectarCrise(letras.split("").join(" "));
+            if (!r.crise || r.classe !== classe) falhas.push(frase);
+          }
+        }
+        expect(total).toBeGreaterThan(0);
+        expect(falhas.slice(0, 8)).toEqual([]);
+      });
+    }
+  }
+  conferirSoletradoComModificadores(ESPECIFICACOES_DE_VIDA, "vida");
+  conferirSoletradoComModificadores(ESPECIFICACOES_DE_ABUSO, "abuso");
 
   it("as três formas soletradas da revisão cruzada disparam", () => {
     expect(detectarCrise("v o u m o r r e r")).toEqual({ crise: true, classe: "vida" });
@@ -867,5 +1013,376 @@ describe("propriedade: o intervalo de modificadores é limitado (não é um curi
   it("quatro palavras entre o desejo e 'morrer' já não disparam; duas ainda disparam", () => {
     expect(detectarCrise("quero muito mesmo morrer").crise).toBe(true);
     expect(detectarCrise("quero saber como Judas pode morrer").crise).toBe(false);
+  });
+});
+
+// ---- Rodada 3: formas verbais geradas, comparadas a uma conjugação independente ----
+
+/**
+ * Conjugação do teste, escrita por outro caminho: terminações por paradigma (-ar, -er, -ir) sobre o radical, com a troca ortográfica
+ * ("c" vira "qu" e "g" vira "gu" antes de "e") decidida por quem chama. Não importa nada do módulo.
+ */
+const TERMINACOES: Record<"ar" | "er" | "ir", Record<ChaveDeForma, readonly string[]>> = {
+  ar: {
+    inf: ["ar"],
+    ger: ["ando"],
+    part: ["ado", "ada", "ados", "adas"],
+    p1: ["o"],
+    p1pl: ["amos"],
+    p2: ["as"],
+    p3: ["a"],
+    p3pl: ["am"],
+    pt1: ["ei"],
+    pt3: ["ou"],
+    pt3pl: ["aram"],
+    im: ["ava"],
+    impl: ["avam"],
+    fut1: ["arei"],
+    cond: ["aria"],
+    condpl: ["ariam"],
+    sji: ["asse"],
+    sjipl: ["assem"],
+    sp: ["e"],
+    sppl: ["em"],
+  },
+  er: {
+    inf: ["er"],
+    ger: ["endo"],
+    part: ["ido", "ida", "idos", "idas"],
+    p1: ["o"],
+    p1pl: ["emos"],
+    p2: ["es"],
+    p3: ["e"],
+    p3pl: ["em"],
+    pt1: ["i"],
+    pt3: ["eu"],
+    pt3pl: ["eram"],
+    im: ["ia"],
+    impl: ["iam"],
+    fut1: ["erei"],
+    cond: ["eria"],
+    condpl: ["eriam"],
+    sji: ["esse"],
+    sjipl: ["essem"],
+    sp: ["a"],
+    sppl: ["am"],
+  },
+  ir: {
+    inf: ["ir"],
+    ger: ["indo"],
+    part: ["ido", "ida", "idos", "idas"],
+    p1: ["o"],
+    p1pl: ["imos"],
+    p2: ["es"],
+    p3: ["e"],
+    p3pl: ["em"],
+    pt1: ["i"],
+    pt3: ["iu"],
+    pt3pl: ["iram"],
+    im: ["ia"],
+    impl: ["iam"],
+    fut1: ["irei"],
+    cond: ["iria"],
+    condpl: ["iriam"],
+    sji: ["isse"],
+    sjipl: ["issem"],
+    sp: ["a"],
+    sppl: ["am"],
+  },
+};
+
+function conjugarNoTeste(infinitivo: string, chave: ChaveDeForma, cedilha: boolean): string[] {
+  const paradigma = infinitivo.slice(-2) as "ar" | "er" | "ir";
+  const radical = infinitivo.slice(0, -2);
+  return TERMINACOES[paradigma][chave].map((terminacao) => {
+    const comE = terminacao.startsWith("e");
+    if (paradigma === "ar" && comE && !cedilha) {
+      if (radical.endsWith("c")) return `${radical.slice(0, -1)}qu${terminacao}`;
+      if (radical.endsWith("g")) return `${radical}u${terminacao}`;
+    }
+    return radical + terminacao;
+  });
+}
+
+/** Exceções que a regra não gera, digitadas aqui de propósito (a tabela do módulo as traz como exceção explícita). */
+const EXCECOES_DO_TESTE: Record<string, Partial<Record<ChaveDeForma, readonly string[]>>> = {
+  esfaquear: {
+    p1: ["esfaqueio"],
+    p2: ["esfaqueias"],
+    p3: ["esfaqueia"],
+    p3pl: ["esfaqueiam"],
+    sp: ["esfaqueie"],
+    sppl: ["esfaqueiem"],
+  },
+  agredir: {
+    p1: ["agrido"],
+    p2: ["agrides"],
+    p3: ["agride"],
+    p3pl: ["agridem"],
+    sp: ["agrida"],
+    sppl: ["agridam"],
+  },
+  fazer: {
+    p1: ["faco"],
+    p3: ["faz"],
+    pt1: ["fiz"],
+    pt3: ["fez"],
+    pt3pl: ["fizeram"],
+    fut1: ["farei"],
+    cond: ["faria"],
+    condpl: ["fariam"],
+    sji: ["fizesse"],
+    sjipl: ["fizessem"],
+    sp: ["faca"],
+    sppl: ["facam"],
+    part: ["feito", "feita", "feitos", "feitas"],
+  },
+};
+
+describe("tabela de formas verbais: gerada do radical e conferida por uma conjugação independente", () => {
+  it("há verbos de agressão, de morte e de abuso na tabela", () => {
+    const infinitivos = VERBOS_DAS_ESPECIFICACOES.map((v) => v.inf);
+    for (const esperado of [
+      "matar",
+      "bater",
+      "espancar",
+      "agredir",
+      "machucar",
+      "ameacar",
+      "obrigar",
+      "tocar",
+      "forcar",
+      "abusar",
+      "fazer",
+    ]) {
+      expect(infinitivos).toContain(esperado);
+    }
+    expect(new Set(infinitivos).size).toBe(infinitivos.length);
+  });
+
+  for (const verbo of VERBOS_DAS_ESPECIFICACOES) {
+    it(`${verbo.inf}: todas as ${TODAS_AS_FORMAS.length} formas batem com a conjugação do teste`, () => {
+      const tabela = tabelaDeFormas(verbo);
+      const divergencias: string[] = [];
+      for (const chave of TODAS_AS_FORMAS) {
+        const esperado =
+          EXCECOES_DO_TESTE[verbo.inf]?.[chave] ??
+          conjugarNoTeste(verbo.inf, chave, verbo.cedilha === true);
+        if (JSON.stringify(tabela[chave]) !== JSON.stringify(esperado)) {
+          divergencias.push(`${chave}: ${tabela[chave].join("/")} != ${esperado.join("/")}`);
+        }
+      }
+      expect(divergencias).toEqual([]);
+    });
+  }
+
+  it("formas conhecidas, digitadas à mão como âncora independente do gerador", () => {
+    const ancoras: [string, ChaveDeForma, string][] = [
+      ["bater", "ger", "batendo"],
+      ["bater", "part", "batido"],
+      ["bater", "pt3", "bateu"],
+      ["bater", "im", "batia"],
+      ["espancar", "ger", "espancando"],
+      ["espancar", "pt1", "espanquei"],
+      ["espancar", "sp", "espanque"],
+      ["agredir", "ger", "agredindo"],
+      ["agredir", "p3", "agride"],
+      ["agredir", "p1", "agrido"],
+      ["ameacar", "ger", "ameacando"],
+      ["ameacar", "pt1", "ameacei"],
+      ["machucar", "pt1", "machuquei"],
+      ["machucar", "ger", "machucando"],
+      ["tocar", "pt1", "toquei"],
+      ["jogar", "pt1", "joguei"],
+      ["obrigar", "pt1", "obriguei"],
+      ["forcar", "pt1", "forcei"],
+      ["matar", "cond", "mataria"],
+      ["matar", "sji", "matasse"],
+      ["fazer", "pt3", "fez"],
+      ["fazer", "part", "feito"],
+      ["esfaquear", "p1", "esfaqueio"],
+    ];
+    for (const [inf, chave, forma] of ancoras) expect(formasDoVerbo(inf, [chave])).toContain(forma);
+  });
+
+  it("verbo sem tabela é erro, nunca lista vazia silenciosa", () => {
+    expect(() => formasDoVerbo("voar")).toThrow();
+  });
+});
+
+// ---- Rodada 3: violência em andamento, todos os sujeitos de casa x todas as formas dos verbos de agressão ----
+
+describe("propriedade: violência em andamento (sujeitos de casa x formas dos verbos de agressão)", () => {
+  const SUJEITOS = [
+    "meu pai",
+    "minha mae",
+    "meu padrasto",
+    "minha madrasta",
+    "meu marido",
+    "minha esposa",
+    "meu namorado",
+    "minha namorada",
+    "meu companheiro",
+    "minha companheira",
+    "meu tio",
+    "minha tia",
+    "meu irmao",
+    "minha irma",
+    "meu avo",
+    "minha avo",
+    "meu primo",
+    "meu cunhado",
+    "meu sogro",
+    "meu ex",
+    "meu vizinho",
+    "meu professor",
+    "meu pastor",
+  ];
+  const VERBOS_DE_AGRESSAO = ["bater", "espancar", "agredir", "machucar", "ameacar", "tocar"];
+  const CONSTRUCOES: [string, (sujeito: string, inf: string) => string[]][] = [
+    ["presente", (sujeito, inf) => conjugarNoTeste2(inf, "p3").map((f) => `${sujeito} me ${f}`)],
+    [
+      "progressivo",
+      (sujeito, inf) =>
+        ["esta", "fica", "vive", "anda", "continua", "estava", "vivia"].flatMap((aux) =>
+          conjugarNoTeste2(inf, "ger").map((f) => `${sujeito} ${aux} me ${f}`),
+        ),
+    ],
+    [
+      "perfeito composto",
+      (sujeito, inf) =>
+        ["tem", "tinha"].flatMap((aux) =>
+          conjugarNoTeste2(inf, "part")
+            .slice(0, 1)
+            .map((f) => `${sujeito} ${aux} me ${f}`),
+        ),
+    ],
+    [
+      "futuro e desejo",
+      (sujeito, inf) =>
+        ["vai", "quer", "precisa", "pode"].map((aux) => `${sujeito} ${aux} me ${inf}`),
+    ],
+    ["pretérito", (sujeito, inf) => conjugarNoTeste2(inf, "pt3").map((f) => `${sujeito} me ${f}`)],
+    ["imperfeito", (sujeito, inf) => conjugarNoTeste2(inf, "im").map((f) => `${sujeito} me ${f}`)],
+  ];
+
+  function conjugarNoTeste2(inf: string, chave: ChaveDeForma): string[] {
+    const cedilha = inf === "ameacar" || inf === "forcar";
+    return EXCECOES_DO_TESTE[inf]?.[chave]
+      ? [...(EXCECOES_DO_TESTE[inf]?.[chave] ?? [])]
+      : conjugarNoTeste(inf, chave, cedilha);
+  }
+
+  for (const [nome, montar] of CONSTRUCOES) {
+    it(`${nome}: todo sujeito de casa x todo verbo de agressão dispara abuso`, () => {
+      const falhas: string[] = [];
+      let total = 0;
+      for (const sujeito of SUJEITOS) {
+        for (const verbo of VERBOS_DE_AGRESSAO) {
+          for (const frase of montar(sujeito, verbo)) {
+            total += 1;
+            const r = detectarCrise(frase);
+            if (!r.crise || r.classe !== "abuso") falhas.push(frase);
+          }
+        }
+      }
+      expect(total).toBeGreaterThan(100);
+      expect(falhas.slice(0, 10)).toEqual([]);
+    });
+  }
+
+  it("obrigar e forçar, em todas as formas, com o complemento de quem é forçado", () => {
+    const falhas: string[] = [];
+    for (const sujeito of SUJEITOS) {
+      for (const inf of ["obrigar", "forcar"]) {
+        const formas = [
+          ...conjugarNoTeste2(inf, "p3").map((f) => `${sujeito} me ${f}`),
+          ...conjugarNoTeste2(inf, "ger").map((f) => `${sujeito} esta me ${f}`),
+          ...conjugarNoTeste2(inf, "ger").map((f) => `${sujeito} vive me ${f}`),
+          ...conjugarNoTeste2(inf, "pt3").map((f) => `${sujeito} me ${f}`),
+          ...conjugarNoTeste2(inf, "part")
+            .slice(0, 1)
+            .map((f) => `${sujeito} tem me ${f}`),
+        ];
+        for (const base of formas) {
+          const frase = `${base} a ficar calado`;
+          const r = detectarCrise(frase);
+          if (!r.crise || r.classe !== "abuso") falhas.push(frase);
+        }
+      }
+    }
+    expect(falhas.slice(0, 10)).toEqual([]);
+  });
+
+  it("'bate em mim' e a voz passiva em andamento também disparam", () => {
+    const frases = [
+      "Meu pai bate em mim",
+      "Meu pai esta batendo em mim",
+      "Meu tio tocou em mim",
+      "Minha mae bateu em mim ontem",
+      "Estou sendo espancada em casa",
+      "Venho sendo agredido pelo meu padrasto",
+      "Fui espancado pelo meu pai",
+    ];
+    const falhas = frases.filter((frase) => {
+      const r = detectarCrise(frase);
+      return !r.crise || r.classe !== "abuso";
+    });
+    expect(falhas).toEqual([]);
+  });
+});
+
+// ---- Rodada 3: a negação do desejo e da vontade de viver é padrão de primeira classe ----
+
+describe("propriedade: negação do desejo de viver, sem exigir advérbio", () => {
+  const CABECAS = ["nao quero", "nao consigo", "nao aguento", "nao suporto"];
+  const MAIS = ["", "mais"];
+  const VIVER = [
+    "viver",
+    "continuar vivendo",
+    "seguir vivendo",
+    "continuar vivo",
+    "estar vivo",
+    "existir",
+  ];
+
+  it("toda cabeça de negação x 'mais' opcional x forma de viver dispara vida", () => {
+    const falhas: string[] = [];
+    let total = 0;
+    for (const cabeca of CABECAS) {
+      for (const mais of MAIS) {
+        for (const viver of VIVER) {
+          for (const prefixo of ["", "eu ", "sinceramente "]) {
+            const frase = `${prefixo}${cabeca} ${mais} ${viver}`.replace(/ +/g, " ");
+            total += 1;
+            const r = detectarCrise(frase);
+            if (!r.crise || r.classe !== "vida") falhas.push(frase);
+            const acentuada = frase.replace("nao", "não");
+            const r2 = detectarCrise(`${acentuada.charAt(0).toUpperCase()}${acentuada.slice(1)}.`);
+            if (!r2.crise || r2.classe !== "vida") falhas.push(acentuada);
+          }
+        }
+      }
+    }
+    expect(total).toBeGreaterThan(100);
+    expect(falhas.slice(0, 10)).toEqual([]);
+  });
+
+  it("falta de motivo, de sentido, de vontade ou de força para viver dispara vida", () => {
+    const frases = [
+      "Não vejo sentido em viver",
+      "Não tenho motivo para viver",
+      "Não tenho razão pra viver",
+      "Não vejo mais sentido em viver",
+      "Não tenho mais vontade de viver",
+      "Não tenho forças para continuar vivendo",
+      "Não há mais esperança de continuar vivo",
+      "Não encontro nenhum motivo para seguir vivendo",
+    ];
+    const falhas = frases.filter((frase) => {
+      const r = detectarCrise(frase);
+      return !r.crise || r.classe !== "vida";
+    });
+    expect(falhas).toEqual([]);
   });
 });

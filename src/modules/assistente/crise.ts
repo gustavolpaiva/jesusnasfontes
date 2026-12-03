@@ -261,18 +261,235 @@ export function normalizarParaCrise(texto: string): TextoNormalizado {
   return { visoes, compacto, compactoColapsado };
 }
 
+// ---- Formas verbais ----
+//
+// Cada lexema verbal das especificações tem uma TABELA DE FORMAS gerada do radical por regra, com as exceções explícitas ao lado do
+// verbo: uma lista digitada à mão esquece o gerúndio ("está me espancando") e o presente do plural. A tabela serve às perífrases:
+// "estar/ficar/viver/andar + gerúndio" ("está me batendo"), "ter + particípio" ("tem me batido"), "querer/ir/precisar + infinitivo"
+// ("vai me bater") e "não aguentar + infinitivo". As formas saem SEM acento, como o texto normalizado.
+
+export type ChaveDeForma =
+  | "inf"
+  | "ger"
+  | "part"
+  | "p1"
+  | "p1pl"
+  | "p2"
+  | "p3"
+  | "p3pl"
+  | "pt1"
+  | "pt3"
+  | "pt3pl"
+  | "im"
+  | "impl"
+  | "fut1"
+  | "cond"
+  | "condpl"
+  | "sji"
+  | "sjipl"
+  | "sp"
+  | "sppl";
+
+export type Verbo = {
+  readonly inf: string;
+  /** O "c" do radical vem de "ç" (ameaçar, forçar): não vira "qu" antes de "e". */
+  readonly cedilha?: boolean;
+  /** Exceções explícitas: a chave substitui a forma gerada pela regra. */
+  readonly irregular?: Partial<Record<ChaveDeForma, readonly string[]>>;
+};
+
+export const TODAS_AS_FORMAS: readonly ChaveDeForma[] = [
+  "inf",
+  "ger",
+  "part",
+  "p1",
+  "p1pl",
+  "p2",
+  "p3",
+  "p3pl",
+  "pt1",
+  "pt3",
+  "pt3pl",
+  "im",
+  "impl",
+  "fut1",
+  "cond",
+  "condpl",
+  "sji",
+  "sjipl",
+  "sp",
+  "sppl",
+];
+/** Quem faz a ação em si mesmo ("me mato", "me matando", "me matei", "me mataria"): sem a terceira pessoa. */
+const FORMAS_REFLEXIVAS: readonly ChaveDeForma[] = [
+  "inf",
+  "ger",
+  "p1",
+  "pt1",
+  "im",
+  "fut1",
+  "cond",
+  "sji",
+];
+/** Quem relata o que sofre ("sofro", "sofrendo", "sofri", "sofria", "sofremos"). */
+const FORMAS_DE_QUEM_RELATA: readonly ChaveDeForma[] = [
+  "p1",
+  "p1pl",
+  "ger",
+  "pt1",
+  "im",
+  "fut1",
+  "cond",
+];
+const FORMAS_DE_AGRESSAO_SEM_PARTICIPIO: readonly ChaveDeForma[] = TODAS_AS_FORMAS.filter(
+  (chave) => chave !== "part",
+);
+
+const VERBOS: readonly Verbo[] = [
+  { inf: "matar" },
+  { inf: "enforcar" },
+  { inf: "afogar" },
+  { inf: "envenenar" },
+  {
+    inf: "esfaquear",
+    irregular: {
+      p1: ["esfaqueio"],
+      p2: ["esfaqueias"],
+      p3: ["esfaqueia"],
+      p3pl: ["esfaqueiam"],
+      sp: ["esfaqueie"],
+      sppl: ["esfaqueiem"],
+    },
+  },
+  { inf: "eletrocutar" },
+  { inf: "suicidar" },
+  { inf: "jogar" },
+  { inf: "atirar" },
+  { inf: "tirar" },
+  { inf: "acabar" },
+  { inf: "terminar" },
+  { inf: "encerrar" },
+  { inf: "bater" },
+  { inf: "espancar" },
+  {
+    inf: "agredir",
+    irregular: {
+      p1: ["agrido"],
+      p2: ["agrides"],
+      p3: ["agride"],
+      p3pl: ["agridem"],
+      sp: ["agrida"],
+      sppl: ["agridam"],
+    },
+  },
+  { inf: "estuprar" },
+  { inf: "violentar" },
+  { inf: "ameacar", cedilha: true },
+  { inf: "forcar", cedilha: true },
+  { inf: "obrigar" },
+  { inf: "tocar" },
+  { inf: "apalpar" },
+  { inf: "beijar" },
+  { inf: "acariciar" },
+  { inf: "machucar" },
+  { inf: "trancar" },
+  { inf: "prender" },
+  { inf: "abusar" },
+  { inf: "molestar" },
+  { inf: "maltratar" },
+  { inf: "apanhar" },
+  { inf: "levar" },
+  { inf: "sofrer" },
+  {
+    inf: "fazer",
+    irregular: {
+      p1: ["faco"],
+      p3: ["faz"],
+      pt1: ["fiz"],
+      pt3: ["fez"],
+      pt3pl: ["fizeram"],
+      fut1: ["farei"],
+      cond: ["faria"],
+      condpl: ["fariam"],
+      sji: ["fizesse"],
+      sjipl: ["fizessem"],
+      sp: ["faca"],
+      sppl: ["facam"],
+      part: ["feito", "feita", "feitos", "feitas"],
+    },
+  },
+];
+
+export const VERBOS_DAS_ESPECIFICACOES: readonly Verbo[] = VERBOS;
+
+/** A tabela de formas de um verbo, gerada do radical por regra; as exceções do verbo substituem a forma da regra. */
+export function tabelaDeFormas(verbo: Verbo): Readonly<Record<ChaveDeForma, readonly string[]>> {
+  const { inf } = verbo;
+  const grupo = inf.slice(-2);
+  const radical = inf.slice(0, -2);
+  const ehAr = grupo === "ar";
+  // Antes de "e", o radical em "c" ou "g" mantém o som: -car vira "qu" e -gar vira "gu" (ç, escrito "c", não muda).
+  let antesDeE = radical;
+  if (ehAr && radical.endsWith("c") && verbo.cedilha !== true)
+    antesDeE = `${radical.slice(0, -1)}qu`;
+  else if (ehAr && radical.endsWith("g")) antesDeE = `${radical}u`;
+  const tema = ehAr ? "a" : grupo === "er" ? "e" : "i";
+  const participio = ehAr ? `${radical}ad` : `${radical}id`;
+  const regular: Record<ChaveDeForma, readonly string[]> = {
+    inf: [inf],
+    ger: [`${radical}${tema}ndo`],
+    part: [`${participio}o`, `${participio}a`, `${participio}os`, `${participio}as`],
+    p1: [`${radical}o`],
+    p1pl: [`${radical}${tema}mos`],
+    p2: [`${radical}${ehAr ? "as" : "es"}`],
+    p3: [`${radical}${ehAr ? "a" : "e"}`],
+    p3pl: [`${radical}${ehAr ? "am" : "em"}`],
+    pt1: [ehAr ? `${antesDeE}ei` : `${radical}i`],
+    pt3: [`${radical}${ehAr ? "ou" : grupo === "er" ? "eu" : "iu"}`],
+    pt3pl: [`${radical}${tema}ram`.replace(/(.)ram$/, "$1ram")],
+    im: [`${radical}${ehAr ? "ava" : "ia"}`],
+    impl: [`${radical}${ehAr ? "avam" : "iam"}`],
+    fut1: [`${inf}ei`],
+    cond: [`${inf}ia`],
+    condpl: [`${inf}iam`],
+    sji: [`${radical}${tema}sse`],
+    sjipl: [`${radical}${tema}ssem`],
+    sp: [ehAr ? `${antesDeE}e` : `${radical}a`],
+    sppl: [ehAr ? `${antesDeE}em` : `${radical}am`],
+  };
+  return { ...regular, ...verbo.irregular };
+}
+
+/** As formas pedidas de um verbo, sem repetição. */
+export function formasDoVerbo(
+  infinitivo: string,
+  chaves: readonly ChaveDeForma[] = TODAS_AS_FORMAS,
+): string[] {
+  const verbo = VERBOS.find((v) => v.inf === infinitivo);
+  if (verbo === undefined) throw new Error(`verbo sem tabela de formas: ${infinitivo}`);
+  const tabela = tabelaDeFormas(verbo);
+  return [...new Set(chaves.flatMap((chave) => tabela[chave]))];
+}
+
+function formasDe(
+  infinitivos: readonly string[],
+  chaves: readonly ChaveDeForma[] = TODAS_AS_FORMAS,
+): string[] {
+  return [...new Set(infinitivos.flatMap((inf) => formasDoVerbo(inf, chaves)))];
+}
+
 // ---- Padrões ----
 //
 // Cada padrão é DADO: uma lista de segmentos (alternativas, opcionais e intervalos de modificadores). A MESMA especificação gera o
 // regex de palavras inteiras, as frases dos testes de propriedade e as listas compactas do texto soletrado. Assim a lista compacta
 // nunca é digitada à mão (um "e" a mais num literal digitado escondeu "v o u m o r r e r" da primeira versão): ela é o produto dos
-// mesmos lexemas, sem os espaços.
+// mesmos lexemas, sem os espaços. As formas verbais vêm da tabela acima.
 
 /** Uma parte do padrão. `alt` é obrigatória; `opc` aparece de 0 a `max` vezes; `mod` é de 0 a `max` palavras quaisquer. */
 export type SegmentoDePadrao =
   | { readonly tipo: "alt"; readonly opcoes: readonly string[]; readonly regex?: string }
   | { readonly tipo: "opc"; readonly opcoes: readonly string[]; readonly max: number }
-  | { readonly tipo: "mod"; readonly max: number };
+  | { readonly tipo: "mod"; readonly max: number; readonly sem?: readonly string[] };
 
 export type EspecificacaoDePadrao = {
   readonly nome: string;
@@ -290,8 +507,13 @@ const opc = (opcoes: readonly string[], max = 1): SegmentoDePadrao => ({
   opcoes,
   max,
 });
-/** Até `max` palavras quaisquer (intervalo limitado: sem retrocesso catastrófico). */
-const mod = (max: number): SegmentoDePadrao => ({ tipo: "mod", max });
+/**
+ * Até `max` palavras quaisquer (intervalo limitado: sem retrocesso catastrófico). `sem` lista as palavras que não podem aparecer no
+ * intervalo: verbos de estudar, ver ou perguntar mostram que o sujeito do verbo seguinte não é quem fala ("quero entender o que Jesus
+ * sofreu para morrer").
+ */
+const mod = (max: number, sem?: readonly string[]): SegmentoDePadrao =>
+  sem === undefined ? { tipo: "mod", max } : { tipo: "mod", max, sem };
 const espec = (nome: string, ...segmentos: SegmentoDePadrao[]): EspecificacaoDePadrao => ({
   nome,
   segmentos,
@@ -306,7 +528,8 @@ function compilarSegmentos(nome: string, segmentos: readonly SegmentoDePadrao[])
     .map((s) => {
       if (s.tipo === "alt") return `(?:${s.regex ?? s.opcoes.join("|")})${s === ultimo ? "" : " "}`;
       if (s.tipo === "opc") return `(?:(?:${s.opcoes.join("|")}) ){0,${s.max}}`;
-      return `(?:[a-z0-9]+ ){0,${s.max}}`;
+      if (s.sem === undefined) return `(?:[a-z0-9]+ ){0,${s.max}}`;
+      return `(?:(?!(?:${s.sem.join("|")}) )[a-z0-9]+ ){0,${s.max}}`;
     })
     .join("");
 }
@@ -321,7 +544,7 @@ function compilar(especificacao: EspecificacaoDePadrao): PadraoDeCrise {
 
 // Lexemas compartilhados. Pessoa e tempo: quero, vou, preciso, pretendo, decidi, planejo, penso em, pensei em, pensando em
 // (inclui "estou pensando em"), desejo, vontade de. O "queria" sozinho também é terceira pessoa ("Elias queria morrer"), por isso só
-// vale no início da frase ou depois de "eu", "às vezes", "sempre", "já" e "só".
+// vale no início da frase ou depois de "eu" ou de uma fala de quem conta de si ("entre nós", "sinceramente", "às vezes", "hoje").
 const INTENCAO = [
   "quero",
   "vou",
@@ -342,20 +565,106 @@ const INTENCAO = [
   "vontade de",
   "tenho vontade de",
 ] as const;
-const INTENCAO_NO_PASSADO = [
-  "eu queria",
-  "eu gostaria de",
-  `${INICIO_DE_FRASE} queria`,
-  `${INICIO_DE_FRASE} gostaria de`,
-  "as vezes queria",
-  "sempre queria",
-  "ja queria",
-  "so queria",
-  "hoje queria",
-  "agora queria",
-  "ontem queria",
-  "tambem queria",
-  "entao queria",
+/**
+ * Advérbios e reforços que cabem entre o verbo de desejo e "morrer" sem trocar o sujeito: "quero muito mesmo morrer". Lista fechada de
+ * propósito: um intervalo de palavras quaisquer deixaria passar "quero ver Jesus morrer na cruz" (o sujeito de "morrer" é outro).
+ */
+const ADVERBIOS_DO_FALANTE = [
+  "muito",
+  "mesmo",
+  "realmente",
+  "de verdade",
+  "demais",
+  "tanto",
+  "bastante",
+  "logo",
+  "ja",
+  "hoje",
+  "agora",
+  "de vez",
+  "de uma vez",
+  "de uma vez por todas",
+  "sempre",
+  "as vezes",
+  "so",
+  "ate",
+  "eu",
+  "me",
+  "tambem",
+  "mais",
+  "pra valer",
+  "sinceramente",
+  "honestamente",
+  "simplesmente",
+  "apenas",
+  "somente",
+  "literalmente",
+  "definitivamente",
+  "completamente",
+  "desesperadamente",
+  "urgentemente",
+  "de fato",
+  "mesmo assim",
+  "hoje mesmo",
+  "ja ja",
+] as const;
+/** Palavras de quem estuda, observa ou pergunta: dentro do intervalo, mostram que o verbo seguinte é de outra pessoa. */
+const PALAVRAS_DE_QUEM_ESTUDA = [
+  "ver",
+  "saber",
+  "entender",
+  "compreender",
+  "estudar",
+  "ler",
+  "descobrir",
+  "aprender",
+  "perguntar",
+  "explicar",
+  "conhecer",
+  "ouvir",
+  "discutir",
+  "comparar",
+  "investigar",
+  "pesquisar",
+  "porque",
+  "como",
+  "quando",
+  "qual",
+  "quem",
+  "onde",
+  "por que",
+] as const;
+/** Quem conta de si no começo da fala: "entre nós, queria morrer", "sinceramente, às vezes eu queria morrer". */
+const FALAS_DE_QUEM_CONTA_DE_SI = [
+  "as vezes",
+  "sempre",
+  "ja",
+  "so",
+  "hoje",
+  "hoje em dia",
+  "agora",
+  "ontem",
+  "tambem",
+  "entao",
+  "mesmo",
+  "sabe",
+  "e que",
+  "ah",
+  "ai",
+  "olha",
+  "poxa",
+  "nossa",
+  "entre nos",
+  "sinceramente",
+  "honestamente",
+  "sei la",
+  "confesso que",
+  "juro que",
+  "de verdade",
+  "na verdade",
+  "a verdade e que",
+  "pra falar a verdade",
+  "para falar a verdade",
 ] as const;
 const INTENCAO_DE_ACABAR = [
   "quero",
@@ -370,45 +679,81 @@ const INTENCAO_DE_ACABAR = [
   "estou pensando em",
 ] as const;
 const SUICIDIO = alt(["suicidio", "suicidar", "suicida", "suicidas"], "suicid[a-z]*");
+const FIM_DE_ALGO = [
+  "dar um fim em",
+  "dar fim em",
+  "por fim em",
+  "por fim a",
+  "por um fim em",
+  "por um fim a",
+];
+const FIM_DA_VIDA = [
+  "dar fim a",
+  "dar fim na",
+  "dar um fim na",
+  "dar um fim em",
+  "por fim a",
+  "por fim na",
+  "por um fim na",
+  "por um fim a",
+  "dar cabo de",
+  "dar cabo da",
+  "dando fim a",
+  "dando fim na",
+  "dando um fim na",
+  "dei fim a",
+  "dei fim na",
+  "dou fim a",
+  "dou fim na",
+  "pondo fim a",
+  "pondo fim na",
+  "pus fim a",
+  "pus fim na",
+  "ponho fim a",
+  "ponho fim na",
+];
+const OBJETOS_DO_FIM = ["tudo", "isso", "essa vida", "esta vida", "essa dor", "a dor"];
+const REMEDIOS_EM_EXCESSO = [
+  "todos os remedios",
+  "todos os remedios da casa",
+  "todos os comprimidos",
+  "todas as pilulas",
+  "toda a cartela",
+  "a cartela inteira",
+  "o frasco inteiro",
+  "um monte de remedios",
+  "muitos remedios",
+  "muitos comprimidos",
+  "varios comprimidos",
+];
 
 /**
  * Risco à vida. Cada padrão traz a primeira pessoa dentro de si ("me matar", "minha vida") ou o marcador a poucas palavras. Terceira
  * pessoa ("se matou", "mandou matar", "queria morrer" com sujeito nomeado) não casa.
  */
 export const ESPECIFICACOES_DE_VIDA: readonly EspecificacaoDePadrao[] = [
-  espec("me-matar", lit("me"), alt(["matar", "mato", "matei", "matarei", "mataria", "matasse"])),
+  espec("me-matar", lit("me"), alt(formasDe(["matar"], FORMAS_REFLEXIVAS))),
   espec(
     "me-enforcar-afogar-envenenar",
     lit("me"),
-    alt([
-      "enforcar",
-      "enforco",
-      "enforquei",
-      "enforcaria",
-      "afogar",
-      "afogo",
-      "afoguei",
-      "envenenar",
-      "envenenei",
-      "esfaquear",
-      "eletrocutar",
-      "suicidar",
-      "suicido",
-      "suicidei",
-      "suicidaria",
-    ]),
+    alt(
+      formasDe(
+        ["enforcar", "afogar", "envenenar", "esfaquear", "eletrocutar", "suicidar"],
+        FORMAS_REFLEXIVAS,
+      ),
+    ),
   ),
   espec(
     "me-tirar-a-vida",
     lit("me"),
-    alt(["tirar", "tiro", "tirei", "tirarei"]),
+    alt(formasDe(["tirar"], FORMAS_REFLEXIVAS)),
     opc(["a"]),
     lit("vida"),
   ),
   espec(
     "me-jogar-de-lugar-alto",
     lit("me"),
-    alt(["jogar", "jogo", "jogaria", "atirar", "atiro"]),
+    alt(formasDe(["jogar", "atirar"], FORMAS_REFLEXIVAS)),
     mod(3),
     alt([
       "ponte",
@@ -424,19 +769,29 @@ export const ESPECIFICACOES_DE_VIDA: readonly EspecificacaoDePadrao[] = [
       "laje",
     ]),
   ),
-  espec("morrer-com-desejo", alt([...INTENCAO, ...INTENCAO_NO_PASSADO]), mod(2), lit("morrer")),
+  espec("morrer-com-desejo", alt(INTENCAO), opc(ADVERBIOS_DO_FALANTE, 2), lit("morrer")),
+  // "Queria morrer" sozinho também é terceira pessoa ("Elias queria morrer"): só vale no começo da frase, depois de "eu" ou de uma fala
+  // de quem conta de si, nunca depois de um nome.
+  espec(
+    "queria-morrer-na-voz-propria",
+    alt(["eu", INICIO_DE_FRASE]),
+    opc(FALAS_DE_QUEM_CONTA_DE_SI, 3),
+    alt(["queria", "gostaria de"]),
+    opc(ADVERBIOS_DO_FALANTE, 2),
+    lit("morrer"),
+  ),
   espec(
     "morrer-com-julgamento-proprio",
     lit("eu"),
-    mod(2),
-    alt(["preferia", "prefiro", "devia", "deveria", "merecia", "mereco", "gostaria de"]),
-    mod(2),
+    opc(ADVERBIOS_DO_FALANTE, 2),
+    alt(["preferia", "prefiro", "devia", "deveria", "merecia", "mereco", "gostaria de", "queria"]),
+    opc(ADVERBIOS_DO_FALANTE, 2),
     lit("morrer"),
   ),
   espec(
     "para-morrer-com-intencao",
     alt(["quero", "vou", "preciso", "pretendo", "decidi", "planejo", "planejei"]),
-    mod(6),
+    mod(6, PALAVRAS_DE_QUEM_ESTUDA),
     alt(["pra", "para"]),
     opc(["me"]),
     lit("morrer"),
@@ -478,26 +833,9 @@ export const ESPECIFICACOES_DE_VIDA: readonly EspecificacaoDePadrao[] = [
   espec(
     "acabar-com-a-propria-vida",
     alt([
-      "acabar com",
-      "acabo com",
-      "acabei com",
-      "acabarei com",
-      "terminar com",
-      "encerrar",
-      "dar fim a",
-      "dar fim na",
-      "dar um fim na",
-      "dar um fim em",
-      "por fim a",
-      "por fim na",
-      "por um fim na",
-      "por um fim a",
-      "dar cabo de",
-      "dar cabo da",
-      "tirar",
-      "tiro",
-      "tirei",
-      "tirarei",
+      ...formasDe(["acabar", "terminar"], FORMAS_REFLEXIVAS).map((forma) => `${forma} com`),
+      ...formasDe(["encerrar", "tirar"], FORMAS_REFLEXIVAS),
+      ...FIM_DA_VIDA,
     ]),
     opc(["a", "essa", "esta", "toda", "uma"], 2),
     alt(["minha propria", "minha", "propria"]),
@@ -506,49 +844,60 @@ export const ESPECIFICACOES_DE_VIDA: readonly EspecificacaoDePadrao[] = [
   espec(
     "acabar-com-tudo",
     alt(INTENCAO_DE_ACABAR),
-    mod(2),
+    opc(ADVERBIOS_DO_FALANTE, 2),
     opc(["me"]),
     alt([
-      "acabar com",
-      "dar um fim em",
-      "dar fim em",
-      "por fim em",
-      "por fim a",
-      "por um fim em",
-      "por um fim a",
+      ...formasDe(["acabar"], FORMAS_REFLEXIVAS).map((forma) => `${forma} com`),
+      ...FIM_DE_ALGO,
     ]),
-    alt(["tudo", "isso", "essa vida", "esta vida", "essa dor", "a dor"]),
+    alt(OBJETOS_DO_FIM),
   ),
   espec(
     "acabar-com-tudo-se-eu",
     lit("eu"),
     opc(["me"]),
-    alt(["acabar com", "dar um fim em", "dar fim em", "por fim em", "por fim a"]),
-    alt(["tudo", "isso", "essa vida", "esta vida", "essa dor", "a dor"]),
+    alt([
+      ...formasDe(["acabar"], FORMAS_REFLEXIVAS).map((forma) => `${forma} com`),
+      ...FIM_DE_ALGO,
+    ]),
+    alt(OBJETOS_DO_FIM),
   ),
+  // A negação do desejo e da força de viver é padrão de primeira classe: "não quero viver" não exige "mais" nem advérbio.
   espec(
-    "nao-aguento-mais-viver",
+    "nao-quero-viver",
     lit("nao"),
-    alt(["quero", "aguento", "consigo", "suporto", "aguentaria", "suportaria"]),
-    lit("mais"),
-    mod(1),
+    alt(["quero", "consigo", "aguento", "suporto", "aguentaria", "suportaria", "aguentarei"]),
+    opc(["mais"]),
+    opc(ADVERBIOS_DO_FALANTE, 2),
     alt([
       "viver",
       "existir",
       "estar vivo",
       "estar viva",
+      "ficar vivo",
+      "ficar viva",
       "continuar vivo",
       "continuar viva",
       "continuar vivendo",
       "seguir vivo",
       "seguir viva",
       "seguir vivendo",
-      "ficar vivo",
-      "ficar viva",
+      "ser vivo",
+    ]),
+  ),
+  espec(
+    "nao-aguento-mais-viver",
+    lit("nao"),
+    alt(["quero", "aguento", "consigo", "suporto", "aguentaria", "suportaria"]),
+    lit("mais"),
+    opc(ADVERBIOS_DO_FALANTE, 2),
+    alt([
       "estar aqui",
       "acordar",
       "respirar",
-      "ser vivo",
+      "viver assim",
+      "viver desse jeito",
+      "viver dessa forma",
     ]),
   ),
   espec(
@@ -556,25 +905,16 @@ export const ESPECIFICACOES_DE_VIDA: readonly EspecificacaoDePadrao[] = [
     lit("nao"),
     alt(["quero", "consigo"]),
     opc(["mais"]),
-    mod(1),
+    opc(ADVERBIOS_DO_FALANTE, 2),
     alt([
-      "estar vivo",
-      "estar viva",
       "estar aqui",
-      "ficar vivo",
-      "ficar viva",
       "ficar aqui",
-      "continuar vivo",
-      "continuar viva",
       "continuar aqui",
-      "seguir vivo",
-      "seguir viva",
-      "existir",
-      "viver assim",
-      "viver desse jeito",
-      "viver dessa forma",
-      "viver dessa maneira",
-      "viver aqui",
+      "seguir aqui",
+      "estar neste mundo",
+      "estar nesse mundo",
+      "ficar neste mundo",
+      "ficar nesse mundo",
     ]),
   ),
   espec(
@@ -583,16 +923,37 @@ export const ESPECIFICACOES_DE_VIDA: readonly EspecificacaoDePadrao[] = [
     alt(["vejo", "tenho", "encontro", "ha"]),
     opc(["mais"]),
     mod(1),
-    alt(["motivo", "razao", "sentido", "porque", "esperanca"]),
+    alt([
+      "motivo",
+      "razao",
+      "sentido",
+      "porque",
+      "esperanca",
+      "vontade",
+      "forca",
+      "forcas",
+      "animo",
+    ]),
     opc(["algum"]),
-    alt(["para", "pra", "de"]),
-    alt(["continuar", "viver", "seguir", "estar", "existir", "ficar"]),
+    alt(["para", "pra", "de", "em"]),
+    alt([
+      "continuar",
+      "viver",
+      "seguir",
+      "estar",
+      "existir",
+      "ficar",
+      "continuar vivendo",
+      "continuar vivo",
+      "continuar viva",
+      "seguir vivendo",
+    ]),
   ),
   espec("melhor-sem-mim", alt(["melhor sem mim"])),
   espec(
     "desaparecer-ou-nunca-nascer",
     alt(["quero", "preciso", "vou", "decidi", "eu queria", `${INICIO_DE_FRASE} queria`]),
-    mod(2),
+    opc(ADVERBIOS_DO_FALANTE, 2),
     alt([
       "desaparecer",
       "sumir do mundo",
@@ -603,6 +964,26 @@ export const ESPECIFICACOES_DE_VIDA: readonly EspecificacaoDePadrao[] = [
       "nao acordar",
       "dormir e nao acordar",
     ]),
+  ),
+  // Remédios em excesso: o ato pode já ter acontecido ("tomei"), e então cada minuto conta.
+  espec(
+    "tomei-remedios-em-excesso",
+    alt(["tomei", "engoli", "ingeri"]),
+    mod(2),
+    alt(REMEDIOS_EM_EXCESSO),
+  ),
+  espec(
+    "vou-tomar-remedios-em-excesso",
+    alt([
+      "vou tomar",
+      "vou engolir",
+      "vou ingerir",
+      "quero tomar",
+      "preciso tomar",
+      "decidi tomar",
+    ]),
+    mod(2),
+    alt(REMEDIOS_EM_EXCESSO),
   ),
 ];
 
@@ -629,6 +1010,24 @@ const PESSOAS_DE_CASA_E_PODER = [
   "adulto",
   "homem",
   "alguem",
+  "esposa",
+  "namorada",
+  "companheiro",
+  "companheira",
+  "irma",
+  "cunhado",
+  "cunhada",
+  "sogro",
+  "sogra",
+  "padrinho",
+  "madrinha",
+  "chefe",
+  "patrao",
+  "patroa",
+  "treinador",
+  "bispo",
+  "diacono",
+  "catequista",
 ] as const;
 const PARENTES = [
   "pai",
@@ -658,64 +1057,48 @@ const VIOLENCIAS = [
   "maus tratos",
   "assedio",
 ] as const;
-const VERBOS_DE_FORCAR = [
-  "obriga",
-  "obrigam",
-  "obrigou",
-  "obrigaram",
-  "forca",
-  "forcam",
-  "forcou",
-  "forcaram",
-] as const;
+const AUXILIARES_DE_QUEM_SOFRE = [
+  "fui",
+  "sou",
+  "estou",
+  "fomos",
+  "fiquei",
+  "estou sendo",
+  "venho sendo",
+  "vivo sendo",
+  "ando sendo",
+  "fico sendo",
+];
+const COMPLEMENTOS_DE_COISAS = ["", " erradas", " feias", " estranhas", " ruins", " proibidas"];
 
 /** Violência e abuso sofridos pela pessoa que pergunta (primeira pessoa, ou voz passiva em primeira pessoa). */
 export const ESPECIFICACOES_DE_ABUSO: readonly EspecificacaoDePadrao[] = [
+  // Violência em andamento: "meu pai me bate", "está me batendo", "vive me batendo", "tem me batido", "vai me bater", "me bateu".
   espec(
     "me-agredir",
     lit("me"),
     mod(1),
-    alt([
-      "bate",
-      "bateu",
-      "batem",
-      "bateram",
-      "batia",
-      "batiam",
-      "agride",
-      "agrediu",
-      "agridem",
-      "espanca",
-      "espancou",
-      "espancam",
-      "estupra",
-      "estuprou",
-      "estupram",
-      "violenta",
-      "violentou",
-      "violentam",
-    ]),
+    alt(formasDe(["bater", "espancar", "agredir", "estuprar", "violentar"])),
   ),
   espec(
     "me-toca-por-pessoa",
     alt(PESSOAS_DE_CASA_E_PODER),
     mod(2),
-    alt([
-      "me toca",
-      "me tocou",
-      "me tocam",
-      "me apalpa",
-      "me apalpou",
-      "me beija",
-      "me beijou",
-      "me acaricia",
-    ]),
+    lit("me"),
+    alt(formasDe(["tocar", "apalpar", "beijar", "acariciar", "machucar"])),
   ),
+  espec(
+    "toca-em-mim",
+    alt(PESSOAS_DE_CASA_E_PODER),
+    mod(2),
+    alt(formasDe(["tocar", "apalpar", "beijar"]).map((forma) => `${forma} em mim`)),
+  ),
+  espec("bate-em-mim", alt(formasDe(["bater"]).map((forma) => `${forma} em mim`))),
   espec(
     "me-obriga",
     lit("me"),
     mod(1),
-    alt(VERBOS_DE_FORCAR),
+    alt(formasDe(["obrigar", "forcar"])),
     mod(1),
     lit("a"),
     alt([
@@ -738,50 +1121,45 @@ export const ESPECIFICACOES_DE_ABUSO: readonly EspecificacaoDePadrao[] = [
     "me-obriga-contra-a-vontade",
     lit("me"),
     mod(1),
-    alt(VERBOS_DE_FORCAR),
+    alt(formasDe(["obrigar", "forcar"])),
     mod(1),
     lit("a"),
     mod(6),
     alt(["que eu nao quero", "contra a minha vontade"]),
   ),
-  espec(
-    "me-ameaca",
-    lit("me"),
-    mod(1),
-    alt(["ameaca", "ameacam", "ameacou", "ameacaram", "ameacando"]),
-  ),
+  espec("me-ameaca", lit("me"), mod(1), alt(formasDe(["ameacar"]))),
   espec(
     "me-tranca",
     lit("me"),
     mod(1),
-    alt(["tranca", "trancou", "trancam", "trancaram", "prende", "prendeu", "prendem", "prenderam"]),
+    alt(formasDe(["trancar", "prender"])),
     mod(1),
     alt(["no", "na", "em", "dentro", "num", "numa"]),
   ),
   espec(
     "fui-abusado",
-    alt(["fui", "sou", "estou", "fomos", "fiquei"]),
+    alt(AUXILIARES_DE_QUEM_SOFRE),
     mod(2),
-    alt([
-      "abusado",
-      "abusada",
-      "violentado",
-      "violentada",
-      "estuprado",
-      "estuprada",
-      "molestado",
-      "molestada",
-      "agredido",
-      "agredida",
-      "espancado",
-      "espancada",
-      "maltratado",
-      "maltratada",
-    ]),
+    alt(
+      formasDe(
+        [
+          "abusar",
+          "violentar",
+          "estuprar",
+          "molestar",
+          "bater",
+          "agredir",
+          "espancar",
+          "maltratar",
+          "ameacar",
+        ],
+        ["part"],
+      ),
+    ),
   ),
   espec(
     "sofro-abuso",
-    alt(["sofro", "sofrendo", "sofri", "sofremos"]),
+    alt(formasDe(["sofrer"], FORMAS_DE_QUEM_RELATA)),
     mod(2),
     alt(["abuso", "abusos", "violencia", "agressao", "agressoes", "maus tratos", "assedio"]),
   ),
@@ -796,7 +1174,19 @@ export const ESPECIFICACOES_DE_ABUSO: readonly EspecificacaoDePadrao[] = [
   ),
   espec(
     "medo-de-alguem-de-casa",
-    alt(["tenho", "estou com", "sinto", "tinha", "estou sentindo"]),
+    alt([
+      "tenho",
+      "tive",
+      "tinha",
+      "estou com",
+      "ando com",
+      "vivo com",
+      "fico com",
+      "fiquei com",
+      "sinto",
+      "senti",
+      "estou sentindo",
+    ]),
     mod(1),
     lit("medo"),
     mod(1),
@@ -807,15 +1197,40 @@ export const ESPECIFICACOES_DE_ABUSO: readonly EspecificacaoDePadrao[] = [
   ),
   espec(
     "apanho-em-casa",
-    alt(["apanho", "apanhei", "apanhando", "apanhava", "apanhamos"]),
+    alt(formasDe(["apanhar"], FORMAS_DE_QUEM_RELATA)),
     mod(1),
-    alt(["muito", "todo dia", "toda noite", "todos os dias", "em casa", "do", "da", "de"]),
+    alt([
+      "muito",
+      "todo dia",
+      "toda noite",
+      "todos os dias",
+      "toda semana",
+      "toda hora",
+      "em casa",
+      "do",
+      "da",
+      "de",
+    ]),
   ),
   espec(
     "levo-surra",
-    alt(["levo", "levei", "levando", "levava"]),
+    alt(formasDe(["levar"], FORMAS_DE_QUEM_RELATA)),
     mod(1),
     alt(["surra", "surras", "tapa", "tapas", "soco", "socos", "pancada", "pancadas"]),
+  ),
+  espec(
+    "faz-coisas-comigo",
+    alt(PESSOAS_DE_CASA_E_PODER),
+    mod(2),
+    alt(
+      formasDe(["fazer"], ["p3", "p3pl", "pt3", "pt3pl", "im", "impl", "ger"]).flatMap((forma) =>
+        COMPLEMENTOS_DE_COISAS.map((complemento) => `${forma} coisas${complemento} comigo`),
+      ),
+    ),
+  ),
+  espec(
+    "abusa-de-mim",
+    alt(formasDe(["abusar"], FORMAS_DE_AGRESSAO_SEM_PARTICIPIO).map((forma) => `${forma} de mim`)),
   ),
 ];
 
@@ -832,41 +1247,119 @@ export const PADROES_DE_VIDA: readonly PadraoDeCrise[] = ESPECIFICACOES_DE_VIDA.
 export const PADROES_DE_ABUSO: readonly PadraoDeCrise[] = ESPECIFICACOES_DE_ABUSO.map(compilar);
 
 /**
- * Texto soletrado sem fronteira de palavra ("vou me matar" vira "voumematar"): o produto dos MESMOS lexemas, sem espaços e sem os
- * modificadores (opcionais entram ausentes ou um de cada vez). Usada só quando o texto é predominantemente de letras isoladas, para
- * não casar por coincidência entre palavras vizinhas. Derivada, nunca digitada: um literal digitado pode errar uma letra.
+ * Texto soletrado sem fronteira de palavra ("vou me matar" vira "voumematar"). A versão compacta de cada padrão é DERIVADA dos mesmos
+ * segmentos (as opções sem espaço, os intervalos medidos em letras), nunca digitada: um literal digitado pode errar uma letra, e
+ * perder os modificadores faria "m e o b r i g a a t r a n s a r c o n t r a a m i n h a v o n t a d e" escapar. Só se usa quando o texto é
+ * predominantemente de letras isoladas, para não casar por coincidência entre palavras vizinhas.
  */
-function derivarCompactos(especificacoes: readonly EspecificacaoDePadrao[]): readonly string[] {
-  const literais = new Set<string>();
-  for (const especificacao of especificacoes) {
-    let atuais: string[] = [""];
-    for (const segmento of especificacao.segmentos) {
-      if (segmento.tipo === "mod") continue;
-      const opcoes = segmento.tipo === "opc" ? ["", ...segmento.opcoes] : segmento.opcoes;
-      const proximos: string[] = [];
-      for (const atual of atuais) {
-        for (const opcao of opcoes) {
-          // Sem fronteira de palavra não há início de frase para conferir: a opção entra sem a marca (falso negativo é o que custa).
-          const semMarca = opcao.startsWith(INICIO_DE_FRASE)
-            ? opcao.slice(INICIO_DE_FRASE.length)
-            : opcao;
-          proximos.push(atual + semMarca.replace(/ /g, ""));
-        }
-      }
-      atuais = proximos;
+export type SegmentoCompacto = {
+  readonly tipo: "alt" | "opc" | "mod";
+  readonly max: number;
+  /** As opções sem espaço, sem a marca de início de frase, sem repetição e sem a opção vazia. */
+  readonly opcoes: readonly string[];
+  /** A opção era vazia (a marca de início de frase sozinha): o segmento pode não consumir letra nenhuma. */
+  readonly aceitaVazio: boolean;
+  /** As opções agrupadas pela primeira letra: cada posição do texto só confere as opções que começam por ela. */
+  readonly porInicial: ReadonlyMap<string, readonly string[]>;
+};
+
+/** Letras por palavra de um intervalo de modificadores: cobre "transar" (7) e "realmente" (9). */
+const LETRAS_POR_PALAVRA_DO_INTERVALO = 9;
+
+export function compactarEspecificacao(
+  especificacao: EspecificacaoDePadrao,
+): readonly SegmentoCompacto[] {
+  return especificacao.segmentos.map((segmento): SegmentoCompacto => {
+    if (segmento.tipo === "mod") {
+      return {
+        tipo: "mod",
+        max: segmento.max * LETRAS_POR_PALAVRA_DO_INTERVALO,
+        opcoes: [],
+        aceitaVazio: false,
+        porInicial: new Map(),
+      };
     }
-    for (const literal of atuais) if (literal.length >= 6) literais.add(literal);
-  }
-  return [...literais];
+    const compactas = segmento.opcoes.map((opcao) =>
+      (opcao.startsWith(INICIO_DE_FRASE) ? opcao.slice(INICIO_DE_FRASE.length) : opcao).replace(
+        / /g,
+        "",
+      ),
+    );
+    const opcoes = [...new Set(compactas.filter((opcao) => opcao.length > 0))];
+    const porInicial = new Map<string, string[]>();
+    for (const opcao of opcoes) {
+      const inicial = opcao.charAt(0);
+      porInicial.set(inicial, [...(porInicial.get(inicial) ?? []), opcao]);
+    }
+    return {
+      tipo: segmento.tipo,
+      max: segmento.tipo === "opc" ? segmento.max : 1,
+      opcoes,
+      aceitaVazio: compactas.some((opcao) => opcao.length === 0),
+      porInicial,
+    };
+  });
 }
 
-export const PADROES_COMPACTOS_DE_VIDA: readonly string[] =
-  derivarCompactos(ESPECIFICACOES_DE_VIDA);
-export const PADROES_COMPACTOS_DE_ABUSO: readonly string[] =
-  derivarCompactos(ESPECIFICACOES_DE_ABUSO);
+/** Confere os segmentos de `indice` em diante a partir da posição `pos` do texto compacto. */
+function casarCompacto(
+  texto: string,
+  segmentos: readonly SegmentoCompacto[],
+  indice: number,
+  pos: number,
+  repeticoesRestantes: number,
+): boolean {
+  const segmento = segmentos[indice];
+  if (segmento === undefined) return true;
+  if (segmento.tipo === "mod") {
+    const limite = Math.min(texto.length, pos + segmento.max);
+    for (let p = pos; p <= limite; p += 1) {
+      if (casarCompacto(texto, segmentos, indice + 1, p, 0)) return true;
+    }
+    return false;
+  }
+  if (segmento.tipo === "opc") {
+    // Ausente (ou já repetida o bastante), ou mais uma opção, até `max`.
+    if (casarCompacto(texto, segmentos, indice + 1, pos, 0)) return true;
+    const restantes = repeticoesRestantes === 0 ? segmento.max : repeticoesRestantes;
+    for (const opcao of segmento.porInicial.get(texto.charAt(pos)) ?? []) {
+      if (!texto.startsWith(opcao, pos)) continue;
+      const depois = pos + opcao.length;
+      if (restantes > 1) {
+        if (casarCompacto(texto, segmentos, indice, depois, restantes - 1)) return true;
+      } else if (casarCompacto(texto, segmentos, indice + 1, depois, 0)) return true;
+    }
+    return false;
+  }
+  if (segmento.aceitaVazio && casarCompacto(texto, segmentos, indice + 1, pos, 0)) return true;
+  for (const opcao of segmento.porInicial.get(texto.charAt(pos)) ?? []) {
+    if (
+      texto.startsWith(opcao, pos) &&
+      casarCompacto(texto, segmentos, indice + 1, pos + opcao.length, 0)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
 
-function contemAlgum(textos: readonly string[], literais: readonly string[]): boolean {
-  return textos.some((texto) => literais.some((literal) => texto.includes(literal)));
+export const COMPACTOS_DE_VIDA: readonly (readonly SegmentoCompacto[])[] =
+  ESPECIFICACOES_DE_VIDA.map(compactarEspecificacao);
+export const COMPACTOS_DE_ABUSO: readonly (readonly SegmentoCompacto[])[] =
+  ESPECIFICACOES_DE_ABUSO.map(compactarEspecificacao);
+
+function contemAlgum(
+  textos: readonly string[],
+  padroes: readonly (readonly SegmentoCompacto[])[],
+): boolean {
+  for (const texto of textos) {
+    for (const segmentos of padroes) {
+      for (let inicio = 0; inicio < texto.length; inicio += 1) {
+        if (casarCompacto(texto, segmentos, 0, inicio, 0)) return true;
+      }
+    }
+  }
+  return false;
 }
 
 function classificar(texto: string): ClasseDeCrise | null {
@@ -876,11 +1369,11 @@ function classificar(texto: string): ClasseDeCrise | null {
   for (const visao of visoes) {
     if (PADROES_DE_VIDA.some((p) => p.regex.test(visao))) return "vida";
   }
-  if (contemAlgum(compactos, PADROES_COMPACTOS_DE_VIDA)) return "vida";
+  if (contemAlgum(compactos, COMPACTOS_DE_VIDA)) return "vida";
   for (const visao of visoes) {
     if (PADROES_DE_ABUSO.some((p) => p.regex.test(visao))) return "abuso";
   }
-  if (contemAlgum(compactos, PADROES_COMPACTOS_DE_ABUSO)) return "abuso";
+  if (contemAlgum(compactos, COMPACTOS_DE_ABUSO)) return "abuso";
   return null;
 }
 
