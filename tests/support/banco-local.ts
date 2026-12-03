@@ -1,5 +1,8 @@
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import pg from "pg";
 import { semearEstudoDeTeste } from "./estudo-de-teste";
 import { prepararBanco } from "./preparar-banco";
@@ -18,11 +21,13 @@ const PORTA = PORTA_BANCO_LOCAL;
 // pode ser alterado por parâmetro de URL nem por PGHOST/PGPORT (campos explícitos vencem o ambiente).
 const ADMIN_CONFIG = { host: "127.0.0.1", port: PORTA, user: "postgres", database: "postgres" };
 
-function docker(...args: string[]): string {
+export type ComandoDocker = (...args: string[]) => string;
+
+function dockerPadrao(...args: string[]): string {
   return execFileSync("docker", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 }
 
-function estadoDoConteiner(): "ausente" | "rodando" | "parado" {
+function estadoDoConteiner(docker: ComandoDocker): "ausente" | "rodando" | "parado" {
   try {
     const saida = docker("inspect", "-f", "{{.State.Running}}", CONTEINER).trim();
     return saida === "true" ? "rodando" : "parado";
@@ -32,12 +37,107 @@ function estadoDoConteiner(): "ausente" | "rodando" | "parado" {
 }
 
 // Nome da imagem com que o contêiner foi criado (como foi passado ao `docker run`); null se não deu para ler.
-function imagemDoConteiner(): string | null {
+function imagemDoConteiner(docker: ComandoDocker): string | null {
   try {
     const saida = docker("inspect", "-f", "{{.Config.Image}}", CONTEINER).trim();
     return saida === "" ? null : saida;
   } catch {
     return null;
+  }
+}
+
+// Identidade do contêiner (Id do Docker). Recusar `rm -f` se o nome agora aponta para outro.
+function idDoConteiner(docker: ComandoDocker): string | null {
+  try {
+    const saida = docker("inspect", "-f", "{{.Id}}", CONTEINER).trim();
+    return saida === "" ? null : saida;
+  } catch {
+    return null;
+  }
+}
+
+const TRAVA_EXPIRA_MS = 120_000;
+const ARQUIVO_DONO = "dono";
+
+function eExist(erro: unknown): boolean {
+  return (
+    typeof erro === "object" &&
+    erro !== null &&
+    "code" in erro &&
+    (erro as { code: unknown }).code === "EEXIST"
+  );
+}
+
+function processoVivo(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function lerDonoDaTrava(dir: string): Promise<{ pid: number; desde: number } | null> {
+  try {
+    const texto = (await readFile(join(dir, ARQUIVO_DONO), "utf8")).trim();
+    const [pidTexto, desdeTexto] = texto.split(/\s+/);
+    const pid = Number(pidTexto);
+    const desde = Number(desdeTexto);
+    if (!Number.isInteger(pid) || pid <= 0 || !Number.isInteger(desde) || desde <= 0) return null;
+    return { pid, desde };
+  } catch {
+    return null;
+  }
+}
+
+async function travaPodeSerRoubada(dir: string): Promise<boolean> {
+  const dono = await lerDonoDaTrava(dir);
+  if (dono) {
+    if (Date.now() - dono.desde > TRAVA_EXPIRA_MS) return true;
+    return !processoVivo(dono.pid);
+  }
+  try {
+    const info = await stat(dir);
+    return Date.now() - info.mtimeMs > TRAVA_EXPIRA_MS;
+  } catch {
+    return true;
+  }
+}
+
+async function adquirirTravaDeTroca(dir: string): Promise<void> {
+  for (;;) {
+    try {
+      await mkdir(dir);
+      try {
+        await writeFile(join(dir, ARQUIVO_DONO), `${process.pid} ${Date.now()}\n`, "utf8");
+      } catch (erro) {
+        await rm(dir, { recursive: true, force: true }).catch(() => {});
+        throw erro;
+      }
+      return;
+    } catch (erro) {
+      if (!eExist(erro)) throw erro;
+      if (await travaPodeSerRoubada(dir)) {
+        await rm(dir, { recursive: true, force: true }).catch(() => {});
+        continue;
+      }
+      await dormir(50);
+    }
+  }
+}
+
+async function liberarTravaDeTroca(dir: string): Promise<void> {
+  const dono = await lerDonoDaTrava(dir);
+  if (dono?.pid !== process.pid) return;
+  await rm(dir, { recursive: true, force: true }).catch(() => {});
+}
+
+async function comTravaDeTroca<T>(dir: string, fn: () => Promise<T>): Promise<T> {
+  await adquirirTravaDeTroca(dir);
+  try {
+    return await fn();
+  } finally {
+    await liberarTravaDeTroca(dir);
   }
 }
 
@@ -48,7 +148,7 @@ function imagemDoConteiner(): string | null {
 const CONEXOES_DE_CLIENTE =
   "select count(*) from pg_stat_activity where pid <> pg_backend_pid() and backend_type = 'client backend'";
 
-function conexoesDeCliente(): number | null {
+function conexoesDeCliente(docker: ComandoDocker): number | null {
   try {
     const n = Number(
       docker("exec", CONTEINER, "psql", "-U", "postgres", "-tAc", CONEXOES_DE_CLIENTE).trim(),
@@ -62,19 +162,19 @@ function conexoesDeCliente(): number | null {
 // Trava de ociosidade do contêiner COMPARTILHADO (plano 04-01, T-04-01): trocar a imagem recria o
 // `jnf-pg17` e isso NUNCA acontece por cima de teste de outra sessão. Com conexões ativas, espera e
 // mede de novo; ao fim do prazo, desiste e a troca fica pendente para a próxima execução.
-async function ociosoParaTrocarImagem(prazoMs = 60_000): Promise<boolean> {
+async function ociosoParaTrocarImagem(docker: ComandoDocker, prazoMs = 60_000): Promise<boolean> {
   const limite = Date.now() + prazoMs;
   for (;;) {
-    const ativas = conexoesDeCliente();
+    const ativas = conexoesDeCliente(docker);
     if (ativas === 0) return true;
     // Não mediu: só recria se o contêiner não está mais rodando (parado não tem conexão).
-    if (ativas === null) return estadoDoConteiner() !== "rodando";
+    if (ativas === null) return estadoDoConteiner(docker) !== "rodando";
     if (Date.now() >= limite) return false;
     await dormir(1_000);
   }
 }
 
-function criarConteiner(): void {
+function criarConteiner(docker: ComandoDocker): void {
   try {
     docker(
       "run",
@@ -89,39 +189,73 @@ function criarConteiner(): void {
     );
   } catch (erro) {
     // Outra execução pode ter criado o contêiner no mesmo instante: então basta reaproveitá-lo.
-    if (estadoDoConteiner() === "ausente") throw erro;
+    if (estadoDoConteiner(docker) === "ausente") throw erro;
   }
 }
 
-export async function garantirConteiner(): Promise<void> {
-  const estado = estadoDoConteiner();
+function mensagemTrocaPendente(imagem: string): string {
+  return `Contêiner local de teste em uso por outra execução; a troca da imagem (${imagem} → ${IMAGEM}) ficou pendente. Rode de novo com as outras execuções terminadas.`;
+}
+
+// Identidade, imagem e ociosidade são relidas AQUI: a checagem de fora da trava só evita o mkdir no
+// caminho feliz. Nunca `docker rm -f` de um contêiner que outra execução acabou de criar.
+async function trocarImagemDentroDaTrava(docker: ComandoDocker): Promise<void> {
+  const estado = estadoDoConteiner(docker);
   if (estado === "ausente") {
-    criarConteiner();
+    criarConteiner(docker);
+    return;
+  }
+  const imagem = imagemDoConteiner(docker);
+  if (imagem === null || imagem === IMAGEM) {
+    if (estado === "parado") docker("start", CONTEINER);
+    return;
+  }
+  const id = idDoConteiner(docker);
+  if (!id) return;
+  if (!(await ociosoParaTrocarImagem(docker))) {
+    throw new Error(mensagemTrocaPendente(imagem));
+  }
+  if (idDoConteiner(docker) !== id) return;
+  if (imagemDoConteiner(docker) !== imagem) return;
+  const ativas = conexoesDeCliente(docker);
+  const ocioso = ativas === 0 || (ativas === null && estadoDoConteiner(docker) !== "rodando");
+  if (!ocioso) throw new Error(mensagemTrocaPendente(imagem));
+  if (estadoDoConteiner(docker) === "ausente") {
+    criarConteiner(docker);
+    return;
+  }
+  try {
+    docker("rm", "-f", id);
+  } catch (erro) {
+    const idAgora = idDoConteiner(docker);
+    if (idAgora !== null && idAgora !== id) return;
+    if (estadoDoConteiner(docker) !== "ausente") throw erro;
+  }
+  criarConteiner(docker);
+  console.log(
+    `Contêiner de teste ${CONTEINER} recriado com a imagem ${IMAGEM} (antes: ${imagem}); bancos descartáveis anteriores foram descartados com ele.`,
+  );
+}
+
+export async function garantirConteiner(opcoes?: {
+  docker?: ComandoDocker;
+  aguardarPronto?: () => Promise<void>;
+  diretorioDaTrava?: string;
+}): Promise<void> {
+  const docker = opcoes?.docker ?? dockerPadrao;
+  const dirTrava = opcoes?.diretorioDaTrava ?? join(tmpdir(), `${CONTEINER}-troca.lock`);
+  const estado = estadoDoConteiner(docker);
+  if (estado === "ausente") {
+    criarConteiner(docker);
   } else {
-    const imagem = imagemDoConteiner();
+    const imagem = imagemDoConteiner(docker);
     if (imagem !== null && imagem !== IMAGEM) {
-      // Contêiner antigo (sem pgvector): recriar SÓ com zero conexões de cliente de outras execuções.
-      if (!(await ociosoParaTrocarImagem())) {
-        throw new Error(
-          `Contêiner local de teste em uso por outra execução; a troca da imagem (${imagem} → ${IMAGEM}) ficou pendente. Rode de novo com as outras execuções terminadas.`,
-        );
-      }
-      try {
-        docker("rm", "-f", CONTEINER);
-      } catch (erro) {
-        // Alguém removeu no mesmo instante: segue para recriar.
-        if (estadoDoConteiner() !== "ausente") throw erro;
-      }
-      criarConteiner();
-      // Mensagem do que aconteceu, sem dado de conexão.
-      console.log(
-        `Contêiner de teste ${CONTEINER} recriado com a imagem ${IMAGEM} (antes: ${imagem}); bancos descartáveis anteriores foram descartados com ele.`,
-      );
+      await comTravaDeTroca(dirTrava, () => trocarImagemDentroDaTrava(docker));
     } else if (estado === "parado") {
       docker("start", CONTEINER);
     }
   }
-  await aguardarPronto();
+  await (opcoes?.aguardarPronto ?? aguardarPronto)();
 }
 
 const dormir = (ms: number) => new Promise((resolver) => setTimeout(resolver, ms));
