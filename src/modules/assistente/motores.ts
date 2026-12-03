@@ -14,31 +14,41 @@ import { ID_DE_PROVEDOR } from "./id-de-provedor";
 export const NOME_DA_VARIAVEL_DE_MOTORES = "ASSISTENTE_MOTORES";
 export const MAXIMO_DE_MOTORES = 2;
 
-const esquemaDoMotor = z
-  .strictObject({
-    // O MESMO identificador do livro, do disjuntor e do roteador (e da restrição do banco), com o teto de 32 caracteres da configuração.
-    id: z.string().regex(ID_DE_PROVEDOR).max(32),
-    // https obrigatório; o marcador `{NOME}` só vale no caminho (o loopback http é só de teste e não passa por aqui).
-    baseUrl: z
-      .string()
-      .max(300)
-      .refine((u) => u.startsWith("https://") && baseUrlPermitida(u)),
-    modelo: z.string().regex(/^[\x21-\x7e]{1,200}$/),
-    nomeDaVariavelDaChave: z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/),
-    timeoutMs: z.number().int().min(1_000).max(60_000),
-  })
-  // Marcador do caminho só nomeia identificador (`..._ID`), nunca a chave nem nome de segredo.
-  .refine((m) => marcadoresSeguros(m.baseUrl, m.nomeDaVariavelDaChave), { path: ["baseUrl"] });
+// `https://` sempre; o loopback http é só de teste e só entra quando QUEM COMPÕE passa `aceitarLoopbackHttp` (plano 04-12a: o
+// `montarPortasDoApp` o liga apenas com `JNF_E2E=1` e sem `VERCEL_ENV`). Sem a opção nada muda em produção.
+export type OpcoesDeLeitura = { aceitarLoopbackHttp?: boolean };
 
-const esquemaDaLista = z
-  .array(esquemaDoMotor)
-  .max(MAXIMO_DE_MOTORES)
-  .refine((lista) => new Set(lista.map((m) => m.id)).size === lista.length, {
-    message: "id repetido",
-  });
+function montarEsquemaDaLista(aceitarLoopbackHttp: boolean) {
+  const esquemaDoMotor = z
+    .strictObject({
+      // O MESMO identificador do livro, do disjuntor e do roteador (e da restrição do banco), com o teto de 32 caracteres da configuração.
+      id: z.string().regex(ID_DE_PROVEDOR).max(32),
+      // O marcador `{NOME}` só vale no caminho. `baseUrlPermitida` já limita o http a loopback; sem a opção, só https passa.
+      baseUrl: z
+        .string()
+        .max(300)
+        .refine((u) => (aceitarLoopbackHttp || u.startsWith("https://")) && baseUrlPermitida(u)),
+      modelo: z.string().regex(/^[\x21-\x7e]{1,200}$/),
+      nomeDaVariavelDaChave: z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/),
+      timeoutMs: z.number().int().min(1_000).max(60_000),
+    })
+    // Marcador do caminho só nomeia identificador (`..._ID`), nunca a chave nem nome de segredo.
+    .refine((m) => marcadoresSeguros(m.baseUrl, m.nomeDaVariavelDaChave), { path: ["baseUrl"] });
+
+  return z
+    .array(esquemaDoMotor)
+    .max(MAXIMO_DE_MOTORES)
+    .refine((lista) => new Set(lista.map((m) => m.id)).size === lista.length, {
+      message: "id repetido",
+    });
+}
+
+const ESQUEMA_DE_PRODUCAO = montarEsquemaDaLista(false);
+const ESQUEMA_COM_LOOPBACK_DE_TESTE = montarEsquemaDaLista(true);
 
 export function lerMotores(
   ambiente: Record<string, string | undefined>,
+  opcoes: OpcoesDeLeitura = {},
 ): ConfiguracaoDoAdaptador[] {
   const bruto = ambiente[NOME_DA_VARIAVEL_DE_MOTORES]?.trim() ?? "";
   if (bruto === "" || bruto.toLowerCase() === "desligado") return [];
@@ -49,7 +59,9 @@ export function lerMotores(
   } catch {
     throw new Error(`${NOME_DA_VARIAVEL_DE_MOTORES} inválida: não é JSON`);
   }
-  const lido = esquemaDaLista.safeParse(json);
+  const esquema =
+    opcoes.aceitarLoopbackHttp === true ? ESQUEMA_COM_LOOPBACK_DE_TESTE : ESQUEMA_DE_PRODUCAO;
+  const lido = esquema.safeParse(json);
   if (!lido.success) {
     const onde = [
       ...new Set(lido.error.issues.map((i) => (i.path.length ? i.path.join(".") : "lista"))),

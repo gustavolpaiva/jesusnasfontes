@@ -164,3 +164,52 @@ describe("o id do motor é o MESMO do roteador, do livro e do disjuntor (revisã
     }
   });
 });
+
+describe("lerMotores com a opção de loopback http (só de teste, plano 04-12a, AD-08)", () => {
+  const LOOPBACK = "http://127.0.0.1:41234/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID}/ai/v1";
+  const com = (baseUrl: string) => amb(JSON.stringify([{ ...MOTOR, baseUrl }]));
+  const aceitar = { aceitarLoopbackHttp: true };
+
+  it("com a opção, aceita http em loopback com o marcador no caminho", () => {
+    expect(lerMotores(com(LOOPBACK), aceitar)).toEqual([{ ...MOTOR, baseUrl: LOOPBACK }]);
+    for (const host of ["localhost:8080", "[::1]:8080"]) {
+      const url = `http://${host}/v1/{CLOUDFLARE_ACCOUNT_ID}`;
+      expect(lerMotores(com(url), aceitar), url).toHaveLength(1);
+    }
+  });
+
+  it("sem a opção (ou com a opção falsa), o mesmo loopback continua recusado", () => {
+    expect(() => lerMotores(com(LOOPBACK))).toThrow(/baseUrl/);
+    expect(() => lerMotores(com(LOOPBACK), {})).toThrow(/baseUrl/);
+    expect(() => lerMotores(com(LOOPBACK), { aceitarLoopbackHttp: false })).toThrow(/baseUrl/);
+  });
+
+  it("com a opção, http FORA de loopback e o resto do esquema continuam recusados", () => {
+    for (const baseUrl of [
+      "http://api.cloudflare.com/v1",
+      "http://10.0.0.5:8080/v1",
+      "http://127.0.0.1.evil.example/v1",
+      "http://127.0.0.1:8080/v1?token=1",
+      `http://usuario:senha${"@"}127.0.0.1:8080/v1`,
+      "http://{CLOUDFLARE_ACCOUNT_ID}.127.0.0.1/v1",
+      "http://127.0.0.1:8080/{TOKEN}/v1",
+      "ftp://127.0.0.1/v1",
+    ]) {
+      expect(() => lerMotores(com(baseUrl), aceitar), baseUrl).toThrow(/baseUrl/);
+    }
+    // https segue valendo com a opção ligada
+    expect(lerMotores(amb(JSON.stringify([MOTOR])), aceitar)).toEqual([MOTOR]);
+  });
+
+  it("a recusa lista só o caminho do campo, nunca o valor lido", () => {
+    const SEGREDO = "SENTINELA-NA-URL";
+    try {
+      lerMotores(com(`http://10.0.0.5:8080/${SEGREDO}`), aceitar);
+      expect.unreachable();
+    } catch (e) {
+      const m = String((e as Error).message);
+      expect(m).toMatch(/baseUrl/);
+      expect(m).not.toContain(SEGREDO);
+    }
+  });
+});
