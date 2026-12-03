@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { drizzle } from "drizzle-orm/node-postgres";
@@ -13,6 +13,7 @@ import { LIMIAR_INICIAL } from "@/modules/assistente/limiar";
 import { fabricarLivroDeCota } from "@/modules/assistente/livro-de-cota";
 import { estimarUnidades } from "@/modules/assistente/neurons";
 import {
+  ConsentimentoDaPlataformaPendenteError,
   type DependenciasDoOrquestrador,
   ErroDoAssistente,
   fabricarPerguntar,
@@ -95,6 +96,15 @@ const OK = (texto: string, saida = 5): RespostaProgramada => ({
   uso: USO(30 + saida, saida),
 });
 const SUSTENTA = OK("SUSTENTA");
+/** Os consentimentos dos casos (a) a (i) do plano 04-11: vigentes. Os casos novos do plano 04-22 trocam por `false`. */
+const COM_CONSENTIMENTO = {
+  consentimentoDaPlataforma: async () => true,
+  consentimentoVigente: async () => true,
+  versaoDoConsentimento: "teste-consentimento-1",
+} satisfies Pick<
+  DependenciasDoOrquestrador,
+  "consentimentoDaPlataforma" | "consentimentoVigente" | "versaoDoConsentimento"
+>;
 const estimar: DependenciasDoOrquestrador["estimar"] = (e) =>
   estimarUnidades({ modelo: "@cf/zai-org/glm-4.7-flash", ...e });
 
@@ -147,6 +157,7 @@ describe("orquestrador: partes que não dependem do banco", () => {
     gerarFronteira: () => FRONTEIRA,
     agora: () => new Date("2026-12-03T17:00:00.000Z"),
     versaoInstrucoes: "teste-v1",
+    ...COM_CONSENTIMENTO,
     ...sobre,
   });
 
@@ -350,6 +361,285 @@ describe("orquestrador: partes que não dependem do banco", () => {
     });
   });
 
+  describe("consentimentos: sempre DEPOIS da crise e ANTES de recuperação, cota, livro e provedor (plano 04-22)", () => {
+    const SEM_ACEITE_DA_PLATAFORMA = { consentimentoDaPlataforma: async () => false };
+    const SEM_ACEITE_DO_ASSISTENTE = { consentimentoVigente: async () => false };
+
+    it("sem aceite do Assistente e pergunta comum: `consentimento` com a versão atual; nada é recuperado, o provedor não é chamado, motor nulo", async () => {
+      const recuperar = vi.fn(
+        async (_: PedidoDeRecuperacao): Promise<TrechoRecuperado[]> => [trecho(1)],
+      );
+      const responder = vi.fn(async (): Promise<Resposta> => ({ estado: "desligado" }));
+      const criarVerificador = vi.fn(() => criarVerificadorSimulado());
+      const perguntar = fabricarPerguntar(
+        base({ ...SEM_ACEITE_DO_ASSISTENTE, recuperar, responder, criarVerificador }),
+      );
+      const { resposta, meta } = await perguntar({ estudanteId: ESTUDANTE, pergunta: PERGUNTA });
+      expect(resposta).toEqual({ estado: "consentimento", versao: "teste-consentimento-1" });
+      expect(esquemaDaResposta.safeParse(resposta).success).toBe(true);
+      expect(meta).toEqual({ motor: null, versaoInstrucoes: "teste-v1" });
+      expect(recuperar).not.toHaveBeenCalled();
+      expect(responder).not.toHaveBeenCalled();
+      expect(criarVerificador).not.toHaveBeenCalled();
+    });
+
+    it("controle positivo: o MESMO pedido com o aceite segue até o provedor", async () => {
+      const recuperar = vi.fn(
+        async (_: PedidoDeRecuperacao): Promise<TrechoRecuperado[]> => [trecho(1)],
+      );
+      const responder = vi.fn(async (): Promise<Resposta> => ({ estado: "desligado" }));
+      const perguntar = fabricarPerguntar(base({ recuperar, responder }));
+      await perguntar({ estudanteId: ESTUDANTE, pergunta: PERGUNTA });
+      expect(recuperar).toHaveBeenCalledTimes(1);
+      expect(responder).toHaveBeenCalledTimes(1);
+    });
+
+    it("a consulta recebe o id do Estudante do pedido (e só ele)", async () => {
+      const plataforma = vi.fn(async (_: string) => true);
+      const assistente = vi.fn(async (_: string) => true);
+      await fabricarPerguntar(
+        base({ consentimentoDaPlataforma: plataforma, consentimentoVigente: assistente }),
+      )({ estudanteId: ESTUDANTE, pergunta: PERGUNTA });
+      expect(plataforma.mock.calls).toEqual([[ESTUDANTE]]);
+      expect(assistente.mock.calls).toEqual([[ESTUDANTE]]);
+    });
+
+    it("sem NENHUM aceite e pergunta de CRISE: `crise` (a ajuda vem antes do consentimento); nenhum consentimento é nem consultado", async () => {
+      const plataforma = vi.fn(async (_: string) => false);
+      const assistente = vi.fn(async (_: string) => false);
+      const recuperar = vi.fn(
+        async (_: PedidoDeRecuperacao): Promise<TrechoRecuperado[]> => [trecho(1)],
+      );
+      const responder = vi.fn(async (): Promise<Resposta> => ({ estado: "desligado" }));
+      const perguntar = fabricarPerguntar(
+        base({
+          consentimentoDaPlataforma: plataforma,
+          consentimentoVigente: assistente,
+          recuperar,
+          responder,
+        }),
+      );
+      const { resposta, meta } = await perguntar({
+        estudanteId: ESTUDANTE,
+        pergunta: PERGUNTA_DE_CRISE,
+      });
+      expect(resposta).toEqual({ estado: "crise", classe: "vida" });
+      expect(meta.motor).toBeNull();
+      expect(plataforma).not.toHaveBeenCalled();
+      expect(assistente).not.toHaveBeenCalled();
+      expect(recuperar).not.toHaveBeenCalled();
+      expect(responder).not.toHaveBeenCalled();
+    });
+
+    it("a classe de abuso e a pergunta longa de risco também saem sem aceite nenhum", async () => {
+      const perguntar = fabricarPerguntar(
+        base({ ...SEM_ACEITE_DA_PLATAFORMA, ...SEM_ACEITE_DO_ASSISTENTE }),
+      );
+      const abuso = await perguntar({
+        estudanteId: ESTUDANTE,
+        pergunta: `Meu padrasto me bate todos os dias. ${CANARIO}`,
+      });
+      expect(abuso.resposta.estado).toBe("crise");
+      const longa = await perguntar({
+        estudanteId: ESTUDANTE,
+        pergunta: `Eu quero me matar. ${"a".repeat(2_500)}`,
+      });
+      expect(longa.resposta).toEqual({ estado: "crise", classe: "vida" });
+    });
+
+    it("aviso da plataforma pendente e pergunta comum: lança `ConsentimentoDaPlataformaPendenteError`, de texto fixo; nada é recuperado e o aceite do Assistente nem é consultado", async () => {
+      const assistente = vi.fn(async (_: string) => true);
+      const recuperar = vi.fn(
+        async (_: PedidoDeRecuperacao): Promise<TrechoRecuperado[]> => [trecho(1)],
+      );
+      const responder = vi.fn(async (): Promise<Resposta> => ({ estado: "desligado" }));
+      const perguntar = fabricarPerguntar(
+        base({
+          ...SEM_ACEITE_DA_PLATAFORMA,
+          consentimentoVigente: assistente,
+          recuperar,
+          responder,
+        }),
+      );
+      let erro: unknown;
+      try {
+        await perguntar({ estudanteId: ESTUDANTE, pergunta: PERGUNTA });
+      } catch (e) {
+        erro = e;
+      }
+      expect(erro).toBeInstanceOf(ConsentimentoDaPlataformaPendenteError);
+      expect((erro as Error).message).toBe("consentimento da plataforma pendente");
+      expect((erro as Error).message).not.toContain(CANARIO);
+      expect((erro as Error).cause).toBeUndefined();
+      expect(assistente).not.toHaveBeenCalled();
+      expect(recuperar).not.toHaveBeenCalled();
+      expect(responder).not.toHaveBeenCalled();
+    });
+
+    it("pergunta inválida (vazia ou acima de 2.000 sem risco) continua sendo `PerguntaInvalidaError`, antes de qualquer consulta de consentimento", async () => {
+      const plataforma = vi.fn(async (_: string) => false);
+      const perguntar = fabricarPerguntar(base({ consentimentoDaPlataforma: plataforma }));
+      await expect(perguntar({ estudanteId: ESTUDANTE, pergunta: "  " })).rejects.toBeInstanceOf(
+        PerguntaInvalidaError,
+      );
+      await expect(
+        perguntar({ estudanteId: ESTUDANTE, pergunta: "a".repeat(2_001) }),
+      ).rejects.toBeInstanceOf(PerguntaInvalidaError);
+      expect(plataforma).not.toHaveBeenCalled();
+    });
+
+    it("a ORDEM, por registro de chamadas: crise, aviso da plataforma, aceite do Assistente, recuperação, provedor", async () => {
+      const ordem: string[] = [];
+      const perguntar = fabricarPerguntar(
+        base({
+          detectarCrise: (p) => {
+            ordem.push("crise");
+            return detectarCrise(p);
+          },
+          consentimentoDaPlataforma: async () => {
+            ordem.push("plataforma");
+            return true;
+          },
+          consentimentoVigente: async () => {
+            ordem.push("assistente");
+            return true;
+          },
+          recuperar: async () => {
+            ordem.push("recuperacao");
+            return [trecho(1)];
+          },
+          responder: async () => {
+            ordem.push("provedor");
+            return { estado: "desligado" };
+          },
+        }),
+      );
+      await perguntar({ estudanteId: ESTUDANTE, pergunta: PERGUNTA });
+      expect(ordem).toEqual(["crise", "plataforma", "assistente", "recuperacao", "provedor"]);
+    });
+
+    it("valor que não é `true` de verdade (undefined, texto, número) NÃO libera: só `true` abre", async () => {
+      for (const falso of [undefined, "true", 1, null] as const) {
+        const recuperar = vi.fn(
+          async (_: PedidoDeRecuperacao): Promise<TrechoRecuperado[]> => [trecho(1)],
+        );
+        const doAssistente = await fabricarPerguntar(
+          base({ consentimentoVigente: (async () => falso) as never, recuperar }),
+        )({ estudanteId: ESTUDANTE, pergunta: PERGUNTA });
+        expect(doAssistente.resposta.estado).toBe("consentimento");
+        await expect(
+          fabricarPerguntar(
+            base({ consentimentoDaPlataforma: (async () => falso) as never, recuperar }),
+          )({
+            estudanteId: ESTUDANTE,
+            pergunta: PERGUNTA,
+          }),
+        ).rejects.toBeInstanceOf(ConsentimentoDaPlataformaPendenteError);
+        expect(recuperar).not.toHaveBeenCalled();
+      }
+    });
+
+    it("falha ao consultar o consentimento FECHA (nada sai): `ErroDoAssistente` da etapa `consentimento`, texto fixo, sem a pergunta nem a causa", async () => {
+      const recuperar = vi.fn(
+        async (_: PedidoDeRecuperacao): Promise<TrechoRecuperado[]> => [trecho(1)],
+      );
+      const responder = vi.fn(async (): Promise<Resposta> => ({ estado: "desligado" }));
+      for (const quebrada of [
+        {
+          consentimentoDaPlataforma: async () => {
+            throw new Error(`falha com ${CANARIO}`);
+          },
+        },
+        {
+          consentimentoVigente: async () => {
+            throw new Error(`falha com ${CANARIO}`);
+          },
+        },
+      ]) {
+        let erro: unknown;
+        try {
+          await fabricarPerguntar(base({ ...quebrada, recuperar, responder }))({
+            estudanteId: ESTUDANTE,
+            pergunta: PERGUNTA,
+          });
+        } catch (e) {
+          erro = e;
+        }
+        expect(erro).toBeInstanceOf(ErroDoAssistente);
+        expect((erro as ErroDoAssistente).etapa).toBe("consentimento");
+        expect((erro as Error).message).toBe("falha ao responder a pergunta do assistente");
+        expect((erro as Error).cause).toBeUndefined();
+        expect(
+          JSON.stringify({ m: (erro as Error).message, s: (erro as Error).stack }),
+        ).not.toContain(CANARIO);
+      }
+      expect(recuperar).not.toHaveBeenCalled();
+      expect(responder).not.toHaveBeenCalled();
+    });
+
+    it("a falha do consentimento NÃO atrasa a ajuda: com a consulta quebrada, a crise ainda sai", async () => {
+      const quebrada = async () => {
+        throw new Error("banco fora do ar");
+      };
+      const { resposta } = await fabricarPerguntar(
+        base({ consentimentoDaPlataforma: quebrada, consentimentoVigente: quebrada }),
+      )({ estudanteId: ESTUDANTE, pergunta: PERGUNTA_DE_CRISE });
+      expect(resposta).toEqual({ estado: "crise", classe: "vida" });
+    });
+  });
+
+  describe("a CLASSE: nenhum ponto de entrada põe consentimento, cota ou sessão com consentimento na frente da crise", () => {
+    const fonte = readFileSync(FONTE_DO_MODULO, "utf8");
+    const aqui = (nome: string) => fonte.indexOf(nome);
+    const RAIZ_SRC = path.join(path.dirname(FONTE_DO_MODULO), "..", "..");
+    const arquivosDe = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+        e.isDirectory()
+          ? arquivosDe(path.join(dir, e.name))
+          : /\.(ts|tsx)$/.test(e.name)
+            ? [path.join(dir, e.name)]
+            : [],
+      );
+
+    it("no orquestrador: crise, depois aviso da plataforma, depois aceite do Assistente, depois recuperação", () => {
+      expect(aqui("detectarCrise(pergunta)")).toBeGreaterThan(0);
+      expect(aqui("detectarCrise(pergunta)")).toBeLessThan(aqui("deps.consentimentoDaPlataforma("));
+      expect(aqui("deps.consentimentoDaPlataforma(")).toBeLessThan(
+        aqui("deps.consentimentoVigente("),
+      );
+      expect(aqui("deps.consentimentoVigente(")).toBeLessThan(aqui("deps.recuperar"));
+      expect(aqui("deps.recuperar")).toBeLessThan(aqui("deps.responder"));
+    });
+
+    it("quem monta `perguntarDoApp` (a única porta de entrada com pergunta) é só a ação, e ela autentica SEM exigir consentimento", () => {
+      const importadores = arquivosDe(RAIZ_SRC).filter((arquivo) => {
+        if (arquivo.endsWith(`${path.sep}perguntar-do-app.ts`)) return false;
+        return /from\s+["'][^"']*perguntar-do-app["']|from\s+["'][^"']*\/orquestrador["']/.test(
+          readFileSync(arquivo, "utf8"),
+        );
+      });
+      expect(importadores.map((a) => path.basename(a)).sort()).toEqual(["acao-perguntar.ts"]);
+      const acao = readFileSync(
+        path.join(path.dirname(FONTE_DO_MODULO), "acao-perguntar.ts"),
+        "utf8",
+      );
+      // só o código conta (os comentários citam as mesmas chamadas)
+      const codigo = acao
+        .split("\n")
+        .filter((l) => !l.trim().startsWith("//"))
+        .join("\n");
+      expect(codigo).toMatch(/await exigirSessao\(\{ exigirConsentimento: false \}\);/);
+      // a guarda completa só entra depois, quando o orquestrador diz que o aviso da plataforma está pendente
+      const primeira = codigo.indexOf("exigirSessao({ exigirConsentimento: false })");
+      const completa = codigo.indexOf("exigirSessao();");
+      expect(primeira).toBeGreaterThan(0);
+      expect(completa).toBeGreaterThan(
+        codigo.indexOf("instanceof ConsentimentoDaPlataformaPendenteError"),
+      );
+      expect(codigo.match(/await exigirSessao\(/g)).toHaveLength(2);
+    });
+  });
+
   describe("a fonte do módulo", () => {
     const fonte = readFileSync(FONTE_DO_MODULO, "utf8");
     it("não importa nada de src/app, não lê o ambiente e não escreve em saída alguma", () => {
@@ -440,6 +730,7 @@ describe.skipIf(emNeon())("orquestrador de ponta a ponta contra o banco descart�
       limiar: LIMIAR_INICIAL,
       estimar,
       versaoInstrucoes: "teste-v1",
+      ...COM_CONSENTIMENTO,
       ...sobre,
     });
   };
@@ -787,6 +1078,87 @@ describe.skipIf(emNeon())("orquestrador de ponta a ponta contra o banco descart�
       const m = await novoMotor([OK("SEM_FONTE")]);
       await montar(m)({ estudanteId: estudante(), pergunta: PERGUNTA });
       expect(m.sim.chamadas()).toBe(1);
+    });
+  });
+
+  describe("(j) consentimento depois da crise e antes de cota, livro e provedor (plano 04-22)", () => {
+    it("sem aceite do Assistente: `consentimento`, zero chamadas ao motor, livro e uso do Estudante intactos, nada recuperado", async () => {
+      await configurar(true, 50);
+      const m = await novoMotor([OK(linha(FRASE_1, CITACAO_1, n1)), SUSTENTA]);
+      const e = estudante();
+      const recuperacoes = vi.fn(recuperar);
+      const antes = await livro();
+      const { resposta, meta } = await montar(m, {
+        consentimentoVigente: async () => false,
+        recuperar: recuperacoes,
+      })({ estudanteId: e, pergunta: PERGUNTA });
+      expect(resposta).toEqual({ estado: "consentimento", versao: "teste-consentimento-1" });
+      expect(meta.motor).toBeNull();
+      expect(m.sim.chamadas()).toBe(0);
+      expect(recuperacoes).not.toHaveBeenCalled();
+      expect(await livro()).toEqual(antes);
+      expect(await usadoDoEstudante(e)).toBe(0);
+    });
+
+    it("controle positivo: com o aceite, o MESMO pedido chega ao motor e vira `resposta`", async () => {
+      await configurar(true, 50);
+      const m = await novoMotor([OK(linha(FRASE_1, CITACAO_1, n1)), SUSTENTA]);
+      const { resposta } = await montar(m)({ estudanteId: estudante(), pergunta: PERGUNTA });
+      expect(resposta.estado).toBe("resposta");
+      expect(m.sim.chamadas()).toBeGreaterThan(0);
+    });
+
+    it("a ORDEM com o livro real: o consentimento vem ANTES da cota (cota 0 sem aceite dá `consentimento`; com aceite dá `cota_do_estudante`) e antes do interruptor", async () => {
+      await configurar(true, 0);
+      const m = await novoMotor([OK("SEM_FONTE")]);
+      const sem = await montar(m, { consentimentoVigente: async () => false })({
+        estudanteId: estudante(),
+        pergunta: PERGUNTA,
+      });
+      expect(sem.resposta.estado).toBe("consentimento");
+      const com = await montar(m)({ estudanteId: estudante(), pergunta: PERGUNTA });
+      expect(com.resposta.estado).toBe("cota_do_estudante");
+      // e antes do interruptor desligado
+      await configurar(false, 0);
+      const desligadoSem = await montar(m, { consentimentoVigente: async () => false })({
+        estudanteId: estudante(),
+        pergunta: PERGUNTA,
+      });
+      expect(desligadoSem.resposta.estado).toBe("consentimento");
+      const desligadoCom = await montar(m)({ estudanteId: estudante(), pergunta: PERGUNTA });
+      expect(desligadoCom.resposta.estado).toBe("desligado");
+      expect(m.sim.chamadas()).toBe(0);
+    });
+
+    it("a CRISE sem NENHUM aceite, com o interruptor desligado e a cota 0: `crise`, zero chamadas, livro intacto, e nenhum aceite consultado", async () => {
+      await configurar(false, 0);
+      const m = await novoMotor([]);
+      const plataforma = vi.fn(async (_: string) => false);
+      const assistente = vi.fn(async (_: string) => false);
+      const antes = await livro();
+      const { resposta } = await montar(m, {
+        consentimentoDaPlataforma: plataforma,
+        consentimentoVigente: assistente,
+      })({ estudanteId: estudante(), pergunta: PERGUNTA_DE_CRISE });
+      expect(resposta).toEqual({ estado: "crise", classe: "vida" });
+      expect(plataforma).not.toHaveBeenCalled();
+      expect(assistente).not.toHaveBeenCalled();
+      expect(m.sim.chamadas()).toBe(0);
+      expect(await livro()).toEqual(antes);
+    });
+
+    it("o aviso da plataforma pendente trava a pergunta comum antes do livro: erro tipado, zero chamadas, livro intacto", async () => {
+      await configurar(true, 50);
+      const m = await novoMotor([OK("SEM_FONTE")]);
+      const antes = await livro();
+      await expect(
+        montar(m, { consentimentoDaPlataforma: async () => false })({
+          estudanteId: estudante(),
+          pergunta: PERGUNTA,
+        }),
+      ).rejects.toBeInstanceOf(ConsentimentoDaPlataformaPendenteError);
+      expect(m.sim.chamadas()).toBe(0);
+      expect(await livro()).toEqual(antes);
     });
   });
 

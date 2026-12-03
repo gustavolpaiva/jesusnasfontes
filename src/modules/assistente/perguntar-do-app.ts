@@ -1,4 +1,6 @@
 import { registrarErro } from "@/lib/registro";
+import { temConsentimentoAtual } from "@/modules/privacidade/consentimento";
+import { consentimentoVigente } from "./consentimento-assistente";
 import { detectarCrise } from "./crise";
 import { expandirConsulta } from "./expansao";
 import { glossarioDoApp } from "./glossario-do-app";
@@ -14,6 +16,7 @@ import {
 } from "./orquestrador";
 import { recuperar } from "./recuperacao";
 import { responder } from "./roteador";
+import { VERSAO_DO_CONSENTIMENTO } from "./texto-de-consentimento";
 import { criarVerificadorPorModelo } from "./verificador-semantico-modelo";
 
 // Composição real do Assistente para o app (plano 04-12b, TRACER 2 de 3, ASST-01, ASST-02, ASST-03, PRIV-04): monta o orquestrador com as
@@ -29,6 +32,9 @@ import { criarVerificadorPorModelo } from "./verificador-semantico-modelo";
 //
 // A estimativa de unidades é a do MAIOR preço entre os motores configurados: o roteador tenta até dois motores em ordem e reserva as
 // unidades ANTES da chamada (o uso real corrige depois); com mais de um motor, reservar pelo primeiro faltaria se o segundo servisse.
+//
+// Consentimentos (plano 04-22): os dois (o aviso da plataforma e o texto do Assistente) são dependências do orquestrador e valem nas DUAS
+// composições, a aberta e a fechada: a ordem (crise, depois consentimento) mora no orquestrador e não depende de qual composição responde.
 //
 // Privacidade (PRIV-04): a pergunta nunca é argumento de registro, de erro nem de retorno de falha; este arquivo não escreve em saída alguma.
 //
@@ -53,6 +59,13 @@ function estimadorPeloMaiorPreco(
   return (entrada) => Math.max(...modelos.map((modelo) => estimarUnidades({ modelo, ...entrada })));
 }
 
+/** Os consentimentos reais: o aviso da plataforma (PRIV-01) e o texto do Assistente (ASST-15), ambos pelo papel do Estudante. */
+const CONSENTIMENTOS = {
+  consentimentoDaPlataforma: (estudanteId: string) => temConsentimentoAtual(estudanteId),
+  consentimentoVigente: (estudanteId: string) => consentimentoVigente(estudanteId),
+  versaoDoConsentimento: VERSAO_DO_CONSENTIMENTO,
+} as const;
+
 /**
  * O Assistente fechado: o mesmo orquestrador, sem recuperação e com roteador que só diz `desligado`. Crise sai como crise; pergunta
  * vazia ou longa demais continua sendo `PerguntaInvalidaError`; todo o resto vira `desligado`.
@@ -69,6 +82,7 @@ function perguntarFechado(): PerguntarDoApp {
     limiar: LIMIAR_INICIAL,
     estimar: () => 1,
     versaoInstrucoes: VERSAO_DE_INSTRUCOES_PROVISORIA,
+    ...CONSENTIMENTOS,
   });
   return async (pedido) => {
     const saida = await interno(pedido);
@@ -107,6 +121,7 @@ export function montarPerguntarDoApp(ambiente: Ambiente = process.env): Pergunta
     estimar,
     gerarFronteira: () => gerarFronteira(),
     versaoInstrucoes: VERSAO_DE_INSTRUCOES_PROVISORIA,
+    ...CONSENTIMENTOS,
   });
 }
 

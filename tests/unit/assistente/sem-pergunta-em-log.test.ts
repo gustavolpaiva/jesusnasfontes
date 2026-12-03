@@ -5,10 +5,12 @@ import ts from "typescript";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { registrarErro } from "@/lib/registro";
 import { perguntarAoAssistente } from "@/modules/assistente/acao-perguntar";
+import { consentimentoVigente } from "@/modules/assistente/consentimento-assistente";
 import { esquemaDaResposta } from "@/modules/assistente/contrato";
 import { detectarCrise, LIMITE_DE_CARACTERES_LIDOS } from "@/modules/assistente/crise";
 import { expandirConsulta } from "@/modules/assistente/expansao";
 import { fabricarGlossarioDoApp, glossarioDoApp } from "@/modules/assistente/glossario-do-app";
+import { gravarNoHistorico } from "@/modules/assistente/historico";
 import { gerarFronteira } from "@/modules/assistente/instrucoes";
 import { montarPortasDoApp } from "@/modules/assistente/motores-do-app";
 import { estimarUnidades } from "@/modules/assistente/neurons";
@@ -20,8 +22,10 @@ import type { TrechoRecuperado } from "@/modules/assistente/recuperacao";
 import { recuperar } from "@/modules/assistente/recuperacao";
 import type { PedidoDoRoteador, Resposta } from "@/modules/assistente/roteador";
 import { responder } from "@/modules/assistente/roteador";
+import { VERSAO_DO_CONSENTIMENTO } from "@/modules/assistente/texto-de-consentimento";
 import { criarVerificadorPorModelo } from "@/modules/assistente/verificador-semantico-modelo";
 import { exigirSessao } from "@/modules/identidade/sessao";
+import { temConsentimentoAtual } from "@/modules/privacidade/consentimento";
 
 // A Server Action do Assistente e a pergunta fora de qualquer registro (plano 04-12b; ASST-01, ASST-02, PRIV-04; T-04-24, T-04-25).
 //
@@ -41,6 +45,13 @@ const MOTOR_FALSO = "motor-falso";
 const MODELO = "@cf/zai-org/glm-4.7-flash";
 
 vi.mock("@/modules/identidade/sessao", () => ({ exigirSessao: vi.fn() }));
+// Plano 04-22: os dois consentimentos e o histórico tocam o banco; num teste de unidade são dublês (o banco real está nos testes de integração).
+vi.mock("@/modules/privacidade/consentimento", () => ({ temConsentimentoAtual: vi.fn() }));
+vi.mock("@/modules/assistente/consentimento-assistente", () => ({ consentimentoVigente: vi.fn() }));
+vi.mock("@/modules/assistente/historico", async (original) => {
+  const real = await original<typeof import("@/modules/assistente/historico")>();
+  return { ...real, gravarNoHistorico: vi.fn() };
+});
 vi.mock("@/lib/registro", async (original) => {
   const real = await original<typeof import("@/lib/registro")>();
   return { ...real, registrarErro: vi.fn(real.registrarErro) };
@@ -165,6 +176,9 @@ beforeEach(() => {
     sessao: { id: "sessao-1", criadaEm: new Date("2026-12-03T12:00:00.000Z") },
     segundoFatorVerificado: true,
   });
+  vi.mocked(temConsentimentoAtual).mockResolvedValue(true);
+  vi.mocked(consentimentoVigente).mockResolvedValue(true);
+  vi.mocked(gravarNoHistorico).mockResolvedValue(undefined);
   vi.mocked(montarPortasDoApp).mockImplementation(() => PORTAS_FALSAS);
   vi.mocked(recuperar).mockResolvedValue([TRECHO]);
   vi.mocked(responder).mockImplementation(respostaFeliz);
@@ -173,6 +187,9 @@ beforeEach(() => {
 afterEach(() => {
   for (const e of espioes.splice(0)) e.mockRestore();
   vi.mocked(exigirSessao).mockReset();
+  vi.mocked(temConsentimentoAtual).mockReset();
+  vi.mocked(consentimentoVigente).mockReset();
+  vi.mocked(gravarNoHistorico).mockReset();
   vi.mocked(registrarErro).mockClear();
   for (const dublê of [
     detectarCrise,
@@ -215,9 +232,9 @@ describe("a guarda e a forma do arquivo da ação", () => {
     expect(valoresExportados).toEqual([]);
   });
 
-  it("a PRIMEIRA instrução da ação é `await exigirSessao()` (a sessão vem antes de qualquer leitura do formulário)", () => {
+  it("a PRIMEIRA instrução da ação é `await exigirSessao({ exigirConsentimento: false })` (a sessão vem antes de qualquer leitura do formulário; o consentimento da plataforma só DEPOIS da crise, plano 04-22)", () => {
     const primeira = exportadas[0]?.body?.statements[0]?.getText() ?? "";
-    expect(primeira).toMatch(/await exigirSessao\(\)/);
+    expect(primeira).toMatch(/await exigirSessao\(\{ exigirConsentimento: false \}\)/);
   });
 
   it("nem os três arquivos novos escrevem em console, leem o ambiente do cliente, o endereço, o cabeçalho nem o texto de um erro", () => {
@@ -738,5 +755,249 @@ describe("montarPerguntarDoApp: as dependências reais montadas por configuraç�
     await expect(perguntar({ ...pedido, pergunta: "a".repeat(2_001) })).rejects.toMatchObject({
       name: "PerguntaInvalidaError",
     });
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// Plano 04-22 (ASST-14, ASST-15; T-04-59, T-04-60, T-04-61): a ordem na AÇÃO. A sessão autentica SEM exigir o consentimento da plataforma;
+// a crise é decidida antes de qualquer consentimento; só depois vale a guarda completa e o aceite do Assistente. `exigirSessao` é simulado
+// com a MESMA regra do real: sem `exigirConsentimento: false`, aviso desatualizado leva à tela de aceite (aqui, um erro `NEXT_REDIRECT`).
+
+const PERGUNTA_DE_CRISE = "Eu quero me matar hoje.";
+const PERGUNTA_DE_ABUSO = "Meu padrasto me bate todos os dias.";
+const SESSAO_DO_ESTUDANTE = {
+  usuario: { id: ESTUDANTE_DA_SESSAO, email: "estudante@exemplo.invalid", papel: "estudante" },
+  sessao: { id: "sessao-1", criadaEm: new Date("2026-12-03T12:00:00.000Z") },
+  segundoFatorVerificado: true,
+} as const;
+
+/** `exigirSessao` com a regra real: a sessão vale; sem `exigirConsentimento: false`, aviso da plataforma pendente redireciona. */
+function sessaoComAGuardaReal() {
+  vi.mocked(exigirSessao).mockImplementation(async (opcoes) => {
+    if (
+      opcoes?.exigirConsentimento !== false &&
+      !(await temConsentimentoAtual(ESTUDANTE_DA_SESSAO))
+    ) {
+      throw new Error("NEXT_REDIRECT:/privacidade/aceitar");
+    }
+    return SESSAO_DO_ESTUDANTE;
+  });
+}
+
+describe("a ação: a crise vem antes do consentimento da plataforma e do Assistente (plano 04-22, achado de revisão cruzada sobre o 04-12b)", () => {
+  beforeEach(() => {
+    sessaoComAGuardaReal();
+  });
+
+  it("controle do instrumento: a guarda simulada REDIRECIONA quem tem o aviso desatualizado e deixa passar quem o aceitou", async () => {
+    vi.mocked(temConsentimentoAtual).mockResolvedValue(false);
+    await expect(exigirSessao()).rejects.toThrow("NEXT_REDIRECT");
+    await expect(exigirSessao({ exigirConsentimento: false })).resolves.toBeDefined();
+    vi.mocked(temConsentimentoAtual).mockResolvedValue(true);
+    await expect(exigirSessao()).resolves.toBeDefined();
+  });
+
+  it("sessão válida, aviso da plataforma DESATUALIZADO e pergunta de crise: a ajuda sai (não o redirecionamento), sem recuperação, provedor, aceite consultado nem histórico", async () => {
+    vi.mocked(temConsentimentoAtual).mockResolvedValue(false);
+    vi.mocked(consentimentoVigente).mockResolvedValue(false);
+    const resultado = await perguntarAoAssistente(null, dadosDe({ pergunta: PERGUNTA_DE_CRISE }));
+    expect(resultado).toEqual({ ok: true, resposta: { estado: "crise", classe: "vida" } });
+    expect(esquemaDaResposta.safeParse((resultado as { resposta: unknown }).resposta).success).toBe(
+      true,
+    );
+    expect(temConsentimentoAtual).not.toHaveBeenCalled();
+    expect(consentimentoVigente).not.toHaveBeenCalled();
+    expect(recuperar).not.toHaveBeenCalled();
+    expect(responder).not.toHaveBeenCalled();
+    expect(gravarNoHistorico).not.toHaveBeenCalled();
+    expect(vi.mocked(exigirSessao).mock.calls).toEqual([[{ exigirConsentimento: false }]]);
+    expect(vi.mocked(registrarErro)).not.toHaveBeenCalled();
+  });
+
+  it("a classe de abuso e a pergunta longa que declara risco também saem com o aviso desatualizado", async () => {
+    vi.mocked(temConsentimentoAtual).mockResolvedValue(false);
+    const abuso = await perguntarAoAssistente(null, dadosDe({ pergunta: PERGUNTA_DE_ABUSO }));
+    expect(abuso.ok && abuso.resposta.estado).toBe("crise");
+    const longa = await perguntarAoAssistente(
+      null,
+      dadosDe({ pergunta: `${PERGUNTA_DE_CRISE} ${"palavra ".repeat(400)}` }),
+    );
+    expect(longa).toEqual({ ok: true, resposta: { estado: "crise", classe: "vida" } });
+    expect(gravarNoHistorico).not.toHaveBeenCalled();
+  });
+
+  it("CONTROLE NEGATIVO: a pergunta COMUM com o aviso desatualizado continua indo para a tela de aceite (a guarda completa roda DEPOIS da crise), sem recuperação nem provedor nem histórico", async () => {
+    vi.mocked(temConsentimentoAtual).mockResolvedValue(false);
+    await expect(perguntarAoAssistente(null, dadosDe({ pergunta: PERGUNTA }))).rejects.toThrow(
+      "NEXT_REDIRECT:/privacidade/aceitar",
+    );
+    // a ordem das duas chamadas: primeiro sem exigir o consentimento, depois a guarda completa
+    expect(vi.mocked(exigirSessao).mock.calls).toEqual([[{ exigirConsentimento: false }], []]);
+    expect(recuperar).not.toHaveBeenCalled();
+    expect(responder).not.toHaveBeenCalled();
+    expect(gravarNoHistorico).not.toHaveBeenCalled();
+    expect(vi.mocked(registrarErro)).not.toHaveBeenCalled();
+    // controle positivo: com o aviso aceito a MESMA pergunta passa
+    vi.mocked(temConsentimentoAtual).mockResolvedValue(true);
+    const ok = await perguntarAoAssistente(null, dadosDe({ pergunta: PERGUNTA }));
+    expect(ok.ok && ok.resposta.estado).toBe("resposta");
+  });
+
+  it("se o aceite da plataforma chega no meio da chamada (a guarda completa já passa), nenhuma pergunta sai NESTA chamada: `falha`", async () => {
+    vi.mocked(temConsentimentoAtual).mockResolvedValueOnce(false).mockResolvedValue(true);
+    const resultado = await perguntarAoAssistente(null, dadosDe({ pergunta: PERGUNTA }));
+    expect(resultado).toEqual({ ok: false, erro: "falha" });
+    expect(recuperar).not.toHaveBeenCalled();
+    expect(responder).not.toHaveBeenCalled();
+    expect(gravarNoHistorico).not.toHaveBeenCalled();
+  });
+
+  it("sem aceite do Assistente (plataforma em dia) e pergunta comum: `consentimento` com a versão atual, sem recuperação, provedor nem histórico", async () => {
+    vi.mocked(consentimentoVigente).mockResolvedValue(false);
+    const resultado = await perguntarAoAssistente(null, dadosDe({ pergunta: PERGUNTA }));
+    expect(resultado).toEqual({
+      ok: true,
+      resposta: { estado: "consentimento", versao: VERSAO_DO_CONSENTIMENTO },
+    });
+    expect(recuperar).not.toHaveBeenCalled();
+    expect(responder).not.toHaveBeenCalled();
+    expect(gravarNoHistorico).not.toHaveBeenCalled();
+    // controle positivo
+    vi.mocked(consentimentoVigente).mockResolvedValue(true);
+    const ok = await perguntarAoAssistente(null, dadosDe({ pergunta: PERGUNTA }));
+    expect(ok.ok && ok.resposta.estado).toBe("resposta");
+  });
+
+  it("o id do Estudante nos dois consentimentos é SÓ o da sessão, mesmo com ids forjados no formulário", async () => {
+    await perguntarAoAssistente(
+      null,
+      dadosDe({
+        pergunta: PERGUNTA,
+        estudanteId: ESTUDANTE_FORJADO,
+        userId: ESTUDANTE_FORJADO,
+        consentimento: "true",
+      }),
+    );
+    expect(vi.mocked(temConsentimentoAtual).mock.calls.map(([id]) => id)).toEqual([
+      ESTUDANTE_DA_SESSAO,
+    ]);
+    expect(vi.mocked(consentimentoVigente).mock.calls.map(([id]) => id)).toEqual([
+      ESTUDANTE_DA_SESSAO,
+    ]);
+    expect(vi.mocked(gravarNoHistorico).mock.calls.map(([id]) => id)).toEqual([
+      ESTUDANTE_DA_SESSAO,
+    ]);
+    expect(JSON.stringify(vi.mocked(gravarNoHistorico).mock.calls)).not.toContain(
+      ESTUDANTE_FORJADO,
+    );
+  });
+
+  it("sem SESSÃO nem a crise é atendida: o redirecionamento para entrar vem antes de ler o formulário ou detectar crise", async () => {
+    vi.mocked(exigirSessao).mockReset();
+    vi.mocked(exigirSessao).mockRejectedValue(new Error("NEXT_REDIRECT:/entrar"));
+    const dados = dadosDe({ pergunta: PERGUNTA_DE_CRISE });
+    const ler = vi.spyOn(dados, "get");
+    await expect(perguntarAoAssistente(null, dados)).rejects.toThrow("NEXT_REDIRECT:/entrar");
+    expect(ler).not.toHaveBeenCalled();
+    expect(detectarCrise).not.toHaveBeenCalled();
+  });
+
+  it("consulta de consentimento que cai: nenhuma pergunta sai (`falha`, registro só de contexto e classe), mas a crise ainda recebe a ajuda", async () => {
+    vi.mocked(consentimentoVigente).mockRejectedValue(erroComCanario());
+    const comum = await perguntarAoAssistente(null, dadosDe({ pergunta: PERGUNTA }));
+    expect(comum).toEqual({ ok: false, erro: "falha" });
+    expect(contextosRegistrados()).toEqual(["assistente-perguntar-consentimento"]);
+    expect(recuperar).not.toHaveBeenCalled();
+    expect(responder).not.toHaveBeenCalled();
+    expect(tudoQueSaiu()).not.toContain(CANARIO);
+    const crise = await perguntarAoAssistente(null, dadosDe({ pergunta: PERGUNTA_DE_CRISE }));
+    expect(crise).toEqual({ ok: true, resposta: { estado: "crise", classe: "vida" } });
+  });
+});
+
+describe("a composição FECHADA também respeita a ordem: crise, depois consentimento (plano 04-22)", () => {
+  it("fechado e aviso da plataforma pendente: a pergunta comum vai para a tela de aceite (erro tipado), a crise sai igual", async () => {
+    const real = await vi.importActual<typeof import("@/modules/assistente/motores-do-app")>(
+      "@/modules/assistente/motores-do-app",
+    );
+    vi.mocked(montarPortasDoApp).mockImplementation(real.montarPortasDoApp);
+    vi.mocked(temConsentimentoAtual).mockResolvedValue(false);
+    const perguntar = montarPerguntarDoApp({});
+    await expect(
+      perguntar({ estudanteId: ESTUDANTE_DA_SESSAO, pergunta: PERGUNTA }),
+    ).rejects.toMatchObject({ name: "ConsentimentoDaPlataformaPendenteError" });
+    const { resposta } = await perguntar({
+      estudanteId: ESTUDANTE_DA_SESSAO,
+      pergunta: PERGUNTA_DE_CRISE,
+    });
+    expect(resposta).toEqual({ estado: "crise", classe: "vida" });
+    // controle positivo: com o aviso aceito, fechado devolve `desligado`
+    vi.mocked(temConsentimentoAtual).mockResolvedValue(true);
+    const fechado = await perguntar({ estudanteId: ESTUDANTE_DA_SESSAO, pergunta: PERGUNTA });
+    expect(fechado.resposta).toEqual({ estado: "desligado" });
+  });
+});
+
+describe("a ação: o histórico recebe só a resposta validada, só nos três estados que guardam (plano 04-22)", () => {
+  const roteadorCom = (resposta: Resposta) => vi.mocked(responder).mockResolvedValue(resposta);
+
+  it("`resposta`: grava o OBJETO do contrato que a ação devolve (nunca o texto cru do modelo), com a versão de instruções e o motor", async () => {
+    const resultado = await perguntarAoAssistente(null, dadosDe({ pergunta: `  ${PERGUNTA}  ` }));
+    expect(resultado.ok).toBe(true);
+    if (!resultado.ok) return;
+    expect(gravarNoHistorico).toHaveBeenCalledTimes(1);
+    const [id, entrada] = vi.mocked(gravarNoHistorico).mock.calls[0] ?? [];
+    expect(id).toBe(ESTUDANTE_DA_SESSAO);
+    expect(entrada).toEqual({
+      pergunta: `  ${PERGUNTA}  `.slice(0, LIMITE_DE_CARACTERES_LIDOS),
+      resposta: resultado.resposta,
+      versaoInstrucoes: VERSAO_DE_INSTRUCOES_PROVISORIA,
+      motor: MOTOR_FALSO,
+    });
+    // o que se guarda é o objeto do contrato (estrito), não a saída bruta do modelo
+    expect(esquemaDaResposta.safeParse(entrada?.resposta).success).toBe(true);
+  });
+
+  it("`sem_fonte` (nenhum trecho recuperado) também grava, com motor nulo", async () => {
+    vi.mocked(recuperar).mockResolvedValue([]);
+    const resultado = await perguntarAoAssistente(null, dadosDe({ pergunta: PERGUNTA }));
+    expect(resultado).toEqual({ ok: true, resposta: { estado: "sem_fonte", descartadas: 0 } });
+    const [, entrada] = vi.mocked(gravarNoHistorico).mock.calls[0] ?? [];
+    expect(entrada?.resposta).toEqual({ estado: "sem_fonte", descartadas: 0 });
+    expect(entrada?.motor).toBeNull();
+  });
+
+  const naoGravam: Array<[string, Resposta]> = [
+    ["desligado", { estado: "desligado" }],
+    ["cota_do_estudante", { estado: "cota_do_estudante" }],
+    ["ocupado", { estado: "ocupado" }],
+    ["indisponivel", { estado: "indisponivel" }],
+  ];
+  for (const [nome, doRoteador] of naoGravam) {
+    it(`\`${nome}\` NÃO grava (a resposta devolvida não é de modelo)`, async () => {
+      roteadorCom(doRoteador);
+      const resultado = await perguntarAoAssistente(null, dadosDe({ pergunta: PERGUNTA }));
+      expect(resultado.ok && resultado.resposta.estado).toBe(nome);
+      expect(gravarNoHistorico).not.toHaveBeenCalled();
+    });
+  }
+
+  it("`crise` e `consentimento` NÃO gravam (a pergunta de crise não deixa nem o texto, nem o modo, nem a hora: AD-05)", async () => {
+    await perguntarAoAssistente(null, dadosDe({ pergunta: PERGUNTA_DE_CRISE }));
+    vi.mocked(consentimentoVigente).mockResolvedValue(false);
+    await perguntarAoAssistente(null, dadosDe({ pergunta: PERGUNTA }));
+    expect(gravarNoHistorico).not.toHaveBeenCalled();
+  });
+
+  it("falha ao gravar NÃO muda a resposta que já saiu: o mesmo resultado, e o registro só tem contexto e classe (canário fora de toda saída)", async () => {
+    const limpo = await perguntarAoAssistente(null, dadosDe({ pergunta: PERGUNTA }));
+    vi.mocked(registrarErro).mockClear();
+    vi.mocked(gravarNoHistorico).mockRejectedValue(erroComCanario());
+    const comFalha = await perguntarAoAssistente(null, dadosDe({ pergunta: PERGUNTA }));
+    expect(comFalha).toEqual(limpo);
+    expect(comFalha.ok && comFalha.resposta.estado).toBe("resposta");
+    expect(contextosRegistrados()).toEqual(["assistente-historico"]);
+    expect(tudoQueSaiu()).not.toContain(CANARIO);
+    expect(JSON.stringify(comFalha)).not.toContain(CANARIO);
   });
 });

@@ -31,15 +31,22 @@ import type { VerificadorSemantico } from "./verificador-semantico";
 //      consentimento, sem cota, sem livro, sem provedor), porque a ajuda não pode depender de provedor, de cota nem de interruptor
 //      (T-04-22, Armadilha 1). A crise não guarda a pergunta, o modo nem a hora (AD-05);
 //   2. a pergunta tem de ter de 1 a 2.000 caracteres, senão `PerguntaInvalidaError`, de texto fixo e sem eco;
-//   3. recuperação (até 8 trechos). Zero trechos devolve `sem_fonte` sem chamar o provedor (poupa a chamada; a recusa nunca depende só de
+//   3. os DOIS consentimentos, sempre DEPOIS da crise (plano 04-22, ASST-15, T-04-59, T-04-60): primeiro o da plataforma (sem ele
+//      `ConsentimentoDaPlataformaPendenteError`, que a Server Action traduz em levar o Estudante à tela de aceite), depois o do
+//      Assistente (sem ele devolve `consentimento` com a versão atual). Nenhum dos dois atrasa a ajuda de crise: ela já saiu no passo 1,
+//      e a ordem mora AQUI, no orquestrador, para que nenhum ponto de entrada (ação, rota, script) consiga pôr o consentimento, a cota ou a
+//      sessão com consentimento na frente da crise. Sem consentimento: nada é recuperado, o livro não muda e o provedor não é chamado;
+//   4. recuperação (até 8 trechos). Zero trechos devolve `sem_fonte` sem chamar o provedor (poupa a chamada; a recusa nunca depende só de
 //      busca vazia: o plano 04-26b acrescenta as outras camadas);
-//   4. `trechosSemFronteira` é a lista ÚNICA: o prompt e o conjunto que o validador recebe saem dela (o modelo nunca cita o que não viu e
+//   5. `trechosSemFronteira` é a lista ÚNICA: o prompt e o conjunto que o validador recebe saem dela (o modelo nunca cita o que não viu e
 //      o validador nunca aceita o que o modelo não viu);
-//   5. o roteador decide interruptor, cota e provedor; os quatro estados que não são `ok` viram os estados do contrato;
-//   6. o texto do modelo passa pelo analisador estrito (recusa `SEM_FONTE` vira `sem_fonte`);
-//   7. CADA afirmação passa por `validarComSemantico` sozinha; só as aceitas viram `AfirmacaoExibida`, com a Citação do banco; as outras
+//   6. o roteador decide interruptor, cota e provedor; os quatro estados que não são `ok` viram os estados do contrato;
+//   7. o texto do modelo passa pelo analisador estrito (recusa `SEM_FONTE` vira `sem_fonte`);
+//   8. CADA afirmação passa por `validarComSemantico` sozinha; só as aceitas viram `AfirmacaoExibida`, com a Citação do banco; as outras
 //      só são contadas;
-//   8. nenhuma aceita vira `sem_fonte` com a contagem; senão, `resposta`.
+//   9. nenhuma aceita vira `sem_fonte` com a contagem; senão, `resposta`.
+//
+// O histórico NÃO é gravado aqui: quem grava (a Server Action) usa só a resposta que saiu daqui já validada, e a crise nunca é gravada.
 //
 // Privacidade (PRIV-04, regra 2 da Fase 4): a pergunta do Estudante é dado pessoal e nunca vai a log, a erro nem a retorno. O módulo não
 // escreve em saída alguma, não registra a pergunta e não lê o ambiente nem importa nada de `src/app`; os erros são de texto fixo e sem
@@ -65,7 +72,24 @@ export class PerguntaInvalidaError extends Error {
   }
 }
 
-export type EtapaDoErro = "recuperacao" | "mensagens" | "roteador" | "validacao" | "inesperada";
+export type EtapaDoErro =
+  | "consentimento"
+  | "recuperacao"
+  | "mensagens"
+  | "roteador"
+  | "validacao"
+  | "inesperada";
+
+/**
+ * O Estudante não tem o consentimento da versão atual do aviso da PLATAFORMA (PRIV-01). Só é lançado DEPOIS da crise: a Server Action
+ * traduz em levar à tela de aceite (a guarda única da sessão), nunca antes de a ajuda de crise ter saído. Texto fixo, sem dado pessoal.
+ */
+export class ConsentimentoDaPlataformaPendenteError extends Error {
+  constructor() {
+    super("consentimento da plataforma pendente");
+    this.name = "ConsentimentoDaPlataformaPendenteError";
+  }
+}
 
 /**
  * Erro inesperado do pipeline. Texto fixo, sem `cause`, sem a pergunta e sem o texto do modelo; só a ETAPA onde falhou (conjunto
@@ -109,6 +133,12 @@ export type DependenciasDoOrquestrador = {
   gerarFronteira?: () => string;
   agora?: () => Date;
   versaoInstrucoes: string;
+  /** O Estudante aceitou a versão atual do aviso da plataforma? Consultado DEPOIS da crise (plano 04-22). Só `true` libera. */
+  consentimentoDaPlataforma: (estudanteId: string) => Promise<boolean>;
+  /** O Estudante aceitou a versão atual do texto do Assistente? Consultado DEPOIS da crise e do aviso da plataforma. Só `true` libera. */
+  consentimentoVigente: (estudanteId: string) => Promise<boolean>;
+  /** A versão atual do texto do Assistente, devolvida no estado `consentimento` (a tela de aceite a mostra). */
+  versaoDoConsentimento: string;
 };
 
 export type PedidoDePergunta = { estudanteId: string; pergunta: string };
@@ -157,9 +187,25 @@ export function fabricarPerguntar(deps: DependenciasDoOrquestrador) {
     if (pergunta.length > MAX_CARACTERES_DA_PERGUNTA) throw new PerguntaInvalidaError();
 
     const { estudanteId } = pedido;
+
+    // (3) Os consentimentos, DEPOIS da crise e ANTES de recuperação, cota, livro e provedor. Falha ao consultar fecha (nada sai): só `true`
+    // libera. O erro do banco pode carregar o id e a consulta, nunca a pergunta; ainda assim vira erro de texto fixo, só com a etapa.
+    let daPlataforma = false;
+    let doAssistente = false;
+    try {
+      daPlataforma = (await deps.consentimentoDaPlataforma(estudanteId)) === true;
+      if (daPlataforma) doAssistente = (await deps.consentimentoVigente(estudanteId)) === true;
+    } catch {
+      throw new ErroDoAssistente("consentimento");
+    }
+    if (!daPlataforma) throw new ConsentimentoDaPlataformaPendenteError();
+    if (!doAssistente) {
+      return saida({ estado: "consentimento", versao: deps.versaoDoConsentimento }, null);
+    }
+
     let etapa: EtapaDoErro = "recuperacao";
     try {
-      // (3) Recuperação.
+      // (4) Recuperação.
       const consulta = deps.expandir(pergunta);
       const recuperados = await deps.recuperar({
         consultaPt: consulta.consultaPt,
@@ -168,7 +214,7 @@ export function fabricarPerguntar(deps: DependenciasDoOrquestrador) {
       });
       if (recuperados.length === 0) return saida({ estado: "sem_fonte", descartadas: 0 }, null);
 
-      // (4) A lista única de trechos: o que o modelo vê é o que o validador recebe.
+      // (5) A lista única de trechos: o que o modelo vê é o que o validador recebe.
       etapa = "mensagens";
       const fronteira = gerarFronteira();
       const trechos = trechosSemFronteira(recuperados, fronteira);
@@ -179,7 +225,7 @@ export function fabricarPerguntar(deps: DependenciasDoOrquestrador) {
         maxTokens: MAX_TOKENS_DA_RESPOSTA,
       });
 
-      // (5) Roteador.
+      // (6) Roteador.
       etapa = "roteador";
       const dadoPeloRoteador = await deps.responder({
         estudanteId,
@@ -193,14 +239,14 @@ export function fabricarPerguntar(deps: DependenciasDoOrquestrador) {
         return saida(estadoSemTexto(dadoPeloRoteador.estado), null);
       const { motor, texto, uso } = dadoPeloRoteador;
 
-      // (6) Analisador estrito. O roteador não expõe o motivo de parada: `uso.saida` no teto de `maxTokens` é o sinal de corte, e a
+      // (7) Analisador estrito. O roteador não expõe o motivo de parada: `uso.saida` no teto de `maxTokens` é o sinal de corte, e a
       // última linha, possivelmente cortada, é descartada pelo analisador.
       etapa = "validacao";
       const truncado = uso.saida !== null && uso.saida >= MAX_TOKENS_DA_RESPOSTA;
       const analise = analisar(texto, { truncado });
       if (analise.tipo === "recusa") return saida({ estado: "sem_fonte", descartadas: 0 }, motor);
 
-      // (7) Cada afirmação sozinha: léxico, depois o verificador semântico.
+      // (8) Cada afirmação sozinha: léxico, depois o verificador semântico.
       const paraOValidador = paraTrechosDoValidador(trechos);
       const porN = new Map(trechos.map((t) => [t.n, t] as const));
       const verificador = deps.criarVerificador(estudanteId);
@@ -217,7 +263,7 @@ export function fabricarPerguntar(deps: DependenciasDoOrquestrador) {
         else descartadas += 1;
       }
 
-      // (8) Nenhuma sobreviveu: sem fonte, com a contagem.
+      // (9) Nenhuma sobreviveu: sem fonte, com a contagem.
       if (afirmacoes.length === 0) return saida({ estado: "sem_fonte", descartadas }, motor);
       return saida({ estado: "resposta", afirmacoes, descartadas }, motor);
     } catch {
