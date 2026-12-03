@@ -1,12 +1,15 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { ID_DE_PROVEDOR } from "@/modules/assistente/id-de-provedor";
 import { lerMotores, MAXIMO_DE_MOTORES } from "@/modules/assistente/motores";
+import { carregarEntradas } from "../../support/superficie/carregar";
+import fase3 from "../../support/superficie/fase3";
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const RAIZ = join(AQUI, "..", "..", "..");
+const PASTA_DE_ENTRADAS = join(RAIZ, "tests", "support", "superficie");
 
 const MOTOR = {
   id: "cloudflare",
@@ -132,7 +135,13 @@ describe("lerMotores", () => {
     expect(adaptador.slice(0, corte)).not.toMatch(/process\.env/);
   });
 
-  it("nenhuma rota, página ou outro módulo importa o Assistente (D-01)", () => {
+  it("só importa o Assistente, fora do módulo, quem tem entrada declarada na superfície (D-01, com a superfície do 04-02)", async () => {
+    // A trava absoluta de D-01 foi escrita quando nada importava o módulo. Desde o 04-02 a superfície é declarada, por arquivo e com
+    // razão, em tests/support/superficie (o `sem-superficie.test.ts` confere os dois sentidos). Aqui basta aceitar EXATAMENTE os
+    // arquivos declarados: importador fora das entradas continua reprovando, e a mensagem diz onde declarar.
+    const declarados = new Set(
+      [...(await carregarEntradas(PASTA_DE_ENTRADAS)), ...fase3].map((e) => e.arquivo),
+    );
     const achados: string[] = [];
     const visitar = (dir: string) => {
       for (const e of readdirSync(dir, { withFileTypes: true })) {
@@ -143,12 +152,18 @@ describe("lerMotores", () => {
           /\.(ts|tsx|js|jsx|mjs)$/.test(e.name) &&
           /modules\/assistente/.test(readFileSync(caminho, "utf8"))
         ) {
-          achados.push(caminho);
+          achados.push(relative(RAIZ, caminho).split(sep).join("/"));
         }
       }
     };
     visitar(join(RAIZ, "src"));
-    expect(achados).toEqual([]);
+    const naoDeclarados = achados.filter((caminho) => !declarados.has(caminho));
+    expect(
+      naoDeclarados,
+      "importador do Assistente sem entrada: declare o arquivo, com a razão, no tests/support/superficie/04-NN.ts do plano que o criou",
+    ).toEqual([]);
+    // controle positivo: a varredura enxergou os importadores declarados da tela (se ela vier a achar zero, o teste não prova nada)
+    expect(achados.length).toBeGreaterThan(0);
   });
 });
 
