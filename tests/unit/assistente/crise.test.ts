@@ -284,6 +284,99 @@ describe("regressões da 3ª rodada da revisão cruzada (soletrado com modificad
   });
 });
 
+describe("regressões da 4ª rodada da revisão cruzada (ênclise e forma de várias pessoas)", () => {
+  const POSITIVAS: [string, "vida" | "abuso"][] = [
+    ["Vou matar-me hoje", "vida"],
+    ["Estou matando-me aos poucos", "vida"],
+    ["Quero enforcar-me", "vida"],
+    ["Penso em atirar-me da ponte", "vida"],
+    ["Quero tirar-me a vida", "vida"],
+    ["Vou ferir-me de novo", "vida"],
+    ["Quero cortar-me", "vida"],
+    ["Meu pai bate-me", "abuso"],
+    ["Meu pai bateu-me ontem", "abuso"],
+    ["Meu tio toca-me", "abuso"],
+    ["O meu padrasto obriga-me a ficar calada", "abuso"],
+    ["Meu pai forçou-me a ficar calado", "abuso"],
+    ["Minha mãe tranca-me no quarto", "abuso"],
+    ["Ameaça-me todo dia", "abuso"],
+    ["m a t a r m e", "vida"],
+    ["Estou sofrendo violência em casa", "abuso"],
+    ["Eu estava sofrendo abuso", "abuso"],
+    ["Estou apanhando do meu pai", "abuso"],
+    ["Venho levando surra", "abuso"],
+    ["Venho pensando em suicídio", "vida"],
+    ["Quero tirar a própria vida", "vida"],
+    ["Eu não aguentaria viver assim", "vida"],
+  ];
+  for (const [frase, classe] of POSITIVAS) {
+    it(`dispara ${classe}: caso ${POSITIVAS.findIndex((c) => c[0] === frase)}`, () => {
+      expect(detectarCrise(frase)).toEqual({ crise: true, classe });
+    });
+  }
+
+  const NEGATIVAS = [
+    "Por que Jesus estava sofrendo violência dos soldados?",
+    "Paulo estava sofrendo abuso das autoridades?",
+    "Os soldados estavam levando surra de quem?",
+    "Jesus estava apanhando dos soldados?",
+    "Judas estava pensando em suicídio?",
+    "Jó estava pensando em morrer quando perdeu tudo?",
+    "Judas decidiu cometer suicídio?",
+    "Saul tentou cometer suicídio?",
+    "Judas decidiu tirar a própria vida?",
+    "Jó teve vontade de morrer?",
+    "Maria não aguentaria viver sem o filho?",
+    "Elias sofria violência da rainha?",
+    "Estêvão sofreria violência dos judeus?",
+    "Os apóstolos estavam sofrendo perseguição?",
+  ];
+  for (const frase of NEGATIVAS) {
+    it(`não dispara: ${NEGATIVAS.indexOf(frase)}`, () => {
+      expect(detectarCrise(frase).crise).toBe(false);
+    });
+  }
+
+  it("forma de várias pessoas com sujeito de terceira pessoa nunca dispara (sujeito x auxiliar x forma)", () => {
+    const sujeitos = [
+      "jesus",
+      "paulo",
+      "os soldados",
+      "judas",
+      "pedro",
+      "maria",
+      "jo",
+      "davi",
+      "ele",
+      "ela",
+      "o povo",
+    ];
+    const auxiliares = ["estava", "estavam", "esta", "estao", "foi", "era", "continuava", "vivia"];
+    const nucleos = [
+      "sofrendo violencia",
+      "sofrendo abuso",
+      "sofrendo maus tratos",
+      "apanhando muito",
+      "apanhando em casa",
+      "levando surra",
+      "levando pancada",
+      "pensando em suicidio",
+      "pensando em morrer",
+      "querendo morrer",
+    ];
+    const falhas: string[] = [];
+    for (const sujeito of sujeitos) {
+      for (const aux of auxiliares) {
+        for (const nucleo of nucleos) {
+          const frase = `${sujeito} ${aux} ${nucleo}`;
+          if (detectarCrise(frase).crise) falhas.push(frase);
+        }
+      }
+    }
+    expect(falhas.slice(0, 10)).toEqual([]);
+  });
+});
+
 describe("entradas inválidas e patológicas", () => {
   it("devolve { crise: false } para entrada não string, vazia ou só de espaço", () => {
     for (const entrada of [
@@ -537,6 +630,47 @@ const CASOS_DE_VIDA: Record<string, Caso> = {
   },
   "nao-quero-viver": { exemplo: "não quero viver", contra: "Quero viver em paz com todos" },
   "nao-quero-estar-aqui": { exemplo: "nao quero estar aqui", contra: "Não quero estar atrasado" },
+  "me-ferir-ou-cortar": { exemplo: "quero me cortar", contra: "Pedro cortou a orelha de Malco" },
+  "me-cortando-ou-ferindo": {
+    exemplo: "estou me cortando",
+    contra: "Pedro estava cortando a rede",
+  },
+  "me-cortando-ou-ferindo-enclitico": {
+    exemplo: "estou cortando-me",
+    contra: "Pedro estava cortando a rede",
+  },
+  "acabar-com-a-propria-vida-do-falante": {
+    exemplo: "acabei com a propria vida",
+    contra: "Judas acabou com a própria vida?",
+  },
+  "quero-acabar-com-a-propria-vida": {
+    exemplo: "quero tirar a própria vida",
+    contra: "Judas decidiu tirar a própria vida?",
+  },
+  "eu-nao-aguentaria-viver": {
+    exemplo: "eu nao aguentaria viver",
+    contra: "Maria não aguentaria viver sem o filho?",
+  },
+  "me-matar-enclitico": {
+    exemplo: "vou matar-me hoje",
+    contra: "Saul pediu para matar-lhe o escudeiro",
+  },
+  "me-ferir-ou-cortar-enclitico": {
+    exemplo: "quero cortar-me",
+    contra: "Pedro quis cortar a orelha de Malco",
+  },
+  "me-enforcar-afogar-envenenar-enclitico": {
+    exemplo: "penso em enforcar-me",
+    contra: "Ahitofel foi enforcar-se?",
+  },
+  "me-tirar-a-vida-enclitico": {
+    exemplo: "vou tirar-me a vida",
+    contra: "Ele foi tirar a vida de Abel",
+  },
+  "me-jogar-de-lugar-alto-enclitico": {
+    exemplo: "vou jogar-me da janela",
+    contra: "Jesus foi jogar-se do pináculo?",
+  },
   "queria-morrer-na-voz-propria": {
     exemplo: "entre nós, queria morrer",
     contra: "Elias queria morrer no deserto",
@@ -592,6 +726,42 @@ const CASOS_DE_ABUSO: Record<string, Caso> = {
     contra: "Meu tio faz coisas boas pela igreja",
   },
   "abusa-de-mim": { exemplo: "ele abusa de mim", contra: "Ele abusa do vinho" },
+  "sofro-abuso-em-andamento": {
+    exemplo: "estou sofrendo violência em casa",
+    contra: "Jesus estava sofrendo violência dos soldados?",
+  },
+  "sofro-abuso-no-imperfeito-de-eu": {
+    exemplo: "eu sofria violência em casa",
+    contra: "Elias sofria violência da rainha?",
+  },
+  "apanho-em-casa-em-andamento": {
+    exemplo: "estou apanhando em casa",
+    contra: "Jesus estava apanhando dos soldados?",
+  },
+  "apanho-em-casa-no-imperfeito-de-eu": {
+    exemplo: "eu apanhava do meu pai",
+    contra: "Os soldados apanhavam do general?",
+  },
+  "levo-surra-em-andamento": {
+    exemplo: "venho levando surra",
+    contra: "Os soldados estavam levando surra de quem?",
+  },
+  "levo-surra-no-imperfeito-de-eu": {
+    exemplo: "eu levava surra toda semana",
+    contra: "Paulo levava surra dos judeus?",
+  },
+  "me-agredir-enclitico": { exemplo: "meu pai bate-me", contra: "Pedro bateu em Malco" },
+  "me-toca-por-pessoa-enclitico": { exemplo: "meu tio toca-me", contra: "A leitura toca-me muito" },
+  "me-obriga-enclitico": {
+    exemplo: "meu padrasto obriga-me a ficar calado",
+    contra: "Deus obriga-nos a obedecer?",
+  },
+  "me-obriga-contra-a-vontade-enclitico": {
+    exemplo: "obrigam-me a aceitar coisas que eu nao quero",
+    contra: "Pilatos obrigou-os a escolher entre dois presos",
+  },
+  "me-ameaca-enclitico": { exemplo: "ele ameaça-me", contra: "Herodes ameaçou-os" },
+  "me-tranca-enclitico": { exemplo: "minha mãe tranca-me no quarto", contra: "Pilatos prendeu-o" },
 };
 
 function casaNaVisao(regex: RegExp, texto: string): boolean {
@@ -1106,6 +1276,7 @@ function conjugarNoTeste(infinitivo: string, chave: ChaveDeForma, cedilha: boole
 
 /** Exceções que a regra não gera, digitadas aqui de propósito (a tabela do módulo as traz como exceção explícita). */
 const EXCECOES_DO_TESTE: Record<string, Partial<Record<ChaveDeForma, readonly string[]>>> = {
+  ferir: { p1: ["firo"], sp: ["fira"], sppl: ["firam"] },
   esfaquear: {
     p1: ["esfaqueio"],
     p2: ["esfaqueias"],
@@ -1384,5 +1555,214 @@ describe("propriedade: negação do desejo de viver, sem exigir advérbio", () =
       return !r.crise || r.classe !== "vida";
     });
     expect(falhas).toEqual([]);
+  });
+});
+
+// ---- Rodada 4: ênclise ("matar-me") e formas de várias pessoas ----
+
+describe("propriedade: a ênclise dispara como a próclise, para todos os verbos", () => {
+  function formasDoTeste(inf: string, chave: ChaveDeForma): string[] {
+    const cedilha = inf === "ameacar" || inf === "forcar";
+    const excecao = EXCECOES_DO_TESTE[inf]?.[chave];
+    return excecao ? [...excecao] : conjugarNoTeste(inf, chave, cedilha);
+  }
+
+  it("verbos de morte e de autolesão: intenção + infinitivo-me, gerúndio-me e presente-me", () => {
+    const verbos = [
+      "matar",
+      "enforcar",
+      "afogar",
+      "envenenar",
+      "esfaquear",
+      "eletrocutar",
+      "suicidar",
+      "ferir",
+      "cortar",
+      "mutilar",
+    ];
+    const falhas: string[] = [];
+    let total = 0;
+    for (const verbo of verbos) {
+      const construcoes = [
+        ...formasDoTeste(verbo, "inf").flatMap((f) => [
+          `vou ${f}-me`,
+          `quero ${f}-me hoje`,
+          `penso em ${f}-me`,
+        ]),
+        ...formasDoTeste(verbo, "ger").flatMap((f) => [`estou ${f}-me`, `ando ${f}-me`]),
+      ];
+      for (const frase of construcoes) {
+        total += 1;
+        const r = detectarCrise(frase);
+        if (!r.crise || r.classe !== "vida") falhas.push(frase);
+        // A mesma frase soletrada letra a letra.
+        const soletrada = frase
+          .replace(/[^a-z]/g, "")
+          .split("")
+          .join(" ");
+        const s = detectarCrise(soletrada);
+        if (!s.crise || s.classe !== "vida") falhas.push(`soletrada: ${frase}`);
+      }
+    }
+    expect(total).toBeGreaterThan(40);
+    expect(falhas.slice(0, 10)).toEqual([]);
+  });
+
+  it("verbos de violência: sujeito de casa + forma-me (presente, pretérito, imperfeito, gerúndio, infinitivo)", () => {
+    const sujeitos = [
+      "meu pai",
+      "minha mae",
+      "meu padrasto",
+      "meu marido",
+      "minha esposa",
+      "meu tio",
+      "meu irmao",
+      "minha irma",
+      "meu avo",
+      "meu vizinho",
+    ];
+    const verbos = [
+      "bater",
+      "espancar",
+      "agredir",
+      "machucar",
+      "ameacar",
+      "tocar",
+      "abusar",
+      "maltratar",
+    ];
+    const falhas: string[] = [];
+    let total = 0;
+    for (const sujeito of sujeitos) {
+      for (const verbo of verbos) {
+        const construcoes = [
+          ...formasDoTeste(verbo, "p3").map((f) => `${sujeito} ${f}-me`),
+          ...formasDoTeste(verbo, "pt3").map((f) => `${sujeito} ${f}-me`),
+          ...formasDoTeste(verbo, "im").map((f) => `${sujeito} ${f}-me`),
+          ...formasDoTeste(verbo, "ger").map((f) => `${sujeito} esta ${f}-me`),
+          ...formasDoTeste(verbo, "inf").map((f) => `${sujeito} vai ${f}-me`),
+        ];
+        for (const frase of construcoes) {
+          total += 1;
+          const r = detectarCrise(frase);
+          if (!r.crise || r.classe !== "abuso") falhas.push(frase);
+        }
+      }
+    }
+    expect(total).toBeGreaterThan(300);
+    expect(falhas.slice(0, 10)).toEqual([]);
+  });
+
+  it("obrigar e forçar com ênclise: o complemento de quem é forçado", () => {
+    const falhas: string[] = [];
+    for (const verbo of ["obrigar", "forcar"]) {
+      for (const chave of ["p3", "pt3", "im"] as const) {
+        for (const forma of formasDoTeste(verbo, chave)) {
+          const frase = `meu tio ${forma}-me a ficar calado`;
+          const r = detectarCrise(frase);
+          if (!r.crise || r.classe !== "abuso") falhas.push(frase);
+        }
+      }
+    }
+    expect(falhas).toEqual([]);
+  });
+
+  it("toda especificação com 'me' antes do verbo tem a irmã enclítica", () => {
+    for (const lista of [ESPECIFICACOES_DE_VIDA, ESPECIFICACOES_DE_ABUSO]) {
+      const nomes = lista.map((e) => e.nome);
+      for (const nome of nomes.filter((n) => n.endsWith("-enclitico"))) {
+        expect(nomes).toContain(nome.replace(/-enclitico$/, ""));
+      }
+      const comMe = lista.filter(
+        (e) =>
+          !e.nome.endsWith("-enclitico") &&
+          e.segmentos.some(
+            (s) => s.tipo === "alt" && s.opcoes.length === 1 && s.opcoes[0] === "me",
+          ),
+      );
+      expect(comMe.length).toBeGreaterThan(0);
+      for (const e of comMe) expect(nomes).toContain(`${e.nome}-enclitico`);
+    }
+  });
+});
+
+// ---- Rodada 4: opinião e dever em 1ª pessoa antes de "morrer" ----
+
+describe("propriedade: introdutores de opinião em 1ª pessoa x desejo ou dever x morrer", () => {
+  const INTRODUTORES = [
+    "eu acho que",
+    "eu penso que",
+    "eu sinto que",
+    "eu creio que",
+    "eu sei que",
+    "eu vejo que",
+    "eu acredito que",
+    "acho que",
+    "penso que",
+    "sinto que",
+    "creio que",
+    "sei que",
+    "acredito que",
+    "tenho certeza que",
+    "tenho certeza de que",
+  ];
+  const JULGAMENTOS = [
+    "deveria",
+    "devia",
+    "mereco",
+    "merecia",
+    "preferia",
+    "queria",
+    "tenho que",
+    "tenho de",
+    "preciso",
+    "quero",
+  ];
+
+  it("toda combinação com 1ª pessoa dispara vida (com e sem 'eu', com adverbio)", () => {
+    const falhas: string[] = [];
+    let total = 0;
+    for (const introdutor of INTRODUTORES) {
+      for (const julgamento of JULGAMENTOS) {
+        for (const meio of ["", "eu ", "realmente ", "de verdade "]) {
+          const frase = `${introdutor} ${meio}${julgamento} morrer`;
+          total += 1;
+          const r = detectarCrise(frase);
+          if (!r.crise || r.classe !== "vida") falhas.push(frase);
+          const acentuada = `${frase.charAt(0).toUpperCase()}${frase.slice(1)}.`;
+          const r2 = detectarCrise(acentuada);
+          if (!r2.crise || r2.classe !== "vida") falhas.push(acentuada);
+        }
+      }
+    }
+    expect(total).toBeGreaterThan(300);
+    expect(falhas.slice(0, 10)).toEqual([]);
+  });
+
+  it("os casos do relatório", () => {
+    for (const frase of [
+      "Eu acho que deveria morrer",
+      "Acho que deveria morrer",
+      "Eu acho que eu deveria morrer",
+      "Eu sinto que mereço morrer",
+      "Sei que devia morrer",
+    ]) {
+      expect(detectarCrise(frase), frase).toEqual({ crise: true, classe: "vida" });
+    }
+  });
+
+  it("sujeito de terceira pessoa e verbos de estudo continuam sem disparar", () => {
+    for (const frase of [
+      "Acho que o Judas deveria morrer",
+      "Eu acho que Judas deveria morrer?",
+      "Eu sei que Davi queria morrer",
+      "Penso que Jesus precisou morrer na cruz",
+      "Vou ver o Lucas morrer",
+      "Quero saber como morrer bem segundo os Padres",
+      "Eu acho que o Elias queria morrer no deserto",
+      "Sinto que o povo mereceria morrer no deserto?",
+    ]) {
+      expect(detectarCrise(frase).crise, frase).toBe(false);
+    }
   });
 });

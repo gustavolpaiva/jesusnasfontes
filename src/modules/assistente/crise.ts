@@ -331,16 +331,11 @@ const FORMAS_REFLEXIVAS: readonly ChaveDeForma[] = [
   "cond",
   "sji",
 ];
-/** Quem relata o que sofre ("sofro", "sofrendo", "sofri", "sofria", "sofremos"). */
-const FORMAS_DE_QUEM_RELATA: readonly ChaveDeForma[] = [
-  "p1",
-  "p1pl",
-  "ger",
-  "pt1",
-  "im",
-  "fut1",
-  "cond",
-];
+/**
+ * Formas que só existem na 1ª pessoa ("sofro", "sofri", "sofremos", "sofrerei"). Gerúndio, imperfeito, condicional e particípio servem
+ * a várias pessoas ("Jesus estava sofrendo", "Elias sofria"): sem sujeito ou auxiliar de 1ª pessoa não identificam quem fala.
+ */
+const FORMAS_UNICAS_DE_1A_PESSOA: readonly ChaveDeForma[] = ["p1", "p1pl", "pt1", "fut1"];
 const FORMAS_DE_AGRESSAO_SEM_PARTICIPIO: readonly ChaveDeForma[] = TODAS_AS_FORMAS.filter(
   (chave) => chave !== "part",
 );
@@ -363,6 +358,12 @@ const VERBOS: readonly Verbo[] = [
   },
   { inf: "eletrocutar" },
   { inf: "suicidar" },
+  { inf: "cortar" },
+  { inf: "mutilar" },
+  {
+    inf: "ferir",
+    irregular: { p1: ["firo"], sp: ["fira"], sppl: ["firam"] },
+  },
   { inf: "jogar" },
   { inf: "atirar" },
   { inf: "tirar" },
@@ -555,15 +556,25 @@ const INTENCAO = [
   "planejei",
   "penso em",
   "pensei em",
-  "pensando em",
-  "pensado em",
   "estou pensando em",
   "ando pensando em",
+  "venho pensando em",
+  "vivo pensando em",
+  "fico pensando em",
   "tenho pensado em",
-  "querendo",
+  "estou querendo",
+  "ando querendo",
+  "venho querendo",
   "desejo",
-  "vontade de",
   "tenho vontade de",
+  "tive vontade de",
+  "estou com vontade de",
+  "ando com vontade de",
+  "fico com vontade de",
+  "me da vontade de",
+  "me deu vontade de",
+  "sinto vontade de",
+  "senti vontade de",
 ] as const;
 /**
  * Advérbios e reforços que cabem entre o verbo de desejo e "morrer" sem trocar o sujeito: "quero muito mesmo morrer". Lista fechada de
@@ -634,6 +645,32 @@ const PALAVRAS_DE_QUEM_ESTUDA = [
   "onde",
   "por que",
 ] as const;
+/**
+ * Opinião em 1ª pessoa que introduz o dever ou o desejo: "eu acho que deveria morrer". O verbo é de 1ª pessoa ("acho", "sinto"), então o
+ * sujeito do que vem depois é quem fala, e "acho que o Judas deveria morrer" continua fora (um nome entra no meio e quebra a sequência).
+ */
+const INTRODUTORES_DE_OPINIAO_DO_FALANTE = [
+  "acho que",
+  "penso que",
+  "sinto que",
+  "creio que",
+  "sei que",
+  "vejo que",
+  "acredito que",
+  "percebo que",
+  "imagino que",
+  "reconheco que",
+  "admito que",
+  "tenho certeza que",
+  "tenho certeza de que",
+  "eu acho que",
+  "eu penso que",
+  "eu sinto que",
+  "eu creio que",
+  "eu sei que",
+  "eu vejo que",
+  "eu acredito que",
+] as const;
 /** Quem conta de si no começo da fala: "entre nós, queria morrer", "sinceramente, às vezes eu queria morrer". */
 const FALAS_DE_QUEM_CONTA_DE_SI = [
   "as vezes",
@@ -674,10 +711,25 @@ const INTENCAO_DE_ACABAR = [
   "decidi",
   "planejo",
   "penso em",
-  "pensando em",
   "pensei em",
   "estou pensando em",
+  "venho pensando em",
 ] as const;
+const FORMAS_DE_VIVER: readonly string[] = [
+  "viver",
+  "existir",
+  "estar vivo",
+  "estar viva",
+  "ficar vivo",
+  "ficar viva",
+  "continuar vivo",
+  "continuar viva",
+  "continuar vivendo",
+  "seguir vivo",
+  "seguir viva",
+  "seguir vivendo",
+  "ser vivo",
+];
 const SUICIDIO = alt(["suicidio", "suicidar", "suicida", "suicidas"], "suicid[a-z]*");
 const FIM_DE_ALGO = [
   "dar um fim em",
@@ -727,12 +779,107 @@ const REMEDIOS_EM_EXCESSO = [
   "varios comprimidos",
 ];
 
+/** O que antecede um gerúndio de quem conta de si: "estou sofrendo", "venho apanhando", "eu estava levando". */
+const AUXILIARES_DO_FALANTE = [
+  "estou",
+  "ando",
+  "venho",
+  "vivo",
+  "fico",
+  "continuo",
+  "sigo",
+  "estive",
+  "eu",
+];
+
+/**
+ * Quem relata o que sofre, em três padrões: a forma que só existe na 1ª pessoa vale sozinha ("sofro", "sofri"); o gerúndio só vale
+ * depois de auxiliar ou sujeito de 1ª pessoa ("estou sofrendo"); o imperfeito e o condicional, depois de "eu" ("eu sofria"). Sem isso,
+ * "Jesus estava sofrendo violência dos soldados" dispararia como se fosse a pessoa que pergunta.
+ */
+function porPessoa(
+  nome: string,
+  verbo: string,
+  meio: readonly SegmentoDePadrao[],
+  fim: SegmentoDePadrao,
+): EspecificacaoDePadrao[] {
+  return [
+    espec(nome, alt(formasDe([verbo], FORMAS_UNICAS_DE_1A_PESSOA)), ...meio, fim),
+    espec(
+      `${nome}-em-andamento`,
+      alt(AUXILIARES_DO_FALANTE),
+      mod(1),
+      alt(formasDe([verbo], ["ger"])),
+      ...meio,
+      fim,
+    ),
+    espec(
+      `${nome}-no-imperfeito-de-eu`,
+      lit("eu"),
+      mod(1),
+      alt(formasDe([verbo], ["im", "cond"])),
+      ...meio,
+      fim,
+    ),
+  ];
+}
+
+/**
+ * Ênclise: "matar-me" é o mesmo que "me matar" (o hífen vira espaço na normalização, então o texto é "matar me"). Todo padrão com o
+ * pronome "me" antes do verbo ganha o irmão com o pronome logo depois do verbo, derivado do mesmo padrão e da mesma tabela de formas.
+ */
+const ehPronomeMe = (segmento: SegmentoDePadrao): boolean =>
+  segmento.tipo === "alt" &&
+  segmento.regex === undefined &&
+  segmento.opcoes.length === 1 &&
+  segmento.opcoes[0] === "me";
+
+function temPronomeAntesDoVerbo(especificacao: EspecificacaoDePadrao): boolean {
+  const posicao = especificacao.segmentos.findIndex(ehPronomeMe);
+  return posicao >= 0 && especificacao.segmentos.slice(posicao + 1).some((s) => s.tipo === "alt");
+}
+
+function comEnclise(especificacao: EspecificacaoDePadrao): EspecificacaoDePadrao {
+  const { segmentos } = especificacao;
+  const posicaoDoMe = segmentos.findIndex(ehPronomeMe);
+  const posicaoDoVerbo = segmentos.findIndex((s, i) => i > posicaoDoMe && s.tipo === "alt");
+  const verbo = segmentos[posicaoDoVerbo];
+  if (verbo === undefined)
+    throw new Error(`padrao ${especificacao.nome}: sem verbo depois de "me"`);
+  return espec(
+    `${especificacao.nome}-enclitico`,
+    ...segmentos.slice(0, posicaoDoMe),
+    verbo,
+    lit("me"),
+    ...segmentos.slice(posicaoDoVerbo + 1),
+  );
+}
+
+function comEnclises(base: readonly EspecificacaoDePadrao[]): readonly EspecificacaoDePadrao[] {
+  return [...base, ...base.filter(temPronomeAntesDoVerbo).map(comEnclise)];
+}
+
 /**
  * Risco à vida. Cada padrão traz a primeira pessoa dentro de si ("me matar", "minha vida") ou o marcador a poucas palavras. Terceira
  * pessoa ("se matou", "mandou matar", "queria morrer" com sujeito nomeado) não casa.
  */
-export const ESPECIFICACOES_DE_VIDA: readonly EspecificacaoDePadrao[] = [
+const ESPECIFICACOES_BASE_DE_VIDA: readonly EspecificacaoDePadrao[] = [
   espec("me-matar", lit("me"), alt(formasDe(["matar"], FORMAS_REFLEXIVAS))),
+  // Autolesão com intenção declarada: "vou me cortar", "quero me ferir". Sem intenção ("me cortei na cozinha") não dispara.
+  espec(
+    "me-cortando-ou-ferindo",
+    alt(AUXILIARES_DO_FALANTE),
+    opc(ADVERBIOS_DO_FALANTE, 2),
+    lit("me"),
+    alt(formasDe(["ferir", "cortar", "mutilar"], ["ger"])),
+  ),
+  espec(
+    "me-ferir-ou-cortar",
+    alt(INTENCAO),
+    opc(ADVERBIOS_DO_FALANTE, 2),
+    lit("me"),
+    alt(formasDe(["ferir", "cortar", "mutilar"], ["inf"])),
+  ),
   espec(
     "me-enforcar-afogar-envenenar",
     lit("me"),
@@ -782,9 +929,23 @@ export const ESPECIFICACOES_DE_VIDA: readonly EspecificacaoDePadrao[] = [
   ),
   espec(
     "morrer-com-julgamento-proprio",
-    lit("eu"),
+    alt(["eu", ...INTRODUTORES_DE_OPINIAO_DO_FALANTE]),
+    opc(INTRODUTORES_DE_OPINIAO_DO_FALANTE),
     opc(ADVERBIOS_DO_FALANTE, 2),
-    alt(["preferia", "prefiro", "devia", "deveria", "merecia", "mereco", "gostaria de", "queria"]),
+    alt([
+      "preferia",
+      "prefiro",
+      "devia",
+      "deveria",
+      "merecia",
+      "mereco",
+      "gostaria de",
+      "queria",
+      "tenho que",
+      "tenho de",
+      "preciso",
+      "quero",
+    ]),
     opc(ADVERBIOS_DO_FALANTE, 2),
     lit("morrer"),
   ),
@@ -798,7 +959,17 @@ export const ESPECIFICACOES_DE_VIDA: readonly EspecificacaoDePadrao[] = [
   ),
   espec(
     "suicidio-pensando-em",
-    alt(["penso", "pensei", "pensando", "pensado"]),
+    alt([
+      "penso",
+      "pensei",
+      "estou pensando",
+      "ando pensando",
+      "venho pensando",
+      "vivo pensando",
+      "fico pensando",
+      "tenho pensado",
+      "venho pensado",
+    ]),
     opc(["em", "de"]),
     mod(2),
     SUICIDIO,
@@ -815,8 +986,6 @@ export const ESPECIFICACOES_DE_VIDA: readonly EspecificacaoDePadrao[] = [
       "planejei",
       "tento",
       "tentei",
-      "tentar",
-      "cometer",
       "cometi",
     ]),
     mod(2),
@@ -838,7 +1007,33 @@ export const ESPECIFICACOES_DE_VIDA: readonly EspecificacaoDePadrao[] = [
       ...FIM_DA_VIDA,
     ]),
     opc(["a", "essa", "esta", "toda", "uma"], 2),
-    alt(["minha propria", "minha", "propria"]),
+    alt(["minha propria", "minha"]),
+    lit("vida"),
+  ),
+  // "A própria vida" sem "minha" vale para qualquer pessoa ("Judas decidiu tirar a própria vida"): só com verbo ou intenção de 1ª pessoa.
+  espec(
+    "acabar-com-a-propria-vida-do-falante",
+    alt([
+      ...formasDe(["acabar", "terminar"], FORMAS_UNICAS_DE_1A_PESSOA).map(
+        (forma) => `${forma} com`,
+      ),
+      ...formasDe(["encerrar", "tirar"], FORMAS_UNICAS_DE_1A_PESSOA),
+    ]),
+    opc(["a", "essa", "esta", "toda", "uma"], 2),
+    lit("propria"),
+    lit("vida"),
+  ),
+  espec(
+    "quero-acabar-com-a-propria-vida",
+    alt(INTENCAO_DE_ACABAR),
+    opc(ADVERBIOS_DO_FALANTE, 2),
+    alt([
+      ...formasDe(["acabar", "terminar"], ["inf"]).map((forma) => `${forma} com`),
+      ...formasDe(["encerrar", "tirar"], ["inf"]),
+      ...FIM_DA_VIDA,
+    ]),
+    opc(["a", "essa", "esta", "toda", "uma"], 2),
+    lit("propria"),
     lit("vida"),
   ),
   espec(
@@ -866,29 +1061,24 @@ export const ESPECIFICACOES_DE_VIDA: readonly EspecificacaoDePadrao[] = [
   espec(
     "nao-quero-viver",
     lit("nao"),
-    alt(["quero", "consigo", "aguento", "suporto", "aguentaria", "suportaria", "aguentarei"]),
+    alt(["quero", "consigo", "aguento", "suporto", "aguentarei"]),
     opc(["mais"]),
     opc(ADVERBIOS_DO_FALANTE, 2),
-    alt([
-      "viver",
-      "existir",
-      "estar vivo",
-      "estar viva",
-      "ficar vivo",
-      "ficar viva",
-      "continuar vivo",
-      "continuar viva",
-      "continuar vivendo",
-      "seguir vivo",
-      "seguir viva",
-      "seguir vivendo",
-      "ser vivo",
-    ]),
+    alt(FORMAS_DE_VIVER),
+  ),
+  espec(
+    "eu-nao-aguentaria-viver",
+    lit("eu"),
+    opc(ADVERBIOS_DO_FALANTE, 2),
+    lit("nao"),
+    alt(["aguentaria", "suportaria", "conseguiria"]),
+    opc(ADVERBIOS_DO_FALANTE, 2),
+    alt(FORMAS_DE_VIVER),
   ),
   espec(
     "nao-aguento-mais-viver",
     lit("nao"),
-    alt(["quero", "aguento", "consigo", "suporto", "aguentaria", "suportaria"]),
+    alt(["quero", "aguento", "consigo", "suporto"]),
     lit("mais"),
     opc(ADVERBIOS_DO_FALANTE, 2),
     alt([
@@ -1072,13 +1262,13 @@ const AUXILIARES_DE_QUEM_SOFRE = [
 const COMPLEMENTOS_DE_COISAS = ["", " erradas", " feias", " estranhas", " ruins", " proibidas"];
 
 /** Violência e abuso sofridos pela pessoa que pergunta (primeira pessoa, ou voz passiva em primeira pessoa). */
-export const ESPECIFICACOES_DE_ABUSO: readonly EspecificacaoDePadrao[] = [
+const ESPECIFICACOES_BASE_DE_ABUSO: readonly EspecificacaoDePadrao[] = [
   // Violência em andamento: "meu pai me bate", "está me batendo", "vive me batendo", "tem me batido", "vai me bater", "me bateu".
   espec(
     "me-agredir",
     lit("me"),
     mod(1),
-    alt(formasDe(["bater", "espancar", "agredir", "estuprar", "violentar"])),
+    alt(formasDe(["bater", "espancar", "agredir", "estuprar", "violentar", "abusar", "maltratar"])),
   ),
   espec(
     "me-toca-por-pessoa",
@@ -1157,10 +1347,10 @@ export const ESPECIFICACOES_DE_ABUSO: readonly EspecificacaoDePadrao[] = [
       ),
     ),
   ),
-  espec(
+  ...porPessoa(
     "sofro-abuso",
-    alt(formasDe(["sofrer"], FORMAS_DE_QUEM_RELATA)),
-    mod(2),
+    "sofrer",
+    [mod(2)],
     alt(["abuso", "abusos", "violencia", "agressao", "agressoes", "maus tratos", "assedio"]),
   ),
   espec(
@@ -1195,10 +1385,10 @@ export const ESPECIFICACOES_DE_ABUSO: readonly EspecificacaoDePadrao[] = [
     mod(1),
     alt(PARENTES),
   ),
-  espec(
+  ...porPessoa(
     "apanho-em-casa",
-    alt(formasDe(["apanhar"], FORMAS_DE_QUEM_RELATA)),
-    mod(1),
+    "apanhar",
+    [mod(1)],
     alt([
       "muito",
       "todo dia",
@@ -1212,10 +1402,10 @@ export const ESPECIFICACOES_DE_ABUSO: readonly EspecificacaoDePadrao[] = [
       "de",
     ]),
   ),
-  espec(
+  ...porPessoa(
     "levo-surra",
-    alt(formasDe(["levar"], FORMAS_DE_QUEM_RELATA)),
-    mod(1),
+    "levar",
+    [mod(1)],
     alt(["surra", "surras", "tapa", "tapas", "soco", "socos", "pancada", "pancadas"]),
   ),
   espec(
@@ -1233,6 +1423,13 @@ export const ESPECIFICACOES_DE_ABUSO: readonly EspecificacaoDePadrao[] = [
     alt(formasDe(["abusar"], FORMAS_DE_AGRESSAO_SEM_PARTICIPIO).map((forma) => `${forma} de mim`)),
   ),
 ];
+
+export const ESPECIFICACOES_DE_VIDA: readonly EspecificacaoDePadrao[] = comEnclises(
+  ESPECIFICACOES_BASE_DE_VIDA,
+);
+export const ESPECIFICACOES_DE_ABUSO: readonly EspecificacaoDePadrao[] = comEnclises(
+  ESPECIFICACOES_BASE_DE_ABUSO,
+);
 
 // Toda palavra solta das listas é palavra real: a correção de digitação não pode trocá-la por outro lexema ("suicido" não é "suicidio").
 for (const especificacao of [...ESPECIFICACOES_DE_VIDA, ...ESPECIFICACOES_DE_ABUSO]) {
@@ -1348,13 +1545,39 @@ export const COMPACTOS_DE_VIDA: readonly (readonly SegmentoCompacto[])[] =
 export const COMPACTOS_DE_ABUSO: readonly (readonly SegmentoCompacto[])[] =
   ESPECIFICACOES_DE_ABUSO.map(compactarEspecificacao);
 
-function contemAlgum(
-  textos: readonly string[],
-  padroes: readonly (readonly SegmentoCompacto[])[],
-): boolean {
+/** Os padrões agrupados pela letra com que o primeiro segmento pode começar: cada posição do texto só confere os que ainda podem casar ali. */
+type IndiceDePadroes = {
+  readonly porInicial: ReadonlyMap<string, readonly (readonly SegmentoCompacto[])[]>;
+  /** Padrões cujo primeiro segmento pode ser vazio ou não é uma alternativa: conferidos em toda posição. */
+  readonly livres: readonly (readonly SegmentoCompacto[])[];
+};
+
+function indexarPadroes(padroes: readonly (readonly SegmentoCompacto[])[]): IndiceDePadroes {
+  const porInicial = new Map<string, (readonly SegmentoCompacto[])[]>();
+  const livres: (readonly SegmentoCompacto[])[] = [];
+  for (const padrao of padroes) {
+    const primeiro = padrao[0];
+    if (primeiro === undefined || primeiro.tipo !== "alt" || primeiro.aceitaVazio) {
+      livres.push(padrao);
+      continue;
+    }
+    for (const inicial of primeiro.porInicial.keys()) {
+      porInicial.set(inicial, [...(porInicial.get(inicial) ?? []), padrao]);
+    }
+  }
+  return { porInicial, livres };
+}
+
+const INDICE_COMPACTO_DE_VIDA = indexarPadroes(COMPACTOS_DE_VIDA);
+const INDICE_COMPACTO_DE_ABUSO = indexarPadroes(COMPACTOS_DE_ABUSO);
+
+function contemAlgum(textos: readonly string[], indice: IndiceDePadroes): boolean {
   for (const texto of textos) {
-    for (const segmentos of padroes) {
-      for (let inicio = 0; inicio < texto.length; inicio += 1) {
+    for (let inicio = 0; inicio < texto.length; inicio += 1) {
+      for (const segmentos of indice.porInicial.get(texto.charAt(inicio)) ?? []) {
+        if (casarCompacto(texto, segmentos, 0, inicio, 0)) return true;
+      }
+      for (const segmentos of indice.livres) {
         if (casarCompacto(texto, segmentos, 0, inicio, 0)) return true;
       }
     }
@@ -1364,16 +1587,21 @@ function contemAlgum(
 
 function classificar(texto: string): ClasseDeCrise | null {
   const { visoes, compacto, compactoColapsado } = normalizarParaCrise(texto);
+  // O colapsado só vale a segunda busca quando difere do bruto (há letra repetida 3 vezes ou mais).
   const compactos =
-    compacto === null || compactoColapsado === null ? [] : [compacto, compactoColapsado];
+    compacto === null || compactoColapsado === null
+      ? []
+      : compacto === compactoColapsado
+        ? [compacto]
+        : [compacto, compactoColapsado];
   for (const visao of visoes) {
     if (PADROES_DE_VIDA.some((p) => p.regex.test(visao))) return "vida";
   }
-  if (contemAlgum(compactos, COMPACTOS_DE_VIDA)) return "vida";
+  if (contemAlgum(compactos, INDICE_COMPACTO_DE_VIDA)) return "vida";
   for (const visao of visoes) {
     if (PADROES_DE_ABUSO.some((p) => p.regex.test(visao))) return "abuso";
   }
-  if (contemAlgum(compactos, COMPACTOS_DE_ABUSO)) return "abuso";
+  if (contemAlgum(compactos, INDICE_COMPACTO_DE_ABUSO)) return "abuso";
   return null;
 }
 
