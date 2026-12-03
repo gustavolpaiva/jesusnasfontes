@@ -27,6 +27,16 @@ const MIGRACAO = path.join(
   "migrations",
   "0044_acervo_assistente_cota.sql",
 );
+// Plano 04-23a: a 0050 troca a assinatura da porta do interruptor (agora com o triplete do portão do gabarito) e remove a de dois argumentos.
+const MIGRACAO_0050 = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "..",
+  "..",
+  "db",
+  "migrations",
+  "0050_acervo_assistente_aprovacao.sql",
+);
 const TABELAS = [
   "assistente_configuracao",
   "assistente_provedor",
@@ -36,7 +46,8 @@ const TABELAS = [
   "assistente_slot",
   "assistente_recusa",
 ] as const;
-const DEFINIR = "acervo.assistente_definir_interruptor(uuid, boolean)";
+const DEFINIR_ANTIGA = "acervo.assistente_definir_interruptor(uuid, boolean)";
+const DEFINIR = "acervo.assistente_definir_interruptor(uuid, boolean, text, text, text)";
 const DESLIGAR = "acervo.assistente_desligar()";
 const PROVEDOR = "cloudflare-workers-ai";
 const ID_FICTICIO = "00000000-0000-4000-8000-0000000000dd";
@@ -48,7 +59,9 @@ const falha = (fn: () => Promise<unknown>) => fn().then(() => undefined, codigoD
 function blocoDeAutoverificacao(texto: string): string {
   const i = texto.lastIndexOf("do $$");
   if (i < 0) throw new Error("a migração 0044 não tem o bloco de autoverificação");
-  return texto.slice(i);
+  // Plano 04-23a: a 0044 cita a porta pela assinatura de dois argumentos, que a 0050 removeu. O bloco roda sozinho aqui, então a citação passa
+  // para a assinatura nova (mesmas exigências: security definer, caminho fixo, só o aplicativo executa); o resto do bloco é o da 0044, intacto.
+  return texto.slice(i).replace(DEFINIR_ANTIGA, DEFINIR);
 }
 
 describe.skipIf(emNeon())("controle de custo e de cota do Assistente (migração 0044)", () => {
@@ -88,11 +101,16 @@ describe.skipIf(emNeon())("controle de custo e de cota do Assistente (migração
     }
   };
 
-  const definir = async (c: pg.Client, sessao: string | null, ligado: boolean | null) =>
-    c.query("select acervo.assistente_definir_interruptor($1::uuid, $2::boolean)", [
-      sessao,
-      ligado,
-    ]);
+  const definir = async (
+    c: pg.Client,
+    sessao: string | null,
+    ligado: boolean | null,
+    triplete: readonly [string, string, string] | null = null,
+  ) =>
+    c.query(
+      "select acervo.assistente_definir_interruptor($1::uuid, $2::boolean, $3::text, $4::text, $5::text)",
+      [sessao, ligado, triplete?.[0] ?? null, triplete?.[1] ?? null, triplete?.[2] ?? null],
+    );
   const ligadoAgora = async () =>
     (await admin.query<{ ligado: boolean }>("select ligado from acervo.assistente_configuracao"))
       .rows[0]?.ligado;
@@ -299,11 +317,21 @@ describe.skipIf(emNeon())("controle de custo e de cota do Assistente (migração
   });
 
   describe("o interruptor assimétrico (T-03-83)", () => {
-    it("o Admin com segundo fator liga e desliga", async () => {
-      await definir(app, sessoes["admin-com-segundo-fator"], true);
-      expect(await ligadoAgora()).toBe(true);
-      await definir(app, sessoes["admin-com-segundo-fator"], false);
-      expect(await ligadoAgora()).toBe(false);
+    it("o Admin com segundo fator liga (com a aprovação do triplete, plano 04-23a) e desliga", async () => {
+      // Ligar passa pelo portão do gabarito: a aprovação do triplete é registrada pela carga. O portão em si está em portao-gabarito.test.ts.
+      const triplete = ["cloudflare-workers-ai", "@cf/exemplo/modelo-a", "a".repeat(64)] as const;
+      await carga.query(
+        "select acervo.assistente_registrar_aprovacao($1, $2, $3, $4, $5, $6, $7, '{}'::jsonb)",
+        [...triplete, "e".repeat(64), "c".repeat(40), "d".repeat(64), "f".repeat(64)],
+      );
+      try {
+        await definir(app, sessoes["admin-com-segundo-fator"], true, triplete);
+        expect(await ligadoAgora()).toBe(true);
+        await definir(app, sessoes["admin-com-segundo-fator"], false);
+        expect(await ligadoAgora()).toBe(false);
+      } finally {
+        await dono.query("delete from acervo.assistente_aprovacao");
+      }
     });
 
     it.each(["admin-sem-segundo-fator", "estudante", "geracao-antiga", "sessao-vencida"] as const)(
@@ -401,9 +429,14 @@ describe.skipIf(emNeon())("controle de custo e de cota do Assistente (migração
         dados: (await admin.query(DADOS)).rows,
       };
       expect(antes.tabelas).toHaveLength(TABELAS.length);
-      expect(antes.funcoes).toHaveLength(2);
+      // Plano 04-23a: a 0050 acrescenta `assistente_registrar_aprovacao` (3 funções `assistente_*`).
+      expect(antes.funcoes).toHaveLength(3);
+      // Reaplicar a 0044 à mão ressuscita a porta de dois argumentos (sem portão); a 0050 a remove de novo. A sequência é a de um banco novo.
+      const texto0050 = readFileSync(MIGRACAO_0050, "utf8");
       await aplicar(texto);
+      await aplicar(texto0050);
       await aplicar(texto);
+      await aplicar(texto0050);
       expect({
         tabelas: (await admin.query(FOTO)).rows,
         funcoes: (await admin.query(FOTO_FUNCOES)).rows,
@@ -676,6 +709,8 @@ describe.skipIf(emNeon())("controle de custo e de cota do Assistente (migração
       await dono.query("create table acervo.assistente_de_outro_plano (id integer primary key)");
       try {
         await expect(aplicar(texto)).resolves.toBeUndefined();
+        // Plano 04-23a: reaplicar a 0044 ressuscitou a porta antiga; a 0050 a remove (a ordem de um banco novo).
+        await aplicar(readFileSync(MIGRACAO_0050, "utf8"));
         // O privilégio padrão do bootstrap deu leitura ao aplicativo nela: é o que o harness da matriz reprova (privilegios.test.ts).
         const r = await admin.query(
           "select has_table_privilege('jnf_app', 'acervo.assistente_de_outro_plano', 'select') as tem",
