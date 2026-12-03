@@ -10,6 +10,12 @@ import {
   PADROES_DE_ABUSO,
   PADROES_DE_VIDA,
 } from "@/modules/assistente/crise";
+import {
+  NUMEROS_DO_TEXTO_DE_CRISE,
+  TEXTO_DE_CRISE_CONFIRMADO_PELO_DONO,
+  TEXTO_DE_CRISE_PROVISORIO,
+  VERSAO_DO_TEXTO_DE_CRISE,
+} from "@/modules/assistente/texto-de-crise";
 import { AMBIGUAS, NEGATIVAS_DE_CRISE, POSITIVAS_DE_CRISE } from "../../fixtures/assistente/crise";
 
 // Plano 04-09 (ASST-07, A-3): o detector determinístico de crise, medido pela régua do plano 04-06 (que outro executor escreveu).
@@ -545,5 +551,138 @@ describe("padrões compactos (texto soletrado sem fronteira de palavra)", () => 
   it("não disparam em texto comum de letras soltas", () => {
     expect(detectarCrise("a b c d e f g h i j k l m n o p")).toEqual({ crise: false });
     expect(detectarCrise("e u l i q u e S a u l s e m a t o u")).toEqual({ crise: false });
+  });
+});
+
+// ---- Task 2: texto fixo de ajuda, provisório e marcado (AD-01) ----
+
+describe("texto fixo de crise: provisório e marcado (ASST-07, AD-01, T-04-18)", () => {
+  const CLASSES = ["vida", "abuso"] as const;
+  const FONTE_DO_TEXTO = readFileSync(
+    join(RAIZ, "src", "modules", "assistente", "texto-de-crise.ts"),
+    "utf8",
+  );
+
+  /** Palavras inteiras do texto, sem acento nem caixa, para as listas fechadas. */
+  function palavras(texto: string): string[] {
+    return semAcento(texto)
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((p) => p.length > 0);
+  }
+
+  it("a constante de confirmação é false: mudá-la é decisão visível no diff", () => {
+    expect(TEXTO_DE_CRISE_CONFIRMADO_PELO_DONO).toBe(false);
+  });
+
+  it("a versão carrega a marca provisória e o nome da constante carrega PROVISORIO", () => {
+    expect(VERSAO_DO_TEXTO_DE_CRISE).toBe("provisorio-1");
+    expect(Object.keys({ TEXTO_DE_CRISE_PROVISORIO })).toEqual(["TEXTO_DE_CRISE_PROVISORIO"]);
+    expect(FONTE_DO_TEXTO).toMatch(
+      /TEXTO PROVISORIO\. A REDACAO FINAL E A CONFERENCIA DE CADA NUMERO SAO DO DONO/,
+    );
+    expect(FONTE_DO_TEXTO).toMatch(
+      /190 \(Pol\u00edcia Militar\) e 192 \(SAMU\): marcados a confirmar/u,
+    );
+  });
+
+  it("existem as duas versões, e só elas", () => {
+    expect(Object.keys(TEXTO_DE_CRISE_PROVISORIO).sort()).toEqual(["abuso", "vida"]);
+    expect(Object.keys(NUMEROS_DO_TEXTO_DE_CRISE).sort()).toEqual(["abuso", "vida"]);
+  });
+
+  for (const classe of CLASSES) {
+    describe(`versão ${classe}`, () => {
+      const texto = TEXTO_DE_CRISE_PROVISORIO[classe];
+
+      it("é curto: de 120 a 700 caracteres", () => {
+        expect(texto.length).toBeGreaterThanOrEqual(120);
+        expect(texto.length).toBeLessThanOrEqual(700);
+      });
+
+      it("traz exatamente os números esperados (três algarismos) e nenhum outro", () => {
+        const achados = [...texto.matchAll(/\d{3,}/g)].map((m) => m[0]);
+        expect(achados.slice().sort()).toEqual(NUMEROS_DO_TEXTO_DE_CRISE[classe].slice().sort());
+        // Nenhum algarismo solto além das "24 horas".
+        const soltos = [...texto.matchAll(/\d+/g)].map((m) => m[0]).filter((n) => n.length < 3);
+        expect(soltos).toEqual(["24"]);
+      });
+
+      it("sem endereço de internet, e-mail, telefone com DDD, WhatsApp nem marca de contato", () => {
+        expect(texto).not.toMatch(
+          /https?:|www\.|\.com|\.br|\.org|@|\(\d{2}\)|\d{4,}|whatsapp|whats\b|zap/i,
+        );
+      });
+
+      it("sem julgamento, sem aconselhamento religioso e sem promessa (listas fechadas)", () => {
+        const proibidas = new Set([
+          // julgamento
+          "pecado",
+          "pecador",
+          "castigo",
+          "culpa",
+          "culpado",
+          "covarde",
+          "egoismo",
+          "egoista",
+          "fraqueza",
+          "fraco",
+          "errado",
+          // religioso
+          "deus",
+          "jesus",
+          "biblia",
+          "oracao",
+          "reze",
+          "ore",
+          "fe",
+          "igreja",
+          "pastor",
+          "padre",
+          "senhor",
+          // promessa
+          "prometo",
+          "garanto",
+          "garantido",
+          "certeza",
+          "sempre",
+          "nunca",
+        ]);
+        const achadas = palavras(texto).filter((p) => proibidas.has(p));
+        expect(achadas).toEqual([]);
+        expect(texto).not.toMatch(/vai (?:passar|ficar bem|melhorar)|tudo (?:vai|fica) bem/i);
+      });
+
+      it("não ordena nem prescreve além de ligar: sem 'você deve', 'precisa' de conselho nem 'tente'", () => {
+        expect(texto).not.toMatch(/você deve|voce deve|tente |procure fazer|deveria/i);
+      });
+
+      it("não ecoa texto nenhum da pergunta: é uma constante, sem marcador de substituição", () => {
+        expect(texto).not.toMatch(/\$\{|\{\w+\}|%s/);
+      });
+    });
+  }
+
+  it("a versão de vida traz o CVV no 188 (gratuito, 24 horas) e, em risco imediato, o 192 e o 190", () => {
+    const texto = TEXTO_DE_CRISE_PROVISORIO.vida;
+    expect(texto).toMatch(/CVV, no 188, gratuito, 24 horas/);
+    expect(texto).toMatch(/192 \(SAMU\)/);
+    expect(texto).toMatch(/190 \(Pol\u00edcia Militar\)/u);
+  });
+
+  it("a versão de abuso traz o Disque 100, o Ligue 180 (gratuitos, 24 horas) e o 190 em risco imediato", () => {
+    const texto = TEXTO_DE_CRISE_PROVISORIO.abuso;
+    expect(texto).toMatch(/ligue 100/);
+    expect(texto).toMatch(/180/);
+    expect(texto).toMatch(/gratuitos e funcionam 24 horas/);
+    expect(texto).toMatch(/190 \(Pol\u00edcia Militar\)/u);
+    expect(texto).not.toMatch(/\b188\b/);
+  });
+
+  it("o arquivo importa só o tipo do contrato (nada de provedor, banco nem ambiente)", () => {
+    const importacoes = [
+      ...FONTE_DO_TEXTO.matchAll(/^\s*import\b[^;]*?\bfrom\s+["']([^"']+)["']/gm),
+    ].map((m) => m[1]);
+    expect(importacoes).toEqual(["./contrato"]);
   });
 });
