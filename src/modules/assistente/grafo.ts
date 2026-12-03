@@ -54,10 +54,23 @@ function lerEm(re: RegExp, texto: string, posicao: number): RegExpExecArray | nu
   return re.exec(texto);
 }
 
-/** O número que acabou de ser lido como fim é, na verdade, o algarismo de um livro que vem a seguir ("Mt 5:1 a 2 Co 3:4")? */
+/**
+ * O número que acabou de ser lido como fim é, na verdade, o algarismo de um livro que COMEÇA a próxima referência ("Mt 5:1 a 2 Co 3:4")? Só é quando o que
+ * vem depois é o nome de um livro com esse ordinal (1, 2 ou 3), seguido de capítulo e versículo que existem NESSE livro. "Jo 1:1-3 João apresenta o Verbo"
+ * não é: depois de "3 João" não vem capítulo e versículo, então o 3 é o fim do intervalo. "Jo 1:1-3 João 3:16" também não: 3 João só tem um capítulo, então
+ * o 3 é o fim e "João 3:16" é outra Passagem. Resta a ambiguidade real, "Jo 1:1-2 Jo 1:3" (2 João 1:3 existe), que fica com o livro, como a leitura mais literal.
+ */
 function ehNumeroDeLivro(texto: string, numero: string, depois: number): boolean {
-  const seguinte = /^\s*(\p{L}[\p{L}.]*)/u.exec(texto.slice(depois, depois + 40));
-  return seguinte?.[1] !== undefined && buscarLivro(`${numero} ${seguinte[1]}`) !== undefined;
+  const seguinte = /^\s*(\p{L}[\p{L}.]*)\s*(\d{1,3})\s*[:.,]\s*(\d{1,3})(?!\d)/u.exec(
+    texto.slice(depois, depois + 60),
+  );
+  if (seguinte === null) return false;
+  const [, nome, capitulo, versiculo] = seguinte;
+  try {
+    return parsearItens(`${numero} ${nome} ${capitulo}:${versiculo}`).length === 1;
+  } catch {
+    return false;
+  }
 }
 
 /** O nome do livro escrito logo antes do número: o sufixo mais longo (até quatro palavras) que a tabela de livros conhece. */
@@ -84,6 +97,8 @@ export function passagensDaPergunta(texto: unknown): Intervalo[] {
   const lido = texto.slice(0, MAX_TEXTO);
   const achadas: Intervalo[] = [];
   let tentativas = 0;
+  // Até onde o texto já foi lido como Passagem: o nome do livro da próxima não pode começar antes (o fim de um intervalo não é ordinal do livro seguinte).
+  let lidoAte = 0;
   const inicios = new RegExp(RE_INICIO.source, RE_INICIO.flags);
   for (let m = inicios.exec(lido); m !== null; m = inicios.exec(lido)) {
     if (achadas.length >= MAX_PASSAGENS || tentativas >= MAX_TENTATIVAS) break;
@@ -103,8 +118,10 @@ export function passagensDaPergunta(texto: unknown): Intervalo[] {
       }
     }
     inicios.lastIndex = ate;
+    const comecoDoNome = Math.max(lidoAte, m.index - ALCANCE_DO_NOME);
+    lidoAte = ate;
     try {
-      const nome = nomeDoLivroAntes(lido.slice(Math.max(0, m.index - ALCANCE_DO_NOME), m.index));
+      const nome = nomeDoLivroAntes(lido.slice(comecoDoNome, m.index));
       if (nome === null) continue;
       const itens = parsearItens(`${nome} ${capitulo}:${versiculo}${fim}`);
       const intervalo = itens[0]?.intervalo;

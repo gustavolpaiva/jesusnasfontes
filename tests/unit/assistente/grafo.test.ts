@@ -105,6 +105,61 @@ describe("passagensDaPergunta: a Passagem escrita na pergunta", () => {
     ]);
   });
 
+  it("o algarismo do fim que também é ordinal de livro (1, 2, 3 João, 1 e 2 Co, Pe, Rs...) só vira livro se vier capítulo e versículo que existem NESSE livro", () => {
+    const joao = { inicio: 43_001_001, fim: 43_001_003 };
+    // Texto depois, sem referência: o 3 é o fim do intervalo, com e sem acento e com formas curtas.
+    for (const texto of [
+      "Em Jo 1:1-3 João apresenta o Verbo",
+      "Jo 1:1 a 3 João apresenta",
+      "Jo 1:1-3 Jo é o autor?",
+      "Jo 1:1-3 João",
+      "Jo 1:1-3 João.",
+      "Jo 1:1 até 3 João, quem é?",
+    ]) {
+      expect(passagensDaPergunta(texto), texto).toEqual([joao]);
+    }
+    expect(passagensDaPergunta("Jo 1:1-2 Pedro negou")).toEqual([
+      { inicio: 43_001_001, fim: 43_001_002 },
+    ]);
+    expect(passagensDaPergunta("Mt 5:1-2 Co é livro?")).toEqual([
+      { inicio: 40_005_001, fim: 40_005_002 },
+    ]);
+    expect(passagensDaPergunta("Lc 1:1-2 Reis")).toEqual([{ inicio: 42_001_001, fim: 42_001_002 }]);
+    // "2 Samuel 3:4" existe: aqui é o livro, e o fim do Salmo some (a ambiguidade real, a leitura literal vence).
+    expect(passagensDaPergunta("Sl 1:1-2 Samuel 3:4")).toEqual([
+      { inicio: 19_001_001, fim: 19_001_001 },
+      { inicio: 10_003_004, fim: 10_003_004 },
+    ]);
+    // Capítulo ou versículo que não existe no livro do ordinal: o algarismo é o fim e a referência seguinte é outra Passagem.
+    expect(passagensDaPergunta("Jo 1:1-3 João 3:16")).toEqual([
+      joao,
+      { inicio: 43_003_016, fim: 43_003_016 },
+    ]);
+    // Controle negativo: com capítulo e versículo que existem no livro do ordinal, o algarismo É do livro, e as duas Passagens ficam inteiras.
+    expect(passagensDaPergunta("Mt 5:1 a 2 Co 3:4")).toEqual([
+      { inicio: 40_005_001, fim: 40_005_001 },
+      { inicio: 47_003_004, fim: 47_003_004 },
+    ]);
+    expect(passagensDaPergunta("Rm 1:1 - 1 Co 13:4-7")).toEqual([
+      { inicio: 45_001_001, fim: 45_001_001 },
+      { inicio: 46_013_004, fim: 46_013_007 },
+    ]);
+    // Traço colado ao nome do livro seguinte: "5:1-Jo 3:16" continua com duas Passagens.
+    expect(passagensDaPergunta("Mt 5:1-Jo 3:16")).toEqual([
+      { inicio: 40_005_001, fim: 40_005_001 },
+      { inicio: 43_003_016, fim: 43_003_016 },
+    ]);
+    // Colado depois do traço, também: "5:1-2 Co 3:4" é Mt 5:1 e 2 Co 3:4.
+    expect(passagensDaPergunta("Mt 5:1-2 Co 3:4")).toEqual([
+      { inicio: 40_005_001, fim: 40_005_001 },
+      { inicio: 47_003_004, fim: 47_003_004 },
+    ]);
+    expect(passagensDaPergunta("Mt 5:1 a 3 Jo 1:4")).toEqual([
+      { inicio: 40_005_001, fim: 40_005_001 },
+      { inicio: 64_001_004, fim: 64_001_004 },
+    ]);
+  });
+
   it("depois do fim, vírgula e número não viram capítulo ('Mt 14:13-21, 22' é só 14:13-21)", () => {
     expect(passagensDaPergunta("Mt 14:13-21, 22")).toEqual([MT_14_13_A_21]);
   });
