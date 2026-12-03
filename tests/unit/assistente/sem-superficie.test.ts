@@ -1,50 +1,29 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, posix, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { carregarEntradas, type EntradaDeSuperficie } from "../../support/superficie/carregar";
+import fase3 from "../../support/superficie/fase3";
 
-// D-01 (T-03-77): o Assistente NÃO tem superfície. Esta varredura transforma a decisão em fato
-// mecânico: nenhum texto, diretório, importador, variável de ambiente ou SDK de provedor do Assistente
-// chega ao Estudante (`src/app`, `src/components`) nem ao `package.json`.
-//
-// A lista de exceções do texto é a medida do HEAD de 30/11/2026
-// (`grep -rn "Assistente" src/app src/components`: NENHUMA ocorrência) e o teste FIXA o número:
-// crescer (ou encolher) em silêncio reprova.
+// Superfície do Assistente (ASST-16, plano 04-02; supera a D-01 "sem superficie", que terminou na Fase 4).
+// O teste só PROVA o que está escrito aqui; ele não prova que uma rota é segura (isso é dos testes de cada plano).
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const RAIZ = join(AQUI, "..", "..", "..");
+const PASTA_DE_ENTRADAS = join(RAIZ, "tests", "support", "superficie");
 const MODULO = "src/modules/assistente";
 
-type Excecao = { arquivo: string; linha: number; razao: string };
+type Resultado = { violacoes: string[]; lidos: Record<string, number>; importadores: string[] };
 
-// Medido no HEAD em 30/11/2026: NENHUMA ocorrência de "Assistente" em `src/app` e `src/components`.
-// Para acrescentar uma exceção (por exemplo, texto de fase anterior citando o Assistente na política
-// de privacidade), registre aqui arquivo, linha e a razão: o número é fixo e a revisão vê a mudança.
-const EXCECOES: Excecao[] = [];
-
-// Ferramentas de linha de comando do Assistente que importam o módulo (plano 03-66, T3.5, ASST-12): o arnês de avaliação roda a base
-// lexical do plano 62 e o `avaliar` lê o tipo de veredito do validador. Rodam por `tsx` na máquina do operador, fora do build do
-// Estudante: a exceção NÃO abre superfície (D-01 proíbe o que chega a `src/app`, `src/components` e ao `package.json`). A lista é
-// FIXA e por arquivo: o teste (b2) exige que cada exceção importe o módulo de fato e que nada em `src/` importe `scripts/`.
-const FERRAMENTAS_QUE_IMPORTAM: { arquivo: string; razao: string }[] = [
-  {
-    arquivo: "scripts/assistente/arnes.ts",
-    razao: "arnês de avaliação: motor lexical sobre a recuperação e a expansão do plano 62",
-  },
-  {
-    arquivo: "scripts/assistente/avaliar.ts",
-    razao: "as quatro métricas: lê o tipo do veredito do validador de Citação (só tipo)",
-  },
-];
-
-/** Onde a varredura de importadores NÃO entra: dependências, produtos de build, dados brutos, conteúdo. */
+/** Onde a varredura NÃO entra: dependências, produtos de build, dados brutos, conteúdo. */
 const SALTAR = (nome: string): boolean =>
   nome.startsWith(".") ||
   ["node_modules", "data", "content", "test-results", "playwright-report", "coverage"].includes(
     nome,
   );
 
-/** Todos os arquivos sob um diretório (não segue links simbólicos, não entra nos nomes saltados). */
+/** Todos os arquivos sob um diretório (não segue links simbólicos; diretório ausente FALHA ALTO, nunca vira "limpo"). */
 function arquivosEm(diretorio: string, saltar: (nome: string) => boolean = SALTAR): string[] {
   const achados: string[] = [];
   const visitar = (caminho: string): void => {
@@ -59,15 +38,14 @@ function arquivosEm(diretorio: string, saltar: (nome: string) => boolean = SALTA
   return achados;
 }
 
-function relativo(caminho: string): string {
-  return relative(RAIZ, caminho);
-}
+const ARQUIVO_DE_CODIGO = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
 
-/** Especificadores de import estático (`from "..."`), dinâmico (`import("...")`) e `require("...")`. */
+/** Especificadores de import estático (`from "..."`: cobre `import type` e `export ... from`), de efeito colateral (`import "..."`), dinâmico e `require`. */
 function especificadores(conteudo: string): string[] {
   const achados: string[] = [];
   for (const re of [
     /\bfrom\s*["']([^"']+)["']/g,
+    /\bimport\s*["']([^"']+)["']/g,
     /\bimport\s*\(\s*["']([^"']+)["']\s*\)/g,
     /\brequire\s*\(\s*["']([^"']+)["']\s*\)/g,
   ]) {
@@ -81,127 +59,414 @@ function especificadores(conteudo: string): string[] {
 
 /** Caminho normalizado (segmentos `.` e `..` resolvidos) do especificador relativo ou do alias `@/`. */
 function resolvidoPor(doArquivo: string, especificador: string): string | null {
-  let base: string | null = null;
-  if (especificador.startsWith("@/")) base = `src/${especificador.slice(2)}`;
-  else if (especificador.startsWith(".")) base = join(dirname(doArquivo), especificador);
-  if (base === null) return null;
-  const partes: string[] = [];
-  for (const parte of base.split("/")) {
-    if (parte === "" || parte === ".") continue;
-    if (parte === "..") {
-      partes.pop();
-      continue;
-    }
-    partes.push(parte);
-  }
-  return partes.join("/");
+  if (especificador.startsWith("@/")) return posix.normalize(`src/${especificador.slice(2)}`);
+  if (especificador.startsWith("."))
+    return posix.normalize(posix.join(posix.dirname(doArquivo), especificador));
+  return null;
 }
 
-/** O especificador aponta para dentro de `src/modules/assistente` (alias, caminho relativo ou com módulo por extenso)? */
+/** O especificador aponta para dentro de `src/modules/assistente` (alias, caminho relativo ou com o módulo por extenso)? */
 function importaAssistente(doArquivo: string, especificador: string): boolean {
   if (especificador.includes("modules/assistente")) return true;
   const alvo = resolvidoPor(doArquivo, especificador);
   return alvo !== null && (alvo === MODULO || alvo.startsWith(`${MODULO}/`));
 }
 
-/** Diretórios chamados `assistente` em qualquer nível sob um diretório. */
-function diretoriosAssistente(diretorio: string): string[] {
-  const achados: string[] = [];
-  const visitar = (caminho: string): void => {
-    for (const entrada of readdirSync(caminho, { withFileTypes: true })) {
-      if (!entrada.isDirectory()) continue;
-      const cheio = join(caminho, entrada.name);
-      if (entrada.name === "assistente") achados.push(cheio);
-      visitar(cheio);
-    }
+const SDK_PROIBIDO = (pacote: string): boolean =>
+  ["openai", "ollama", "ai"].includes(pacote) ||
+  ["@ai-sdk/", "@anthropic-ai/", "@cloudflare/"].some((prefixo) => pacote.startsWith(prefixo));
+
+/** Quem pode citar o nome da chave do provedor e quem pode chamar `fetch` dentro do módulo (nomes relativos ao módulo). */
+const LE_A_CHAVE = new Set(["adaptador-openai.ts", "adaptador-embeddings.ts", "motores-do-app.ts"]);
+const CHAMA_FETCH = new Set(["adaptador-openai.ts", "adaptador-embeddings.ts"]);
+const NOME_DA_CHAVE_DO_PROVEDOR = /CLOUDFLARE_API_TOKEN/;
+const NOME_DE_CHAVE_DE_API = /\b[A-Z0-9_]*API_KEY\b/;
+
+const normalizado = (caminho: string): string => caminho.split(sep).join("/");
+const sob = (caminho: string, pasta: string): boolean =>
+  caminho === pasta || caminho.startsWith(`${pasta}/`);
+
+/** A varredura inteira, pura: recebe a raiz (a árvore real ou uma sintética) e as entradas permitidas. Mensagens: `regra: caminho`, nunca conteúdo. */
+function varrer(raiz: string, entradas: EntradaDeSuperficie[]): Resultado {
+  const violacoes: string[] = [];
+  const lidos: Record<string, number> = {};
+  const importadores: string[] = [];
+  const linhasDeTexto = new Map<string, number>();
+  const porArquivo = new Map<string, EntradaDeSuperficie>();
+  for (const entrada of entradas)
+    if (!porArquivo.has(entrada.arquivo)) porArquivo.set(entrada.arquivo, entrada);
+  const textoDeclarado = (arquivo: string): number | null => {
+    const texto = porArquivo.get(arquivo)?.texto;
+    const naArea = sob(arquivo, "src/app") || sob(arquivo, "src/components");
+    return texto !== undefined && Number.isInteger(texto) && texto > 0 && naArea ? texto : null;
   };
-  visitar(diretorio);
-  return achados;
+
+  // `src` é varrido sem saltar nada (como antes); o resto, com a regra de pastas saltadas
+  const arquivos = [
+    ...new Set(
+      [...arquivosEm(raiz), ...arquivosEm(join(raiz, "src"), () => false)].map((c) =>
+        normalizado(relative(raiz, c)),
+      ),
+    ),
+  ].sort();
+
+  for (const caminho of arquivos) {
+    for (const area of ["src/app", "src/components", MODULO, "scripts"]) {
+      if (sob(caminho, area)) lidos[area] = (lidos[area] ?? 0) + 1;
+    }
+    const noModulo = sob(caminho, MODULO);
+    const emTeste = sob(caminho, "tests");
+    const conteudo = emTeste ? "" : readFileSync(join(raiz, caminho), "utf8");
+
+    // (c) a palavra "Assistente" em src/app e src/components, por contagem fixa de linhas
+    if (sob(caminho, "src/app") || sob(caminho, "src/components")) {
+      const quantas = conteudo.split("\n").filter((linha) => linha.includes("Assistente")).length;
+      if (quantas > 0) {
+        linhasDeTexto.set(caminho, quantas);
+        if (textoDeclarado(caminho) === null) violacoes.push(`texto-fora-da-lista: ${caminho}`);
+      }
+    }
+    if (!ARQUIVO_DE_CODIGO.test(caminho)) continue;
+
+    // (a) importador do módulo fora do módulo e dos testes só com entrada
+    if (
+      !emTeste &&
+      !noModulo &&
+      especificadores(conteudo).some((e) => importaAssistente(caminho, e))
+    ) {
+      importadores.push(caminho);
+      if (!porArquivo.has(caminho)) violacoes.push(`importador-fora-da-lista: ${caminho}`);
+    }
+    // (g) nada em src/ importa scripts/
+    if (
+      sob(caminho, "src") &&
+      especificadores(conteudo).some((e) => {
+        const alvo = resolvidoPor(caminho, e);
+        return alvo !== null && sob(alvo, "scripts");
+      })
+    ) {
+      violacoes.push(`src-importa-scripts: ${caminho}`);
+    }
+    // (e) o nome da chave do provedor só nos arquivos que a leem; `*_API_KEY` só vale dentro do módulo
+    const nomeNoModulo = noModulo ? caminho.slice(MODULO.length + 1) : "";
+    if (sob(caminho, "src") && !(noModulo && LE_A_CHAVE.has(nomeNoModulo))) {
+      if (
+        NOME_DA_CHAVE_DO_PROVEDOR.test(conteudo) ||
+        (noModulo && NOME_DE_CHAVE_DE_API.test(conteudo))
+      ) {
+        violacoes.push(`chave-fora-do-lugar: ${caminho}`);
+      }
+    }
+    // (f) `fetch` no módulo só nos dois adaptadores
+    if (noModulo && !CHAMA_FETCH.has(nomeNoModulo) && /\bfetch\b/.test(conteudo)) {
+      violacoes.push(`fetch-fora-do-adaptador: ${caminho}`);
+    }
+  }
+
+  // a própria lista: nos dois sentidos (importador sem entrada, acima; entrada sem importador, aqui)
+  const vistas = new Set<string>();
+  for (const entrada of entradas) {
+    const { arquivo } = entrada;
+    if (arquivo.startsWith("/") || arquivo.includes("\\") || arquivo.split("/").includes("..")) {
+      violacoes.push(`entrada-invalida: ${arquivo}`);
+      continue;
+    }
+    if (entrada.razao.trim() === "") violacoes.push(`entrada-sem-razao: ${arquivo}`);
+    if (vistas.has(arquivo)) violacoes.push(`entrada-duplicada: ${arquivo}`);
+    vistas.add(arquivo);
+    if (sob(arquivo, "tests") || sob(arquivo, MODULO)) {
+      violacoes.push(`entrada-em-area-isenta: ${arquivo}`);
+      continue;
+    }
+    const declarado = textoDeclarado(arquivo);
+    if (entrada.texto !== undefined && declarado === null)
+      violacoes.push(`entrada-com-texto-invalido: ${arquivo}`);
+    if (declarado !== null && (linhasDeTexto.get(arquivo) ?? 0) !== declarado) {
+      violacoes.push(`texto-contagem-diferente: ${arquivo}`);
+    }
+    if (declarado === null && !importadores.includes(arquivo))
+      violacoes.push(`entrada-sem-importador: ${arquivo}`);
+  }
+
+  // (d) package.json sem SDK de provedor
+  let pacotes: string[] = [];
+  try {
+    const pkg = JSON.parse(readFileSync(join(raiz, "package.json"), "utf8")) as Record<
+      string,
+      unknown
+    >;
+    for (const campo of [
+      "dependencies",
+      "devDependencies",
+      "optionalDependencies",
+      "peerDependencies",
+    ]) {
+      const bloco = pkg[campo];
+      if (typeof bloco === "object" && bloco !== null) pacotes = pacotes.concat(Object.keys(bloco));
+    }
+  } catch {
+    violacoes.push("package-json-ilegivel: package.json");
+  }
+  for (const pacote of pacotes.sort()) {
+    if (SDK_PROIBIDO(pacote)) violacoes.push(`sdk-de-provedor: package.json (${pacote})`);
+  }
+
+  return { violacoes, lidos, importadores };
 }
 
-describe("ausência de superfície do Assistente (D-01)", () => {
-  it("(a) nenhum texto de src/app e src/components cita 'Assistente' fora da lista fixa de exceções", () => {
-    const achados: string[] = [];
-    for (const raiz of ["src/app", "src/components"]) {
-      for (const arquivo of arquivosEm(join(RAIZ, raiz), () => false)) {
-        const linhas = readFileSync(arquivo, "utf8").split("\n");
-        for (const [i, linha] of linhas.entries()) {
-          if (linha.includes("Assistente")) achados.push(`${relativo(arquivo)}:${i + 1}`);
-        }
-      }
-    }
-    // o número de exceções é FIXO: sem esta igualdade, a lista cresceu (ou encolheu) em silêncio
-    expect(achados).toHaveLength(EXCECOES.length);
-    expect(achados).toEqual(EXCECOES.map((excecao) => `${excecao.arquivo}:${excecao.linha}`));
+// ---------------------------------------------------------------------------------------------------------------------------------
+// árvore sintética
+
+const temporarios: string[] = [];
+afterEach(() => {
+  for (const pasta of temporarios.splice(0)) rmSync(pasta, { recursive: true, force: true });
+});
+
+/** Cria uma raiz de produto mínima em diretório temporário e grava os arquivos dados (caminho relativo → conteúdo). */
+function arvore(arquivos: Record<string, string> = {}): string {
+  const raiz = mkdtempSync(join(tmpdir(), "superficie-"));
+  temporarios.push(raiz);
+  for (const pasta of ["src/app", "src/components", "src/lib", MODULO, "scripts", "tests"]) {
+    mkdirSync(join(raiz, pasta), { recursive: true });
+  }
+  writeFileSync(
+    join(raiz, "package.json"),
+    JSON.stringify({ dependencies: { next: "1" }, devDependencies: {} }),
+  );
+  for (const [caminho, conteudo] of Object.entries(arquivos)) {
+    mkdirSync(join(raiz, dirname(caminho)), { recursive: true });
+    writeFileSync(join(raiz, caminho), conteudo);
+  }
+  return raiz;
+}
+
+const IMPORTA =
+  'import { perguntar } from "@/modules/assistente/orquestrador";\nexport const x = perguntar;\n';
+
+describe("superficie do Assistente: allowlist por arquivo, com razão", () => {
+  it("árvore limpa passa e lê arquivos de cada área (controle positivo da varredura)", () => {
+    const raiz = arvore({
+      "src/components/a.tsx": "export const a = 1;\n",
+      [`${MODULO}/x.ts`]: "export const x = 1;\n",
+    });
+    const r = varrer(raiz, []);
+    expect(r.violacoes).toEqual([]);
+    expect(r.lidos["src/components"]).toBe(1);
+    expect(r.lidos[MODULO]).toBe(1);
   });
 
-  it("(b) nenhum arquivo fora de src/modules/assistente, dos testes e das ferramentas listadas importa o módulo", () => {
-    const violadores: string[] = [];
-    for (const arquivo of arquivosEm(RAIZ)) {
-      const caminho = relativo(arquivo);
-      if (!/\.(ts|tsx|mts|cts|js|jsx|mjs)$/.test(caminho)) continue;
-      // testes PODEM importar o módulo; o módulo pode importar a si mesmo
-      if (caminho.startsWith("tests/") || caminho === MODULO || caminho.startsWith(`${MODULO}/`))
-        continue;
-      if (FERRAMENTAS_QUE_IMPORTAM.some((ferramenta) => ferramenta.arquivo === caminho)) continue;
-      const conteudo = readFileSync(arquivo, "utf8");
-      for (const especificador of especificadores(conteudo)) {
-        if (importaAssistente(caminho, especificador))
-          violadores.push(`${caminho}: ${especificador}`);
-      }
-    }
-    expect(violadores).toEqual([]);
+  it("importador fora da lista reprova e a mensagem cita só caminho e regra", () => {
+    const raiz = arvore({
+      "src/components/chat.tsx": `${IMPORTA}const SEGREDO_FICTICIO = "valor-sentinela";\n`,
+    });
+    const r = varrer(raiz, []);
+    expect(r.violacoes).toEqual(["importador-fora-da-lista: src/components/chat.tsx"]);
+    expect(r.violacoes.join("\n")).not.toContain("valor-sentinela");
+    expect(r.violacoes.join("\n")).not.toContain("orquestrador");
   });
 
-  it("(b2) as ferramentas listadas importam o módulo de verdade, e nada em src/ importa scripts/", () => {
-    for (const ferramenta of FERRAMENTAS_QUE_IMPORTAM) {
-      const conteudo = readFileSync(join(RAIZ, ferramenta.arquivo), "utf8");
-      expect(
-        especificadores(conteudo).some((especificador) =>
-          importaAssistente(ferramenta.arquivo, especificador),
-        ),
-        ferramenta.arquivo,
-      ).toBe(true);
-    }
-    const importadoresDeScripts: string[] = [];
-    for (const arquivo of arquivosEm(join(RAIZ, "src"), () => false)) {
-      const caminho = relativo(arquivo);
-      if (!/\.(ts|tsx|mts|cts|js|jsx|mjs)$/.test(caminho)) continue;
-      for (const especificador of especificadores(readFileSync(arquivo, "utf8"))) {
-        const alvo = resolvidoPor(caminho, especificador);
-        if (alvo !== null && (alvo === "scripts" || alvo.startsWith("scripts/")))
-          importadoresDeScripts.push(`${caminho}: ${especificador}`);
-      }
-    }
-    expect(importadoresDeScripts).toEqual([]);
+  it("o mesmo importador na lista, com razão, passa", () => {
+    const raiz = arvore({ "src/components/chat.tsx": IMPORTA });
+    const r = varrer(raiz, [
+      { arquivo: "src/components/chat.tsx", razao: "tela de pergunta do Estudante" },
+    ]);
+    expect(r.violacoes).toEqual([]);
+    expect(r.importadores).toEqual(["src/components/chat.tsx"]);
   });
 
-  it("(c) não existe diretório assistente em src/app", () => {
-    expect(diretoriosAssistente(join(RAIZ, "src/app")).map(relativo)).toEqual([]);
+  it("lista com entrada que não importa de fato reprova (a lista não acumula lixo)", () => {
+    const raiz = arvore({ "src/components/limpo.tsx": "export const l = 1;\n" });
+    const r = varrer(raiz, [
+      { arquivo: "src/components/limpo.tsx", razao: "sobrou de um plano antigo" },
+    ]);
+    expect(r.violacoes).toEqual(["entrada-sem-importador: src/components/limpo.tsx"]);
   });
 
-  it("(d) src/lib/env.ts não cita ASSISTENTE_MOTORES nem variável de provedor", () => {
-    const fonte = readFileSync(join(RAIZ, "src/lib/env.ts"), "utf8");
-    expect(fonte).not.toContain("ASSISTENTE_MOTORES");
-    const minusculas = fonte.toLowerCase();
-    for (const provedor of ["cloudflare", "nvidia", "ollama", "anthropic"]) {
-      expect(minusculas, provedor).not.toContain(provedor);
-    }
+  it("entrada para arquivo que não existe reprova", () => {
+    const r = varrer(arvore(), [{ arquivo: "src/components/sumiu.tsx", razao: "apagado" }]);
+    expect(r.violacoes).toEqual(["entrada-sem-importador: src/components/sumiu.tsx"]);
   });
 
-  it("(e) package.json sem SDK de provedor (openai, ollama, ai, @ai-sdk/*, @anthropic-ai/*)", () => {
-    const pkg = JSON.parse(readFileSync(join(RAIZ, "package.json"), "utf8")) as {
-      dependencies?: Record<string, string>;
-      devDependencies?: Record<string, string>;
-    };
-    const pacotes = [
-      ...Object.keys(pkg.dependencies ?? {}),
-      ...Object.keys(pkg.devDependencies ?? {}),
-    ];
-    for (const proibido of ["openai", "ollama", "ai"]) {
-      expect(pacotes, proibido).not.toContain(proibido);
+  it("entrada sem razão, duplicada, de teste ou de dentro do módulo reprova", () => {
+    const raiz = arvore({ "src/components/chat.tsx": IMPORTA });
+    const r = varrer(raiz, [
+      { arquivo: "src/components/chat.tsx", razao: "   " },
+      { arquivo: "src/components/chat.tsx", razao: "de novo" },
+      { arquivo: "tests/unit/x.test.ts", razao: "teste já é isento" },
+      { arquivo: `${MODULO}/orquestrador.ts`, razao: "é o próprio módulo" },
+    ]);
+    expect(r.violacoes).toEqual([
+      "entrada-sem-razao: src/components/chat.tsx",
+      "entrada-duplicada: src/components/chat.tsx",
+      "entrada-em-area-isenta: tests/unit/x.test.ts",
+      `entrada-em-area-isenta: ${MODULO}/orquestrador.ts`,
+    ]);
+  });
+
+  it("arquivo de teste e arquivo do próprio módulo podem importar o módulo sem entrada", () => {
+    const raiz = arvore({
+      "tests/unit/a.test.ts": IMPORTA,
+      [`${MODULO}/b.ts`]: 'import { c } from "./c";\nexport const b = c;\n',
+    });
+    expect(varrer(raiz, []).violacoes).toEqual([]);
+  });
+});
+
+describe("superficie do Assistente: o texto 'Assistente' em src/app e src/components", () => {
+  const TEXTO = 'export const t = "Assistente";\n';
+
+  it("palavra em arquivo sem a contagem declarada reprova", () => {
+    const raiz = arvore({ "src/components/menu.tsx": TEXTO });
+    expect(varrer(raiz, []).violacoes).toEqual(["texto-fora-da-lista: src/components/menu.tsx"]);
+  });
+
+  it("contagem declarada igual passa, mesmo sem importar o módulo", () => {
+    const raiz = arvore({ "src/components/menu.tsx": TEXTO });
+    const r = varrer(raiz, [
+      { arquivo: "src/components/menu.tsx", razao: "item do Menu", texto: 1 },
+    ]);
+    expect(r.violacoes).toEqual([]);
+  });
+
+  it("contagem declarada diferente da medida reprova nos dois sentidos", () => {
+    const raiz = arvore({ "src/components/menu.tsx": `${TEXTO}${TEXTO}` });
+    expect(
+      varrer(raiz, [{ arquivo: "src/components/menu.tsx", razao: "x", texto: 1 }]).violacoes,
+    ).toEqual(["texto-contagem-diferente: src/components/menu.tsx"]);
+    expect(
+      varrer(raiz, [{ arquivo: "src/components/menu.tsx", razao: "x", texto: 3 }]).violacoes,
+    ).toEqual(["texto-contagem-diferente: src/components/menu.tsx"]);
+  });
+
+  it("`texto` zero, negativo, fracionário ou fora de src/app e src/components reprova", () => {
+    const raiz = arvore({ "src/components/menu.tsx": TEXTO, "scripts/x.ts": TEXTO });
+    const r = varrer(raiz, [
+      { arquivo: "src/components/menu.tsx", razao: "x", texto: 0 },
+      { arquivo: "scripts/x.ts", razao: "x", texto: 1 },
+    ]);
+    expect(r.violacoes).toContain("entrada-com-texto-invalido: src/components/menu.tsx");
+    expect(r.violacoes).toContain("entrada-com-texto-invalido: scripts/x.ts");
+  });
+});
+
+describe("superficie do Assistente: proibições que continuam", () => {
+  it("package.json com SDK de provedor reprova, um achado por pacote", () => {
+    const raiz = arvore();
+    writeFileSync(
+      join(raiz, "package.json"),
+      JSON.stringify({
+        dependencies: { openai: "4", "@anthropic-ai/sdk": "1", "@ai-sdk/openai": "1", ai: "4" },
+        devDependencies: { "@cloudflare/workers-types": "4", ollama: "1" },
+      }),
+    );
+    expect(varrer(raiz, []).violacoes).toEqual([
+      "sdk-de-provedor: package.json (@ai-sdk/openai)",
+      "sdk-de-provedor: package.json (@anthropic-ai/sdk)",
+      "sdk-de-provedor: package.json (@cloudflare/workers-types)",
+      "sdk-de-provedor: package.json (ai)",
+      "sdk-de-provedor: package.json (ollama)",
+      "sdk-de-provedor: package.json (openai)",
+    ]);
+  });
+
+  it("o nome da chave do provedor fora do adaptador e da composição reprova", () => {
+    const raiz = arvore({
+      "src/components/x.ts": "const n = 'CLOUDFLARE_API_TOKEN';\n",
+      [`${MODULO}/outro.ts`]: "const n = 'CLOUDFLARE_API_TOKEN';\n",
+      [`${MODULO}/roteador.ts`]: "const n = 'OUTRO_PROVEDOR_API_KEY';\n",
+    });
+    expect(varrer(raiz, []).violacoes).toEqual([
+      "chave-fora-do-lugar: src/components/x.ts",
+      `chave-fora-do-lugar: ${MODULO}/outro.ts`,
+      `chave-fora-do-lugar: ${MODULO}/roteador.ts`,
+    ]);
+  });
+
+  it("o nome da chave nos três arquivos permitidos passa; `*_API_KEY` fora do módulo passa (controle negativo)", () => {
+    const raiz = arvore({
+      [`${MODULO}/adaptador-openai.ts`]: "const n = 'CLOUDFLARE_API_TOKEN';\n",
+      [`${MODULO}/adaptador-embeddings.ts`]: "const n = 'CLOUDFLARE_API_TOKEN';\n",
+      [`${MODULO}/motores-do-app.ts`]: "const n = 'CLOUDFLARE_API_TOKEN'; const m = 'X_API_KEY';\n",
+      "src/lib/email.ts": "const n = 'RESEND_API_KEY';\n",
+    });
+    expect(varrer(raiz, []).violacoes).toEqual([]);
+  });
+
+  it("`fetch` no módulo fora dos dois adaptadores reprova; dentro deles, e fora do módulo, passa", () => {
+    const raiz = arvore({
+      [`${MODULO}/solto.ts`]: "export const r = fetch('http://x.invalid');\n",
+      [`${MODULO}/adaptador-openai.ts`]:
+        "export const r = (deps.fetch ?? fetch)('http://x.invalid');\n",
+      [`${MODULO}/adaptador-embeddings.ts`]: "export const r = fetch('http://x.invalid');\n",
+      "src/components/cliente.tsx": "export const r = fetch('/api');\n",
+    });
+    expect(varrer(raiz, []).violacoes).toEqual([`fetch-fora-do-adaptador: ${MODULO}/solto.ts`]);
+  });
+
+  it("arquivo de src/ que importa de scripts/ reprova (relativo e alias)", () => {
+    const raiz = arvore({
+      "src/lib/a.ts": 'import { x } from "../../scripts/ferramenta";\nexport const a = x;\n',
+      "src/lib/b.ts": 'import { x } from "@/../scripts/ferramenta";\nexport const b = x;\n',
+      "scripts/ferramenta.ts": "export const x = 1;\n",
+    });
+    expect(varrer(raiz, []).violacoes).toEqual([
+      "src-importa-scripts: src/lib/a.ts",
+      "src-importa-scripts: src/lib/b.ts",
+    ]);
+  });
+});
+
+describe("superficie do Assistente: carregador das entradas por plano", () => {
+  it("lê por glob os 04-NN.ts e ignora carregar.ts e fase3.ts", async () => {
+    const pasta = arvore({
+      "tests/support/superficie/carregar.ts": "export {};\n",
+      "tests/support/superficie/fase3.ts": "export default [];\n",
+      "tests/support/superficie/04-13b.ts":
+        'export default [{ arquivo: "src/app/a.tsx", razao: "pagina" }];\n',
+      "tests/support/superficie/04-24.ts":
+        'export default [{ arquivo: "src/components/m.tsx", razao: "menu", texto: 1 }];\n',
+    });
+    const entradas = await carregarEntradas(join(pasta, "tests/support/superficie"));
+    expect(entradas).toEqual([
+      { arquivo: "src/app/a.tsx", razao: "pagina" },
+      { arquivo: "src/components/m.tsx", razao: "menu", texto: 1 },
+    ]);
+  });
+
+  it("arquivo com nome inesperado, sem lista ou com item malformado FALHA ALTO (nada é ignorado em silêncio)", async () => {
+    for (const [nome, conteudo] of [
+      ["04-1.ts", "export default [];\n"],
+      ["notas.md", "x\n"],
+      ["04-05.ts", "export default { arquivo: 'x', razao: 'y' };\n"],
+      ["04-06.ts", 'export default [{ arquivo: "x", razao: "y", extra: 1 }];\n'],
+      ["04-07.ts", 'export default [{ arquivo: "x" }];\n'],
+    ] as const) {
+      const pasta = arvore({ [`tests/support/superficie/${nome}`]: conteudo });
+      await expect(carregarEntradas(join(pasta, "tests/support/superficie")), nome).rejects.toThrow(
+        /superficie:/,
+      );
     }
-    expect(pacotes.filter((pacote) => pacote.startsWith("@ai-sdk/"))).toEqual([]);
-    expect(pacotes.filter((pacote) => pacote.startsWith("@anthropic-ai/"))).toEqual([]);
+  });
+});
+
+describe("superficie do Assistente: o HEAD real", () => {
+  it("a pasta de entradas não tem nenhum 04-NN.ts hoje (cada plano cria o seu no mesmo commit do importador)", async () => {
+    const nomes = readdirSync(PASTA_DE_ENTRADAS).sort();
+    expect(nomes.filter((nome) => /^04-/.test(nome))).toEqual([]);
+    expect(await carregarEntradas(PASTA_DE_ENTRADAS)).toEqual([]);
+  });
+
+  it("a árvore real passa e só as duas ferramentas da Fase 3 importam o módulo", async () => {
+    const entradas = [...fase3, ...(await carregarEntradas(PASTA_DE_ENTRADAS))];
+    const r = varrer(RAIZ, entradas);
+    expect(r.violacoes).toEqual([]);
+    expect(r.importadores).toEqual([
+      "scripts/assistente/arnes.ts",
+      "scripts/assistente/avaliar.ts",
+    ]);
+    // controle positivo: a varredura leu de fato cada área (diretório renomeado não pode virar "limpo")
+    for (const area of ["src/app", "src/components", MODULO, "scripts"]) {
+      expect(r.lidos[area], area).toBeGreaterThan(0);
+    }
   });
 });
