@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { type Browser, expect, type Page, test } from "@playwright/test";
+import { esperarHidratado } from "../../support/hidratacao";
 import {
   contar,
   convidarParaTeste,
@@ -42,6 +43,7 @@ async function cadastrarAdmin(page: Page, prefixo = "admin"): Promise<Cadastro> 
   await entrarPorLink(page, endereco, "Ative o segundo fator");
   const chave = await lerChave(page);
   const codigoDeAtivacao = gerarTotp(chave);
+  await esperarHidratado(page.getByLabel("Código de 6 dígitos"));
   await page.getByLabel("Código de 6 dígitos").fill(codigoDeAtivacao);
   await page.getByRole("button", { name: "Ativar" }).click();
   await page
@@ -105,6 +107,7 @@ test("Admin entra pelo link, é barrado em toda rota, cadastra o autenticador e 
   const pedidoDaAcao = page.waitForRequest(
     (r) => r.method() === "POST" && !!r.headers()["next-action"],
   );
+  await esperarHidratado(page.getByLabel("Código de 6 dígitos"));
   await page.getByLabel("Código de 6 dígitos").fill(errado);
   await page.getByRole("button", { name: "Ativar" }).click();
   const acaoReal = await pedidoDaAcao;
@@ -115,6 +118,7 @@ test("Admin entra pelo link, é barrado em toda rota, cadastra o autenticador e 
   // Recarregar a página mostra a MESMA chave (o aplicativo já escaneado continua valendo).
   expect(await lerChave(page)).toBe(chave);
 
+  await esperarHidratado(page.getByLabel("Código de 6 dígitos"));
   await page.getByLabel("Código de 6 dígitos").fill(certo);
   await page.getByRole("button", { name: "Ativar" }).click();
   await expect(
@@ -194,6 +198,7 @@ function codigoErrado(chave: string): string {
 }
 
 async function digitarEConfirmar(page: Page, codigo: string) {
+  await esperarHidratado(page.getByLabel("Código de 6 dígitos"));
   await page.getByLabel("Código de 6 dígitos").fill(codigo);
   await page.getByRole("button", { name: "Confirmar" }).click();
 }
@@ -331,9 +336,11 @@ test("recuperação pelo dono do banco: tudo do segundo fator antigo morre e a p
   const nova = await lerChave(aba);
   expect(nova).not.toBe(a.chave);
   // O código da chave antiga não ativa; o da nova ativa (controle positivo).
+  await esperarHidratado(aba.getByLabel("Código de 6 dígitos"));
   await aba.getByLabel("Código de 6 dígitos").fill(gerarTotp(a.chave, Date.now() + PASSO));
   await aba.getByRole("button", { name: "Ativar" }).click();
   await expect(aba.getByText("Código incorreto.")).toBeVisible();
+  await esperarHidratado(aba.getByLabel("Código de 6 dígitos"));
   await aba.getByLabel("Código de 6 dígitos").fill(gerarTotp(nova));
   await aba.getByRole("button", { name: "Ativar" }).click();
   await expect(
