@@ -6,8 +6,19 @@ import { afterEach, describe, expect, it } from "vitest";
 import { carregarEntradas, type EntradaDeSuperficie } from "../../support/superficie/carregar";
 import fase3 from "../../support/superficie/fase3";
 
-// Superfície do Assistente (ASST-16, plano 04-02; supera a D-01 "sem superficie", que terminou na Fase 4).
-// O teste só PROVA o que está escrito aqui; ele não prova que uma rota é segura (isso é dos testes de cada plano).
+// Superfície do Assistente (ASST-16, plano 04-02; supera a D-01 "sem superfície", que terminou na Fase 4).
+//
+// COMO ACRESCENTAR UM IMPORTADOR: o plano que cria a rota, o componente, a ação ou a ferramenta que importa
+// `src/modules/assistente` cria, NO MESMO COMMIT, o SEU `tests/support/superficie/04-NN.ts` com uma entrada
+// `{ arquivo, razao }` por arquivo (e `texto: <número fixo de linhas>` se o arquivo escreve "Assistente" em src/app
+// ou src/components). Nunca se edita o arquivo de outro plano.
+// QUEM APROVA: a revisão cruzada do plano que cria o importador (G8): a mudança da lista aparece no diff.
+// O QUE ESTE TESTE NÃO PROVA: que a rota é segura. Ele só garante que nenhum importador, nenhum texto, nenhuma chave e nenhum
+// `fetch` aparecem sem entrada e razão escritas; a segurança de cada rota é dos testes do plano que a cria.
+//
+// Formas de importação contadas (todas): `import x from`, `import type`, `export ... from`, `import "..."`, `import("...")`,
+// `require("...")`, por alias `@/` ou caminho relativo. Limite conhecido: a leitura é textual (uma citação em comentário também
+// conta, a favor da prova); `import(variavel)` e caminho montado em tempo de execução não são vistos.
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const RAIZ = join(AQUI, "..", "..", "..");
@@ -413,6 +424,71 @@ describe("superficie do Assistente: proibições que continuam", () => {
       "src-importa-scripts: src/lib/a.ts",
       "src-importa-scripts: src/lib/b.ts",
     ]);
+  });
+});
+
+describe("superficie do Assistente: as formas de importação são todas pegas", () => {
+  const FORMAS: Record<string, string> = {
+    "import de valor com alias":
+      'import { perguntar } from "@/modules/assistente/orquestrador";\nexport const x = perguntar;\n',
+    "import só de tipo (ainda é dependência de superfície)":
+      'import type { Resposta } from "@/modules/assistente/porta";\nexport type X = Resposta;\n',
+    "import só de tipo em linha de especificador":
+      'import { type Resposta } from "@/modules/assistente/porta";\nexport type X = Resposta;\n',
+    "caminho relativo":
+      'import { perguntar } from "__REL__/orquestrador";\nexport const x = perguntar;\n',
+    "relativo com subida e descida":
+      'import { perguntar } from "__DESVIO__/orquestrador";\nexport const x = perguntar;\n',
+    "reexportação nomeada": 'export { perguntar } from "@/modules/assistente/orquestrador";\n',
+    "reexportação total": 'export * from "@/modules/assistente/orquestrador";\n',
+    "reexportação só de tipo": 'export type { Resposta } from "@/modules/assistente/porta";\n',
+    "import em várias linhas":
+      'import {\n  perguntar,\n  outra,\n} from "@/modules/assistente/orquestrador";\nexport const x = [perguntar, outra];\n',
+    "import de efeito colateral": 'import "@/modules/assistente/registrar";\n',
+    "import dinâmico":
+      'export const carregar = () => import("@/modules/assistente/orquestrador");\n',
+    require: 'const m = require("__REL__/orquestrador");\nexport { m };\n',
+    "raiz do módulo sem arquivo": 'import { x } from "@/modules/assistente";\nexport { x };\n',
+  };
+
+  for (const [forma, modelo] of Object.entries(FORMAS)) {
+    it(`${forma}: fora da lista reprova; na lista passa`, () => {
+      // um componente e um módulo irmão (a lista vale também para `src/modules/*`)
+      for (const caminho of ["src/components/chat.tsx", "src/modules/outro/ponte.ts"]) {
+        const rel = posix.relative(posix.dirname(caminho), MODULO);
+        const fonte = modelo
+          .replaceAll("__DESVIO__", `./desvio/../${rel}`)
+          .replaceAll("__REL__", rel);
+        const raiz = arvore({ [caminho]: fonte });
+        expect(varrer(raiz, []).violacoes, `${forma} (${caminho})`).toEqual([
+          `importador-fora-da-lista: ${caminho}`,
+        ]);
+        expect(
+          varrer(raiz, [{ arquivo: caminho, razao: "provado pelo teste" }]).violacoes,
+          caminho,
+        ).toEqual([]);
+      }
+    });
+  }
+
+  it("controle negativo: módulo de nome parecido e pacote externo NÃO contam como o Assistente", () => {
+    const raiz = arvore({
+      "src/components/a.tsx":
+        'import { a } from "@/modules/mapa/recuperacao";\nimport { b } from "react";\nexport const x = [a, b];\n',
+    });
+    const r = varrer(raiz, []);
+    expect(r.violacoes).toEqual([]);
+    expect(r.importadores).toEqual([]);
+  });
+});
+
+describe("superficie do Assistente: custo da varredura", () => {
+  it("a árvore real é varrida em menos de 3 s (arquivo por arquivo, sem rede)", () => {
+    const inicio = performance.now();
+    const r = varrer(RAIZ, fase3);
+    const gasto = performance.now() - inicio;
+    expect(r.violacoes).toEqual([]);
+    expect(gasto).toBeLessThan(3000);
   });
 });
 
