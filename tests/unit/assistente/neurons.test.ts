@@ -85,8 +85,12 @@ describe("estimarUnidades", () => {
   it("caracteres ou maxTokens negativos, fracionários ou não finitos lançam", () => {
     const invalidos = [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY];
     for (const n of invalidos) {
-      expect(() => estimarUnidades({ modelo: GLM, caracteresDeEntrada: n, maxTokens: 0 })).toThrow();
-      expect(() => estimarUnidades({ modelo: GLM, caracteresDeEntrada: 0, maxTokens: n })).toThrow();
+      expect(() =>
+        estimarUnidades({ modelo: GLM, caracteresDeEntrada: n, maxTokens: 0 }),
+      ).toThrow();
+      expect(() =>
+        estimarUnidades({ modelo: GLM, caracteresDeEntrada: 0, maxTokens: n }),
+      ).toThrow();
     }
   });
 
