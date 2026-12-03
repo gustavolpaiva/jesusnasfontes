@@ -125,3 +125,49 @@ test("/admin/acervo/fontes e /admin/acervo/fichas sem sessão respondem como /ad
     await expect(page.getByRole("heading", { level: 1 }).first(), rota).toHaveText(tituloBase);
   }
 });
+
+// ───────────────────────── Fase 3 (Mapa), plano 03-71: sem sessão, na produção ─────────────────────────
+
+// Sem sessão, as telas do Mapa levam à entrada (o mesmo contrato do Acervo). O endereço da Passagem é o canônico de
+// Mt 14:13-21; o nó de Pessoa é um id qualquer: nada é lido do banco para decidir a entrada.
+for (const rota of ["/mapa", "/passagem/mt-14.13-21", "/mapa/no/pessoa/qualquer-coisa"]) {
+  test(`${rota} sem sessão leva a /entrar`, async ({ page }) => {
+    await page.goto(rota);
+    await expect(page).toHaveURL(/\/entrar(\?|$)/);
+  });
+}
+
+// A fila de revisão sem sessão responde como a rota de Admin da Fase 1 (`/admin/convites`): mesma entrada, mesmo
+// título, sem nada que revele o que há por trás.
+test("/admin/mapa/revisao sem sessão responde como /admin/convites: leva a /entrar", async ({
+  page,
+}) => {
+  await page.goto("/admin/convites");
+  const base = new URL(page.url());
+  const tituloBase = await page.getByRole("heading", { level: 1 }).first().innerText();
+  const r = await page.goto("/admin/mapa/revisao");
+  const url = new URL(page.url());
+  expect(url.pathname, "/admin/mapa/revisao").toBe(base.pathname);
+  expect(url.search, "/admin/mapa/revisao").toBe(base.search);
+  expect(r?.status(), "/admin/mapa/revisao").toBe(200);
+  await expect(page.getByRole("heading", { level: 1 }).first(), "/admin/mapa/revisao").toHaveText(
+    tituloBase,
+  );
+});
+
+// A página de créditos é pública e traz a seção "Dados do Mapa" (ACER-12), com uma entrada por conjunto do Mapa e a dos
+// textos escritos por IA.
+test("/creditos mostra a seção Dados do Mapa com as seis entradas", async ({ page }) => {
+  const r = await page.goto("/creditos");
+  expect(r?.status()).toBe(200);
+  const secao = page.getByRole("heading", { level: 2, name: "Dados do Mapa" });
+  await expect(secao).toBeVisible();
+  // Seis entradas: os cinco conjuntos do Mapa mais a dos textos escritos por IA (a mesma contagem de `tests/e2e/mapa/creditos.spec.ts`).
+  await expect(page.locator("[data-slot='creditos-do-mapa'] > ul > li")).toHaveCount(6);
+});
+
+// O Assistente é da Fase 4: até ela ir ao ar, nenhuma rota `/assistente` existe (404), em produção.
+test("/assistente não existe ainda: 404", async ({ request }) => {
+  const r = await request.get("/assistente");
+  expect(r.status()).toBe(404);
+});
