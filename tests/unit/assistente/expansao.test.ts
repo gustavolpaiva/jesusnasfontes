@@ -128,3 +128,98 @@ describe("expandirConsulta: determinística e pura", () => {
     expect(JSON.stringify(g)).toBe(antes);
   });
 });
+
+// A-5 (revisão da Fase 3, §2; plano 04-20): a opção `preservarTermosIngleses`, DESLIGADA por padrão. Com ela ligada, a
+// palavra da pergunta que já é inglesa (não está no glossário e é só de letras ASCII) permanece na consulta em inglês
+// além das traduções do glossário. Desligada — explícita ou por ausência —, o resultado é byte a byte o de antes.
+
+describe("expandirConsulta: preservarTermosIngleses desligada é o comportamento de antes", () => {
+  const CASOS = [
+    ["batismo", GLOSSARIO],
+    ["Josefo e a crucificação", GLOSSARIO],
+    ["o que disse Pilate sobre a verdade", GLOSSARIO],
+    ["Pilate batismo", GLOSSARIO],
+    ["Pilate", GLOSSARIO],
+    ["ressurreição", GLOSSARIO],
+    ["Pilate trial", undefined],
+  ] as const;
+
+  it("sem o terceiro argumento, com objeto vazio e com a opção false: os três dão exatamente o mesmo resultado", () => {
+    for (const [consulta, glossario] of CASOS) {
+      const semOpcao = expandirConsulta(consulta, glossario);
+      expect(expandirConsulta(consulta, glossario, undefined), consulta).toEqual(semOpcao);
+      expect(expandirConsulta(consulta, glossario, {}), consulta).toEqual(semOpcao);
+      expect(expandirConsulta(consulta, glossario, { preservarTermosIngleses: false }), consulta).toEqual(
+        semOpcao,
+      );
+    }
+  });
+});
+
+describe("expandirConsulta: preservarTermosIngleses ligada (A-5)", () => {
+  it("a palavra inglesa que já estava na pergunta permanece na consulta em inglês", () => {
+    expect(expandirConsulta("Pilate", GLOSSARIO, { preservarTermosIngleses: true })).toEqual({
+      consultaPt: "Pilate",
+      consultaEn: "Pilate",
+    });
+    expect(expandirConsulta("Pilate batismo", GLOSSARIO, { preservarTermosIngleses: true }).consultaEn).toBe(
+      "Pilate OR baptism OR immersion",
+    );
+  });
+
+  it("a heurística declarada alcança também palavra portuguesa SEM acento: só letras ASCII entram (o SP-10 mede o braço)", () => {
+    expect(
+      expandirConsulta("o crucificador Pilate escreveu", { crucificador: ["executioner"] }, {
+        preservarTermosIngleses: true,
+      }).consultaEn,
+    ).toBe("o OR executioner OR Pilate OR escreveu");
+  });
+
+  it("palavra portuguesa sem tradução continua fora: acento a desqualifica", () => {
+    expect(
+      expandirConsulta("Pilate ressurreição", GLOSSARIO, { preservarTermosIngleses: true }).consultaEn,
+    ).toBe("Pilate");
+  });
+
+  it("palavra do glossário é portuguesa: traduz, e não se preserva", () => {
+    expect(
+      expandirConsulta("Pilatos", GLOSSARIO, { preservarTermosIngleses: true }).consultaEn,
+    ).toBe("Pilate OR Pontius Pilate");
+  });
+
+  it("não repete termo que o glossário já trouxe", () => {
+    expect(
+      expandirConsulta("Pilatos Pilate", GLOSSARIO, { preservarTermosIngleses: true }).consultaEn,
+    ).toBe("Pilate OR Pontius Pilate");
+  });
+
+  it("o termo preservado continua passando por termoSeguro: nunca vira operador", () => {
+    // "or" sozinho sai; a palavra com pontuação já chega limpa de palavrasDe, mas o termo passa pelo mesmo filtro.
+    expect(
+      expandirConsulta("Pilate or Josefo", GLOSSARIO, { preservarTermosIngleses: true }).consultaEn,
+    ).toBe("Pilate OR Josephus");
+    expect(
+      expandirConsulta("OR Pilate", GLOSSARIO, { preservarTermosIngleses: true }).consultaEn,
+    ).toBe("Pilate");
+  });
+
+  it("palavra com algarismo não é considerada inglesa (a heurística é só letras ASCII)", () => {
+    expect(
+      expandirConsulta("Pilate 3rd", GLOSSARIO, { preservarTermosIngleses: true }).consultaEn,
+    ).toBe("Pilate");
+  });
+
+  it("sem glossário a opção não muda nada: a consulta em inglês é a própria consulta", () => {
+    expect(expandirConsulta("Pilate trial", undefined, { preservarTermosIngleses: true })).toEqual({
+      consultaPt: "Pilate trial",
+      consultaEn: "Pilate trial",
+    });
+  });
+
+  it("entrada vazia continua devolvendo consultas vazias com a opção ligada", () => {
+    expect(expandirConsulta("   ", GLOSSARIO, { preservarTermosIngleses: true })).toEqual({
+      consultaPt: "",
+      consultaEn: "",
+    });
+  });
+});
