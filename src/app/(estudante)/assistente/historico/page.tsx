@@ -36,6 +36,7 @@ const TEXTOS = {
     acao: "Fazer uma pergunta",
   },
   semMais: "Não há mais perguntas guardadas depois desta.",
+  semPerguntaNestaPagina: "Não há pergunta a mostrar nesta página.",
   maisRecentes: "Voltar às mais recentes",
   mostrarMais: "Mostrar mais",
   erro: "Não conseguimos abrir o seu histórico agora. Isto não quer dizer que ele esteja vazio.",
@@ -101,7 +102,8 @@ export default async function PaginaDoHistorico({ searchParams }: { searchParams
         >
           {TEXTOS.erro}
         </StatusMessage>
-      ) : itens.length === 0 ? (
+      ) : itens.length === 0 && !pagina.proximo ? (
+        // Sem itens E sem página seguinte: o vazio de verdade (sem cursor na URL) ou o fim da paginação (com cursor).
         <div className="flex flex-col gap-4">
           {ate ? <p className="text-leitura text-ink-muted">{TEXTOS.semMais}</p> : null}
           {ate ? (
@@ -123,8 +125,16 @@ export default async function PaginaDoHistorico({ searchParams }: { searchParams
           )}
         </div>
       ) : (
+        // Há itens OU há página seguinte. A leitura descarta a linha cuja resposta não cumpre mais o
+        // contrato, mas o cursor da seguinte continua existindo: uma página pode vir SEM itens exibíveis
+        // e ainda não ser o fim — a navegação aparece sempre que `proximo` existir, senão o resto da
+        // lista ficaria inacessível. A página sem item exibível mostra o texto e o caminho para continuar.
         <div className="flex flex-col gap-6">
-          <ListaDoHistorico itens={itens} diasDeRetencao={DIAS_DE_RETENCAO} />
+          {itens.length > 0 ? (
+            <ListaDoHistorico itens={itens} diasDeRetencao={DIAS_DE_RETENCAO} />
+          ) : (
+            <p className="text-leitura text-ink-muted">{TEXTOS.semPerguntaNestaPagina}</p>
+          )}
           <nav
             aria-label="Páginas do histórico"
             className="flex flex-col items-start gap-2 sm:flex-row"
