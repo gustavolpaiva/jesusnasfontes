@@ -381,6 +381,16 @@ describe("os dois passos novos NÃO abrem rede sem o token (processo novo, rede 
     expect(r.relatorios[0]?.permitidas).toBe(0);
   });
 
+  it("controle positivo: COM o token (e sem o endereço do provedor) a vetorização NÃO pula e para o build com 1, ainda sem rede", () => {
+    const r = rodarSemRede(PASSO_DAS_VETORES.script, [], {
+      CLOUDFLARE_API_TOKEN: "token-ficticio-de-teste",
+    });
+    expect(r.status).toBe(1);
+    expect(r.stdout).not.toBe(VETORIZAR_PULADO);
+    expect(r.relatorios[0]?.bloqueados).toEqual([]);
+    expect(r.relatorios[0]?.permitidas).toBe(0);
+  });
+
   it("a aprovação sem arquivo sai 0, 'nenhuma aprovação a carregar', sem rede e sem abrir conexão", () => {
     const ausente = path.join(tmpdir(), `nao-existe-${process.pid}`, "assistente-aprovacao.json");
     const r = rodarSemRede(PASSO_DA_APROVACAO.script, [ausente]);

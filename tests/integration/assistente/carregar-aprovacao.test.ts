@@ -20,6 +20,8 @@ import {
   carregarAprovacoes,
   executar,
   MAXIMO_DE_BYTES_DO_ARQUIVO,
+  MSG_ARQUIVO_GRANDE,
+  MSG_ARQUIVO_ILEGIVEL,
   MSG_NENHUMA,
   MSG_USO,
 } from "../../../scripts/assistente/carregar-aprovacao";
@@ -348,17 +350,34 @@ describe.skipIf(emNeon())(
       expect(saidaInteira(r)).not.toContain(CANARIO);
     });
 
-    it("arquivo acima do limite de tamanho: saída 1 sem ler nem conectar", async () => {
+    it("arquivo acima do limite de tamanho: saída 1 sem conectar, mesmo sendo um JSON válido", async () => {
       const c = contador();
-      const caminho = escrever(" ".repeat(MAXIMO_DE_BYTES_DO_ARQUIVO + 1));
-      const r = await executar([caminho], { abrirBanco: c.abrir });
+      const base = JSON.stringify([VALIDA]);
+      // JSON válido e com uma aprovação boa, engordado só com espaço em branco: sem o teto, carregaria.
+      const acima = escrever(base + " ".repeat(MAXIMO_DE_BYTES_DO_ARQUIVO + 1 - base.length));
+      const r = await executar([acima], { abrirBanco: c.abrir });
       expect(r.codigo).toBe(1);
+      expect(r.stderr).toBe(MSG_ARQUIVO_GRANDE);
       expect(c.aberturas()).toBe(0);
-      // Controle positivo: no limite exato o tamanho passa (e aí o JSON é que reprova, não o tamanho).
-      const noLimite = escrever(" ".repeat(MAXIMO_DE_BYTES_DO_ARQUIVO), "limite.json");
-      const r2 = await executar([noLimite], { abrirBanco: c.abrir });
-      expect(r2.codigo).toBe(1);
-      expect(r2.stderr).not.toBe(r.stderr);
+      expect(await aprovacoes()).toHaveLength(0);
+      // Controle positivo: no limite exato o mesmo conteúdo passa e carrega.
+      const noLimite = escrever(
+        base + " ".repeat(MAXIMO_DE_BYTES_DO_ARQUIVO - base.length),
+        "limite.json",
+      );
+      const r2 = await executar([noLimite]);
+      expect(r2.codigo).toBe(0);
+      expect(r2.stdout).toBe("aprovações: carregadas=1 ja_carregadas=0");
+    });
+
+    it("caminho que atravessa um arquivo comum (ENOTDIR) é erro de leitura, não ausência", async () => {
+      const c = contador();
+      const arquivo = escrever("[]", "comum.json");
+      const r = await executar([path.join(arquivo, "dentro.json")], { abrirBanco: c.abrir });
+      expect(r.codigo).toBe(1);
+      expect(r.stderr).toBe(MSG_ARQUIVO_ILEGIVEL);
+      expect(saidaInteira(r)).not.toContain(pasta);
+      expect(c.aberturas()).toBe(0);
     });
 
     it("arquivo sem permissão de leitura: saída 1 (não é 'ausente')", async () => {
@@ -370,6 +389,8 @@ describe.skipIf(emNeon())(
         const r = await executar([caminho], { abrirBanco: c.abrir });
         expect(r.codigo).toBe(1);
         expect(r.stdout).not.toBe(MSG_NENHUMA);
+        expect(r.stderr).toBe(MSG_ARQUIVO_ILEGIVEL);
+        expect(saidaInteira(r)).not.toContain(pasta);
         expect(c.aberturas()).toBe(0);
       } finally {
         chmodSync(caminho, 0o600);
