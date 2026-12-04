@@ -6,6 +6,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { expandirConsulta } from "../../../src/modules/assistente/expansao";
 import { glossarioDoApp } from "../../../src/modules/assistente/glossario-do-app";
 import { recuperar } from "../../../src/modules/assistente/recuperacao";
+import { semearAceiteDoAssistente } from "../../support/assistente-e2e";
 import { desligarAssistenteDeTeste, ligarAssistenteDeTeste } from "../../support/assistente-ligado";
 import { aprovarPelaFuncao } from "../../support/citacao-e2e";
 import { esperarHidratado } from "../../support/hidratacao";
@@ -97,6 +98,9 @@ async function semearAFonte(): Promise<void> {
 async function entrar(page: Page): Promise<void> {
   const email = emailDeTeste("assistente");
   await convidarParaTeste(email);
+  // Desde o plano 04-22 a pergunta sem o aceite do aviso do próprio Assistente devolve o estado `consentimento` (sem resposta e sem Mapa): o
+  // percurso semeia o aceite, como `convidarParaTeste` faz com o aviso da plataforma. O e2e do aceite em si é `consentimento-e-historico.spec.ts`.
+  await semearAceiteDoAssistente(email);
   await entrarPorLink(page, email);
 }
 
