@@ -1,8 +1,9 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { item, livre, marcado } from "@/components/acervo/filtro-nivel";
 import { EmptyState } from "@/components/estado/empty-state";
 import { StatusMessage } from "@/components/estado/status-message";
 import { ComoLerOsRotulos } from "@/components/mapa/como-ler-os-rotulos";
@@ -20,16 +21,38 @@ import { ID_DO_CENTRO, type NoDaVisao } from "@/modules/mapa/nos-da-visao";
 import { NO } from "@/modules/mapa/textos";
 import { decompor, formatarReferencia, LIVROS } from "@/modules/referencias";
 
-// O Mapa ao lado da resposta (plano 04-13b, TRACER 3 de 3; UI-SPEC "Layout de /assistente" e "O que o Mapa mostra aqui"; ASST-05, MAPA-06).
-// Para a primeira Fonte citada, lê o entorno pela ação `lerMapaDaFonte` (a mesma consulta do Mapa, pela política de linha do Estudante) e
-// mostra a LISTA das Passagens ligadas (a via garantida em qualquer largura); o desenho só abre sob pedido, pelos componentes do Mapa, com no
-// máximo 24 nós (a regra do painel de 24 rem). Falha de leitura vira o aviso, nunca tela vazia: a resposta e as Citações valem sem o Mapa.
+// O Mapa ao lado da resposta (planos 04-13b e 04-24b, ASST-05, MAPA-06; UI-SPEC "Layout de /assistente" e "O que o Mapa mostra aqui").
+// Lê o entorno da Fonte escolhida pela ação `lerMapaDaFonte` (a mesma consulta do Mapa, pela política de linha do Estudante) e mostra a LISTA
+// das Passagens ligadas (a via garantida em qualquer largura); o desenho só abre sob pedido, pelos componentes do Mapa, com no máximo 24 nós
+// (a regra do painel de 24 rem). Falha de leitura vira o aviso, nunca tela vazia: a resposta e as Citações valem sem o Mapa.
 //
 // Uma só marcação para as duas disposições (sem JavaScript escolhendo entre duas renderizações, para não haver descompasso de hidratação): de
-// 1024 px em diante o gatilho do `Collapsible` some e o conteúdo é forçado aberto por classe; abaixo, o Mapa nasce FECHADO.
+// 1024 px em diante o gatilho do `Collapsible` some e o conteúdo é forçado aberto por classe; abaixo, o Mapa nasce FECHADO. O desenho nunca
+// abre sozinho: "Ver em lista" é o estado inicial (herdado de `VisaoDasLigacoes`).
 //
-// debt: um grupo por Fonte citada e os botões "Fonte 1", "Fonte 2" (UI-SPEC) e o recolhimento fino são do plano 04-24b; aqui entra só a primeira
-// Fonte, como o plano manda. Os títulos de Passagem (seção de Robertson) não vêm da ação e ficam fora da lista.
+// Com mais de uma Fonte citada, uma linha de botões "Fonte 1", "Fonte 2"... (`aria-pressed`, 44 px) escolhe a Fonte do Mapa, na ordem em que
+// elas aparecem na resposta; o título da Fonte escolhida encabeça o grupo. Uma Fonte por vez: cada escolha lê só o entorno dela.
+//
+// debt: os títulos de Passagem (seção de Robertson) não vêm da ação e ficam fora da lista.
+
+/** A Fonte que o Mapa mostra: o slug vai à ação de leitura (validado lá) e o título só encabeça o grupo, como texto React. */
+export type FonteDoMapa = { slug: string; titulo: string };
+
+/** As Fontes citadas na resposta, SEM repetir, na ordem em que aparecem (a de cada primeira Citação). */
+export function fontesCitadas(
+  afirmacoes: readonly { citacoes: readonly { fonteSlug: string; fonteTitulo: string }[] }[],
+): FonteDoMapa[] {
+  const vistas = new Set<string>();
+  const fontes: FonteDoMapa[] = [];
+  for (const afirmacao of afirmacoes) {
+    for (const citacao of afirmacao.citacoes) {
+      if (vistas.has(citacao.fonteSlug)) continue;
+      vistas.add(citacao.fonteSlug);
+      fontes.push({ slug: citacao.fonteSlug, titulo: citacao.fonteTitulo });
+    }
+  }
+  return fontes;
+}
 
 type Leitura =
   | { fase: "carregando" }
@@ -100,16 +123,16 @@ function nosDoEntorno(entorno: EntornoDoNo): NoDaVisao[] {
   );
 }
 
-export function PainelDoMapaDoAssistente({
-  fonteSlug,
-  fonteTitulo,
-}: {
-  fonteSlug: string;
-  fonteTitulo: string;
-}) {
+export function PainelDoMapaDoAssistente({ fontes }: { fontes: readonly FonteDoMapa[] }) {
   const [leitura, setLeitura] = useState<Leitura>({ fase: "carregando" });
+  const [indice, setIndice] = useState(0);
+  // O índice nunca passa do que há (a lista pode encolher entre duas respostas sem que o painel seja remontado).
+  const fonte = fontes[Math.min(indice, fontes.length - 1)];
+  const fonteSlug = fonte?.slug ?? "";
+  const fonteTitulo = fonte?.titulo ?? "";
 
   useEffect(() => {
+    if (fonteSlug === "") return;
     let atual = true;
     setLeitura({ fase: "carregando" });
     void (async () => {
@@ -158,6 +181,28 @@ export function PainelDoMapaDoAssistente({
             Ligações das Fontes citadas na resposta. Cada ligação diz de onde vem e se uma pessoa a
             revisou.
           </p>
+          {fontes.length > 1 ? (
+            // biome-ignore lint/a11y/useSemanticElements: `role="group"` com `aria-label`, como os botões de visão do Mapa; um `fieldset` traria moldura e `legend`.
+            <div role="group" aria-label="Fonte do Mapa" className="flex flex-wrap gap-2">
+              {fontes.map((f, i) => {
+                const escolhida = i === Math.min(indice, fontes.length - 1);
+                return (
+                  <button
+                    key={f.slug}
+                    type="button"
+                    aria-pressed={escolhida}
+                    onClick={() => setIndice(i)}
+                    className={`${item} ${escolhida ? marcado : livre}`}
+                  >
+                    {escolhida ? (
+                      <Check aria-hidden="true" strokeWidth={2} className="size-3 shrink-0" />
+                    ) : null}
+                    {`Fonte ${i + 1}`}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
           {leitura.fase === "carregando" ? (
             <p role="status" className="text-ui text-ink-muted">
               Carregando o Mapa…

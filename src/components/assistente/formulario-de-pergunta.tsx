@@ -1,7 +1,11 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState } from "react";
-import { PainelDoMapaDoAssistente } from "@/components/assistente/painel-do-mapa-do-assistente";
+import { COLUNA_DE_LEITURA, LayoutDaConversa } from "@/components/assistente/layout-da-conversa";
+import {
+  fontesCitadas,
+  PainelDoMapaDoAssistente,
+} from "@/components/assistente/painel-do-mapa-do-assistente";
 import {
   PerguntaEcoada,
   RespostaDoAssistente,
@@ -101,8 +105,8 @@ export function FormularioDePergunta({ limite }: { limite: number }) {
 
   const retorno = pendente ? null : (estado?.retorno ?? null);
   const resposta: Resposta | null = retorno?.ok ? retorno.resposta : null;
-  const primeiraCitacao =
-    resposta?.estado === "resposta" ? resposta.afirmacoes[0]?.citacoes[0] : undefined;
+  // As Fontes citadas, na ordem da resposta: sem Citação não há Mapa (a segunda coluna só existe com ele).
+  const fontes = resposta?.estado === "resposta" ? fontesCitadas(resposta.afirmacoes) : [];
   const semFormulario = resposta !== null && SEM_FORMULARIO.has(resposta.estado);
   const perguntaInvalida = retorno !== null && !retorno.ok && retorno.erro === "pergunta-invalida";
   const campoComErro = vazio || perguntaInvalida;
@@ -125,10 +129,9 @@ export function FormularioDePergunta({ limite }: { limite: number }) {
     enviar(dados);
   }
 
-  const colunaDeLeitura = "flex min-w-0 max-w-[calc(25.5*var(--text-leitura))] flex-col gap-8";
   return (
     <div className="flex flex-col gap-8">
-      <div className={colunaDeLeitura}>
+      <div className={COLUNA_DE_LEITURA}>
         {semFormulario ? null : (
           <form ref={formulario} action={aoEnviar} className="flex flex-col gap-4">
             <Field>
@@ -210,27 +213,20 @@ export function FormularioDePergunta({ limite }: { limite: number }) {
           </StatusMessage>
         ) : null}
 
-        {primeiraCitacao && estado !== null ? <PerguntaEcoada pergunta={estado.pergunta} /> : null}
+        {fontes.length > 0 && estado !== null ? (
+          <PerguntaEcoada pergunta={estado.pergunta} />
+        ) : null}
       </div>
 
       {resposta !== null ? (
-        <div
-          className={
-            primeiraCitacao
-              ? "grid gap-8 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start"
-              : "flex flex-col gap-8"
+        <LayoutDaConversa
+          resposta={<RespostaDoAssistente resposta={resposta} />}
+          mapa={
+            fontes.length > 0 ? (
+              <PainelDoMapaDoAssistente key={fontes.map((f) => f.slug).join("|")} fontes={fontes} />
+            ) : undefined
           }
-        >
-          <div className={colunaDeLeitura}>
-            <RespostaDoAssistente resposta={resposta} />
-          </div>
-          {primeiraCitacao ? (
-            <PainelDoMapaDoAssistente
-              fonteSlug={primeiraCitacao.fonteSlug}
-              fonteTitulo={primeiraCitacao.fonteTitulo}
-            />
-          ) : null}
-        </div>
+        />
       ) : null}
     </div>
   );

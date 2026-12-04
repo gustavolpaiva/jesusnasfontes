@@ -1,4 +1,5 @@
 import { FormularioDePergunta } from "@/components/assistente/formulario-de-pergunta";
+import { PaginaDaConversa } from "@/components/assistente/layout-da-conversa";
 import { MAX_CARACTERES_DA_PERGUNTA } from "@/modules/assistente/instrucoes";
 import { exigirSessao } from "@/modules/identidade/sessao";
 
@@ -15,7 +16,7 @@ export const dynamic = "force-dynamic";
 export default async function PaginaDoAssistente() {
   await exigirSessao();
   return (
-    <div className="mx-auto flex w-full max-w-[calc(25.5*var(--text-leitura))] flex-col gap-8 lg:max-w-[calc(25.5*var(--text-leitura)_+_2rem_+_24rem)]">
+    <PaginaDaConversa>
       <header className="flex max-w-[calc(25.5*var(--text-leitura))] flex-col items-start gap-3">
         <p className="text-label text-rubric">Assistente</p>
         <h1 className="text-display">Pergunte ao Acervo</h1>
@@ -26,6 +27,6 @@ export default async function PaginaDoAssistente() {
         </p>
       </header>
       <FormularioDePergunta limite={MAX_CARACTERES_DA_PERGUNTA} />
-    </div>
+    </PaginaDaConversa>
   );
 }
