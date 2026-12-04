@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { criarAdaptadorDeEmbeddings } from "@/modules/assistente/adaptador-embeddings";
+import type { ClasseDeErro } from "@/modules/assistente/porta";
 import {
   criarEmbeddingsSimulado,
   type PortaDeEmbeddings,
@@ -385,10 +386,29 @@ describe("executar contra o servidor ficticio", () => {
   });
 });
 
-describe("eRecusaDefinitivaPorTamanho (classe da recusa)", () => {
-  it("pedido_invalido e recusa definitiva por tamanho; transitorias nao", () => {
-    expect(eRecusaDefinitivaPorTamanho({ classe: "pedido_invalido" })).toBe(true);
-    expect(eRecusaDefinitivaPorTamanho({ classe: "pedido_invalido", http: 400 })).toBe(true);
+describe("eRecusaDefinitivaPorTamanho (sinal especifico de tamanho)", () => {
+  it("so 400/422 com texto evidentemente acima do limite real; curto e sem http nao", () => {
+    const curto = ["paragrafo curto"];
+    const gigante = [TEXTO_ACIMA_DO_LIMITE_REAL];
+    expect(eRecusaDefinitivaPorTamanho({ classe: "pedido_invalido", http: 400 }, curto)).toBe(
+      false,
+    );
+    expect(eRecusaDefinitivaPorTamanho({ classe: "pedido_invalido", http: 422 }, curto)).toBe(
+      false,
+    );
+    expect(eRecusaDefinitivaPorTamanho({ classe: "pedido_invalido" }, gigante)).toBe(false);
+    expect(eRecusaDefinitivaPorTamanho({ classe: "pedido_invalido", http: 400 }, gigante)).toBe(
+      true,
+    );
+    expect(eRecusaDefinitivaPorTamanho({ classe: "pedido_invalido", http: 422 }, gigante)).toBe(
+      true,
+    );
+    expect(
+      eRecusaDefinitivaPorTamanho({ classe: "pedido_invalido", http: 400 }, [
+        TEXTO_ACIMA_DO_LIMITE_REAL,
+        "curto",
+      ]),
+    ).toBe(true);
     for (const classe of [
       "limite_de_taxa",
       "indisponivel",
@@ -398,7 +418,7 @@ describe("eRecusaDefinitivaPorTamanho (classe da recusa)", () => {
       "modelo_aposentado",
       "resposta_invalida",
     ] as const) {
-      expect(eRecusaDefinitivaPorTamanho({ classe }), classe).toBe(false);
+      expect(eRecusaDefinitivaPorTamanho({ classe, http: 400 }, gigante), classe).toBe(false);
     }
   });
 });
@@ -537,5 +557,191 @@ describe("vetorizarAcervo: recusa definitiva por tamanho nao bloqueia a fila (ac
     const texto = junta() + (r.stdout ?? "") + (r.stderr ?? "");
     expect(texto).not.toContain(CANARIO_TAMANHO);
     expect(texto).not.toContain(CHAVE);
+  });
+});
+
+function portaQueSempreRecusa(erro: {
+  classe: ClasseDeErro;
+  http?: number;
+}): PortaDeEmbeddings & { chamadas(): number } {
+  let n = 0;
+  return {
+    id: "recusa-p0419d",
+    modelo: "m",
+    dimensao: 1024,
+    async embutir() {
+      n += 1;
+      return { ok: false, erro };
+    },
+    chamadas: () => n,
+  };
+}
+
+const CURTOS_PARA_FILA = [
+  { id: "p-curto-1", texto: "paragrafo curto um", fonte_id: "f1" },
+  { id: "p-curto-2", texto: "paragrafo curto dois", fonte_id: "f1" },
+  { id: "p-curto-3", texto: "paragrafo curto tres", fonte_id: "f1" },
+];
+
+describe("vetorizarAcervo: 400/422 de configuracao nao e recusa por tamanho (regressao pos-Codex 3)", () => {
+  it("provedor 400 em paragrafo curto: interrompe com provedor, nao varre a fila, saida != 0", async () => {
+    const porta = portaQueSempreRecusa({ classe: "pedido_invalido", http: 400 });
+    const r = await vetorizarAcervo({
+      porta,
+      modelo: MODELO_DE_EMBEDDINGS,
+      abrirBanco: async () => clienteMemoria(CURTOS_PARA_FILA) as never,
+    });
+    expect(r.parouPor).toBe("provedor");
+    expect(r.parouPor).not.toBe("completo");
+    expect(r.gravados).toBe(0);
+    expect(r.pulados).toBe(0);
+    expect(codigoDeSaida(r)).not.toBe(0);
+    expect(codigoDeSaida(r)).toBe(3);
+    expect(porta.chamadas()).toBe(1);
+  });
+
+  it("422 em todos os paragrafos curtos: nao termina completo nem saida 0", async () => {
+    const porta = portaQueSempreRecusa({ classe: "pedido_invalido", http: 422 });
+    const r = await vetorizarAcervo({
+      porta,
+      modelo: MODELO_DE_EMBEDDINGS,
+      abrirBanco: async () => clienteMemoria(CURTOS_PARA_FILA) as never,
+    });
+    expect(r.parouPor).toBe("provedor");
+    expect(r.gravados).toBe(0);
+    expect(r.pulados).toBe(0);
+    expect(codigoDeSaida(r)).toBe(3);
+    expect(porta.chamadas()).toBe(1);
+  });
+
+  it("baseUrl invalida: pedido_invalido sem http interrompe com provedor e nao varre", async () => {
+    const porta = criarAdaptadorDeEmbeddings(
+      {
+        id: "emb-base-invalida",
+        baseUrl: "http://example.com/ai/v1",
+        modelo: MODELO_DE_EMBEDDINGS,
+        nomeDaVariavelDaChave: "CLOUDFLARE_API_TOKEN",
+        timeoutMs: 5_000,
+        dimensao: 1024,
+      },
+      { ambiente: { CLOUDFLARE_API_TOKEN: CHAVE } },
+    );
+    const r = await vetorizarAcervo({
+      porta,
+      modelo: MODELO_DE_EMBEDDINGS,
+      abrirBanco: async () => clienteMemoria(CURTOS_PARA_FILA) as never,
+    });
+    expect(r.parouPor).toBe("provedor");
+    expect(r.gravados).toBe(0);
+    expect(r.pulados).toBe(0);
+    expect(codigoDeSaida(r)).toBe(3);
+  });
+
+  it("gigante real continua recusa definitiva: pula so ele, grava os curtos, saida 0", async () => {
+    const itens = [
+      { id: "p-gigante", texto: TEXTO_ACIMA_DO_LIMITE_REAL, fonte_id: "f1" },
+      { id: "p-ok-1", texto: "curto um", fonte_id: "f1" },
+      { id: "p-ok-2", texto: "curto dois", fonte_id: "f1" },
+    ];
+    const porta = portaQueRecusaPorTamanhoReal();
+    const r = await vetorizarAcervo({
+      porta,
+      modelo: MODELO_DE_EMBEDDINGS,
+      abrirBanco: async () => clienteMemoria(itens) as never,
+    });
+    expect(r.parouPor).toBe("completo");
+    expect(r.pulados).toBe(1);
+    expect(r.gravados).toBe(2);
+    expect(r.idsPulados).toEqual(["p-gigante"]);
+    expect(codigoDeSaida(r)).toBe(0);
+  });
+
+  it("executar: 400 em curtos sai 3 e nao imprime completo", async () => {
+    const r = await executar([], {
+      ambiente: ambienteCom(),
+      porta: portaQueSempreRecusa({ classe: "pedido_invalido", http: 400 }),
+      abrirBanco: async () => clienteMemoria(CURTOS_PARA_FILA) as never,
+    });
+    expect(r.codigo).toBe(3);
+    expect(r.stdout ?? "").toMatch(/parou=provedor/);
+    expect(r.stdout ?? "").not.toMatch(/parou=completo/);
+  });
+
+  it("mutante: 400 em 36000 caracteres (1 token real) nao e pulo por tamanho — para com provedor", async () => {
+    const porta = portaQueSempreRecusa({ classe: "pedido_invalido", http: 400 });
+    const r = await vetorizarAcervo({
+      porta,
+      modelo: MODELO_DE_EMBEDDINGS,
+      abrirBanco: async () =>
+        clienteMemoria([
+          { id: "p-36k", texto: TEXTO_LONGO_POR_ESTIMATIVA, fonte_id: "f1" },
+          { id: "p-ok", texto: "curto", fonte_id: "f1" },
+        ]) as never,
+    });
+    expect(r.parouPor).toBe("provedor");
+    expect(r.pulados).toBe(0);
+    expect(r.gravados).toBe(0);
+    expect(codigoDeSaida(r)).toBe(3);
+    expect(porta.chamadas()).toBe(1);
+  });
+
+  it("mutante: baseUrl invalida com gigante na frente nao conta pulo — interrompe na primeira chamada", async () => {
+    const porta = criarAdaptadorDeEmbeddings(
+      {
+        id: "emb-base-gigante",
+        baseUrl: "http://example.com/ai/v1",
+        modelo: MODELO_DE_EMBEDDINGS,
+        nomeDaVariavelDaChave: "CLOUDFLARE_API_TOKEN",
+        timeoutMs: 5_000,
+        dimensao: 1024,
+      },
+      { ambiente: { CLOUDFLARE_API_TOKEN: CHAVE } },
+    );
+    const r = await vetorizarAcervo({
+      porta,
+      modelo: MODELO_DE_EMBEDDINGS,
+      abrirBanco: async () =>
+        clienteMemoria([
+          { id: "p-gigante", texto: TEXTO_ACIMA_DO_LIMITE_REAL, fonte_id: "f1" },
+          { id: "p-ok", texto: "curto", fonte_id: "f1" },
+        ]) as never,
+    });
+    expect(r.parouPor).toBe("provedor");
+    expect(r.pulados).toBe(0);
+    expect(r.gravados).toBe(0);
+    expect(codigoDeSaida(r)).toBe(3);
+  });
+
+  it("mutante: 422 no gigante real continua recusa definitiva e nao afunda os curtos", async () => {
+    const inner = criarEmbeddingsSimulado({ id: "sim-422", dimensao: 1024, modelo: "m" });
+    let n = 0;
+    const porta: PortaDeEmbeddings & { chamadas(): number } = {
+      id: inner.id,
+      modelo: inner.modelo,
+      dimensao: inner.dimensao,
+      async embutir(textos, sinal) {
+        n += 1;
+        if (textos.some((t) => tokensReaisDoServico(t) > LIMITE_DE_TOKENS_DO_MODELO)) {
+          return { ok: false, erro: { classe: "pedido_invalido", http: 422 } };
+        }
+        return inner.embutir(textos, sinal);
+      },
+      chamadas: () => n,
+    };
+    const r = await vetorizarAcervo({
+      porta,
+      modelo: MODELO_DE_EMBEDDINGS,
+      abrirBanco: async () =>
+        clienteMemoria([
+          { id: "p-gigante", texto: TEXTO_ACIMA_DO_LIMITE_REAL, fonte_id: "f1" },
+          { id: "p-ok", texto: "curto", fonte_id: "f1" },
+        ]) as never,
+    });
+    expect(r.parouPor).toBe("completo");
+    expect(r.pulados).toBe(1);
+    expect(r.gravados).toBe(1);
+    expect(r.idsPulados).toEqual(["p-gigante"]);
+    expect(codigoDeSaida(r)).toBe(0);
+    expect(porta.chamadas()).toBeGreaterThanOrEqual(2);
   });
 });

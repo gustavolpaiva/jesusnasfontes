@@ -30,9 +30,10 @@ export const TETO_DE_NEURONS_MAXIMO = 10_000;
 export const TAMANHO_DO_LOTE_PADRAO = 32;
 export const CHAVE_DA_TRAVA = "jnf-carga-assistente-vetor";
 /** bge-m3 recusa texto acima de 8.192 tokens. A estimativa caracteres/4 NÃO pula permanente:
- * só isola o parágrafo em lote próprio. Recusa DEFINITIVA do serviço por tamanho (`pedido_invalido`)
- * registra o item como pulado, conta e segue a fila. Falha transitória (rede/cota) continua
- * `parouPor: "provedor"` (saída 3). */
+ * só isola o parágrafo em lote próprio. Recusa DEFINITIVA por tamanho exige sinal específico:
+ * 400/422 do serviço E medição (palavras, não caracteres/4) evidentemente acima do limite real.
+ * Qualquer outro 400/422 (configuração, baseUrl, pedido malformado) interrompe com
+ * `parouPor: "provedor"` (saída 3), sem varrer a fila. */
 export const LIMITE_DE_TOKENS_DO_MODELO = 8_192;
 
 export type ParouPor = "completo" | "teto" | "provedor";
@@ -49,12 +50,26 @@ export type ResultadoDaVetorizacao = {
   idsPulados?: readonly string[];
 };
 
-/** Recusa definitiva por tamanho: veio do serviço/limite real (`pedido_invalido`), não da estimativa. */
-export function eRecusaDefinitivaPorTamanho(erro: {
-  readonly classe: string;
-  readonly http?: number;
-}): boolean {
-  return erro.classe === "pedido_invalido";
+/** Limite inferior de tokens: uma palavra (espaço) é no mínimo um token. Não é caracteres/4. */
+function tokensMinimosDoTexto(texto: string): number {
+  return texto
+    .trim()
+    .split(/\s+/)
+    .filter((t) => t.length > 0).length;
+}
+
+/** Recusa definitiva por tamanho: 400/422 do serviço E texto evidentemente acima do limite real.
+ * `pedido_invalido` sozinho não basta (baseUrl, modelo, pedido malformado também usam essa classe). */
+export function eRecusaDefinitivaPorTamanho(
+  erro: {
+    readonly classe: string;
+    readonly http?: number;
+  },
+  textos: readonly string[],
+): boolean {
+  if (erro.classe !== "pedido_invalido") return false;
+  if (erro.http !== 400 && erro.http !== 422) return false;
+  return textos.some((t) => tokensMinimosDoTexto(t) > LIMITE_DE_TOKENS_DO_MODELO);
 }
 
 export type OpcoesDeVetorizar = {
@@ -242,7 +257,8 @@ export async function vetorizarAcervo(opcoes: OpcoesDeVetorizar): Promise<Result
         sinal,
       );
       if (!embutido.ok) {
-        if (eRecusaDefinitivaPorTamanho(embutido.erro)) {
+        const textosDoLote = lote.map((item) => item.texto);
+        if (eRecusaDefinitivaPorTamanho(embutido.erro, textosDoLote)) {
           if (lote.length === 1) {
             const item = lote[0];
             if (item !== undefined) {

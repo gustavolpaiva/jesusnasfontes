@@ -407,6 +407,29 @@ describe.skipIf(emNeon())("vetorizarAcervo: so elegiveis, idempotente, em lotes"
     }
   });
 
+  it("400 em todos os paragrafos curtos (configuracao): parouPor provedor, zero vetores, nao completo", async () => {
+    const inner = portaSimulada();
+    let n = 0;
+    const porta: PortaDeEmbeddings & { chamadas(): number } = {
+      id: inner.id,
+      modelo: inner.modelo,
+      dimensao: inner.dimensao,
+      async embutir() {
+        n += 1;
+        return { ok: false, erro: { classe: "pedido_invalido", http: 400 } };
+      },
+      chamadas: () => n,
+    };
+    const { resultado } = await vetorizar({ porta, tamanhoDoLote: 2 });
+    expect(resultado.parouPor).toBe("provedor");
+    expect(resultado.parouPor).not.toBe("completo");
+    expect(resultado.gravados).toBe(0);
+    expect(resultado.pulados).toBe(0);
+    expect(await linhas()).toEqual([]);
+    expect(porta.chamadas()).toBe(1);
+    expect(saidaJunta()).not.toContain(CANARIO);
+  });
+
   it("controle negativo A: falha transitoria (429) no primeiro lote interrompe com parouPor provedor", async () => {
     const inner = portaSimulada();
     let n = 0;
