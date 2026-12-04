@@ -350,7 +350,7 @@ describe("os dois passos novos NÃO abrem rede sem o token (processo novo, rede 
       const r = spawnSync(
         process.execPath,
         ["--import", "tsx", "--import", BLOQUEIO, script, ...argumentos],
-        { cwd: RAIZ, encoding: "utf8", env, timeout: 120_000 },
+        { cwd: RAIZ, encoding: "utf8", env: env as NodeJS.ProcessEnv, timeout: 120_000 },
       );
       const relatorios = readdirSync(pasta).map(
         (n) =>

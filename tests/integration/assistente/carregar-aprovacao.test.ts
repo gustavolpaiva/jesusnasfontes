@@ -557,7 +557,7 @@ describe.skipIf(emNeon())("carregar-aprovacao: higiene da saída e do código", 
         "scripts/assistente/carregar-aprovacao.ts",
         path.join(pasta, "nada.json"),
       ],
-      { cwd: RAIZ, encoding: "utf8", env: filho, timeout: 120_000 },
+      { cwd: RAIZ, encoding: "utf8", env: filho as NodeJS.ProcessEnv, timeout: 120_000 },
     );
     expect(r.status).toBe(0);
     expect(r.stdout.trim()).toBe(MSG_NENHUMA);
@@ -573,7 +573,7 @@ describe.skipIf(emNeon())("carregar-aprovacao: higiene da saída e do código", 
     const r = spawnSync(
       process.execPath,
       ["--import", "tsx", "scripts/assistente/carregar-aprovacao.ts", arquivo],
-      { cwd: RAIZ, encoding: "utf8", env: filho, timeout: 120_000 },
+      { cwd: RAIZ, encoding: "utf8", env: filho as NodeJS.ProcessEnv, timeout: 120_000 },
     );
     expect(r.status).toBe(1);
     expect(r.stdout + r.stderr).not.toContain(CANARIO);
