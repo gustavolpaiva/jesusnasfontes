@@ -172,7 +172,12 @@ export function EstadoDesligado() {
   );
 }
 
-/** O estado `cota_do_estudante` (ASST-09): a quantidade, a hora do reinício em Brasília e a barra COM o número no texto. */
+/**
+ * O estado `cota_do_estudante` (ASST-09): com contagem REAL (limite > 0 e usadas >= 0), a quantidade, a hora do
+ * reinício em Brasília e a barra COM o número no texto; sem contagem real — zeros PROVISÓRIOS do orquestrador
+ * (os reais são do plano 04-26a), campo ausente ou limite 0 —, a frase de cota esgotada SEM números: contagem
+ * que não é dado real não aparece na tela (correção pos-Codex 2 do 04-18a).
+ */
 export function EstadoDeCota({
   usadas,
   limite,
@@ -183,6 +188,9 @@ export function EstadoDeCota({
   voltaEm: string;
 }) {
   const hora = horaDeVoltaEmBrasilia(voltaEm);
+  // "Você usou 0 de 0" não é informação, é eco de enchimento: só escreve números quem recebeu números. Campos
+  // ausentes ou negativos em runtime caem aqui também (comparação com undefined/NaN é false) — a defesa é da tela.
+  const contagemReal = usadas >= 0 && limite > 0;
   const valorDaBarra = limite > 0 ? Math.min(100, Math.round((usadas / limite) * 100)) : 100;
   return (
     <div
@@ -193,7 +201,7 @@ export function EstadoDeCota({
     >
       <EmptyState
         titulo={COTA.titulo}
-        descricao={COTA.usadas(usadas, limite)}
+        descricao={contagemReal ? COTA.usadas(usadas, limite) : COTA.esgotada}
         acao={
           <AcoesDeLink
             acoes={[

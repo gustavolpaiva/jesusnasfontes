@@ -1,3 +1,4 @@
+import type { ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -231,6 +232,74 @@ describe("EstadoDeCota: usadas, limite e a hora de volta em Brasília (ASST-09)"
     expect(html).toContain("5 de 10 perguntas hoje.");
     expect(html).not.toContain("Volta amanhã");
     expect(html).not.toContain("<time");
+  });
+});
+
+describe("EstadoDeCota: a contagem só entra quando é dado real (ASST-09; correção pos-Codex 2 do 04-18a)", () => {
+  // O orquestrador devolve zeros PROVISÓRIOS de cota (usadas 0, limite 0; os reais são do plano 04-26a) e a
+  // tela escrevia "Você usou 0 de 0 perguntas hoje": eco de enchimento, não informação. A classe: contagem na
+  // tela só com limite > 0 e usadas >= 0 reais; com zeros, campo ausente ou limite 0, a frase de cota esgotada
+  // SEM números. A regex mira o texto VISÍVEL (o "X de Y" da frase), não a hora nem a barra, que seguem.
+  const COM_CONTAGEM = /\d+ de \d+ perguntas/;
+
+  it("cota esgotada com dados reais: a contagem entra — e a frase sem números não aparece (controle)", () => {
+    const html = renderToStaticMarkup(
+      <EstadoDeCota usadas={5} limite={5} voltaEm="2026-12-04T03:00:00Z" />,
+    );
+    expect(html).toContain("5 de 5 perguntas hoje.");
+    expect(html).not.toContain("Não é possível perguntar mais hoje.");
+  });
+
+  it("usadas 0 com limite real é dado real: a contagem entra (quem decide é o limite, não o uso)", () => {
+    const html = renderToStaticMarkup(
+      <EstadoDeCota usadas={0} limite={5} voltaEm="2026-12-04T03:00:00Z" />,
+    );
+    expect(html).toContain("0 de 5 perguntas hoje.");
+    expect(html).not.toContain("Não é possível perguntar mais hoje.");
+  });
+
+  it("zeros provisórios do orquestrador (0 de 0): frase de esgotada SEM números; título, hora e barra seguem", () => {
+    const html = renderToStaticMarkup(
+      <EstadoDeCota usadas={0} limite={0} voltaEm="2026-12-04T03:00:00Z" />,
+    );
+    expect(html).toContain("Você usou todas as perguntas de hoje");
+    expect(html).toContain("Não é possível perguntar mais hoje.");
+    // Controle negativo: o eco literal do defeito e contagem nenhuma no texto visível.
+    expect(html).not.toContain("0 de 0");
+    expect(textoVisivel(html)).not.toMatch(COM_CONTAGEM);
+    expect(textoVisivel(html)).not.toMatch(/Você usou \d/);
+    // O resto do estado é dado real e continua: a hora de volta em Brasília e a barra cheia.
+    expect(html).toContain("Volta amanhã, a partir de");
+    expect(html).toContain('aria-valuenow="100"');
+  });
+
+  it("limite 0 com usadas: uso sem limite real não é contagem — frase sem números, nada de '3 de 0'", () => {
+    const html = renderToStaticMarkup(
+      <EstadoDeCota usadas={3} limite={0} voltaEm="2026-12-04T03:00:00Z" />,
+    );
+    expect(html).toContain("Não é possível perguntar mais hoje.");
+    expect(html).not.toContain("3 de 0");
+    expect(textoVisivel(html)).not.toMatch(COM_CONTAGEM);
+  });
+
+  it("sem os campos de contagem em runtime: a defesa é da tela — sem número e sem 'undefined'", () => {
+    // O contrato exige os campos, mas a classe vale mesmo se o dado não vier: a tela não escreve contagem
+    // que não recebeu. Cast simula o runtime sem os campos (o tipo não prevê; por isso o cast duplo).
+    const semContagem = { voltaEm: "2026-12-04T03:00:00Z" } as unknown as ComponentProps<
+      typeof EstadoDeCota
+    >;
+    const html = renderToStaticMarkup(<EstadoDeCota {...semContagem} />);
+    expect(html).toContain("Não é possível perguntar mais hoje.");
+    expect(html).not.toContain("undefined");
+    expect(textoVisivel(html)).not.toMatch(COM_CONTAGEM);
+  });
+
+  it("usadas negativa não é dado real: sem contagem (o guard é dos dois campos, não só do limite)", () => {
+    const html = renderToStaticMarkup(
+      <EstadoDeCota usadas={-1} limite={5} voltaEm="2026-12-04T03:00:00Z" />,
+    );
+    expect(html).toContain("Não é possível perguntar mais hoje.");
+    expect(textoVisivel(html)).not.toMatch(COM_CONTAGEM);
   });
 });
 

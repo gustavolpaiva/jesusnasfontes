@@ -54,6 +54,12 @@ export const DESLIGADO = {
 export const COTA = {
   titulo: "Você usou todas as perguntas de hoje",
   usadas: (usadas: number, limite: number) => `Você usou ${usadas} de ${limite} perguntas hoje.`,
+  /**
+   * A frase de cota esgotada SEM números: entra quando o contrato ainda não trouxe uso e limite REAIS (o
+   * orquestrador devolve zeros PROVISÓRIOS até o plano 04-26a) — contagem que não é dado real não aparece
+   * na tela (correção pos-Codex 2 do 04-18a).
+   */
+  esgotada: "Não é possível perguntar mais hoje.",
   /** A hora entre as duas partes entra formatada em horário de Brasília (`horaDeVoltaEmBrasilia`) dentro de `<time>`. */
   reinicioAntes: "Volta amanhã, a partir de",
   reinicioDepois: "(horário de Brasília).",

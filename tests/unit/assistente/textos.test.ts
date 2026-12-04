@@ -137,6 +137,15 @@ describe("textos de apresentação: o que cada estado diz (UI-SPEC 'Estados do c
     expect(COTA.reinicioDepois).toContain("horário de Brasília");
   });
 
+  it("cota sem números: a frase de esgotada para quando a contagem ainda não é dado real", () => {
+    // Correção pos-Codex 2 do 04-18a: o orquestrador devolve zeros PROVISÓRIOS de cota (os reais são do plano
+    // 04-26a); a tela não escreve "0 de 0" — diz que a cota esgotou, sem número que não seja dado real.
+    expect(COTA.esgotada).toBe("Não é possível perguntar mais hoje.");
+    // Sem número e sem ponto de exclamação (tom do UI-SPEC: curto, sem promessa).
+    expect(COTA.esgotada).not.toMatch(/\d/);
+    expect(COTA.esgotada).not.toContain("!");
+  });
+
   it("ocupado: a frase do UI-SPEC, sem hora", () => {
     expect(OCUPADO.frase).toBe(
       "O Assistente está atendendo outras perguntas. Tente de novo em instantes.",
