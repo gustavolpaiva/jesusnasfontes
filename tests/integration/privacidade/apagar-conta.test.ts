@@ -328,8 +328,17 @@ describe.skipIf(emNeon())(
     });
 
     it("id que não é conta: 'inexistente' e o livro com esse id NÃO é tocado (a limpeza só acompanha a conta removida)", async () => {
+      // Linha órfã de ANTES da correção da 0053 (hoje o banco não deixa criar uma): a conta existia, o livro foi gravado e a conta saiu por
+      // fora de `removerConta`, deixando o livro (sem chave estrangeira) para trás.
       const orfao = randomUUID();
+      await comoDono(t.env, (c) =>
+        c.query(`insert into auth."user" (id, email, role) values ($1, $2, 'estudante')`, [
+          orfao,
+          `orfao-${orfao.slice(0, 8)}@convite.example`,
+        ]),
+      );
       await semearLivro(orfao);
+      await comoDono(t.env, (c) => c.query(`delete from auth."user" where id = $1`, [orfao]));
       expect(await removerConta(orfao)).toEqual({ ok: false, erro: "inexistente" });
       expect(await livro(orfao)).toEqual({ uso: 2, recusa: 2 });
       // limpeza do terreno compartilhado

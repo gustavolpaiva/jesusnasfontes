@@ -215,6 +215,12 @@ describe.skipIf(emNeon())(
       env = preparado.env;
       admin = new pg.Client({ connectionString: banco.url });
       await admin.connect();
+      // O livro só guarda uso e recusa de conta que existe (migração 0053): os ids sequenciais dos testes são contas de verdade.
+      await admin.query(
+        `insert into auth."user" (id, email, role)
+         select ('00000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid, 'conta-' || n || '@convite.example', 'estudante'
+           from generate_series(1, 3000) as n`,
+      );
       pool = new pg.Pool({
         connectionString: urlDoPapel("assistente", { agrupada: false }, env),
         max: 20,

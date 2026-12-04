@@ -14,6 +14,13 @@ import { travarProgresso } from "@/modules/trilhas/consultas";
 // Estudante, depois a linha do usuário com FOR UPDATE. Quem estiver escrevendo progresso agora termina
 // antes (a linha e a cascata enxergam o que foi gravado) e quem chegar depois recebe a violação da chave
 // estrangeira, que as ações tratam como sessão encerrada: não sobra linha órfã.
+//
+// A MESMA trava é a das escritas do Assistente por conta (correção pós-Codex dos planos 04-21a, 04-21b e 04-22): o livro de uso e de
+// recusa não tem chave estrangeira, e a pergunta que pausou antes de gravar recriaria a linha de uma conta já removida. Por isso toda
+// escrita do Assistente com id de conta chama `exigirConta` (`@/modules/assistente/conta-existente`; `acervo.assistente_exigir_conta`, 0053)
+// no começo da própria transação: pede esta trava, na mesma ordem (a de progresso e depois a linha do usuário, nunca o inverso), e recusa
+// conta inexistente. Quem escreve antes termina antes desta remoção e a limpeza do livro, no fim dela, leva a linha; quem chega depois
+// recebe `ErroDeContaInexistente`, sem gravar e sem o id na mensagem. O texto da trava (`jnf-progresso:<id>`) é prendido por teste.
 
 export const ERRO_UNICO_ADMIN = "unico-admin" as const;
 

@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { comEstudante } from "@/db/com-estudante";
+import { exigirConta } from "./conta-existente";
 import {
   HASH_DO_CONSENTIMENTO,
   TEXTO_DE_CONSENTIMENTO_PROVISORIO,
@@ -61,6 +62,8 @@ export async function registrarConsentimento(
   porta: Porta = comEstudante,
 ): Promise<void> {
   await porta(estudanteId, async (tx) => {
+    // A trava da remoção da conta primeiro; conta removida lança `ErroDeContaInexistente` (texto fixo, sem o id) e nada é gravado.
+    await exigirConta(tx, estudanteId);
     await tx.execute(sql`
       insert into privado.assistente_consentimento (estudante_id, versao, texto_hash)
       values (${estudanteId}::uuid, ${atual.versao}, ${atual.hash})

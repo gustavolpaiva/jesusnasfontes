@@ -1,5 +1,6 @@
 import { type SQL, sql } from "drizzle-orm";
 import { comEstudante } from "@/db/com-estudante";
+import { ErroDeContaInexistente, exigirConta } from "./conta-existente";
 import { esquemaDaResposta, type RespostaDoAssistente } from "./contrato";
 import { MAX_CARACTERES_DA_PERGUNTA } from "./instrucoes";
 
@@ -136,6 +137,8 @@ export async function gravarNoHistorico(
 
   try {
     await porta(estudanteId, async (tx) => {
+      // A trava da remoção da conta primeiro; conta já removida lança `ErroDeContaInexistente` (texto fixo, sem o id) e nada é gravado.
+      await exigirConta(tx, estudanteId);
       await tx.execute(sql`
         insert into privado.assistente_pergunta
           (estudante_id, modo, pergunta, resposta, versao_instrucoes, motor)
@@ -143,7 +146,9 @@ export async function gravarNoHistorico(
           (${estudanteId}::uuid, ${objeto.estado}, ${pergunta}, ${JSON.stringify(objeto)}::jsonb,
            ${entrada.versaoInstrucoes}, ${entrada.motor})`);
     });
-  } catch {
+  } catch (erro) {
+    // Conta removida no meio do caminho: erro tipado e de texto fixo, que quem chama distingue de falha de banco.
+    if (erro instanceof ErroDeContaInexistente) throw erro;
     // O erro pode carregar a pergunta (parâmetros do Drizzle, DETAIL do check): descarta sem ler.
     throw new ErroDoHistorico("banco");
   }

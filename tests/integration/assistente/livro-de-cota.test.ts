@@ -38,6 +38,7 @@ const SEMEADO = "cloudflare-workers-ai";
 const EST_A = "00000000-0000-4000-8000-0000000000a1";
 const EST_B = "00000000-0000-4000-8000-0000000000b2";
 const EST_C = "00000000-0000-4000-8000-0000000000c3";
+const EST_D = "00000000-0000-4000-8000-0000000000d4";
 const POR = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const CONCORRENTES_DA_COTA = 100;
 const LIMITE_DA_COTA = 10;
@@ -105,6 +106,13 @@ describe.skipIf(emNeon())(
       env = preparado.env;
       admin = new pg.Client({ connectionString: banco.url });
       await admin.connect();
+      // O livro só guarda uso e recusa de conta que existe (migração 0053): cada Estudante dos testes é uma conta de verdade.
+      for (const [i, id] of [EST_A, EST_B, EST_C, EST_D].entries()) {
+        await admin.query(
+          `insert into auth."user" (id, email, role) values ($1, $2, 'estudante')`,
+          [id, `livro-${i}@convite.example`],
+        );
+      }
       await admin.query("create schema relogio_teste");
       await admin.query("create table relogio_teste.relogio (t timestamptz)");
       await admin.query(
@@ -407,7 +415,7 @@ describe.skipIf(emNeon())(
       it("o dia vira à meia-noite de São Paulo (03:00 UTC), pelo relógio do banco", async () => {
         const consumir = () =>
           livro.consumirDoEstudante({
-            estudanteId: "00000000-0000-4000-8000-0000000000d4",
+            estudanteId: EST_D,
             cota: 2,
           });
         // 23:59 de 09/06 em São Paulo.
@@ -420,11 +428,10 @@ describe.skipIf(emNeon())(
         expect(await consumir()).toBe(true);
         expect(await consumir()).toBe(true);
         expect(await consumir()).toBe(false);
-        expect(
-          (await usadoDoEstudante("00000000-0000-4000-8000-0000000000d4")).map(
-            (l) => `${l.dia}:${l.usado}`,
-          ),
-        ).toEqual(["2026-06-09:2", "2026-06-10:2"]);
+        expect((await usadoDoEstudante(EST_D)).map((l) => `${l.dia}:${l.usado}`)).toEqual([
+          "2026-06-09:2",
+          "2026-06-10:2",
+        ]);
       });
     });
 

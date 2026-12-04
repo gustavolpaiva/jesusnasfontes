@@ -256,10 +256,16 @@ describe.skipIf(emNeon())("o papel do Assistente não alcança o que não é del
         `update acervo.assistente_uso_janela set usado = usado + 1 where provedor = 'cloudflare-workers-ai'`,
       ),
     ).resolves.toBeDefined();
+    // O livro só guarda uso de conta que existe (migração 0053): a conta é criada pelo dono do banco e o Assistente grava para ela.
+    const conta = "00000000-0000-4000-8000-0000000000dd";
+    await admin.query(
+      `insert into auth."user" (id, email, role) values ($1, 'papel-livro@convite.example', 'estudante') on conflict do nothing`,
+      [conta],
+    );
     await expect(
       assistente.query(
         `insert into acervo.assistente_uso_estudante_dia (estudante_id, dia, usado) values ($1, '2026-01-01', 1)`,
-        [ID_FICTICIO],
+        [conta],
       ),
     ).resolves.toBeDefined();
     expect(await falha(() => assistente.query("delete from acervo.assistente_uso_janela"))).toBe(

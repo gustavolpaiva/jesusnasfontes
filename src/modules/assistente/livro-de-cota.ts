@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { comAssistente, type Tx } from "@/db/com-assistente";
+import { exigirConta } from "./conta-existente";
 import { idDeProvedor } from "./id-de-provedor";
 
 // Livro de uso e de cota e trava de concorrência do Assistente (plano 03-57, T3.3, D-26; base de ASST-09 e ASST-10).
@@ -11,6 +12,9 @@ import { idDeProvedor } from "./id-de-provedor";
 //     (zero linhas é "estourou"). O limite 0 ou nulo nunca passa.
 //   - `adquirirSlot` usa `for update skip locked` sobre slots FIXOS (a trava de concorrência por provedor): quem não acha
 //     slot livre volta `null` e fica REGISTRADO em `assistente_recusa`. Slot de função que morreu expira pelo TTL.
+//   - As duas escritas que guardam o id de uma conta (`consumirDoEstudante` e a recusa de `adquirirSlot`) tomam, no começo da transação, a
+//     trava da REMOÇÃO da conta e recusam conta inexistente (`exigirConta`, ./conta-existente): sem chave estrangeira, o livro não pode
+//     ganhar linha de quem já apagou a conta (PRIV-03). Um gatilho do banco (0053) é a rede de proteção do mesmo princípio.
 //   - O relógio é SEMPRE o do banco (`now()`), nunca o da Vercel. As janelas seguem o provedor: minuto, dia e mês em UTC
 //     (o dia da Cloudflare reinicia às 00:00 UTC); o dia do Estudante é a data de São Paulo.
 //
@@ -144,6 +148,8 @@ export function fabricarLivroDeCota(porta: Porta) {
       .parse(pedido.quantidade ?? 1);
     const cota = limiteSeguro(pedido.cota, INT4_MAX);
     return porta(async (tx) => {
+      // Primeira coisa da transação: a trava da remoção da conta e a recusa de conta inexistente (`ErroDeContaInexistente`, sem linha).
+      await exigirConta(tx, estudante);
       const r = await tx.execute(sql`
         insert into acervo.assistente_uso_estudante_dia as e (estudante_id, dia, usado)
         select ${estudante}::uuid, (now() at time zone 'America/Sao_Paulo')::date, ${quantidade}::integer
@@ -182,6 +188,8 @@ export function fabricarLivroDeCota(porta: Porta) {
         returning s.n`);
       const linha = r.rows[0];
       if (linha) return numero(linha.n, "slot");
+      // A recusa guarda o id da conta: só de conta que existe, sob a trava da remoção (sem Estudante, nada a conferir).
+      if (estudante !== null) await exigirConta(tx, estudante);
       await tx.execute(sql`
         insert into acervo.assistente_recusa (provedor, motivo, estudante_id)
         values (${provedor}::text, 'ocupado', ${estudante}::uuid)`);
