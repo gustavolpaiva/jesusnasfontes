@@ -34,6 +34,12 @@ const CANARIO_TAMANHO = "CANARIO-p0419c-texto-nao-sair";
 const TEXTO_ACIMA_DO_LIMITE_REAL = `${Array.from({ length: LIMITE_DE_TOKENS_DO_MODELO + 8 }, (_, i) => `w${i}`).join(" ")} ${CANARIO_TAMANHO}`;
 /** Um token real; estimativa caracteres/4 passa de 8.192 — não pode ser pulo permanente. */
 const TEXTO_LONGO_POR_ESTIMATIVA = `${"x".repeat(36_000)} ${CANARIO_TAMANHO}`;
+/** 5.500 palavras (< 8.192 palavras; 5.500 * 1.5 = 8.250 tokens conservadores > 8.192). */
+const TEXTO_5500_PALAVRAS = `${Array.from({ length: 5_499 }, (_, i) => `w${i}`).join(" ")} ${CANARIO_TAMANHO}`;
+/** 5.000 palavras (5.000 * 1.5 = 7.500 < 8.192): 400/422 ainda é configuração, não tamanho. */
+const TEXTO_5000_PALAVRAS = `${Array.from({ length: 4_999 }, (_, i) => `w${i}`).join(" ")} ${CANARIO_TAMANHO}`;
+/** 30.000 caracteres → entradaEstimada 7.500; bge-m3 cobra 9 neurons (teto 1 não cabe). */
+const TEXTO_7500_TOKENS_ESTIMADOS = "x".repeat(30_000);
 
 const tokensReaisDoServico = (texto: string): number =>
   texto
@@ -404,6 +410,15 @@ describe("eRecusaDefinitivaPorTamanho (sinal especifico de tamanho)", () => {
       true,
     );
     expect(
+      eRecusaDefinitivaPorTamanho({ classe: "pedido_invalido", http: 400 }, [TEXTO_5500_PALAVRAS]),
+    ).toBe(true);
+    expect(
+      eRecusaDefinitivaPorTamanho({ classe: "pedido_invalido", http: 422 }, [TEXTO_5500_PALAVRAS]),
+    ).toBe(true);
+    expect(
+      eRecusaDefinitivaPorTamanho({ classe: "pedido_invalido", http: 400 }, [TEXTO_5000_PALAVRAS]),
+    ).toBe(false);
+    expect(
       eRecusaDefinitivaPorTamanho({ classe: "pedido_invalido", http: 400 }, [
         TEXTO_ACIMA_DO_LIMITE_REAL,
         "curto",
@@ -743,5 +758,259 @@ describe("vetorizarAcervo: 400/422 de configuracao nao e recusa por tamanho (reg
     expect(r.idsPulados).toEqual(["p-gigante"]);
     expect(codigoDeSaida(r)).toBe(0);
     expect(porta.chamadas()).toBeGreaterThanOrEqual(2);
+  });
+});
+
+function portaQueRecusaAcimaDePalavras(minimo: number): PortaDeEmbeddings & { chamadas(): number } {
+  const inner = criarEmbeddingsSimulado({ id: "sim-p0419e-palavras", dimensao: 1024, modelo: "m" });
+  let n = 0;
+  return {
+    id: inner.id,
+    modelo: inner.modelo,
+    dimensao: inner.dimensao,
+    async embutir(textos, sinal) {
+      n += 1;
+      if (textos.some((t) => tokensReaisDoServico(t) >= minimo)) {
+        return { ok: false, erro: { classe: "pedido_invalido", http: 400 } };
+      }
+      return inner.embutir(textos, sinal);
+    },
+    chamadas: () => n,
+  };
+}
+
+describe("vetorizarAcervo: ~5500 palavras com 400 nao bloqueia a fila (pos-Codex 4)", () => {
+  it("400 num paragrafo de 5500 palavras (tokens conservadores > 8192) pula so ele e grava os seguintes", async () => {
+    const itens = [
+      { id: "p-5500", texto: TEXTO_5500_PALAVRAS, fonte_id: "f1" },
+      { id: "p-ok-1", texto: "curto um", fonte_id: "f1" },
+      { id: "p-ok-2", texto: "curto dois", fonte_id: "f1" },
+    ];
+    const porta = portaQueRecusaAcimaDePalavras(5_500);
+    const r = await vetorizarAcervo({
+      porta,
+      modelo: MODELO_DE_EMBEDDINGS,
+      abrirBanco: async () => clienteMemoria(itens) as never,
+    });
+    expect(r.parouPor).toBe("completo");
+    expect(r.pulados).toBe(1);
+    expect(r.gravados).toBe(2);
+    expect(r.restantes).toBe(0);
+    expect(r.idsPulados).toEqual(["p-5500"]);
+    expect(codigoDeSaida(r)).toBe(0);
+    expect(porta.chamadas()).toBeGreaterThanOrEqual(2);
+  });
+
+  it("lote misto: 5500 palavras + curto com 400 explode e nao afunda o valido", async () => {
+    const itens = [
+      { id: "p-5500", texto: TEXTO_5500_PALAVRAS, fonte_id: "f1" },
+      { id: "p-b", texto: "valido", fonte_id: "f1" },
+    ];
+    const r = await vetorizarAcervo({
+      porta: portaQueRecusaAcimaDePalavras(5_500),
+      modelo: MODELO_DE_EMBEDDINGS,
+      abrirBanco: async () => clienteMemoria(itens) as never,
+      tamanhoDoLote: 32,
+    });
+    expect(r.parouPor).toBe("completo");
+    expect(r.pulados).toBe(1);
+    expect(r.gravados).toBe(1);
+    expect(r.idsPulados).toEqual(["p-5500"]);
+    expect(codigoDeSaida(r)).toBe(0);
+  });
+
+  it("400 em 5000 palavras continua interrompendo com provedor (nao e tamanho)", async () => {
+    const porta = portaQueSempreRecusa({ classe: "pedido_invalido", http: 400 });
+    const r = await vetorizarAcervo({
+      porta,
+      modelo: MODELO_DE_EMBEDDINGS,
+      abrirBanco: async () =>
+        clienteMemoria([
+          { id: "p-5000", texto: TEXTO_5000_PALAVRAS, fonte_id: "f1" },
+          { id: "p-ok", texto: "curto", fonte_id: "f1" },
+        ]) as never,
+    });
+    expect(r.parouPor).toBe("provedor");
+    expect(r.pulados).toBe(0);
+    expect(r.gravados).toBe(0);
+    expect(codigoDeSaida(r)).toBe(3);
+    expect(porta.chamadas()).toBe(1);
+  });
+
+  it("mutante: 5500 palavras aceitas pelo servico nao sao pulo — sem 400/422 grava", async () => {
+    const itens = [
+      { id: "p-5500", texto: TEXTO_5500_PALAVRAS, fonte_id: "f1" },
+      { id: "p-ok", texto: "curto", fonte_id: "f1" },
+    ];
+    const porta = criarEmbeddingsSimulado({ id: "sim-aceita-5500", dimensao: 1024, modelo: "m" });
+    const r = await vetorizarAcervo({
+      porta,
+      modelo: MODELO_DE_EMBEDDINGS,
+      abrirBanco: async () => clienteMemoria(itens) as never,
+    });
+    expect(r.pulados).toBe(0);
+    expect(r.gravados).toBe(2);
+    expect(r.parouPor).toBe("completo");
+    expect(codigoDeSaida(r)).toBe(0);
+  });
+
+  it("executar: 400 em 5500 palavras sai 0, lista o id e nao imprime o texto", async () => {
+    const r = await executar([], {
+      ambiente: ambienteCom(),
+      porta: portaQueRecusaAcimaDePalavras(5_500),
+      abrirBanco: async () =>
+        clienteMemoria([
+          { id: "p-5500", texto: TEXTO_5500_PALAVRAS, fonte_id: "f1" },
+          { id: "p-ok", texto: "curto um", fonte_id: "f1" },
+        ]) as never,
+    });
+    expect(r.codigo).toBe(0);
+    expect(r.stdout ?? "").toMatch(/pulados=1/);
+    expect(r.stdout ?? "").toMatch(/p-5500/);
+    expect(r.stdout ?? "").toMatch(/parou=completo/);
+    const texto = junta() + (r.stdout ?? "") + (r.stderr ?? "");
+    expect(texto).not.toContain(CANARIO_TAMANHO);
+    expect(texto).not.toContain(CHAVE);
+  });
+});
+
+describe("vetorizarAcervo: teto estima o proximo lote antes da chamada (pos-Codex 4)", () => {
+  it("teto 1 com paragrafo de ~7500 tokens: nao chama o provedor, parouPor teto, saida 0", async () => {
+    const inner = criarEmbeddingsSimulado({ id: "sim-teto-7500", dimensao: 1024, modelo: "m" });
+    let n = 0;
+    const porta: PortaDeEmbeddings & { chamadas(): number } = {
+      id: inner.id,
+      modelo: inner.modelo,
+      dimensao: inner.dimensao,
+      async embutir(textos, sinal) {
+        n += 1;
+        return inner.embutir(textos, sinal);
+      },
+      chamadas: () => n,
+    };
+    const r = await vetorizarAcervo({
+      porta,
+      modelo: MODELO_DE_EMBEDDINGS,
+      abrirBanco: async () =>
+        clienteMemoria([
+          { id: "p-7500", texto: TEXTO_7500_TOKENS_ESTIMADOS, fonte_id: "f1" },
+        ]) as never,
+      tetoDeNeurons: 1,
+    });
+    expect(r.parouPor).toBe("teto");
+    expect(r.parouPor).not.toBe("completo");
+    expect(r.gravados).toBe(0);
+    expect(r.pulados).toBe(0);
+    expect(r.restantes).toBe(1);
+    expect(porta.chamadas()).toBe(0);
+    expect(codigoDeSaida(r)).toBe(0);
+  });
+
+  it("usa estimarNeurons do proximo lote: teto 1 e estimativa 100 em texto curto nao chama", async () => {
+    const inner = criarEmbeddingsSimulado({ id: "sim-teto-est", dimensao: 1024, modelo: "m" });
+    let n = 0;
+    const porta: PortaDeEmbeddings & { chamadas(): number } = {
+      id: inner.id,
+      modelo: inner.modelo,
+      dimensao: inner.dimensao,
+      async embutir(textos, sinal) {
+        n += 1;
+        return inner.embutir(textos, sinal);
+      },
+      chamadas: () => n,
+    };
+    const r = await vetorizarAcervo({
+      porta,
+      modelo: MODELO_DE_EMBEDDINGS,
+      abrirBanco: async () =>
+        clienteMemoria([
+          { id: "p1", texto: "curto", fonte_id: "f1" },
+          { id: "p2", texto: "outro", fonte_id: "f1" },
+        ]) as never,
+      tetoDeNeurons: 1,
+      estimarNeurons: () => 100,
+    });
+    expect(r.parouPor).toBe("teto");
+    expect(r.gravados).toBe(0);
+    expect(r.restantes).toBe(2);
+    expect(porta.chamadas()).toBe(0);
+    expect(codigoDeSaida(r)).toBe(0);
+  });
+
+  it("lote que excederia o saldo e dividido: o prefixo que cabe grava, o resto espera o teto", async () => {
+    const inner = criarEmbeddingsSimulado({ id: "sim-teto-split", dimensao: 1024, modelo: "m" });
+    let n = 0;
+    const porta: PortaDeEmbeddings & { chamadas(): number } = {
+      id: inner.id,
+      modelo: inner.modelo,
+      dimensao: inner.dimensao,
+      async embutir(textos, sinal) {
+        n += 1;
+        return inner.embutir(textos, sinal);
+      },
+      chamadas: () => n,
+    };
+    const r = await vetorizarAcervo({
+      porta,
+      modelo: MODELO_DE_EMBEDDINGS,
+      abrirBanco: async () =>
+        clienteMemoria([
+          { id: "p1", texto: "xxxx", fonte_id: "f1" },
+          { id: "p2", texto: "xxxx", fonte_id: "f1" },
+          { id: "p3", texto: "xxxx", fonte_id: "f1" },
+        ]) as never,
+      tamanhoDoLote: 3,
+      tetoDeNeurons: 2,
+      estimarNeurons: (_modelo, tokensDeEntrada) => tokensDeEntrada,
+    });
+    expect(r.parouPor).toBe("teto");
+    expect(r.gravados).toBe(2);
+    expect(r.restantes).toBe(1);
+    expect(porta.chamadas()).toBeGreaterThanOrEqual(1);
+    expect(codigoDeSaida(r)).toBe(0);
+  });
+
+  it("controle negativo: teto igual a estimativa do lote ainda chama e completa", async () => {
+    const inner = criarEmbeddingsSimulado({ id: "sim-teto-eq", dimensao: 1024, modelo: "m" });
+    let n = 0;
+    const porta: PortaDeEmbeddings & { chamadas(): number } = {
+      id: inner.id,
+      modelo: inner.modelo,
+      dimensao: inner.dimensao,
+      async embutir(textos, sinal) {
+        n += 1;
+        return inner.embutir(textos, sinal);
+      },
+      chamadas: () => n,
+    };
+    const r = await vetorizarAcervo({
+      porta,
+      modelo: MODELO_DE_EMBEDDINGS,
+      abrirBanco: async () =>
+        clienteMemoria([
+          { id: "p-7500", texto: TEXTO_7500_TOKENS_ESTIMADOS, fonte_id: "f1" },
+        ]) as never,
+      tetoDeNeurons: 9,
+    });
+    expect(r.parouPor).toBe("completo");
+    expect(r.gravados).toBe(1);
+    expect(r.restantes).toBe(0);
+    expect(porta.chamadas()).toBe(1);
+    expect(codigoDeSaida(r)).toBe(0);
+  });
+
+  it("executar: teto 1 com ~7500 tokens sai 0 e parou=teto, nao completo", async () => {
+    const inner = criarEmbeddingsSimulado({ id: "sim-teto-cli", dimensao: 1024, modelo: "m" });
+    const r = await executar(["--teto-de-neurons", "1"], {
+      ambiente: ambienteCom(),
+      porta: inner,
+      abrirBanco: async () =>
+        clienteMemoria([
+          { id: "p-7500", texto: TEXTO_7500_TOKENS_ESTIMADOS, fonte_id: "f1" },
+        ]) as never,
+    });
+    expect(r.codigo).toBe(0);
+    expect(r.stdout ?? "").toMatch(/parou=teto/);
+    expect(r.stdout ?? "").not.toMatch(/parou=completo/);
   });
 });

@@ -281,7 +281,7 @@ describe.skipIf(emNeon())("vetorizarAcervo: so elegiveis, idempotente, em lotes"
     }
   });
 
-  it("teto de neurons para depois do lote que o atingiu e a seguinte continua", async () => {
+  it("teto de neurons nao chama o lote que excederia o saldo; a seguinte continua", async () => {
     const estimarNeurons = () => 10;
     const porta = portaSimulada();
     const primeira = await vetorizar({
@@ -291,10 +291,10 @@ describe.skipIf(emNeon())("vetorizarAcervo: so elegiveis, idempotente, em lotes"
       estimarNeurons,
     });
     expect(primeira.resultado.parouPor).toBe("teto");
-    expect(primeira.resultado.gravados).toBe(4);
-    expect(primeira.resultado.restantes).toBe(1);
-    expect(porta.chamadas()).toBe(2);
-    expect((await linhas()).map((l) => l.paragrafo_id)).toEqual([...PUB.slice(0, 4)]);
+    expect(primeira.resultado.gravados).toBe(2);
+    expect(primeira.resultado.restantes).toBe(3);
+    expect(porta.chamadas()).toBe(1);
+    expect((await linhas()).map((l) => l.paragrafo_id)).toEqual([...PUB.slice(0, 2)]);
 
     const segunda = await vetorizar({
       porta,
@@ -302,7 +302,19 @@ describe.skipIf(emNeon())("vetorizarAcervo: so elegiveis, idempotente, em lotes"
       tetoDeNeurons: 15,
       estimarNeurons,
     });
-    expect(segunda.resultado).toMatchObject({
+    expect(segunda.resultado.parouPor).toBe("teto");
+    expect(segunda.resultado.gravados).toBe(2);
+    expect(segunda.resultado.restantes).toBe(1);
+    expect(porta.chamadas()).toBe(2);
+    expect((await linhas()).map((l) => l.paragrafo_id)).toEqual([...PUB.slice(0, 4)]);
+
+    const terceira = await vetorizar({
+      porta,
+      tamanhoDoLote: 2,
+      tetoDeNeurons: 15,
+      estimarNeurons,
+    });
+    expect(terceira.resultado).toMatchObject({
       considerados: 1,
       gravados: 1,
       restantes: 0,
@@ -517,5 +529,70 @@ describe.skipIf(emNeon())("vetorizarAcervo: so elegiveis, idempotente, em lotes"
       expect(l.texto_sha256).toBe(sha(textoDe(l.paragrafo_id)));
     }
     expect(saidaJunta()).not.toContain(CANARIO);
+  });
+
+  it("400 em paragrafo de 5500 palavras (tokens conservadores > 8192) pula so ele e grava os seguintes", async () => {
+    const id5500 = "vetorizar-pub/s1/p0-5500";
+    const texto5500 = `${Array.from({ length: 5_499 }, (_, i) => `w${i}`).join(" ")} ${CANARIO}`;
+    await carga.query(
+      `insert into acervo.fonte_paragrafo (id, secao_id, ordem, ref, idioma, texto)
+       values ($1, 'vetorizar-pub/s1', 0, '1.0-5500', 'en', $2)`,
+      [id5500, texto5500],
+    );
+    try {
+      const inner = portaSimulada();
+      let n = 0;
+      const porta: PortaDeEmbeddings & { chamadas(): number } = {
+        id: inner.id,
+        modelo: inner.modelo,
+        dimensao: inner.dimensao,
+        async embutir(textos, sinal) {
+          n += 1;
+          const acima = textos.some(
+            (t) =>
+              t
+                .trim()
+                .split(/\s+/)
+                .filter((p) => p.length > 0).length >= 5_500,
+          );
+          if (acima) return { ok: false, erro: { classe: "pedido_invalido", http: 400 } };
+          return inner.embutir(textos, sinal);
+        },
+        chamadas: () => n,
+      };
+      const { resultado } = await vetorizar({ porta });
+      expect(resultado.parouPor).toBe("completo");
+      expect(resultado.pulados).toBe(1);
+      expect(resultado.gravados).toBe(5);
+      expect(resultado.idsPulados).toEqual([id5500]);
+      expect((await linhas()).some((l) => l.paragrafo_id === id5500)).toBe(false);
+      expect((await linhas()).map((l) => l.paragrafo_id)).toEqual([...PUB]);
+      expect(saidaJunta()).not.toContain(CANARIO);
+    } finally {
+      await carga.query("delete from acervo.fonte_paragrafo where id = $1", [id5500]);
+    }
+  });
+
+  it("teto 1 com paragrafo de ~7500 tokens: nao chama o provedor e para no teto", async () => {
+    const id7500 = "vetorizar-pub/s1/p0-7500";
+    const texto7500 = "x".repeat(30_000);
+    await carga.query(
+      `insert into acervo.fonte_paragrafo (id, secao_id, ordem, ref, idioma, texto)
+       values ($1, 'vetorizar-pub/s1', 0, '1.0-7500', 'en', $2)`,
+      [id7500, texto7500],
+    );
+    try {
+      const porta = portaSimulada();
+      const { resultado } = await vetorizar({ porta, tetoDeNeurons: 1 });
+      expect(resultado.parouPor).toBe("teto");
+      expect(resultado.parouPor).not.toBe("completo");
+      expect(resultado.gravados).toBe(0);
+      expect(resultado.pulados).toBe(0);
+      expect(porta.chamadas()).toBe(0);
+      expect(await linhas()).toEqual([]);
+      expect(saidaJunta()).not.toContain(CANARIO);
+    } finally {
+      await carga.query("delete from acervo.fonte_paragrafo where id = $1", [id7500]);
+    }
   });
 });

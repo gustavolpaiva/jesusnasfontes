@@ -31,10 +31,14 @@ export const TAMANHO_DO_LOTE_PADRAO = 32;
 export const CHAVE_DA_TRAVA = "jnf-carga-assistente-vetor";
 /** bge-m3 recusa texto acima de 8.192 tokens. A estimativa caracteres/4 NÃO pula permanente:
  * só isola o parágrafo em lote próprio. Recusa DEFINITIVA por tamanho exige sinal específico:
- * 400/422 do serviço E medição (palavras, não caracteres/4) evidentemente acima do limite real.
- * Qualquer outro 400/422 (configuração, baseUrl, pedido malformado) interrompe com
+ * 400/422 do serviço E medição evidentemente acima do limite real — palavras, ou estimativa
+ * conservadora de tokens (palavras * 1.5, para cima), só para decidir a recusa quando o
+ * serviço já devolveu 400/422 num lote de um texto isolado. Qualquer outro 400/422
+ * (configuração, baseUrl, pedido malformado, parágrafo curto) interrompe com
  * `parouPor: "provedor"` (saída 3), sem varrer a fila. */
 export const LIMITE_DE_TOKENS_DO_MODELO = 8_192;
+/** Limite inferior conservador: cada palavra conta 1,5 token (bge-m3 no português). */
+const FATOR_CONSERVADOR_DE_TOKENS = 1.5;
 
 export type ParouPor = "completo" | "teto" | "provedor";
 
@@ -58,8 +62,15 @@ function tokensMinimosDoTexto(texto: string): number {
     .filter((t) => t.length > 0).length;
 }
 
-/** Recusa definitiva por tamanho: 400/422 do serviço E texto evidentemente acima do limite real.
- * `pedido_invalido` sozinho não basta (baseUrl, modelo, pedido malformado também usam essa classe). */
+/** Estimativa conservadora (palavras * 1.5, para cima). Só alimenta o sinal de recusa
+ * definitiva depois de 400/422; nunca pula permanente sozinha. */
+function tokensConservadoresDoTexto(texto: string): number {
+  return Math.ceil(tokensMinimosDoTexto(texto) * FATOR_CONSERVADOR_DE_TOKENS);
+}
+
+/** Recusa definitiva por tamanho: 400/422 do serviço E texto evidentemente acima do limite real
+ * (palavras * 1.5, para cima). `pedido_invalido` sozinho não basta (baseUrl, modelo, pedido
+ * malformado também usam essa classe). */
 export function eRecusaDefinitivaPorTamanho(
   erro: {
     readonly classe: string;
@@ -69,7 +80,7 @@ export function eRecusaDefinitivaPorTamanho(
 ): boolean {
   if (erro.classe !== "pedido_invalido") return false;
   if (erro.http !== 400 && erro.http !== 422) return false;
-  return textos.some((t) => tokensMinimosDoTexto(t) > LIMITE_DE_TOKENS_DO_MODELO);
+  return textos.some((t) => tokensConservadoresDoTexto(t) > LIMITE_DE_TOKENS_DO_MODELO);
 }
 
 export type OpcoesDeVetorizar = {
@@ -252,13 +263,25 @@ export async function vetorizarAcervo(opcoes: OpcoesDeVetorizar): Promise<Result
       }
       const lote = fila.shift();
       if (lote === undefined) break;
-      const embutido = await opcoes.porta.embutir(
-        lote.map((item) => item.texto),
-        sinal,
-      );
+      const textosDoProximo = lote.map((item) => item.texto);
+      const estimadoDoProximo = estimar(opcoes.modelo, entradaEstimada(textosDoProximo));
+      const saldo = teto - neuronsUsados;
+      if (estimadoDoProximo > saldo) {
+        if (lote.length > 1) {
+          const primeiro = lote[0];
+          const resto = lote.slice(1);
+          if (primeiro !== undefined) {
+            if (resto.length > 0) fila.unshift(resto);
+            fila.unshift([primeiro]);
+          }
+          continue;
+        }
+        parouPor = "teto";
+        break;
+      }
+      const embutido = await opcoes.porta.embutir(textosDoProximo, sinal);
       if (!embutido.ok) {
-        const textosDoLote = lote.map((item) => item.texto);
-        if (eRecusaDefinitivaPorTamanho(embutido.erro, textosDoLote)) {
+        if (eRecusaDefinitivaPorTamanho(embutido.erro, textosDoProximo)) {
           if (lote.length === 1) {
             const item = lote[0];
             if (item !== undefined) {
@@ -282,12 +305,7 @@ export async function vetorizarAcervo(opcoes: OpcoesDeVetorizar): Promise<Result
       gravados += gravacao.gravados;
       descartados += gravacao.descartados;
       processados += lote.length;
-      neuronsUsados += neuronsDoLote(
-        embutido.valor.uso,
-        lote.map((item) => item.texto),
-        opcoes.modelo,
-        estimar,
-      );
+      neuronsUsados += neuronsDoLote(embutido.valor.uso, textosDoProximo, opcoes.modelo, estimar);
       if (neuronsUsados >= teto && processados < totalNaFila) {
         parouPor = "teto";
         break;
