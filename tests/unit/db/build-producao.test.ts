@@ -1,15 +1,27 @@
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { CODIGO_DE_CONFLITO } from "../../../scripts/acervo/carregar";
 import {
+  AVISO_DO_PROVEDOR_FORA,
   CODIGO_DE_CONFLITO_COM_O_PAINEL,
+  CODIGO_DO_PROVEDOR_FORA,
   decidirPasso,
   decidirSobreOCodigo,
+  executarPassos,
   linhasDeConflito,
+  PASSO_DA_APROVACAO,
   PASSO_DA_PUBLICACAO_IA,
+  PASSO_DAS_VETORES,
   PASSO_DO_ACERVO,
   PASSO_DO_MAPA,
   PASSOS,
+  type Passo,
+  type ResultadoDoPasso,
+  type SaidaDoBuild,
 } from "../../../scripts/db/build-producao";
 import { gerarBootstrapSql, MARCADORES } from "../../../scripts/db/gerar-bootstrap-sql";
 import { decidirAmbiente } from "../../../src/db/decidir-ambiente";
@@ -51,6 +63,8 @@ describe("passo de build de produção", () => {
       "Acervo",
       "Fichas e Graus revisados por IA",
       "Mapa",
+      "Vetores do Acervo",
+      "Aprovação do Assistente",
       "Admin inicial",
     ]);
     expect(PASSOS[3]).toBe(PASSO_DO_ACERVO);
@@ -80,8 +94,8 @@ describe("passo de build de produção", () => {
     }
   });
 
-  it("o código 3 é tolerado SÓ nos passos do Acervo, das fichas e Graus por IA e do Mapa; qualquer outro código, em qualquer passo, para o build", () => {
-    const quemTolera = ["Acervo", "Fichas e Graus revisados por IA", "Mapa"];
+  it("o código 3 é tolerado SÓ nos passos do Acervo, das fichas e Graus por IA, do Mapa e dos vetores; qualquer outro código, em qualquer passo, para o build", () => {
+    const quemTolera = ["Acervo", "Fichas e Graus revisados por IA", "Mapa", "Vetores do Acervo"];
     for (const codigo of [0, 1, 2, 3, 4, -1, null]) {
       for (const passo of PASSOS) {
         const d = decidirSobreOCodigo(passo, codigo, CONFLITO);
@@ -91,7 +105,7 @@ describe("passo de build de produção", () => {
         expect(d.avisos.length > 0, `${passo.nome} com código ${codigo}`).toBe(tolerado);
       }
     }
-    // Só estes três passos declaram código tolerado, e só o 3.
+    // Só estes quatro passos declaram código tolerado, e só o 3.
     expect(PASSOS.filter((p) => (p.codigosTolerados?.length ?? 0) > 0).map((p) => p.nome)).toEqual(
       quemTolera,
     );
@@ -133,6 +147,248 @@ describe("passo de build de produção", () => {
     expect(carregador).toMatch(
       /`conflito: \$\{c\.slug\} foi editada no painel \(\$\{c\.campos\.join\(", "\)\}\); a carga não a tocou/,
     );
+  });
+});
+
+const VETORIZAR_PULADO = "pulado: sem credencial do provedor";
+const RESUMO_DOS_VETORES =
+  "vetorizar: considerados=900 gravados=120 pulados=0 descartados=0 neurons=2990 restantes=780 parou=provedor";
+const CANARIO = "CANARIO-p0425-texto-que-nao-pode-ir-ao-log-do-build";
+
+describe("passos do Assistente no build de produção (plano 04-25)", () => {
+  it("os vetores e a aprovação entram NESTA ordem, depois do Mapa e antes do Admin inicial, sem argumentos", () => {
+    const nomes = PASSOS.map((p) => p.nome);
+    expect(nomes.indexOf("Mapa") + 1).toBe(nomes.indexOf("Vetores do Acervo"));
+    expect(nomes.indexOf("Vetores do Acervo") + 1).toBe(nomes.indexOf("Aprovação do Assistente"));
+    expect(nomes.indexOf("Aprovação do Assistente") + 1).toBe(nomes.indexOf("Admin inicial"));
+    expect(nomes[nomes.length - 1]).toBe("Admin inicial");
+    expect(PASSOS.filter((p) => p === PASSO_DAS_VETORES)).toHaveLength(1);
+    expect(PASSOS.filter((p) => p === PASSO_DA_APROVACAO)).toHaveLength(1);
+    expect(PASSO_DAS_VETORES.script).toBe("scripts/assistente/vetorizar.ts");
+    expect(PASSO_DAS_VETORES.argumentos).toEqual([]);
+    expect(PASSO_DA_APROVACAO.script).toBe("scripts/assistente/carregar-aprovacao.ts");
+    expect(PASSO_DA_APROVACAO.argumentos).toEqual([]);
+  });
+
+  it("os scripts dos dois passos existem (renomear um quebra aqui, não no deploy)", () => {
+    for (const passo of [PASSO_DAS_VETORES, PASSO_DA_APROVACAO])
+      expect(existsSync(passo.script), passo.script).toBe(true);
+  });
+
+  it("a vetorização tolera SÓ o 3 (provedor fora); a aprovação não tolera nenhum código", () => {
+    expect(CODIGO_DO_PROVEDOR_FORA).toBe(3);
+    expect(PASSO_DAS_VETORES.codigosTolerados).toEqual([3]);
+    expect(PASSO_DA_APROVACAO.codigosTolerados ?? []).toEqual([]);
+    for (const codigo of [0, 1, 2, 3, 4, 42, -1, null]) {
+      const v = decidirSobreOCodigo(PASSO_DAS_VETORES, codigo, RESUMO_DOS_VETORES);
+      expect(v.seguir, `vetores com ${codigo}`).toBe(codigo === 0 || codigo === 3);
+      expect(v.avisos.length > 0, `vetores com ${codigo}`).toBe(codigo === 3);
+      const a = decidirSobreOCodigo(PASSO_DA_APROVACAO, codigo, RESUMO_DOS_VETORES);
+      expect(a.seguir, `aprovação com ${codigo}`).toBe(codigo === 0);
+      expect(a.avisos, `aprovação com ${codigo}`).toEqual([]);
+    }
+  });
+
+  it("o aviso do 3 dos vetores é a frase fixa e o resumo do vetorizador; nenhuma outra linha entra no log", () => {
+    const saida = [
+      "texto solto que não é do vetorizador",
+      `  ${RESUMO_DOS_VETORES}  `,
+      `conflito: fonte-a foi editada ${CANARIO}`,
+      "",
+    ].join("\n");
+    const d = decidirSobreOCodigo(PASSO_DAS_VETORES, 3, saida);
+    expect(d.seguir).toBe(true);
+    expect(d.avisos).toEqual([AVISO_DO_PROVEDOR_FORA, RESUMO_DOS_VETORES]);
+    // Sem resumo, o aviso é só a frase fixa (nunca "conflito", que é do Acervo).
+    expect(decidirSobreOCodigo(PASSO_DAS_VETORES, 3, "").avisos).toEqual([AVISO_DO_PROVEDOR_FORA]);
+    // Uma linha enorme com o prefixo é cortada: o log do build nunca recebe um texto sem limite.
+    const longa = decidirSobreOCodigo(
+      PASSO_DAS_VETORES,
+      3,
+      `vetorizar: ${"x".repeat(5000)}`,
+    ).avisos;
+    expect(longa[1]?.length).toBeLessThanOrEqual(300);
+    // Os passos antigos continuam com o aviso de conflito.
+    expect(decidirSobreOCodigo(PASSO_DO_ACERVO, 3, saida).avisos).toEqual([
+      `conflito: fonte-a foi editada ${CANARIO}`,
+    ]);
+  });
+
+  it("a Preview e o ensaio continuam sem os dois passos novos; fora de produção nada roda", () => {
+    for (const d of [
+      decidirPasso("preview", "1"),
+      decidirPasso("preview"),
+      decidirPasso(undefined, "1"),
+    ]) {
+      expect(d.passos).not.toContain(PASSO_DAS_VETORES);
+      expect(d.passos).not.toContain(PASSO_DA_APROVACAO);
+    }
+    expect(decidirPasso("production").passos).toContain(PASSO_DAS_VETORES);
+    expect(decidirPasso("production").passos).toContain(PASSO_DA_APROVACAO);
+  });
+});
+
+describe("o que o build faz com cada código de saída dos passos novos", () => {
+  function simular(
+    codigos: Record<string, ResultadoDoPasso>,
+    decisao = decidirPasso("production"),
+  ) {
+    const chamados: string[] = [];
+    const log: string[] = [];
+    const erro: string[] = [];
+    const escrito: string[] = [];
+    const saida: SaidaDoBuild = {
+      log: (l) => log.push(l),
+      erro: (l) => erro.push(l),
+      escrever: (t) => escrito.push(t),
+    };
+    const codigo = executarPassos(
+      decisao,
+      (passo: Passo) => {
+        chamados.push(passo.nome);
+        return codigos[passo.nome] ?? { status: 0 };
+      },
+      saida,
+    );
+    return { codigo, chamados, log, erro, escrito };
+  }
+
+  it("todos saem 0: roda todos, na ordem, e o build conclui", () => {
+    const r = simular({});
+    expect(r.codigo).toBe(0);
+    expect(r.chamados).toEqual(PASSOS.map((p) => p.nome));
+    expect(r.log.at(-1)).toBe("passo de produção: concluído");
+    expect(r.erro).toEqual([]);
+  });
+
+  it("vetores com 3 (provedor fora): aviso, e a aprovação e o Admin inicial AINDA rodam", () => {
+    const r = simular({
+      "Vetores do Acervo": { status: 3, stdout: `${RESUMO_DOS_VETORES}\n` },
+    });
+    expect(r.codigo).toBe(0);
+    expect(r.chamados.slice(-2)).toEqual(["Aprovação do Assistente", "Admin inicial"]);
+    expect(r.log).toContain(
+      `passo de produção: Vetores do Acervo: aviso: ${AVISO_DO_PROVEDOR_FORA}`,
+    );
+    expect(r.log).toContain(`passo de produção: Vetores do Acervo: aviso: ${RESUMO_DOS_VETORES}`);
+    expect(r.erro).toEqual([]);
+    // A saída capturada entra no log inteira.
+    expect(r.escrito.join("")).toContain(RESUMO_DOS_VETORES);
+  });
+
+  it.each([1, 2, 4, 42, -1, null])(
+    "vetores com %s: o build PARA, e a aprovação e o Admin não rodam",
+    (status) => {
+      const r = simular({ "Vetores do Acervo": { status } });
+      expect(r.codigo).toBe(1);
+      expect(r.chamados.at(-1)).toBe("Vetores do Acervo");
+      expect(r.chamados).not.toContain("Aprovação do Assistente");
+      expect(r.chamados).not.toContain("Admin inicial");
+      expect(r.erro).toEqual(["passo de produção: Vetores do Acervo falhou; o build para"]);
+    },
+  );
+
+  it.each([1, 2, 3, 4, 42, -1, null])(
+    "aprovação com %s: NENHUM código é tolerado; o build PARA antes do Admin",
+    (status) => {
+      const r = simular({ "Aprovação do Assistente": { status } });
+      expect(r.codigo).toBe(1);
+      expect(r.chamados.at(-1)).toBe("Aprovação do Assistente");
+      expect(r.chamados).not.toContain("Admin inicial");
+      expect(r.erro).toEqual(["passo de produção: Aprovação do Assistente falhou; o build para"]);
+      expect(r.log.filter((l) => l.includes("aviso"))).toEqual([]);
+    },
+  );
+
+  it("passo que nem chegou a rodar (processo não abriu) para o build, também nos dois novos", () => {
+    for (const nome of ["Vetores do Acervo", "Aprovação do Assistente"]) {
+      const r = simular({ [nome]: { status: null, naoRodou: true } });
+      expect(r.codigo, nome).toBe(1);
+      expect(r.erro, nome).toEqual([
+        `passo de produção: ${nome} não rodou até o fim; o build para`,
+      ]);
+      expect(r.chamados.at(-1), nome).toBe(nome);
+    }
+  });
+
+  it("só os passos que toleram código têm a saída capturada; a aprovação segue ao vivo", () => {
+    const pedidos: Record<string, boolean> = {};
+    executarPassos(
+      decidirPasso("production"),
+      (passo, capturar) => {
+        pedidos[passo.nome] = capturar;
+        return { status: 0 };
+      },
+      { log: () => {}, erro: () => {}, escrever: () => {} },
+    );
+    expect(pedidos["Vetores do Acervo"]).toBe(true);
+    expect(pedidos["Aprovação do Assistente"]).toBe(false);
+    expect(pedidos["Admin inicial"]).toBe(false);
+  });
+
+  it("o ensaio em Preview roda só os dois passos de sempre e nunca os novos", () => {
+    const r = simular({}, decidirPasso("preview", "1"));
+    expect(r.codigo).toBe(0);
+    expect(r.chamados).toEqual(["Acervo", "Fichas e Graus revisados por IA"]);
+    expect(r.log.at(-1)).toBe("passo de ensaio do Acervo: concluído");
+  });
+});
+
+describe("os dois passos novos NÃO abrem rede sem o token (processo novo, rede bloqueada)", () => {
+  const RAIZ = path.join(path.dirname(new URL(import.meta.url).pathname), "..", "..", "..");
+  const BLOQUEIO = pathToFileURL(path.join(RAIZ, "tests", "support", "bloquear-rede.ts")).href;
+
+  /** Ambiente mínimo: nenhum token, nenhuma credencial de banco, nenhuma variável do provedor. */
+  function rodarSemRede(script: string, argumentos: string[], extra: Record<string, string> = {}) {
+    const pasta = mkdtempSync(path.join(tmpdir(), "jnf-rede-build-"));
+    try {
+      const env: Record<string, string> = { JNF_REDE_RELATORIO_DIR: pasta, ...extra };
+      for (const nome of ["PATH", "HOME", "TMPDIR", "LANG"]) {
+        const v = process.env[nome];
+        if (v !== undefined) env[nome] = v;
+      }
+      const r = spawnSync(
+        process.execPath,
+        ["--import", "tsx", "--import", BLOQUEIO, script, ...argumentos],
+        { cwd: RAIZ, encoding: "utf8", env, timeout: 120_000 },
+      );
+      const relatorios = readdirSync(pasta).map(
+        (n) =>
+          JSON.parse(readFileSync(path.join(pasta, n), "utf8")) as {
+            bloqueados: string[];
+            permitidas: number;
+          },
+      );
+      return { status: r.status, stdout: r.stdout.trim(), relatorios };
+    } finally {
+      rmSync(pasta, { recursive: true, force: true });
+    }
+  }
+
+  it("a vetorização sem CLOUDFLARE_API_TOKEN sai 0, 'pulado', sem tentativa de rede e sem conexão", () => {
+    const r = rodarSemRede(PASSO_DAS_VETORES.script, []);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toBe(VETORIZAR_PULADO);
+    expect(r.relatorios).toHaveLength(1);
+    expect(r.relatorios[0]?.bloqueados).toEqual([]);
+    expect(r.relatorios[0]?.permitidas).toBe(0);
+  });
+
+  it("a vetorização com o token EM BRANCO também pula (espaço não é credencial)", () => {
+    const r = rodarSemRede(PASSO_DAS_VETORES.script, [], { CLOUDFLARE_API_TOKEN: "   " });
+    expect(r.status).toBe(0);
+    expect(r.stdout).toBe(VETORIZAR_PULADO);
+    expect(r.relatorios[0]?.permitidas).toBe(0);
+  });
+
+  it("a aprovação sem arquivo sai 0, 'nenhuma aprovação a carregar', sem rede e sem abrir conexão", () => {
+    const ausente = path.join(tmpdir(), `nao-existe-${process.pid}`, "assistente-aprovacao.json");
+    const r = rodarSemRede(PASSO_DA_APROVACAO.script, [ausente]);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toBe("nenhuma aprovação a carregar");
+    expect(r.relatorios).toHaveLength(1);
+    expect(r.relatorios[0]?.bloqueados).toEqual([]);
+    expect(r.relatorios[0]?.permitidas).toBe(0);
   });
 });
 
