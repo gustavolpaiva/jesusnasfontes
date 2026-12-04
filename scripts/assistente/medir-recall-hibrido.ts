@@ -1,0 +1,728 @@
+// Medição híbrida do SP-10 (plano 04-28): recall@5 e @10 por braço sobre as perguntas COM resposta da metade ABERTA,
+// intervalo de Wilson 95%, calibração do limiar só nessa metade, controle negativo `vetor-embaralhado`. A metade
+// reservada é recusada. A regra de decisão (`sp10-decisao.md`) tem de estar commitada e limpa, como o arnês faz com
+// os critérios. Nenhum texto de pergunta na saída; JSON de contagens fora do produto.
+//
+// Códigos: 0 mediu · 1 falha · 2 recusa (grupo, decisão, amostra, integridade, controle negativo).
+// A porta real e o gabarito real só entram no plano 04-41; este arquivo é o instrumento.
+
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { parse as lerYaml, stringify as yamlStringify } from "yaml";
+import { z } from "zod";
+import {
+  CATEGORIAS,
+  CRITERIOS_PADRAO,
+  carregarPerguntas,
+  type Execucao,
+  executar,
+  fabricarLerRefs,
+  GLOSSARIO_PADRAO,
+  RAIZ_DO_PRODUTO,
+  saidaDentroDoProduto,
+  verificarCriterios,
+} from "./arnes";
+import { interpretarGlossarioYaml } from "./glossario-esquema";
+import { exigirAutorizacaoDeSpike } from "./guarda-do-token";
+import { KS } from "./medir-recall";
+import {
+  criarMotoresDeRecall,
+  type MotorDeRecall,
+  NOMES_DOS_BRACOS,
+  type NomeDoBraco,
+  SEMENTE_DO_EMBARALHAMENTO,
+} from "./motores-de-recall";
+
+export const DECISAO_PADRAO = path.resolve(
+  RAIZ_DO_PRODUTO,
+  "..",
+  ".planning",
+  "phases",
+  "04-assistente",
+  "medicoes",
+  "sp10-decisao.md",
+);
+
+const Z95 = 1.959964;
+
+/** Intervalo de Wilson de 95% para `acertos` em `n`. `n < 1` lança: nunca vira "medi zero". */
+export function wilson95(acertos: number, n: number): { inferior: number; superior: number } {
+  if (!Number.isInteger(n) || n < 1) throw new Error("wilson95: n deve ser inteiro e ao menos 1");
+  if (!Number.isInteger(acertos) || acertos < 0 || acertos > n)
+    throw new Error("wilson95: acertos fora de 0..n");
+  const p = acertos / n;
+  const z2 = Z95 * Z95;
+  const denominador = 1 + z2 / n;
+  const centro = (p + z2 / (2 * n)) / denominador;
+  const meia = (Z95 * Math.sqrt((p * (1 - p)) / n + z2 / (4 * n * n))) / denominador;
+  return { inferior: Math.max(0, centro - meia), superior: Math.min(1, centro + meia) };
+}
+
+const esquemaCriterio = z.strictObject({
+  versao: z.literal(1),
+  delta_adotar_pp: z.number().positive(),
+  delta_grafo_pp: z.number().positive(),
+  delta_a5_pp: z.number().positive(),
+  fracao_do_limiar: z.number().gt(0).lte(1),
+  wilson: z.literal(0.95),
+  controle_negativo: z.literal("vetor-embaralhado-menor-que-lexical-expandido"),
+});
+
+export type CriterioSp10 = z.infer<typeof esquemaCriterio>;
+
+export type InterpretacaoDoCriterio =
+  | { ok: true; criterio: CriterioSp10 }
+  | { ok: false; regra: "criterio-faltando" };
+
+function extrairFrontmatter(conteudo: string): string | null {
+  const m = conteudo.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+  return m?.[1] ?? null;
+}
+
+export function interpretarCriterioSp10(conteudo: string): InterpretacaoDoCriterio {
+  const bloco = extrairFrontmatter(conteudo) ?? conteudo;
+  let bruto: unknown;
+  try {
+    bruto = lerYaml(bloco);
+  } catch {
+    return { ok: false, regra: "criterio-faltando" };
+  }
+  const r = esquemaCriterio.safeParse(bruto);
+  if (!r.success) return { ok: false, regra: "criterio-faltando" };
+  return { ok: true, criterio: r.data };
+}
+
+export type RegraDeDecisao =
+  | "decisao-ausente"
+  | "repositorio-indeterminado"
+  | "nao-commitados"
+  | "alterados"
+  | "criterio-faltando";
+
+export type ResultadoDaDecisao =
+  | { ok: true; commit: string; sha256: string; criterio: CriterioSp10 }
+  | { ok: false; regra: RegraDeDecisao };
+
+function ambienteDoGit(): NodeJS.ProcessEnv {
+  const limpo = {} as NodeJS.ProcessEnv;
+  for (const [nome, valor] of Object.entries(process.env))
+    if (!nome.toUpperCase().startsWith("GIT_")) limpo[nome] = valor;
+  limpo.GIT_OPTIONAL_LOCKS = "0";
+  return limpo;
+}
+
+function git(dir: string, argumentos: readonly string[]): string | null {
+  try {
+    return execFileSync("git", ["-C", dir, "-c", "core.fsmonitor=false", ...argumentos], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      env: ambienteDoGit(),
+      timeout: 30_000,
+      maxBuffer: 16 * 1024 * 1024,
+    });
+  } catch {
+    return null;
+  }
+}
+
+const sha256 = (dado: string | Buffer) => createHash("sha256").update(dado).digest("hex");
+
+/** O arquivo da decisão só vale commitado e limpo; os números são os do COMMIT. */
+export function verificarDecisao(caminho: string): ResultadoDaDecisao {
+  let real: string;
+  try {
+    if (!statSync(caminho).isFile()) return { ok: false, regra: "decisao-ausente" };
+    if (statSync(caminho).size === 0) return { ok: false, regra: "criterio-faltando" };
+    real = realpathSync.native(caminho);
+  } catch {
+    return { ok: false, regra: "decisao-ausente" };
+  }
+  const topoBruto = git(path.dirname(real), ["rev-parse", "--show-toplevel"]);
+  if (topoBruto === null || topoBruto.trim() === "")
+    return { ok: false, regra: "repositorio-indeterminado" };
+  let topo: string;
+  try {
+    topo = realpathSync.native(topoBruto.trim());
+  } catch {
+    return { ok: false, regra: "repositorio-indeterminado" };
+  }
+  const relativo = path.relative(topo, real).split(path.sep).join("/");
+  if (relativo === "" || relativo.startsWith(".."))
+    return { ok: false, regra: "repositorio-indeterminado" };
+
+  const commit = git(topo, ["log", "-1", "--format=%H", "--", relativo]);
+  if (commit === null) return { ok: false, regra: "repositorio-indeterminado" };
+  if (!/^[0-9a-f]{40,64}$/.test(commit.trim())) return { ok: false, regra: "nao-commitados" };
+
+  const status = git(topo, ["status", "--porcelain", "--", relativo]);
+  if (status === null) return { ok: false, regra: "repositorio-indeterminado" };
+  if (status !== "") return { ok: false, regra: "alterados" };
+
+  const doCommit = git(topo, ["show", `${commit.trim()}:${relativo}`]);
+  if (doCommit === null) return { ok: false, regra: "alterados" };
+  let doDisco: string;
+  try {
+    doDisco = readFileSync(real, "utf8");
+  } catch {
+    return { ok: false, regra: "decisao-ausente" };
+  }
+  if (doDisco !== doCommit) return { ok: false, regra: "alterados" };
+
+  const interpretado = interpretarCriterioSp10(doCommit);
+  if (!interpretado.ok) return { ok: false, regra: interpretado.regra };
+  return {
+    ok: true,
+    commit: commit.trim(),
+    sha256: sha256(doCommit),
+    criterio: interpretado.criterio,
+  };
+}
+
+export function recusarGrupoReservado(
+  grupo: "aberto" | "reservado" | undefined,
+): { recusar: true; regra: "grupo-reservado" } | { recusar: false } {
+  if (grupo === "reservado") return { recusar: true, regra: "grupo-reservado" };
+  return { recusar: false };
+}
+
+export type Calibracao = {
+  limiar: number;
+  fracaoExigida: number;
+  mantidasComResposta: number;
+  nComResposta: number;
+  recusariaSemResposta: number;
+  nSemResposta: number;
+};
+
+/**
+ * O maior limiar de similaridade que ainda mantém `fracao` das perguntas com resposta acima dele
+ * (o quantil 1−fração). Sem similaridades, `null`: nunca inventa zero.
+ */
+export function calibrarLimiar(entrada: {
+  similaridadesComResposta: readonly number[];
+  similaridadesSemResposta: readonly number[];
+  fracao: number;
+}): Calibracao | null {
+  const com = [...entrada.similaridadesComResposta].sort((a, b) => a - b);
+  if (com.length === 0) return null;
+  const i = Math.min(com.length - 1, Math.floor((1 - entrada.fracao) * com.length));
+  const limiar = com[i] as number;
+  const mantidasComResposta = com.filter((s) => s >= limiar).length;
+  const recusariaSemResposta = entrada.similaridadesSemResposta.filter((s) => s < limiar).length;
+  return {
+    limiar,
+    fracaoExigida: entrada.fracao,
+    mantidasComResposta,
+    nComResposta: com.length,
+    recusariaSemResposta,
+    nSemResposta: entrada.similaridadesSemResposta.length,
+  };
+}
+
+export type ContagemComWilson = {
+  acertos: number;
+  n: number;
+  percentual: number | null;
+  wilson: { inferior: number; superior: number } | null;
+};
+
+export type LinhaDoBraco = {
+  recall5: ContagemComWilson;
+  recall10: ContagemComWilson;
+  vaziasSemResposta: { vazias: number; n: number };
+  distanciasComResposta: number[];
+  distanciasSemResposta: number[];
+};
+
+export type RelatorioHibrido = {
+  bracos: Record<NomeDoBraco, Record<string, LinhaDoBraco>>;
+  sementeDoEmbaralhamento: number;
+};
+
+export type SaidaDaMedicaoHibrida = {
+  codigo: 0 | 1 | 2;
+  regra?: string;
+  linhas: string[];
+  relatorio?: RelatorioHibrido;
+  calibracao: Calibracao | null;
+  recomendacao: NomeDoBraco | null;
+};
+
+export type OpcoesDaMedicaoHibrida = {
+  perguntas: string;
+  criterios: string;
+  decisao: string;
+  saida: string;
+  raizDoProduto: string;
+  grupo?: "aberto" | "reservado";
+  glossarioSha256?: string;
+  criarMotores: (
+    consultasAbertas: readonly string[],
+  ) => Record<NomeDoBraco, MotorDeRecall> | Promise<Record<NomeDoBraco, MotorDeRecall>>;
+};
+
+const recusa = (regra: string, extra: string[] = []): SaidaDaMedicaoHibrida => ({
+  codigo: 2,
+  regra,
+  linhas: [`RECUSADO: ${regra}`, ...extra],
+  calibracao: null,
+  recomendacao: null,
+});
+
+const acertou = (r: Execucao["resultados"][number], k: number): boolean =>
+  r.posicoes_esperados.some((p) => p.posicao !== null && p.posicao <= k);
+
+function contar(resultados: Execucao["resultados"], k: number): ContagemComWilson {
+  const n = resultados.length;
+  if (n === 0) return { acertos: 0, n: 0, percentual: null, wilson: null };
+  const acertos = resultados.filter((r) => acertou(r, k)).length;
+  return {
+    acertos,
+    n,
+    percentual: Math.round((acertos / n) * 1000) / 10,
+    wilson: wilson95(acertos, n),
+  };
+}
+
+function similaridadeDe(distancia: number | null | undefined): number {
+  if (distancia === null || distancia === undefined || !Number.isFinite(distancia)) return 0;
+  return Math.min(1, Math.max(0, 1 - distancia));
+}
+
+function pontos(c: ContagemComWilson): number {
+  return c.n === 0 || c.percentual === null ? 0 : c.percentual;
+}
+
+const CUSTO: Record<NomeDoBraco, number> = {
+  lexical: 0,
+  "lexical-expandido": 1,
+  "lexical-expandido-ingles": 2,
+  vetor: 3,
+  hibrido: 4,
+  "hibrido-grafo": 5,
+  "vetor-embaralhado": 99,
+};
+
+function todasDo(relatorio: RelatorioHibrido, nome: NomeDoBraco): LinhaDoBraco {
+  const l = relatorio.bracos[nome]?.todas;
+  if (l === undefined) throw new Error("relatorio-incompleto");
+  return l;
+}
+
+function recomendar(relatorio: RelatorioHibrido, criterio: CriterioSp10): NomeDoBraco {
+  const todas = (nome: NomeDoBraco) => todasDo(relatorio, nome);
+  const base = todas("lexical-expandido").recall5;
+  const candidatos: NomeDoBraco[] = [];
+  for (const nome of NOMES_DOS_BRACOS) {
+    if (nome === "vetor-embaralhado" || nome === "lexical-expandido") continue;
+    const r5 = todas(nome).recall5;
+    if (pontos(r5) - pontos(base) < criterio.delta_adotar_pp) continue;
+    if (nome === "hibrido-grafo") {
+      const h = todas("hibrido").recall5;
+      if (pontos(r5) - pontos(h) < criterio.delta_grafo_pp) continue;
+    }
+    if (nome === "lexical-expandido-ingles") {
+      if (pontos(r5) - pontos(base) < criterio.delta_a5_pp) continue;
+    }
+    candidatos.push(nome);
+  }
+  if (candidatos.length === 0) return "lexical-expandido";
+  candidatos.sort((a, b) => {
+    const d10 = pontos(todas(b).recall10) - pontos(todas(a).recall10);
+    if (d10 !== 0) return d10;
+    return CUSTO[a] - CUSTO[b];
+  });
+  return candidatos[0] as NomeDoBraco;
+}
+
+function yamlSoAberto(
+  perguntas: {
+    id: string;
+    pergunta: string;
+    tem_resposta: boolean;
+    fontes_esperadas: { slug: string; ref: string }[];
+    grupo: string;
+    categoria: string;
+  }[],
+): string {
+  return yamlStringify({
+    versao_formato: 1,
+    perguntas: perguntas.map((p) => ({
+      id: p.id,
+      pergunta: p.pergunta,
+      tem_resposta: p.tem_resposta,
+      grupo: "aberto",
+      categoria: p.categoria,
+      ...(p.fontes_esperadas.length > 0 ? { fontes_esperadas: p.fontes_esperadas } : {}),
+    })),
+  });
+}
+
+export async function medirRecallHibrido(
+  opcoes: OpcoesDaMedicaoHibrida,
+): Promise<SaidaDaMedicaoHibrida> {
+  const grupo = recusarGrupoReservado(opcoes.grupo);
+  if (grupo.recusar) return recusa(grupo.regra);
+
+  const decisao = verificarDecisao(opcoes.decisao);
+  if (!decisao.ok) return recusa(decisao.regra);
+
+  const criterios = verificarCriterios(opcoes.criterios);
+  if (!criterios.ok) return recusa(criterios.regra);
+
+  if (saidaDentroDoProduto(opcoes.saida, opcoes.raizDoProduto)) return recusa("saida-no-produto");
+
+  let bytes: Buffer;
+  try {
+    bytes = readFileSync(opcoes.perguntas);
+  } catch {
+    return {
+      codigo: 1,
+      linhas: ["REPROVADO arquivo: as perguntas não puderam ser lidas"],
+      calibracao: null,
+      recomendacao: null,
+    };
+  }
+  const lidas = carregarPerguntas(bytes.toString("utf8"));
+  if (!lidas.ok) return { codigo: 1, linhas: lidas.linhas, calibracao: null, recomendacao: null };
+
+  const abertas = lidas.perguntas.filter((p) => p.grupo === "aberto");
+  const comResposta = abertas.filter((p) => p.tem_resposta);
+  if (comResposta.length === 0) return recusa("amostra-vazia");
+
+  mkdirSync(opcoes.saida, { recursive: true, mode: 0o700 });
+  const filtrado = path.join(opcoes.saida, "perguntas-aberto.yaml");
+  writeFileSync(filtrado, yamlSoAberto(abertas), { mode: 0o600 });
+
+  const motores = await opcoes.criarMotores(abertas.map((p) => p.pergunta));
+  const execucoes = new Map<NomeDoBraco, Execucao>();
+  const arquivos: string[] = [];
+
+  for (const nome of NOMES_DOS_BRACOS) {
+    const motor = motores[nome];
+    if (motor.limite < Math.max(...KS)) return recusa("limite-insuficiente");
+    const saida = await executar(motor, {
+      perguntas: filtrado,
+      criterios: opcoes.criterios,
+      saida: opcoes.saida,
+      raizDoProduto: opcoes.raizDoProduto,
+      glossarioSha256:
+        motor.expansao === "ligada" ? (opcoes.glossarioSha256 ?? "0".repeat(64)) : null,
+    });
+    if (saida.codigo !== 0)
+      return {
+        codigo: saida.codigo,
+        regra: saida.linhas[0],
+        linhas: saida.linhas,
+        calibracao: null,
+        recomendacao: null,
+      };
+    if (saida.arquivo === undefined) return recusa("execucao-sem-arquivo");
+    arquivos.push(saida.arquivo);
+    const bruto = JSON.parse(readFileSync(saida.arquivo, "utf8")) as Execucao;
+    execucoes.set(nome, bruto);
+  }
+
+  const primeira = execucoes.get("lexical") as Execucao;
+  for (const nome of NOMES_DOS_BRACOS) {
+    const e = execucoes.get(nome) as Execucao;
+    if (e.limite !== primeira.limite) return recusa("limite-diferente");
+    if (e.git_sha !== primeira.git_sha) return recusa("git-diferente");
+    if (e.produto_sujo || primeira.produto_sujo) return recusa("produto-sujo");
+    if (e.criterios_commit !== primeira.criterios_commit) return recusa("criterios-diferentes");
+  }
+
+  const relatorio: RelatorioHibrido = {
+    bracos: {} as RelatorioHibrido["bracos"],
+    sementeDoEmbaralhamento: SEMENTE_DO_EMBARALHAMENTO,
+  };
+
+  for (const nome of NOMES_DOS_BRACOS) {
+    const e = execucoes.get(nome) as Execucao;
+    const dist = motores[nome].distancias();
+    const porCat: Record<string, LinhaDoBraco> = {};
+    const montar = (_categoria: string, filtro: (c: string) => boolean): LinhaDoBraco => {
+      const doFiltro = e.resultados.filter((r) => filtro(r.categoria));
+      const com = doFiltro.filter((r) => r.tem_resposta);
+      const sem = doFiltro.filter((r) => !r.tem_resposta);
+      return {
+        recall5: contar(com, 5),
+        recall10: contar(com, 10),
+        vaziasSemResposta: { vazias: sem.filter((r) => r.retorno_vazio).length, n: sem.length },
+        distanciasComResposta: com
+          .map((r) => dist.get(r.id))
+          .filter((d): d is number => typeof d === "number" && Number.isFinite(d)),
+        distanciasSemResposta: sem
+          .map((r) => dist.get(r.id))
+          .filter((d): d is number => typeof d === "number" && Number.isFinite(d)),
+      };
+    };
+    for (const c of CATEGORIAS) porCat[c] = montar(c, (x) => x === c);
+    porCat.todas = montar("todas", () => true);
+    relatorio.bracos[nome] = porCat;
+  }
+
+  const r5embaralhado = todasDo(relatorio, "vetor-embaralhado").recall5;
+  const r5expandido = todasDo(relatorio, "lexical-expandido").recall5;
+  if (!(pontos(r5embaralhado) < pontos(r5expandido)))
+    return recusa("controle-negativo-falhou", [
+      "o braço vetor-embaralhado não perdeu para o lexical-expandido; a medição é inválida",
+    ]);
+
+  const vetor = todasDo(relatorio, "vetor");
+  const calibracao = calibrarLimiar({
+    similaridadesComResposta: vetor.distanciasComResposta.map((d) => similaridadeDe(d)),
+    similaridadesSemResposta: vetor.distanciasSemResposta.map((d) => similaridadeDe(d)),
+    fracao: decisao.criterio.fracao_do_limiar,
+  });
+
+  const recomendacao = recomendar(relatorio, decisao.criterio);
+
+  const texto = (c: ContagemComWilson) =>
+    c.percentual === null
+      ? "INDETERMINADO"
+      : `${c.acertos}/${c.n} (${c.percentual}%) wilson=[${c.wilson?.inferior.toFixed(3)}, ${c.wilson?.superior.toFixed(3)}]`;
+
+  const linhas = [
+    `RECALL hibrido SP-10 · grupo=aberto · semente=${SEMENTE_DO_EMBARALHAMENTO} · decisao=${decisao.commit.slice(0, 12)}`,
+    `controle-negativo: vetor-embaralhado @5=${texto(r5embaralhado)} < lexical-expandido @5=${texto(r5expandido)}`,
+  ];
+  for (const nome of NOMES_DOS_BRACOS) {
+    const t = todasDo(relatorio, nome);
+    linhas.push(
+      `braco=${nome} · @5 ${texto(t.recall5)} · @10 ${texto(t.recall10)} · vazias-sem-resposta=${t.vaziasSemResposta.vazias}/${t.vaziasSemResposta.n}`,
+    );
+    for (const c of CATEGORIAS) {
+      const l = relatorio.bracos[nome]?.[c];
+      if (l === undefined) continue;
+      linhas.push(
+        `  categoria=${c} n=${l.recall5.n} · @5 ${texto(l.recall5)} · @10 ${texto(l.recall10)}`,
+      );
+    }
+  }
+  if (calibracao)
+    linhas.push(
+      `limiar=${calibracao.limiar.toFixed(4)} mantem=${calibracao.mantidasComResposta}/${calibracao.nComResposta} recusaria-sem-resposta=${calibracao.recusariaSemResposta}/${calibracao.nSemResposta}`,
+    );
+  linhas.push(`recomendacao=${recomendacao} (proposta; o dono confirma antes do 04-41)`);
+
+  const json = {
+    decisao_commit: decisao.commit,
+    semente: SEMENTE_DO_EMBARALHAMENTO,
+    bracos: Object.fromEntries(
+      NOMES_DOS_BRACOS.map((nome) => [
+        nome,
+        Object.fromEntries(
+          ["todas", ...CATEGORIAS].map((cat) => {
+            const l = relatorio.bracos[nome][cat];
+            if (l === undefined) return [cat, null];
+            return [
+              cat,
+              {
+                recall5: l.recall5,
+                recall10: l.recall10,
+                vaziasSemResposta: l.vaziasSemResposta,
+                nDistanciasComResposta: l.distanciasComResposta.length,
+                nDistanciasSemResposta: l.distanciasSemResposta.length,
+              },
+            ];
+          }),
+        ),
+      ]),
+    ),
+    calibracao,
+    recomendacao,
+  };
+  const destino = path.join(opcoes.saida, `contagens-${Date.now()}.json`);
+  writeFileSync(destino, `${JSON.stringify(json, null, 2)}\n`, { mode: 0o600 });
+  linhas.push(`arquivo=${destino}`);
+
+  return { codigo: 0, linhas, relatorio, calibracao, recomendacao };
+}
+
+export const USO =
+  "uso: medir-recall-hibrido --perguntas <arquivo> [--criterios <arquivo>] [--decisao <arquivo>] [--saida <pasta>] [--grupo aberto] [--contra-ficticia <url>]";
+
+const SAIDA_SP10_PADRAO = path.resolve(
+  RAIZ_DO_PRODUTO,
+  "..",
+  ".planning",
+  "phases",
+  "04-assistente",
+  "medicoes",
+  "execucoes",
+);
+
+const FLAGS_DA_CLI = [
+  "--perguntas",
+  "--criterios",
+  "--decisao",
+  "--saida",
+  "--grupo",
+  "--glossario",
+  "--limite",
+  "--contra-ficticia",
+] as const;
+
+function lerFlags(argumentos: readonly string[]): Map<string, string> | null {
+  const valores = new Map<string, string>();
+  for (let i = 0; i < argumentos.length; i++) {
+    const flag = argumentos[i];
+    if (flag === undefined || !flag.startsWith("--")) continue;
+    if (flag === "--confirmo-token-real") continue;
+    const nome = flag.includes("=") ? flag.slice(0, flag.indexOf("=")) : flag;
+    if (!(FLAGS_DA_CLI as readonly string[]).includes(nome)) continue;
+    const valor = flag.includes("=") ? flag.slice(flag.indexOf("=") + 1) : argumentos[i + 1];
+    if (valor === undefined || valor.startsWith("--")) return null;
+    if (!flag.includes("=")) i += 1;
+    if (valores.has(nome)) return null;
+    valores.set(nome, valor);
+  }
+  return valores;
+}
+
+async function criarMotoresDeProducao(entrada: {
+  consultasAbertas: readonly string[];
+  glossario: Map<string, string[]>;
+  limite: number;
+  modo: "real" | "ficticio";
+  ambiente: Readonly<Record<string, string | undefined>>;
+}): Promise<Record<NomeDoBraco, MotorDeRecall>> {
+  const pg = await import("pg");
+  const [{ drizzle }, { urlDoPapel }, { fabricarComAssistente }, { conferirAmbiente }] =
+    await Promise.all([
+      import("drizzle-orm/node-postgres"),
+      import("../../src/db/url"),
+      import("../../src/db/com-assistente"),
+      import("../../src/db/ambiente"),
+    ]);
+  const { fabricarRecuperar, lerTextoDosCandidatos } = await import(
+    "../../src/modules/assistente/recuperacao"
+  );
+  const { fabricarRecuperarVetor } = await import("../../src/modules/assistente/recuperar-hibrida");
+  const { fabricarRecuperarPorGrafo } = await import("../../src/modules/assistente/grafo");
+  const { criarEmbeddingsSimulado, DIMENSAO_DO_BGE_M3 } = await import(
+    "../../src/modules/assistente/porta-embeddings"
+  );
+
+  let embutir: import("../../src/modules/assistente/porta-embeddings").PortaDeEmbeddings;
+  if (entrada.modo === "ficticio") {
+    embutir = criarEmbeddingsSimulado({ id: "sim-sp10", dimensao: DIMENSAO_DO_BGE_M3 });
+  } else {
+    const { criarAdaptadorDeEmbeddings } = await import(
+      "../../src/modules/assistente/adaptador-embeddings"
+    );
+    const { lerMotores } = await import("../../src/modules/assistente/motores");
+    const motores = lerMotores(entrada.ambiente);
+    const motor = motores[0];
+    if (motor === undefined) throw new Error("ASSISTENTE_MOTORES ausente");
+    embutir = criarAdaptadorDeEmbeddings(
+      {
+        id: "embeddings-sp10",
+        baseUrl: motor.baseUrl,
+        modelo: "@cf/baai/bge-m3",
+        nomeDaVariavelDaChave: motor.nomeDaVariavelDaChave,
+        timeoutMs: motor.timeoutMs,
+        dimensao: DIMENSAO_DO_BGE_M3,
+      },
+      { ambiente: entrada.ambiente },
+    );
+  }
+
+  const Pool = pg.default.Pool;
+  const pool = new Pool({
+    connectionString: urlDoPapel("assistente", { agrupada: true }),
+    max: 2,
+  });
+  pool.on("error", () => {});
+  const porta = fabricarComAssistente(() => drizzle(pool), conferirAmbiente);
+  const recuperarVetor = fabricarRecuperarVetor(porta);
+  return criarMotoresDeRecall({
+    recuperarLexical: fabricarRecuperar(porta),
+    recuperarVetor,
+    recuperarGrafo: fabricarRecuperarPorGrafo(porta),
+    lerTrechos: (candidatos) => porta((tx) => lerTextoDosCandidatos(tx, [...candidatos])),
+    lerRefs: fabricarLerRefs(porta),
+    embutir,
+    glossario: entrada.glossario,
+    limite: entrada.limite,
+    consultasDoEmbaralhamento: entrada.consultasAbertas,
+  });
+}
+
+export async function main(
+  argumentos: readonly string[],
+  opcoes: {
+    ambiente?: Readonly<Record<string, string | undefined>>;
+    criarMotores?: OpcoesDaMedicaoHibrida["criarMotores"];
+  } = {},
+): Promise<number> {
+  const ambiente = opcoes.ambiente ?? process.env;
+  const autorizacao = exigirAutorizacaoDeSpike({ ambiente, argumentos });
+  if (!autorizacao.ok) {
+    console.error(autorizacao.motivo);
+    return autorizacao.codigo;
+  }
+
+  const valores = lerFlags(argumentos);
+  if (valores === null) {
+    console.error(USO);
+    return 2;
+  }
+  const perguntas = valores.get("--perguntas");
+  if (!perguntas) {
+    console.error(USO);
+    return 2;
+  }
+  const grupo = valores.get("--grupo") as "aberto" | "reservado" | undefined;
+  const glossarioPath = path.resolve(valores.get("--glossario") ?? GLOSSARIO_PADRAO);
+  let glossarioSha256: string | undefined;
+  let glossario = new Map<string, string[]>();
+  try {
+    const texto = readFileSync(glossarioPath, "utf8");
+    glossarioSha256 = sha256(texto);
+    glossario = new Map(
+      interpretarGlossarioYaml(texto).entradas.map((e) => [e.pt, [...e.en]] as const),
+    );
+  } catch {
+    console.error("REPROVADO glossário: ilegível ou fora do contrato");
+    return 1;
+  }
+
+  const r = await medirRecallHibrido({
+    perguntas: path.resolve(perguntas),
+    criterios: path.resolve(valores.get("--criterios") ?? CRITERIOS_PADRAO),
+    decisao: path.resolve(valores.get("--decisao") ?? DECISAO_PADRAO),
+    saida: path.resolve(valores.get("--saida") ?? SAIDA_SP10_PADRAO),
+    raizDoProduto: RAIZ_DO_PRODUTO,
+    grupo,
+    glossarioSha256,
+    criarMotores:
+      opcoes.criarMotores ??
+      ((consultas) =>
+        criarMotoresDeProducao({
+          consultasAbertas: consultas,
+          glossario,
+          limite: Number(valores.get("--limite") ?? 10),
+          modo: autorizacao.modo,
+          ambiente,
+        })),
+  });
+  for (const l of r.linhas) (r.codigo === 0 ? console.log : console.error)(l);
+  return r.codigo;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main(process.argv.slice(2)).then(
+    (codigo) => {
+      process.exitCode = codigo;
+    },
+    () => {
+      console.error("FALHA: erro inesperado da medição (detalhe omitido de propósito)");
+      process.exitCode = 1;
+    },
+  );
+}

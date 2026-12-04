@@ -1,0 +1,788 @@
+// Instrumento do SP-10 (plano 04-28): recall por braço, controle negativo `vetor-embaralhado`, recusa da metade
+// reservada e da regra de decisão não commitada. Gabarito SINTÉTICO em diretório temporário; embeddings simulados;
+// nenhum provedor, nenhum arquivo real de gabarito. A pergunta SENTINELA nunca aparece na saída.
+
+import { execFileSync } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterAll, describe, expect, it } from "vitest";
+import type { Motor, Recuperado } from "../../../scripts/assistente/arnes";
+import {
+  calibrarLimiar,
+  interpretarCriterioSp10,
+  main,
+  medirRecallHibrido,
+  recusarGrupoReservado,
+  verificarDecisao,
+  wilson95,
+} from "../../../scripts/assistente/medir-recall-hibrido";
+import {
+  criarMotoresDeRecall,
+  type MotorDeRecall,
+  NOMES_DOS_BRACOS,
+  SEMENTE_DO_EMBARALHAMENTO,
+} from "../../../scripts/assistente/motores-de-recall";
+import { expandirConsulta } from "../../../src/modules/assistente/expansao";
+import { criarEmbeddingsSimulado } from "../../../src/modules/assistente/porta-embeddings";
+import type {
+  Candidato,
+  PedidoDeRecuperacao,
+  TrechoRecuperado,
+} from "../../../src/modules/assistente/recuperacao";
+import type { CandidatoVetorial } from "../../../src/modules/assistente/recuperar-hibrida";
+
+const SENTINELA = "PERGUNTA-SENTINELA-NAO-IMPRIMIR-9c1e";
+const SENTINELA_RESERVADA = "PERGUNTA-RESERVADA-NAO-IMPRIMIR-qzxw";
+
+const CRITERIOS = `versao: 1
+criterios:
+  citacao_inventada_maxima: 0
+  afirmacoes_com_citacao_valida_minimo: 0.90
+  sem_resposta_recusadas_minimo: 0.90
+  corretas_com_resposta_minimo: 0.70
+definicoes:
+  citacao_inventada: texto livre
+notas:
+  - texto livre
+`;
+
+const CRITERIO_SP10 = `---
+versao: 1
+delta_adotar_pp: 10
+delta_grafo_pp: 5
+delta_a5_pp: 5
+fracao_do_limiar: 0.90
+wilson: 0.95
+controle_negativo: vetor-embaralhado-menor-que-lexical-expandido
+---
+
+# Régua do SP-10 (sintético de teste)
+
+Nenhum texto de pergunta. Números de proposta.
+`;
+
+const temporarios: string[] = [];
+afterAll(() => {
+  for (const d of temporarios) rmSync(d, { recursive: true, force: true });
+});
+const pastaTemporaria = (prefixo: string) => {
+  const d = mkdtempSync(path.join(tmpdir(), `jnf-sp10-${prefixo}-`));
+  temporarios.push(d);
+  return d;
+};
+
+const GIT_ENV = {
+  NODE_ENV: "test" as const,
+  PATH: process.env.PATH ?? "",
+  HOME: process.env.HOME ?? "",
+  GIT_CONFIG_GLOBAL: "/dev/null",
+  GIT_CONFIG_SYSTEM: "/dev/null",
+  GIT_AUTHOR_NAME: "teste",
+  GIT_AUTHOR_EMAIL: "sem-endereco",
+  GIT_COMMITTER_NAME: "teste",
+  GIT_COMMITTER_EMAIL: "sem-endereco",
+};
+const git = (dir: string, ...args: string[]) =>
+  execFileSync("git", ["-C", dir, ...args], { encoding: "utf8", env: GIT_ENV }).trim();
+
+function repositorio(prefixo: string): string {
+  const dir = pastaTemporaria(prefixo);
+  git(dir, "init", "-q", "-b", "main");
+  return dir;
+}
+function commitar(dir: string, mensagem: string) {
+  git(dir, "add", "-A");
+  git(dir, "commit", "-q", "-m", mensagem);
+  return git(dir, "rev-parse", "HEAD");
+}
+
+function planejamento() {
+  const dir = repositorio("plan");
+  const criterios = path.join(dir, "avaliacao", "criterios.yaml");
+  mkdirSync(path.dirname(criterios), { recursive: true });
+  writeFileSync(criterios, CRITERIOS);
+  const decisao = path.join(dir, "medicoes", "sp10-decisao.md");
+  mkdirSync(path.dirname(decisao), { recursive: true });
+  writeFileSync(decisao, CRITERIO_SP10);
+  const commit = commitar(dir, "criterios-e-decisao");
+  return { dir, criterios, decisao, commit };
+}
+
+function produtoRepo() {
+  const dir = repositorio("produto");
+  writeFileSync(path.join(dir, "LEIA-ME.txt"), "produto de teste\n");
+  const sha = commitar(dir, "produto");
+  return { dir, sha };
+}
+
+function yamlPerguntas(linhas: string[]): string {
+  return `versao_formato: 1\nperguntas:\n${linhas.join("\n")}\n`;
+}
+
+const perguntaYaml = (o: {
+  id: string;
+  pergunta: string;
+  tem_resposta: boolean;
+  grupo: "aberto" | "reservado";
+  categoria?: string;
+  slug?: string;
+  ref?: string;
+}) => {
+  const fontes = o.tem_resposta
+    ? `, fontes_esperadas: [{slug: ${o.slug ?? "fonte-a"}, ref: "${o.ref ?? "1.1"}"}]`
+    : "";
+  return `  - {id: ${o.id}, pergunta: ${JSON.stringify(o.pergunta)}, tem_resposta: ${o.tem_resposta}, grupo: ${o.grupo}, categoria: ${o.categoria ?? "factual"}${fontes}}`;
+};
+
+function trechoDe(o: {
+  id: string;
+  slug: string;
+  ref: string;
+  texto: string;
+  n?: number;
+}): TrechoRecuperado {
+  return {
+    n: o.n ?? 1,
+    paragrafoId: o.id,
+    fonteSlug: o.slug,
+    fonteTitulo: o.slug,
+    secaoId: `${o.slug}/s1`,
+    idioma: "en",
+    nivel: "primaria",
+    tipo: "paragrafo",
+    rotuloDeFicha: null,
+    texto: o.texto,
+    apoioPt: null,
+  };
+}
+
+function motorFixo(
+  nome: MotorDeRecall["nome"],
+  roteiro: (id: string) => { recuperados: Recuperado[]; distancia?: number | null },
+  expansao: Motor["expansao"] = "desligada",
+): MotorDeRecall {
+  const distancias = new Map<string, number | null>();
+  const motor: MotorDeRecall = {
+    nome,
+    tipo: "lexical",
+    modelo: null,
+    versaoInstrucoes: null,
+    expansao,
+    limite: 10,
+    distancias: () => distancias,
+    async rodar({ id }) {
+      const r = roteiro(id);
+      distancias.set(id, r.distancia ?? null);
+      return { recuperados: r.recuperados };
+    },
+  };
+  return motor;
+}
+
+const seteFixos = (porNome: (nome: MotorDeRecall["nome"]) => MotorDeRecall) => {
+  const motores = {} as Record<MotorDeRecall["nome"], MotorDeRecall>;
+  for (const nome of NOMES_DOS_BRACOS) motores[nome] = porNome(nome);
+  return motores;
+};
+
+describe("wilson95", () => {
+  it("reproduz o intervalo conhecido de 85/100", () => {
+    const { inferior, superior } = wilson95(85, 100);
+    expect(inferior).toBeCloseTo(0.767, 3);
+    expect(superior).toBeCloseTo(0.907, 3);
+  });
+
+  it("n inválido lança: nunca vira zero medido", () => {
+    expect(() => wilson95(0, 0)).toThrow();
+    expect(() => wilson95(1, 0)).toThrow();
+  });
+});
+
+describe("interpretarCriterioSp10", () => {
+  it("lê os números do frontmatter e recusa arquivo sem o critério fixado", () => {
+    const ok = interpretarCriterioSp10(CRITERIO_SP10);
+    expect(ok.ok).toBe(true);
+    if (!ok.ok) return;
+    expect(ok.criterio.delta_adotar_pp).toBe(10);
+    expect(ok.criterio.fracao_do_limiar).toBe(0.9);
+    const sem = interpretarCriterioSp10("# só prosa, sem números\n");
+    expect(sem.ok).toBe(false);
+    if (sem.ok) return;
+    expect(sem.regra).toBe("criterio-faltando");
+  });
+});
+
+describe("verificarDecisao: só vale commitada e limpa", () => {
+  it("controle positivo: commitada e limpa devolve o commit e o critério do COMMIT", () => {
+    const p = planejamento();
+    const r = verificarDecisao(p.decisao);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.commit).toBe(p.commit);
+    expect(r.criterio.delta_adotar_pp).toBe(10);
+  });
+
+  it("ausente, não commitada, alterada ou vazia recusam", () => {
+    const dir = pastaTemporaria("ausente");
+    expect(verificarDecisao(path.join(dir, "nao-existe.md")).ok).toBe(false);
+
+    const vazio = repositorio("vazio");
+    const arquivoVazio = path.join(vazio, "sp10-decisao.md");
+    writeFileSync(arquivoVazio, "");
+    commitar(vazio, "vazio");
+    const rVazio = verificarDecisao(arquivoVazio);
+    expect(rVazio.ok).toBe(false);
+
+    const sujo = planejamento();
+    writeFileSync(sujo.decisao, `${CRITERIO_SP10}\nextra\n`);
+    const rSujo = verificarDecisao(sujo.decisao);
+    expect(rSujo.ok).toBe(false);
+    if (rSujo.ok) return;
+    expect(rSujo.regra).toBe("alterados");
+
+    const nao = repositorio("nao");
+    const arquivo = path.join(nao, "sp10-decisao.md");
+    writeFileSync(arquivo, CRITERIO_SP10);
+    expect(verificarDecisao(arquivo).ok).toBe(false);
+  });
+});
+
+describe("main: a guarda é a primeira instrução", () => {
+  it("recusa --grupo reservado com código 2 e não mede", async () => {
+    const codigo = await main(["--grupo", "reservado", "--perguntas", "x.yaml"], {
+      ambiente: {},
+      criarMotores: () => {
+        throw new Error("criarMotores não deveria ser chamado");
+      },
+    });
+    expect(codigo).toBe(2);
+  });
+
+  it("sem token e sem fictício recusa com código 2", async () => {
+    const codigo = await main(["--perguntas", "x.yaml"], { ambiente: {} });
+    expect(codigo).toBe(2);
+  });
+});
+
+describe("recusarGrupoReservado", () => {
+  it("reservado recusa; aberto e ausente passam", () => {
+    expect(recusarGrupoReservado("reservado")).toEqual({
+      recusar: true,
+      regra: "grupo-reservado",
+    });
+    expect(recusarGrupoReservado("aberto")).toEqual({ recusar: false });
+    expect(recusarGrupoReservado(undefined)).toEqual({ recusar: false });
+  });
+});
+
+describe("calibrarLimiar", () => {
+  it("escolhe o valor que mantém a fração exigida das com resposta e conta as sem resposta recusadas", () => {
+    const r = calibrarLimiar({
+      similaridadesComResposta: [0.95, 0.92, 0.91, 0.5, 0.4, 0.35, 0.3, 0.2, 0.15, 0.1],
+      similaridadesSemResposta: [0.05, 0.08, 0.5],
+      fracao: 0.9,
+    });
+    expect(r).not.toBeNull();
+    if (r === null) return;
+    expect(r.limiar).toBeCloseTo(0.1, 10);
+    expect(r.mantidasComResposta).toBe(10);
+    expect(r.nComResposta).toBe(10);
+    expect(r.recusariaSemResposta).toBe(2);
+    expect(r.nSemResposta).toBe(3);
+  });
+
+  it("sem similaridades não inventa zero: devolve nulo", () => {
+    expect(
+      calibrarLimiar({
+        similaridadesComResposta: [],
+        similaridadesSemResposta: [0.1],
+        fracao: 0.9,
+      }),
+    ).toBeNull();
+  });
+});
+
+describe("medirRecallHibrido: recusas sem tocar o motor", () => {
+  it("grupo reservado sai 2 e não chama criarMotores nem o motor", async () => {
+    const p = planejamento();
+    const prod = produtoRepo();
+    const fora = pastaTemporaria("fora");
+    const perguntas = path.join(fora, "perguntas.yaml");
+    writeFileSync(
+      perguntas,
+      yamlPerguntas([
+        perguntaYaml({
+          id: "aberta-1",
+          pergunta: "alpha-seed-one",
+          tem_resposta: true,
+          grupo: "aberto",
+        }),
+      ]),
+    );
+    let criou = 0;
+    const r = await medirRecallHibrido({
+      perguntas,
+      criterios: p.criterios,
+      decisao: p.decisao,
+      saida: path.join(fora, "saida"),
+      raizDoProduto: prod.dir,
+      grupo: "reservado",
+      criarMotores: () => {
+        criou += 1;
+        return seteFixos((nome) => motorFixo(nome, () => ({ recuperados: [] })));
+      },
+    });
+    expect(r.codigo).toBe(2);
+    expect(r.regra).toBe("grupo-reservado");
+    expect(criou).toBe(0);
+    expect(r.linhas.join("\n")).not.toContain(SENTINELA);
+    expect(existsSync(path.join(fora, "saida"))).toBe(false);
+  });
+
+  it("decisão não commitada sai 2 sem chamar o motor", async () => {
+    const p = planejamento();
+    writeFileSync(p.decisao, `${CRITERIO_SP10}\nalterado\n`);
+    const prod = produtoRepo();
+    const fora = pastaTemporaria("fora");
+    const perguntas = path.join(fora, "perguntas.yaml");
+    writeFileSync(
+      perguntas,
+      yamlPerguntas([
+        perguntaYaml({
+          id: "aberta-1",
+          pergunta: SENTINELA,
+          tem_resposta: true,
+          grupo: "aberto",
+        }),
+      ]),
+    );
+    let criou = 0;
+    const r = await medirRecallHibrido({
+      perguntas,
+      criterios: p.criterios,
+      decisao: p.decisao,
+      saida: path.join(fora, "saida"),
+      raizDoProduto: prod.dir,
+      criarMotores: () => {
+        criou += 1;
+        return seteFixos((nome) => motorFixo(nome, () => ({ recuperados: [] })));
+      },
+    });
+    expect(r.codigo).toBe(2);
+    expect(r.regra).toBe("alterados");
+    expect(criou).toBe(0);
+    expect(r.linhas.join("\n")).not.toContain(SENTINELA);
+  });
+
+  it("amostra aberta sem pergunta com resposta é recusa, nunca 'medi zero'", async () => {
+    const p = planejamento();
+    const prod = produtoRepo();
+    const fora = pastaTemporaria("fora");
+    const perguntas = path.join(fora, "perguntas.yaml");
+    writeFileSync(
+      perguntas,
+      yamlPerguntas([
+        perguntaYaml({
+          id: "aberta-vazia",
+          pergunta: SENTINELA,
+          tem_resposta: false,
+          grupo: "aberto",
+          categoria: "fora-do-acervo",
+        }),
+      ]),
+    );
+    let criou = 0;
+    const r = await medirRecallHibrido({
+      perguntas,
+      criterios: p.criterios,
+      decisao: p.decisao,
+      saida: path.join(fora, "saida"),
+      raizDoProduto: prod.dir,
+      criarMotores: () => {
+        criou += 1;
+        return seteFixos((nome) => motorFixo(nome, () => ({ recuperados: [] })));
+      },
+    });
+    expect(r.codigo).toBe(2);
+    expect(r.regra).toBe("amostra-vazia");
+    expect(criou).toBe(0);
+    expect(r.linhas.join("\n")).not.toMatch(/0\/0/);
+    expect(r.linhas.join("\n")).not.toContain("0%");
+    expect(r.linhas.join("\n")).not.toContain(SENTINELA);
+  });
+});
+
+describe("medirRecallHibrido: metade reservada e canário", () => {
+  it("pergunta reservada nunca chega ao motor; a SENTINELA não sai", async () => {
+    const p = planejamento();
+    const prod = produtoRepo();
+    const fora = pastaTemporaria("fora");
+    const perguntas = path.join(fora, "perguntas.yaml");
+    writeFileSync(
+      perguntas,
+      yamlPerguntas([
+        perguntaYaml({
+          id: "aberta-1",
+          pergunta: "alpha-seed-one",
+          tem_resposta: true,
+          grupo: "aberto",
+          slug: "fonte-a",
+          ref: "1.1",
+        }),
+        perguntaYaml({
+          id: "reservada-1",
+          pergunta: SENTINELA_RESERVADA,
+          tem_resposta: true,
+          grupo: "reservado",
+          slug: "fonte-z",
+          ref: "9.9",
+        }),
+      ]),
+    );
+    const idsVistos: string[] = [];
+    const textosVistos: string[] = [];
+    const r = await medirRecallHibrido({
+      perguntas,
+      criterios: p.criterios,
+      decisao: p.decisao,
+      saida: path.join(fora, "saida"),
+      raizDoProduto: prod.dir,
+      criarMotores: () =>
+        seteFixos((nome) => {
+          const distancias = new Map<string, number | null>();
+          const motor: MotorDeRecall = {
+            nome,
+            tipo: "lexical",
+            modelo: null,
+            versaoInstrucoes: null,
+            expansao: nome === "lexical" ? "desligada" : "ligada",
+            limite: 10,
+            distancias: () => distancias,
+            async rodar({ id, texto }) {
+              idsVistos.push(id);
+              textosVistos.push(texto);
+              distancias.set(
+                id,
+                nome === "vetor" ? 0.1 : nome === "vetor-embaralhado" ? 0.9 : null,
+              );
+              if (nome === "vetor-embaralhado") return { recuperados: [] };
+              const hit =
+                id === "aberta-1" ? [{ paragrafoId: "p1", fonteSlug: "fonte-a", ref: "1.1" }] : [];
+              return { recuperados: hit };
+            },
+          };
+          return motor;
+        }),
+    });
+    expect(idsVistos).not.toContain("reservada-1");
+    expect(textosVistos).not.toContain(SENTINELA_RESERVADA);
+    expect(r.codigo).toBe(0);
+    const pastaSaida = path.join(fora, "saida");
+    const dumped = existsSync(pastaSaida)
+      ? readdirSync(pastaSaida)
+          .map((n) => readFileSync(path.join(pastaSaida, n), "utf8"))
+          .join("\n")
+      : "";
+    const saida = `${r.linhas.join("\n")}\n${dumped}`;
+    expect(saida).not.toContain(SENTINELA_RESERVADA);
+    expect(saida).not.toContain(SENTINELA);
+  });
+});
+
+describe("medirRecallHibrido: controle negativo", () => {
+  function ambienteComUmaAberta() {
+    const p = planejamento();
+    const prod = produtoRepo();
+    const fora = pastaTemporaria("fora");
+    const perguntas = path.join(fora, "perguntas.yaml");
+    writeFileSync(
+      perguntas,
+      yamlPerguntas([
+        perguntaYaml({
+          id: "aberta-1",
+          pergunta: "alpha-seed-one",
+          tem_resposta: true,
+          grupo: "aberto",
+          slug: "fonte-a",
+          ref: "1.1",
+        }),
+        perguntaYaml({
+          id: "aberta-2",
+          pergunta: "beta-seed-two",
+          tem_resposta: true,
+          grupo: "aberto",
+          slug: "fonte-b",
+          ref: "2.1",
+        }),
+      ]),
+    );
+    return { p, prod, fora, perguntas };
+  }
+
+  const hit = (slug: string, ref: string): Recuperado => ({
+    paragrafoId: `${slug}/${ref}`,
+    fonteSlug: slug,
+    ref,
+  });
+
+  it("quando o embaralhado perde para o lexical-expandido, mede, calibra e grava contagens", async () => {
+    const { p, prod, fora, perguntas } = ambienteComUmaAberta();
+    const r = await medirRecallHibrido({
+      perguntas,
+      criterios: p.criterios,
+      decisao: p.decisao,
+      saida: path.join(fora, "saida"),
+      raizDoProduto: prod.dir,
+      criarMotores: () =>
+        seteFixos((nome) =>
+          motorFixo(
+            nome,
+            (id) => {
+              if (nome === "vetor-embaralhado")
+                return { recuperados: [hit("fonte-errada", "0.0")], distancia: 0.9 };
+              if (nome === "vetor")
+                return {
+                  recuperados: [
+                    hit(
+                      id === "aberta-1" ? "fonte-a" : "fonte-b",
+                      id === "aberta-1" ? "1.1" : "2.1",
+                    ),
+                  ],
+                  distancia: 0.05,
+                };
+              if (nome === "lexical") return { recuperados: [] };
+              return {
+                recuperados: [
+                  hit(id === "aberta-1" ? "fonte-a" : "fonte-b", id === "aberta-1" ? "1.1" : "2.1"),
+                ],
+              };
+            },
+            nome === "lexical" ? "desligada" : "ligada",
+          ),
+        ),
+    });
+    expect(r.codigo).toBe(0);
+    expect(r.regra).toBeUndefined();
+    expect(r.calibracao).not.toBeNull();
+    const expandido = r.relatorio?.bracos["lexical-expandido"]?.todas?.recall5;
+    const embaralhado = r.relatorio?.bracos["vetor-embaralhado"]?.todas?.recall5;
+    expect(expandido?.acertos).toBe(2);
+    expect(embaralhado?.acertos).toBe(0);
+    expect(embaralhado?.n).toBe(2);
+    expect(r.linhas.join("\n")).toContain("@5");
+    expect(r.linhas.join("\n")).not.toContain("alpha-seed-one");
+    const jsons = readdirSync(path.join(fora, "saida")).filter((n) => n.endsWith(".json"));
+    expect(jsons.some((n) => n.startsWith("contagens-"))).toBe(true);
+  });
+
+  it("quando o embaralhado ganha, sai 2 com controle-negativo-falhou, sem calibração nem braço", async () => {
+    const { p, prod, fora, perguntas } = ambienteComUmaAberta();
+    const r = await medirRecallHibrido({
+      perguntas,
+      criterios: p.criterios,
+      decisao: p.decisao,
+      saida: path.join(fora, "saida"),
+      raizDoProduto: prod.dir,
+      criarMotores: () =>
+        seteFixos((nome) =>
+          motorFixo(
+            nome,
+            (id) => {
+              if (nome === "vetor-embaralhado" || nome === "vetor")
+                return {
+                  recuperados: [
+                    hit(
+                      id === "aberta-1" ? "fonte-a" : "fonte-b",
+                      id === "aberta-1" ? "1.1" : "2.1",
+                    ),
+                  ],
+                  distancia: 0.05,
+                };
+              if (nome === "lexical-expandido") return { recuperados: [] };
+              return { recuperados: [] };
+            },
+            nome === "lexical" ? "desligada" : "ligada",
+          ),
+        ),
+    });
+    expect(r.codigo).toBe(2);
+    expect(r.regra).toBe("controle-negativo-falhou");
+    expect(r.calibracao).toBeNull();
+    expect(r.recomendacao).toBeNull();
+    expect(r.linhas.join("\n")).not.toContain("alpha-seed-one");
+  });
+});
+
+describe("motores de recall com embeddings simulados e Acervo semeado", () => {
+  const paragrafos = [
+    { id: "p-alpha", slug: "fonte-a", ref: "1.1", texto: "alpha-seed-one" },
+    { id: "p-beta", slug: "fonte-b", ref: "2.1", texto: "beta-seed-two" },
+    { id: "p-en", slug: "fonte-c", ref: "3.1", texto: "the origin of truth in the source" },
+  ];
+  const refs = new Map(paragrafos.map((p) => [p.id, p.ref]));
+  const glossario = new Map<string, string | readonly string[]>([
+    ["origem", "origin"],
+    ["verdade", "truth"],
+  ]);
+
+  function depsSemeadas(embutir = criarEmbeddingsSimulado({ id: "sim-sp10", dimensao: 8 })) {
+    const vetores = new Map<string, number[]>();
+    return {
+      glossario,
+      limite: 10,
+      sementeDoEmbaralhamento: SEMENTE_DO_EMBARALHAMENTO,
+      embutir,
+      lerRefs: async (ids: readonly string[]) => {
+        const m = new Map<string, string>();
+        for (const id of ids) {
+          const r = refs.get(id);
+          if (r !== undefined) m.set(id, r);
+        }
+        return m;
+      },
+      recuperarLexical: async (pedido: PedidoDeRecuperacao) => {
+        const termos = pedido.consultaEn
+          .split(/\s+OR\s+/i)
+          .map((t) => t.trim().toLowerCase())
+          .filter((t) => t !== "");
+        const achados = paragrafos.filter((p) => {
+          const t = p.texto.toLowerCase();
+          if (t.includes(pedido.consultaEn.toLowerCase()) && pedido.consultaEn.trim() !== "")
+            return true;
+          return termos.length > 0 && termos.some((termo) => t.includes(termo));
+        });
+        return achados.map((p, i) => trechoDe({ ...p, n: i + 1 }));
+      },
+      recuperarVetor: async (vetor: readonly number[], _modelo: string, limite: number) => {
+        if (vetores.size === 0) {
+          for (const p of paragrafos) {
+            const r = await embutir.embutir([p.texto], new AbortController().signal);
+            if (!r.ok || r.valor.vetores[0] === undefined) continue;
+            vetores.set(p.id, r.valor.vetores[0]);
+          }
+        }
+        const scored: CandidatoVetorial[] = [];
+        for (const p of paragrafos) {
+          const v = vetores.get(p.id);
+          if (v === undefined) continue;
+          let dot = 0;
+          for (let i = 0; i < v.length; i++) dot += (v[i] ?? 0) * (vetor[i] ?? 0);
+          scored.push({
+            candidato: {
+              tipo: "paragrafo",
+              fonteId: p.slug,
+              secaoId: `${p.slug}/s1`,
+              paragrafoId: p.id,
+              itemId: null,
+            },
+            distancia: 1 - dot,
+          });
+        }
+        scored.sort((a, b) => a.distancia - b.distancia);
+        return scored.slice(0, limite);
+      },
+      lerTrechos: async (candidatos: readonly Candidato[]) => {
+        const saida: TrechoRecuperado[] = [];
+        for (const [i, c] of candidatos.entries()) {
+          const p = paragrafos.find((x) => x.id === c.paragrafoId);
+          if (p === undefined) continue;
+          saida.push(trechoDe({ ...p, n: i + 1 }));
+        }
+        return saida;
+      },
+      recuperarGrafo: async () => [] as Candidato[],
+    };
+  }
+
+  it("os sete nomes existem e devolvem só Recuperado[], sem resposta", async () => {
+    const motores = criarMotoresDeRecall({
+      ...depsSemeadas(),
+      consultasDoEmbaralhamento: ["alpha-seed-one", "beta-seed-two"],
+    });
+    expect(Object.keys(motores).sort()).toEqual([...NOMES_DOS_BRACOS].sort());
+    for (const nome of NOMES_DOS_BRACOS) {
+      const m = motores[nome];
+      expect(m.tipo).toBe("lexical");
+      expect(m.modelo).toBeNull();
+      const r = await m.rodar({ id: "aberta-1", texto: "alpha-seed-one" });
+      expect(r.resposta).toBeUndefined();
+      expect(Array.isArray(r.recuperados)).toBe(true);
+      for (const rec of r.recuperados) {
+        expect(typeof rec.paragrafoId).toBe("string");
+        expect(typeof rec.fonteSlug).toBe("string");
+      }
+    }
+  });
+
+  it("CONTROLE POSITIVO: parágrafo igual à pergunta é o primeiro no braço vetorial", async () => {
+    const motores = criarMotoresDeRecall({
+      ...depsSemeadas(),
+      consultasDoEmbaralhamento: ["alpha-seed-one", "beta-seed-two"],
+    });
+    const r = await motores.vetor.rodar({ id: "aberta-1", texto: "alpha-seed-one" });
+    expect(r.recuperados[0]?.fonteSlug).toBe("fonte-a");
+    expect(r.recuperados[0]?.ref).toBe("1.1");
+    expect(motores.vetor.distancias().get("aberta-1")).toBeCloseTo(0, 5);
+  });
+
+  it("lexical sem expansão: pergunta em português não casa o parágrafo inglês (esperado zero)", async () => {
+    const motores = criarMotoresDeRecall({
+      ...depsSemeadas(),
+      consultasDoEmbaralhamento: ["qual a origem da verdade", "alpha-seed-one"],
+    });
+    const r = await motores.lexical.rodar({
+      id: "pt-1",
+      texto: "qual a origem da verdade",
+    });
+    expect(r.recuperados).toEqual([]);
+  });
+
+  it("lexical com expansão acha o parágrafo inglês pelo glossário", async () => {
+    const motores = criarMotoresDeRecall({
+      ...depsSemeadas(),
+      consultasDoEmbaralhamento: ["qual a origem da verdade", "alpha-seed-one"],
+    });
+    const r = await motores["lexical-expandido"].rodar({
+      id: "pt-1",
+      texto: "qual a origem da verdade",
+    });
+    expect(r.recuperados[0]?.fonteSlug).toBe("fonte-c");
+  });
+
+  it("A-5: lexical-expandido-ingles preserva o termo inglês da pergunta", async () => {
+    const vistos: string[] = [];
+    const base = depsSemeadas();
+    const motores = criarMotoresDeRecall({
+      ...base,
+      consultasDoEmbaralhamento: ["origem Gospel", "alpha-seed-one"],
+      recuperarLexical: async (pedido) => {
+        vistos.push(pedido.consultaEn);
+        return base.recuperarLexical(pedido);
+      },
+    });
+    await motores["lexical-expandido-ingles"].rodar({ id: "a5", texto: "origem Gospel" });
+    expect(vistos[0]?.toLowerCase()).toContain("gospel");
+    const semA5 = expandirConsulta("origem Gospel", glossario);
+    expect(semA5.consultaEn.toLowerCase()).not.toContain("gospel");
+  });
+
+  it("CONTROLE NEGATIVO do motor: embaralhado NÃO devolve o parágrafo da própria pergunta no topo", async () => {
+    const motores = criarMotoresDeRecall({
+      ...depsSemeadas(),
+      consultasDoEmbaralhamento: ["alpha-seed-one", "beta-seed-two"],
+    });
+    const certo = await motores.vetor.rodar({ id: "a", texto: "alpha-seed-one" });
+    const errado = await motores["vetor-embaralhado"].rodar({ id: "a", texto: "alpha-seed-one" });
+    expect(certo.recuperados[0]?.fonteSlug).toBe("fonte-a");
+    expect(errado.recuperados[0]?.fonteSlug).not.toBe("fonte-a");
+  });
+});
