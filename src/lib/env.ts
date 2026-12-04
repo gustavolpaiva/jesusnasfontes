@@ -120,6 +120,15 @@ export function envAviso(fonte: Fonte = process.env) {
   return ler("aviso de privacidade", esquemaAviso, fonte);
 }
 
+// O segredo do cron da Vercel (plano 04-21b): OPCIONAL de propósito. O build e o resto do aplicativo não podem exigi-lo; quem o lê é só a
+// rota de purga, que FECHA (503) sem ele. A Vercel o envia como `Authorization: Bearer <valor>` quando a variável existe no projeto.
+// Só o nome entra em erro e em registro, nunca o valor.
+const esquemaCron = z.object({ CRON_SECRET: texto.optional() });
+
+export function envCron(fonte: Fonte = process.env) {
+  return ler("cron", esquemaCron, fonte);
+}
+
 const esquemaTeste = z.object({
   ALVO_BANCO: z.enum(["local", "neon"]).default("local"),
   PORTA_E2E: z.coerce.number().int().min(1).max(65535).optional(),

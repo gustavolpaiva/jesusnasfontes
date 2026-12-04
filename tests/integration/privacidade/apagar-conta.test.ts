@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { obterDb, obterPool } from "@/db/cliente";
 import { ErroDeBanco } from "@/db/erro-banco";
 import { usuario } from "@/db/schema/fundacao";
+import { apagarLivroVencido, apagarPerguntasVencidas } from "@/modules/assistente/purga";
 import { removerConta } from "@/modules/privacidade/remover-conta";
 import { registrarConclusao } from "@/modules/trilhas/consultas";
 import { removerBancoDeExecucao } from "../../support/banco-local";
@@ -217,6 +218,154 @@ describe.skipIf(emNeon())(
   },
 );
 
+describe.skipIf(emNeon())(
+  "apagar a conta leva o livro de uso e de recusa do Assistente, na mesma transação (plano 04-21b, ASST-14, PRIV-03)",
+  () => {
+    const PROVEDOR = "cloudflare-workers-ai";
+    const FUNCAO = "acervo.assistente_apagar_do_estudante(uuid)";
+
+    async function contaDoLivro(prefixo: string): Promise<Conta> {
+      const id = randomUUID();
+      const conta: Conta = {
+        id,
+        email: `${prefixo}-${id.slice(0, 8)}@convite.example`,
+        marcador: `MARCADOR-${prefixo}-${id}`,
+        sessaoId: randomUUID(),
+      };
+      await semearConta(t.env, conta, t);
+      await semearAssistente(t.env, conta);
+      return conta;
+    }
+
+    // O livro não tem chave estrangeira para a conta (0044): duas linhas de uso (dias distintos) e duas de recusa por conta.
+    async function semearLivro(estudanteId: string): Promise<void> {
+      await comoDono(t.env, async (c) => {
+        for (const dias of [0, 1]) {
+          await c.query(
+            `insert into acervo.assistente_uso_estudante_dia (estudante_id, dia, usado)
+             values ($1, (now() at time zone 'America/Sao_Paulo')::date - $2::int, 4)`,
+            [estudanteId, dias],
+          );
+        }
+        for (const motivo of ["cota-1", "cota-2"]) {
+          await c.query(
+            `insert into acervo.assistente_recusa (provedor, motivo, estudante_id) values ($1, $2, $3)`,
+            [PROVEDOR, motivo, estudanteId],
+          );
+        }
+      });
+    }
+
+    const livro = (id: string) =>
+      comoDono(t.env, async (c) => {
+        const r = await c.query(
+          `select (select count(*) from acervo.assistente_uso_estudante_dia where estudante_id = $1)::int as uso,
+                  (select count(*) from acervo.assistente_recusa where estudante_id = $1)::int as recusa`,
+          [id],
+        );
+        return r.rows[0] as { uso: number; recusa: number };
+      });
+
+    const restoDoLivro = () =>
+      comoDono(t.env, async (c) => {
+        const r = await c.query(
+          `select (select count(*) from acervo.assistente_recusa where estudante_id is null)::int as recusa_sem_estudante,
+                  (select count(*) from acervo.assistente_uso_janela)::int as janelas,
+                  (select count(*) from acervo.assistente_provedor)::int as provedores`,
+        );
+        return r.rows[0] as Record<string, number>;
+      });
+
+    it("apagar A leva as linhas do livro de A e deixa as do vizinho B, as recusas sem Estudante e as janelas como estavam", async () => {
+      const a = await contaDoLivro("livro-a");
+      const b = await contaDoLivro("livro-b");
+      await semearLivro(a.id);
+      await semearLivro(b.id);
+      await comoDono(t.env, (c) =>
+        c.query(
+          `insert into acervo.assistente_recusa (provedor, motivo, estudante_id) values ($1, 'sem-estudante', null)`,
+          [PROVEDOR],
+        ),
+      );
+      // Controle positivo: antes de apagar, as duas contas têm o livro cheio (o teste prova o que a limpeza leva).
+      expect(await livro(a.id)).toEqual({ uso: 2, recusa: 2 });
+      expect(await livro(b.id)).toEqual({ uso: 2, recusa: 2 });
+      const resto = await restoDoLivro();
+      expect(resto.recusa_sem_estudante).toBeGreaterThan(0);
+
+      expect(await removerConta(a.id)).toEqual({ ok: true });
+
+      expect(await existe(a.id)).toBe(false);
+      expect(await livro(a.id)).toEqual({ uso: 0, recusa: 0 });
+      // Controle negativo: nem o vizinho, nem a recusa sem Estudante, nem as janelas, nem os provedores foram tocados.
+      expect(await livro(b.id)).toEqual({ uso: 2, recusa: 2 });
+      expect(await restoDoLivro()).toEqual(resto);
+      expect(await existe(b.id)).toBe(true);
+    });
+
+    it("a limpeza do livro falha: a conta NÃO é apagada pela metade (a transação desfaz tudo), e o erro não carrega o id", async () => {
+      const a = await contaDoLivro("livro-falha");
+      await semearLivro(a.id);
+      const antes = await contagemDaConta(t.env, a);
+      // O aplicativo perde o direito de executar a função (só neste banco descartável): é a falha mais simples de provocar de verdade.
+      await comoDono(t.env, (c) => c.query(`revoke execute on function ${FUNCAO} from jnf_app`));
+      try {
+        const erro = await removerConta(a.id).catch((e: unknown) => e);
+        expect(erro).toBeInstanceOf(ErroDeBanco);
+        expect((erro as ErroDeBanco).code).toBe("42501");
+        expect(JSON.stringify(erro)).not.toContain(a.id);
+        // Nada ficou pela metade: a conta, o histórico, o aceite, o livro e as linhas do catálogo estão como antes.
+        expect(await existe(a.id)).toBe(true);
+        expect(await livro(a.id)).toEqual({ uso: 2, recusa: 2 });
+        expect(await contagemDaConta(t.env, a)).toEqual(antes);
+      } finally {
+        await comoDono(t.env, (c) => c.query(`grant execute on function ${FUNCAO} to jnf_app`));
+      }
+      // Controle positivo: com o direito de volta, a mesma remoção termina e leva o livro.
+      expect(await removerConta(a.id)).toEqual({ ok: true });
+      expect(await existe(a.id)).toBe(false);
+      expect(await livro(a.id)).toEqual({ uso: 0, recusa: 0 });
+    });
+
+    it("id que não é conta: 'inexistente' e o livro com esse id NÃO é tocado (a limpeza só acompanha a conta removida)", async () => {
+      const orfao = randomUUID();
+      await semearLivro(orfao);
+      expect(await removerConta(orfao)).toEqual({ ok: false, erro: "inexistente" });
+      expect(await livro(orfao)).toEqual({ uso: 2, recusa: 2 });
+      // limpeza do terreno compartilhado
+      await comoDono(t.env, async (c) => {
+        await c.query(`delete from acervo.assistente_uso_estudante_dia where estudante_id = $1`, [
+          orfao,
+        ]);
+        await c.query(`delete from acervo.assistente_recusa where estudante_id = $1`, [orfao]);
+      });
+    });
+
+    it("Admin que é o único não se apaga e o livro dele fica (a recusa vem antes da limpeza)", async () => {
+      const id = randomUUID();
+      const admin: Conta = {
+        id,
+        email: `admin-livro-${id.slice(0, 8)}@convite.example`,
+        marcador: `MARCADOR-admin-livro-${id}`,
+        sessaoId: randomUUID(),
+      };
+      await semearConta(t.env, admin, t, { admin: true });
+      await semearLivro(admin.id);
+      expect(await removerConta(admin.id)).toEqual({ ok: false, erro: "unico-admin" });
+      expect(await livro(admin.id)).toEqual({ uso: 2, recusa: 2 });
+      // Limpeza do terreno compartilhado: este Admin não pode sobrar como "outro Admin" do teste seguinte.
+      await comoDono(t.env, async (c) => {
+        await c.query(`delete from admin.convite where email_norm = $1`, [admin.email]);
+        await c.query(`delete from auth."user" where id = $1`, [admin.id]);
+        await c.query(`delete from acervo.assistente_uso_estudante_dia where estudante_id = $1`, [
+          admin.id,
+        ]);
+        await c.query(`delete from acervo.assistente_recusa where estudante_id = $1`, [admin.id]);
+      });
+    });
+  },
+);
+
 describe.skipIf(emNeon())("o único Admin não se apaga", () => {
   const criar = async (prefixo: string, admin: boolean): Promise<Conta> => {
     const id = randomUUID();
@@ -361,3 +510,112 @@ describe.skipIf(emNeon())("apagar ao mesmo tempo que outra aba grava", () => {
     expect(await linhasDeConclusao(a.id)).toBe(0);
   });
 });
+
+// A purga de retenção pelo papel da APLICAÇÃO (`jnf_app`, o do cron), sobre as funções da 0051 (plano 04-21b): o que a rota dispara.
+// Cada leitura aqui é de linhas com RÓTULO escrito no teste, nunca texto de Estudante.
+describe.skipIf(emNeon())(
+  "a purga de retenção pelo papel da aplicação (plano 04-21b, ASST-14)",
+  () => {
+    const PROVEDOR = "cloudflare-workers-ai";
+
+    it("apaga o vencido (histórico, uso, recusa e janelas), conta só o que apagou, deixa o recente e zera na segunda chamada", async () => {
+      const id = randomUUID();
+      const conta: Conta = {
+        id,
+        email: `purga-${id.slice(0, 8)}@convite.example`,
+        marcador: `MARCADOR-purga-${id}`,
+        sessaoId: randomUUID(),
+      };
+      await semearConta(t.env, conta, t);
+      await comoDono(t.env, async (c) => {
+        for (const [horas, rotulo] of [
+          [2184, "vencida"], // 91 dias
+          [24, "recente"],
+        ] as const) {
+          await c.query(
+            `insert into privado.assistente_pergunta (estudante_id, criada_em, modo, pergunta, resposta, versao_instrucoes)
+           values ($1, now() - make_interval(hours => $2::int), 'resposta', $3, '{"estado":"ok"}'::jsonb, 'instrucoes-teste')`,
+            [id, horas, `rotulo-${rotulo}`],
+          );
+        }
+        for (const dias of [91, 1]) {
+          await c.query(
+            `insert into acervo.assistente_uso_estudante_dia (estudante_id, dia, usado)
+           values ($1, (now() at time zone 'America/Sao_Paulo')::date - $2::int, 1)`,
+            [id, dias],
+          );
+        }
+        for (const [horas, motivo] of [
+          [2184, "vencida"],
+          [24, "recente"],
+        ] as const) {
+          await c.query(
+            `insert into acervo.assistente_recusa (provedor, motivo, em, estudante_id)
+           values ($1, $2, now() - make_interval(hours => $3::int), $4)`,
+            [PROVEDOR, motivo, horas, id],
+          );
+        }
+        // janela de minuto com 3 dias (vence com 2) e de dia recente
+        await c.query(
+          `insert into acervo.assistente_uso_janela (provedor, dimensao, janela, inicio, usado)
+         values ($1, 'pedidos', 'minuto', now() - interval '72 hours', 1), ($1, 'pedidos', 'dia', now() - interval '1 hour', 1)`,
+          [PROVEDOR],
+        );
+      });
+      const restante = () =>
+        comoDono(t.env, async (c) => {
+          const r = await c.query(
+            `select (select count(*) from privado.assistente_pergunta where estudante_id = $1 and pergunta = 'rotulo-vencida')::int as p_venc,
+                  (select count(*) from privado.assistente_pergunta where estudante_id = $1 and pergunta = 'rotulo-recente')::int as p_rec,
+                  (select count(*) from acervo.assistente_uso_estudante_dia where estudante_id = $1)::int as uso,
+                  (select count(*) from acervo.assistente_recusa where estudante_id = $1 and motivo = 'vencida')::int as r_venc,
+                  (select count(*) from acervo.assistente_recusa where estudante_id = $1 and motivo = 'recente')::int as r_rec,
+                  (select count(*) from acervo.assistente_uso_janela where janela = 'minuto')::int as j_min,
+                  (select count(*) from acervo.assistente_uso_janela where janela = 'dia')::int as j_dia`,
+            [id],
+          );
+          return r.rows[0] as Record<string, number>;
+        });
+      expect(await restante()).toEqual({
+        p_venc: 1,
+        p_rec: 1,
+        uso: 2,
+        r_venc: 1,
+        r_rec: 1,
+        j_min: 1,
+        j_dia: 1,
+      });
+
+      const historico = await apagarPerguntasVencidas();
+      const livro = await apagarLivroVencido();
+
+      // as contagens são números (o driver devolve bigint como texto) e contam ao menos o que o teste semeou
+      expect(historico).toBeGreaterThanOrEqual(1);
+      expect(livro.usoEstudanteDia).toBeGreaterThanOrEqual(1);
+      expect(livro.recusa).toBeGreaterThanOrEqual(1);
+      expect(livro.janelaMinuto).toBeGreaterThanOrEqual(1);
+      for (const n of [historico, ...Object.values(livro)])
+        expect(Number.isSafeInteger(n)).toBe(true);
+      // o vencido saiu; o recente e a janela do dia ficaram
+      expect(await restante()).toEqual({
+        p_venc: 0,
+        p_rec: 1,
+        uso: 1,
+        r_venc: 0,
+        r_rec: 1,
+        j_min: 0,
+        j_dia: 1,
+      });
+
+      // segunda chamada: nada a apagar, tudo zero
+      expect(await apagarPerguntasVencidas()).toBe(0);
+      expect(await apagarLivroVencido()).toEqual({
+        usoEstudanteDia: 0,
+        recusa: 0,
+        janelaMinuto: 0,
+        janelaDia: 0,
+        janelaMes: 0,
+      });
+    });
+  },
+);

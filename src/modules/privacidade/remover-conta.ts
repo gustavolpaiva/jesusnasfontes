@@ -2,6 +2,7 @@ import { and, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { obterDb } from "@/db/cliente";
 import { convite, tentativa, verificacao } from "@/db/schema/entrada";
 import { usuario } from "@/db/schema/fundacao";
+import { apagarLivroDoEstudante } from "@/modules/assistente/purga";
 import { chaveDe, chaveFalhasDoCodigo } from "@/modules/identidade/limite";
 import { travarProgresso } from "@/modules/trilhas/consultas";
 
@@ -94,6 +95,10 @@ export async function removerConta(
     // As chaves estrangeiras em cascata levam sessões, contas da biblioteca, segundo fator e toda
     // tabela de `privado`.
     await tx.delete(usuario).where(eq(usuario.id, estudanteId));
+    // O livro de uso e de recusa do Assistente (acervo.assistente_*) não tem chave estrangeira para a conta (0044): a cascata não o leva.
+    // Na MESMA transação e só com o id da conta que acaba de ser removida; se a limpeza falhar, a transação desfaz tudo (plano 04-21b,
+    // PRIV-03, T-04-57).
+    await apagarLivroDoEstudante(tx, estudanteId);
     return { ok: true as const };
   });
 }
