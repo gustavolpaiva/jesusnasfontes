@@ -1,6 +1,8 @@
 // Instrumento do SP-10 (plano 04-28): recall por braço, controle negativo `vetor-embaralhado`, recusa da metade
 // reservada e da regra de decisão não commitada. Gabarito SINTÉTICO em diretório temporário; embeddings simulados;
 // nenhum provedor, nenhum arquivo real de gabarito. A pergunta SENTINELA nunca aparece na saída.
+// Correção pós-Codex (fatia p0428b): o teto de perguntas devolvido pela guarda (04-37a) corta a amostra ANTES de
+// criar os motores e de qualquer chamada; motor espião e porta espiã contam as chamadas — zero quando aborta.
 
 import { execFileSync } from "node:child_process";
 import {
@@ -16,12 +18,15 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import type { Motor, Recuperado } from "../../../scripts/assistente/arnes";
+import { MAX_PERGUNTAS_POR_EXECUCAO } from "../../../scripts/assistente/guarda-do-token";
 import {
   calibrarLimiar,
+  conferirTetoDeChamadas,
   interpretarCriterioSp10,
   main,
   medirRecallHibrido,
   recusarGrupoReservado,
+  validarMaxPerguntas,
   verificarDecisao,
   wilson95,
 } from "../../../scripts/assistente/medir-recall-hibrido";
@@ -29,6 +34,7 @@ import {
   criarMotoresDeRecall,
   type MotorDeRecall,
   NOMES_DOS_BRACOS,
+  NOMES_DOS_BRACOS_VETORIAIS,
   SEMENTE_DO_EMBARALHAMENTO,
 } from "../../../scripts/assistente/motores-de-recall";
 import { expandirConsulta } from "../../../src/modules/assistente/expansao";
@@ -194,6 +200,76 @@ const seteFixos = (porNome: (nome: MotorDeRecall["nome"]) => MotorDeRecall) => {
   return motores;
 };
 
+const acerto = (slug: string, ref: string): Recuperado => ({
+  paragrafoId: `${slug}/${ref}`,
+  fonteSlug: slug,
+  ref,
+});
+
+/** O que o motor espião registra: quantas vezes foi criado, que consultas recebeu e quantas chamadas rodou. */
+type RegistrosDoEspiao = { criou: number; consultas: string[]; chamadas: number; ids: string[] };
+
+/** Sete motores espiões: contam cada `rodar` (no provedor real, cada rodar de braço vetorial embute a pergunta uma vez). */
+function motoresEspioes(registros: RegistrosDoEspiao) {
+  return (consultas: readonly string[]) => {
+    registros.criou += 1;
+    registros.consultas.push(...consultas);
+    return seteFixos((nome) =>
+      motorFixo(
+        nome,
+        (id) => {
+          registros.chamadas += 1;
+          registros.ids.push(id);
+          if (nome === "vetor-embaralhado")
+            return { recuperados: [acerto("fonte-errada", "0.0")], distancia: 0.9 };
+          return {
+            recuperados: [
+              acerto(id === "aberta-1" ? "fonte-c" : "fonte-a", id === "aberta-1" ? "3.1" : "1.1"),
+            ],
+            distancia: nome === "vetor" ? 0.05 : undefined,
+          };
+        },
+        nome === "lexical" ? "desligada" : "ligada",
+      ),
+    );
+  };
+}
+
+const MARCA_P0428B = "p0428b";
+
+/** Gabarito sintético com N perguntas ABERTAS com resposta; a primeira é achável pelo glossário, o resto é canário de corte. */
+function arquivoComAbertas(fora: string, n: number): string {
+  const perguntas = path.join(fora, "perguntas.yaml");
+  writeFileSync(
+    perguntas,
+    yamlPerguntas(
+      Array.from({ length: n }, (_, i) =>
+        perguntaYaml({
+          id: `aberta-${i + 1}`,
+          pergunta:
+            i === 0 ? "qual a origem da verdade" : `pergunta-cortada-${i + 1}-${MARCA_P0428B}`,
+          tem_resposta: true,
+          grupo: "aberto",
+          slug: i === 0 ? "fonte-c" : "fonte-a",
+          ref: i === 0 ? "3.1" : "1.1",
+        }),
+      ),
+    ),
+  );
+  return perguntas;
+}
+
+/** Glossário sintético no contrato do esquema (mínimo de 150 entradas): a CLI só precisa dele legível. */
+function glossarioSintetico(fora: string): string {
+  const arquivo = path.join(fora, "glossario-sintetico.yaml");
+  const entradas = Array.from(
+    { length: 160 },
+    (_, i) => `  - {pt: termo-sintetico-${i + 1}, en: [synthetic-term-${i + 1}]}`,
+  ).join("\n");
+  writeFileSync(arquivo, `entradas:\n${entradas}\n`);
+  return arquivo;
+}
+
 describe("wilson95", () => {
   it("reproduz o intervalo conhecido de 85/100", () => {
     const { inferior, superior } = wilson95(85, 100);
@@ -335,6 +411,7 @@ describe("medirRecallHibrido: recusas sem tocar o motor", () => {
       decisao: p.decisao,
       saida: path.join(fora, "saida"),
       raizDoProduto: prod.dir,
+      maxPerguntas: 10,
       grupo: "reservado",
       criarMotores: () => {
         criou += 1;
@@ -372,6 +449,7 @@ describe("medirRecallHibrido: recusas sem tocar o motor", () => {
       decisao: p.decisao,
       saida: path.join(fora, "saida"),
       raizDoProduto: prod.dir,
+      maxPerguntas: 10,
       criarMotores: () => {
         criou += 1;
         return seteFixos((nome) => motorFixo(nome, () => ({ recuperados: [] })));
@@ -407,6 +485,7 @@ describe("medirRecallHibrido: recusas sem tocar o motor", () => {
       decisao: p.decisao,
       saida: path.join(fora, "saida"),
       raizDoProduto: prod.dir,
+      maxPerguntas: 10,
       criarMotores: () => {
         criou += 1;
         return seteFixos((nome) => motorFixo(nome, () => ({ recuperados: [] })));
@@ -456,6 +535,7 @@ describe("medirRecallHibrido: metade reservada e canário", () => {
       decisao: p.decisao,
       saida: path.join(fora, "saida"),
       raizDoProduto: prod.dir,
+      maxPerguntas: 10,
       criarMotores: () =>
         seteFixos((nome) => {
           const distancias = new Map<string, number | null>();
@@ -542,6 +622,7 @@ describe("medirRecallHibrido: controle negativo", () => {
       decisao: p.decisao,
       saida: path.join(fora, "saida"),
       raizDoProduto: prod.dir,
+      maxPerguntas: 10,
       criarMotores: () =>
         seteFixos((nome) =>
           motorFixo(
@@ -592,6 +673,7 @@ describe("medirRecallHibrido: controle negativo", () => {
       decisao: p.decisao,
       saida: path.join(fora, "saida"),
       raizDoProduto: prod.dir,
+      maxPerguntas: 10,
       criarMotores: () =>
         seteFixos((nome) =>
           motorFixo(
@@ -619,6 +701,349 @@ describe("medirRecallHibrido: controle negativo", () => {
     expect(r.calibracao).toBeNull();
     expect(r.recomendacao).toBeNull();
     expect(r.linhas.join("\n")).not.toContain("alpha-seed-one");
+  });
+});
+
+describe("validarMaxPerguntas: o teto devolvido pela guarda é inteiro de 1 ao máximo", () => {
+  it("1 e o máximo passam; 0, acima do máximo, decimal e não inteiro são erro de configuração", () => {
+    expect(validarMaxPerguntas(1)).toEqual({ ok: true });
+    expect(validarMaxPerguntas(MAX_PERGUNTAS_POR_EXECUCAO)).toEqual({ ok: true });
+    for (const invalido of [0, MAX_PERGUNTAS_POR_EXECUCAO + 1, 2.5, Number.NaN]) {
+      expect(validarMaxPerguntas(invalido), `maxPerguntas=${invalido}`).toEqual({
+        ok: false,
+        regra: "max-perguntas-invalido",
+      });
+    }
+  });
+});
+
+describe("conferirTetoDeChamadas: perguntas × braços vetoriais contra o teto autorizado", () => {
+  it("CONTROLE POSITIVO: dentro do limite roda — 2 perguntas, teto 2, 4 braços: 8 chamadas ≤ 8", () => {
+    expect(
+      conferirTetoDeChamadas({ perguntasDaAmostra: 2, maxPerguntas: 2, bracosVetoriais: 4 }),
+    ).toEqual({ ok: true, chamadasPrevistas: 8, tetoDeChamadas: 8 });
+  });
+
+  it("na fronteira: 10 perguntas × 4 braços = 40 é o máximo, não excede", () => {
+    expect(
+      conferirTetoDeChamadas({
+        perguntasDaAmostra: MAX_PERGUNTAS_POR_EXECUCAO,
+        maxPerguntas: MAX_PERGUNTAS_POR_EXECUCAO,
+        bracosVetoriais: 4,
+      }),
+    ).toEqual({ ok: true, chamadasPrevistas: 40, tetoDeChamadas: 40 });
+  });
+
+  it("CONTROLE NEGATIVO: acima aborta — 30 perguntas com teto 1: 120 chamadas > 4", () => {
+    expect(
+      conferirTetoDeChamadas({ perguntasDaAmostra: 30, maxPerguntas: 1, bracosVetoriais: 4 }),
+    ).toEqual({
+      ok: false,
+      regra: "chamadas-acima-do-teto",
+      chamadasPrevistas: 120,
+      tetoDeChamadas: 4,
+    });
+  });
+
+  it("o teto acompanha os braços vetoriais: 2 perguntas com teto 1 excedem (8 > 4)", () => {
+    expect(
+      conferirTetoDeChamadas({ perguntasDaAmostra: 2, maxPerguntas: 1, bracosVetoriais: 4 }).ok,
+    ).toBe(false);
+  });
+});
+
+describe("medirRecallHibrido: o teto da guarda corta a amostra ANTES dos motores e das chamadas", () => {
+  function ambienteDoTeto() {
+    const p = planejamento();
+    const prod = produtoRepo();
+    const fora = pastaTemporaria("teto");
+    const perguntas = arquivoComAbertas(fora, 30);
+    return { p, prod, fora, perguntas };
+  }
+
+  it("CONTROLE POSITIVO: 30 abertas com teto 1 — só a primeira chega ao motor (7 chamadas) e a medição acontece", async () => {
+    const { p, prod, fora, perguntas } = ambienteDoTeto();
+    const registros: RegistrosDoEspiao = { criou: 0, consultas: [], chamadas: 0, ids: [] };
+    const r = await medirRecallHibrido({
+      perguntas,
+      criterios: p.criterios,
+      decisao: p.decisao,
+      saida: path.join(fora, "saida"),
+      raizDoProduto: prod.dir,
+      maxPerguntas: 1,
+      criarMotores: motoresEspioes(registros),
+    });
+    expect(r.codigo).toBe(0);
+    expect(r.regra).toBeUndefined();
+    expect(registros.criou).toBe(1);
+    expect(registros.consultas).toEqual(["qual a origem da verdade"]);
+    expect(registros.chamadas).toBe(7); // 1 pergunta × 7 braços
+    expect(registros.ids.filter((id) => id !== "aberta-1")).toEqual([]);
+    const texto = r.linhas.join("\n");
+    expect(texto).toContain("amostra=1/30");
+    expect(texto).not.toContain(MARCA_P0428B); // as 29 cortadas não chegam à saída
+  });
+
+  it("CONTROLE NEGATIVO: teto fora de 1 a 10 é erro de configuração — aborta com ZERO chamadas, nunca 'medi zero'", async () => {
+    for (const maxPerguntas of [0, MAX_PERGUNTAS_POR_EXECUCAO + 1, 2.5, Number.NaN]) {
+      const { p, prod, fora, perguntas } = ambienteDoTeto();
+      const registros: RegistrosDoEspiao = { criou: 0, consultas: [], chamadas: 0, ids: [] };
+      const r = await medirRecallHibrido({
+        perguntas,
+        criterios: p.criterios,
+        decisao: p.decisao,
+        saida: path.join(fora, "saida"),
+        raizDoProduto: prod.dir,
+        maxPerguntas,
+        criarMotores: motoresEspioes(registros),
+      });
+      expect(r.codigo, `maxPerguntas=${maxPerguntas}`).toBe(2);
+      expect(r.regra, `maxPerguntas=${maxPerguntas}`).toBe("max-perguntas-invalido");
+      expect(registros.criou, `maxPerguntas=${maxPerguntas}`).toBe(0);
+      expect(registros.chamadas, `maxPerguntas=${maxPerguntas}`).toBe(0);
+      const texto = r.linhas.join("\n");
+      expect(texto, `maxPerguntas=${maxPerguntas}`).not.toMatch(/0\/0/);
+      expect(texto, `maxPerguntas=${maxPerguntas}`).not.toContain("0%");
+    }
+  });
+});
+
+describe("main: a autorização inteira chega ao medidor, nenhum campo ignorado", () => {
+  function ambienteDaCli() {
+    const p = planejamento();
+    const prod = produtoRepo();
+    const fora = pastaTemporaria("cli");
+    const perguntas = arquivoComAbertas(fora, 30);
+    const glossario = glossarioSintetico(fora);
+    return { p, prod, fora, perguntas, glossario };
+  }
+
+  it("--max-perguntas 1 com 30 abertas: a guarda limita, a CLI repassa e só 1 pergunta roda (7 chamadas)", async () => {
+    const { p, prod, fora, perguntas, glossario } = ambienteDaCli();
+    const registros: RegistrosDoEspiao = { criou: 0, consultas: [], chamadas: 0, ids: [] };
+    const codigo = await main(
+      [
+        "--perguntas",
+        perguntas,
+        "--criterios",
+        p.criterios,
+        "--decisao",
+        p.decisao,
+        "--saida",
+        path.join(fora, "saida"),
+        "--glossario",
+        glossario,
+        "--grupo",
+        "aberto",
+        "--max-perguntas",
+        "1",
+        "--contra-ficticia",
+        "http://127.0.0.1:9/v1",
+      ],
+      {
+        ambiente: {},
+        raizDoProduto: prod.dir,
+        criarMotores: motoresEspioes(registros),
+      },
+    );
+    expect(codigo).toBe(0);
+    expect(registros.criou).toBe(1);
+    expect(registros.consultas).toEqual(["qual a origem da verdade"]);
+    expect(registros.chamadas).toBe(7); // 1 pergunta × 7 braços: sem o corte seriam 210
+  });
+
+  it("--modelo não se aplica a este instrumento: recusa 2 antes de qualquer motor", async () => {
+    const { p, prod, fora, perguntas, glossario } = ambienteDaCli();
+    let criou = 0;
+    const codigo = await main(
+      [
+        "--perguntas",
+        perguntas,
+        "--criterios",
+        p.criterios,
+        "--decisao",
+        p.decisao,
+        "--saida",
+        path.join(fora, "saida"),
+        "--glossario",
+        glossario,
+        "--modelo",
+        "@cf/zai-org/glm-4.7-flash",
+        "--contra-ficticia",
+        "http://127.0.0.1:9/v1",
+      ],
+      {
+        ambiente: {},
+        raizDoProduto: prod.dir,
+        criarMotores: () => {
+          criou += 1;
+          throw new Error("criarMotores não deveria ser chamado com --modelo");
+        },
+      },
+    );
+    expect(codigo).toBe(2);
+    expect(criou).toBe(0);
+  });
+});
+
+describe("medirRecallHibrido com motores reais: a porta espiã conta perguntas × braços vetoriais", () => {
+  const paragrafos = [
+    { id: "p-a", slug: "fonte-a", ref: "1.1", texto: "alpha-seed-one" },
+    { id: "p-b", slug: "fonte-b", ref: "2.1", texto: "beta-seed-two" },
+    { id: "p-c", slug: "fonte-c", ref: "3.1", texto: "the origin of truth in the source" },
+  ];
+  const refs = new Map(paragrafos.map((par) => [par.id, par.ref]));
+  const glossario = new Map<string, string | readonly string[]>([
+    ["origem", "origin"],
+    ["verdade", "truth"],
+  ]);
+
+  it("CONTROLE POSITIVO: 3 abertas com teto 1 → 4 chamadas de embeddings (1 pergunta × 4 braços vetoriais)", async () => {
+    const p = planejamento();
+    const prod = produtoRepo();
+    const fora = pastaTemporaria("espia");
+    const perguntas = path.join(fora, "perguntas.yaml");
+    writeFileSync(
+      perguntas,
+      yamlPerguntas([
+        perguntaYaml({
+          id: "aberta-1",
+          pergunta: "qual a origem da verdade",
+          tem_resposta: true,
+          grupo: "aberto",
+          slug: "fonte-c",
+          ref: "3.1",
+        }),
+        perguntaYaml({
+          id: "cortada-2",
+          pergunta: `pergunta-cortada-2-${MARCA_P0428B}`,
+          tem_resposta: true,
+          grupo: "aberto",
+          slug: "fonte-a",
+          ref: "1.1",
+        }),
+        perguntaYaml({
+          id: "cortada-3",
+          pergunta: `pergunta-cortada-3-${MARCA_P0428B}`,
+          tem_resposta: true,
+          grupo: "aberto",
+          slug: "fonte-b",
+          ref: "2.1",
+        }),
+      ]),
+    );
+
+    // a porta espiã conta as chamadas do medidor; a semeadura dos parágrafos usa porta PRÓPRIA (vetores determinísticos iguais)
+    const espia = criarEmbeddingsSimulado({ id: "espia-sp10", dimensao: 8 });
+    const semeadura = criarEmbeddingsSimulado({ id: "semeadura-sp10", dimensao: 8 });
+    const vetores = new Map<string, number[]>();
+    for (const par of paragrafos) {
+      const r = await semeadura.embutir([par.texto], new AbortController().signal);
+      if (r.ok && r.valor.vetores[0] !== undefined) vetores.set(par.id, r.valor.vetores[0]);
+    }
+
+    let consultas: readonly string[] = [];
+    const r = await medirRecallHibrido({
+      perguntas,
+      criterios: p.criterios,
+      decisao: p.decisao,
+      saida: path.join(fora, "saida"),
+      raizDoProduto: prod.dir,
+      maxPerguntas: 1,
+      glossarioSha256: "a".repeat(64),
+      criarMotores: (cs) => {
+        consultas = cs;
+        return criarMotoresDeRecall({
+          glossario,
+          limite: 10,
+          sementeDoEmbaralhamento: SEMENTE_DO_EMBARALHAMENTO,
+          embutir: espia,
+          consultasDoEmbaralhamento: cs,
+          lerRefs: async (ids) => {
+            const m = new Map<string, string>();
+            for (const id of ids) {
+              const ref = refs.get(id);
+              if (ref !== undefined) m.set(id, ref);
+            }
+            return m;
+          },
+          recuperarLexical: async (pedido) => {
+            const termos = pedido.consultaEn
+              .split(/\s+OR\s+/i)
+              .map((t) => t.trim().toLowerCase())
+              .filter((t) => t !== "");
+            const achados = paragrafos.filter((par) => {
+              const t = par.texto.toLowerCase();
+              if (t.includes(pedido.consultaEn.toLowerCase()) && pedido.consultaEn.trim() !== "")
+                return true;
+              return termos.length > 0 && termos.some((termo) => t.includes(termo));
+            });
+            return achados.map((par, i) => trechoDe({ ...par, n: i + 1 }));
+          },
+          recuperarVetor: async (vetor: readonly number[], _modelo: string, _limite: number) => {
+            const pontuados = paragrafos
+              .map((par) => {
+                const v = vetores.get(par.id);
+                let dot = 0;
+                if (v !== undefined)
+                  for (let i = 0; i < v.length; i++) dot += (v[i] ?? 0) * (vetor[i] ?? 0);
+                return { par, distancia: 1 - dot };
+              })
+              .sort((a, b) => a.distancia - b.distancia);
+            // os DOIS melhores: com três parágrafos, devolver todos poria a fonte certa no top-5 do
+            // embaralhado por acidente — com dois, o braço certo acerta e o embaralhado não
+            return pontuados.slice(0, 2).map((s) => ({
+              candidato: {
+                tipo: "paragrafo" as const,
+                fonteId: s.par.slug,
+                secaoId: `${s.par.slug}/s1`,
+                paragrafoId: s.par.id,
+                itemId: null,
+              },
+              distancia: s.distancia,
+            }));
+          },
+          lerTrechos: async (candidatos) => {
+            const trechos: TrechoRecuperado[] = [];
+            for (const [i, c] of candidatos.entries()) {
+              const par = paragrafos.find((x) => x.id === c.paragrafoId);
+              if (par !== undefined) trechos.push(trechoDe({ ...par, n: i + 1 }));
+            }
+            return trechos;
+          },
+          recuperarGrafo: async () => [] as Candidato[],
+        });
+      },
+    });
+
+    expect(r.codigo, r.linhas.join(" | ")).toBe(0);
+    expect(consultas).toEqual(["qual a origem da verdade"]);
+    expect(espia.chamadas()).toBe(4); // 1 pergunta × 4 braços vetoriais
+    expect(r.relatorio?.bracos.lexical?.todas?.recall5?.n).toBe(1);
+    const texto = r.linhas.join("\n");
+    expect(texto).toContain("amostra=1/3");
+    expect(texto).not.toContain(`pergunta-cortada-2-${MARCA_P0428B}`);
+    expect(texto).not.toContain(`pergunta-cortada-3-${MARCA_P0428B}`);
+  });
+
+  it("o inventário dos braços vetoriais é exato: cada braço da lista embute 1 vez por pergunta; os lexicais, nenhuma", async () => {
+    for (const nome of NOMES_DOS_BRACOS) {
+      const espia = criarEmbeddingsSimulado({ id: `espia-${nome}`, dimensao: 8 });
+      const motores = criarMotoresDeRecall({
+        glossario,
+        limite: 10,
+        embutir: espia,
+        consultasDoEmbaralhamento: ["alpha-seed-one", "beta-seed-two"],
+        lerRefs: async () => new Map<string, string>(),
+        recuperarLexical: async () => [] as TrechoRecuperado[],
+        recuperarVetor: async () => [],
+        lerTrechos: async () => [] as TrechoRecuperado[],
+        recuperarGrafo: async () => [] as Candidato[],
+      });
+      await motores[nome].rodar({ id: "q1", texto: "alpha-seed-one" });
+      const esperado = (NOMES_DOS_BRACOS_VETORIAIS as readonly string[]).includes(nome) ? 1 : 0;
+      expect(espia.chamadas(), `braco=${nome}`).toBe(esperado);
+    }
   });
 });
 

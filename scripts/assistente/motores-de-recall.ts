@@ -29,6 +29,18 @@ export const NOMES_DOS_BRACOS = [
 
 export type NomeDoBraco = (typeof NOMES_DOS_BRACOS)[number];
 
+/**
+ * Braços que chamam a porta de embeddings — uma chamada por pergunta em cada. O orçamento de uma execução do SP-10 é
+ * `perguntas × este número`: é contra ele que o teto devolvido pela guarda (04-37a) é conferido ANTES de qualquer
+ * chamada ao provedor. Braço novo que embuta consultas entra AQUI no mesmo commit, senão o teto conta chamadas a menos.
+ */
+export const NOMES_DOS_BRACOS_VETORIAIS = [
+  "vetor",
+  "hibrido",
+  "hibrido-grafo",
+  "vetor-embaralhado",
+] as const satisfies readonly NomeDoBraco[];
+
 /** Semente fixa do controle negativo; o relatório a registra. */
 export const SEMENTE_DO_EMBARALHAMENTO = 20261203;
 

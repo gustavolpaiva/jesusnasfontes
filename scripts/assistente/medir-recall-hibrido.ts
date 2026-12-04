@@ -5,6 +5,11 @@
 //
 // Códigos: 0 mediu · 1 falha · 2 recusa (grupo, decisão, amostra, integridade, controle negativo).
 // A porta real e o gabarito real só entram no plano 04-41; este arquivo é o instrumento.
+//
+// Orçamento (correção pós-Codex p0428b): todo limite devolvido pela guarda (04-37a) é aplicado ANTES de criar os
+// motores e de qualquer chamada ao provedor. A amostra aberta é cortada em `maxPerguntas` e o número total de
+// chamadas previsto (perguntas × braços vetoriais) é conferido contra o teto; excedeu = aborta com saída diferente
+// de zero, sem chamar provedor — erro de configuração nunca vira "medi zero".
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -26,12 +31,13 @@ import {
   verificarCriterios,
 } from "./arnes";
 import { interpretarGlossarioYaml } from "./glossario-esquema";
-import { exigirAutorizacaoDeSpike } from "./guarda-do-token";
+import { exigirAutorizacaoDeSpike, MAX_PERGUNTAS_POR_EXECUCAO } from "./guarda-do-token";
 import { KS } from "./medir-recall";
 import {
   criarMotoresDeRecall,
   type MotorDeRecall,
   NOMES_DOS_BRACOS,
+  NOMES_DOS_BRACOS_VETORIAIS,
   type NomeDoBraco,
   SEMENTE_DO_EMBARALHAMENTO,
 } from "./motores-de-recall";
@@ -188,6 +194,50 @@ export function recusarGrupoReservado(
   return { recusar: false };
 }
 
+/**
+ * O teto de perguntas devolvido pela guarda (04-37a) é inteiro de 1 a `MAX_PERGUNTAS_POR_EXECUCAO`. Fora disso é erro de
+ * configuração: a execução aborta (código 2) ANTES de criar motores — nunca corta a amostra no nada e "media zero".
+ */
+export function validarMaxPerguntas(
+  maxPerguntas: number,
+): { ok: true } | { ok: false; regra: "max-perguntas-invalido" } {
+  if (
+    !Number.isInteger(maxPerguntas) ||
+    maxPerguntas < 1 ||
+    maxPerguntas > MAX_PERGUNTAS_POR_EXECUCAO
+  )
+    return { ok: false, regra: "max-perguntas-invalido" };
+  return { ok: true };
+}
+
+export type OrcamentoDeChamadas =
+  | { ok: true; chamadasPrevistas: number; tetoDeChamadas: number }
+  | {
+      ok: false;
+      regra: "chamadas-acima-do-teto";
+      chamadasPrevistas: number;
+      tetoDeChamadas: number;
+    };
+
+/**
+ * O número total de chamadas previsto (perguntas da amostra × braços vetoriais) conferido contra o teto autorizado
+ * (maxPerguntas × braços vetoriais). Excedeu é erro de configuração: a execução aborta sem chamar provedor, com saída
+ * diferente de zero. O corte da amostra mantém as chamadas dentro do teto; esta conferência é a trava que enxerga o
+ * corte rompido — sem ela, a amostra inteira correria nos braços vetoriais e o limite autorizado seria ultrapassado
+ * em silêncio.
+ */
+export function conferirTetoDeChamadas(entrada: {
+  perguntasDaAmostra: number;
+  maxPerguntas: number;
+  bracosVetoriais: number;
+}): OrcamentoDeChamadas {
+  const chamadasPrevistas = entrada.perguntasDaAmostra * entrada.bracosVetoriais;
+  const tetoDeChamadas = entrada.maxPerguntas * entrada.bracosVetoriais;
+  if (chamadasPrevistas > tetoDeChamadas)
+    return { ok: false, regra: "chamadas-acima-do-teto", chamadasPrevistas, tetoDeChamadas };
+  return { ok: true, chamadasPrevistas, tetoDeChamadas };
+}
+
 export type Calibracao = {
   limiar: number;
   fracaoExigida: number;
@@ -257,6 +307,11 @@ export type OpcoesDaMedicaoHibrida = {
   decisao: string;
   saida: string;
   raizDoProduto: string;
+  /**
+   * Teto de perguntas da execução, devolvido pela guarda (04-37a): a amostra aberta é cortada nele e o total de
+   * chamadas previsto (perguntas × braços vetoriais) é conferido contra o teto — tudo ANTES de criar os motores.
+   */
+  maxPerguntas: number;
   grupo?: "aberto" | "reservado";
   glossarioSha256?: string;
   criarMotores: (
@@ -364,6 +419,11 @@ function yamlSoAberto(
 export async function medirRecallHibrido(
   opcoes: OpcoesDaMedicaoHibrida,
 ): Promise<SaidaDaMedicaoHibrida> {
+  // o limite devolvido pela guarda é aplicado ANTES de criar os motores e de qualquer chamada ao provedor:
+  // teto fora do contrato é erro de configuração, nunca uma medição vazia
+  const tetoValido = validarMaxPerguntas(opcoes.maxPerguntas);
+  if (!tetoValido.ok) return recusa(tetoValido.regra);
+
   const grupo = recusarGrupoReservado(opcoes.grupo);
   if (grupo.recusar) return recusa(grupo.regra);
 
@@ -390,14 +450,25 @@ export async function medirRecallHibrido(
   if (!lidas.ok) return { codigo: 1, linhas: lidas.linhas, calibracao: null, recomendacao: null };
 
   const abertas = lidas.perguntas.filter((p) => p.grupo === "aberto");
-  const comResposta = abertas.filter((p) => p.tem_resposta);
+  // a amostra é cortada no teto devolvido pela guarda: as primeiras `maxPerguntas` perguntas abertas (corte determinístico)
+  const amostra = abertas.slice(0, opcoes.maxPerguntas);
+  const comResposta = amostra.filter((p) => p.tem_resposta);
   if (comResposta.length === 0) return recusa("amostra-vazia");
+
+  // o número total de chamadas previsto (perguntas × braços vetoriais) é conferido contra o teto autorizado;
+  // excedeu = aborta sem chamar provedor, com saída diferente de zero — erro de configuração nunca vira "medi zero"
+  const orcamento = conferirTetoDeChamadas({
+    perguntasDaAmostra: amostra.length,
+    maxPerguntas: opcoes.maxPerguntas,
+    bracosVetoriais: NOMES_DOS_BRACOS_VETORIAIS.length,
+  });
+  if (!orcamento.ok) return recusa(orcamento.regra);
 
   mkdirSync(opcoes.saida, { recursive: true, mode: 0o700 });
   const filtrado = path.join(opcoes.saida, "perguntas-aberto.yaml");
-  writeFileSync(filtrado, yamlSoAberto(abertas), { mode: 0o600 });
+  writeFileSync(filtrado, yamlSoAberto(amostra), { mode: 0o600 });
 
-  const motores = await opcoes.criarMotores(abertas.map((p) => p.pergunta));
+  const motores = await opcoes.criarMotores(amostra.map((p) => p.pergunta));
   const execucoes = new Map<NomeDoBraco, Execucao>();
   const arquivos: string[] = [];
 
@@ -488,6 +559,7 @@ export async function medirRecallHibrido(
 
   const linhas = [
     `RECALL hibrido SP-10 · grupo=aberto · semente=${SEMENTE_DO_EMBARALHAMENTO} · decisao=${decisao.commit.slice(0, 12)}`,
+    `amostra=${amostra.length}/${abertas.length} · teto-perguntas=${opcoes.maxPerguntas} · chamadas-previstas=${orcamento.chamadasPrevistas}/${orcamento.tetoDeChamadas}`,
     `controle-negativo: vetor-embaralhado @5=${texto(r5embaralhado)} < lexical-expandido @5=${texto(r5expandido)}`,
   ];
   for (const nome of NOMES_DOS_BRACOS) {
@@ -556,15 +628,15 @@ const SAIDA_SP10_PADRAO = path.resolve(
   "execucoes",
 );
 
+// As flags de valor da GUARDA (--grupo, --contra-ficticia, --max-perguntas, --modelo) não estão aqui de propósito:
+// o leitor delas é a guarda (04-37a) e os valores que valem são os que ELA devolve — dois leitores podem discordar.
 const FLAGS_DA_CLI = [
   "--perguntas",
   "--criterios",
   "--decisao",
   "--saida",
-  "--grupo",
   "--glossario",
   "--limite",
-  "--contra-ficticia",
 ] as const;
 
 function lerFlags(argumentos: readonly string[]): Map<string, string> | null {
@@ -658,6 +730,8 @@ export async function main(
   opcoes: {
     ambiente?: Readonly<Record<string, string | undefined>>;
     criarMotores?: OpcoesDaMedicaoHibrida["criarMotores"];
+    /** Raiz do produto para os testes; o padrão é a raiz real deste repositório. */
+    raizDoProduto?: string;
   } = {},
 ): Promise<number> {
   const ambiente = opcoes.ambiente ?? process.env;
@@ -665,6 +739,22 @@ export async function main(
   if (!autorizacao.ok) {
     console.error(autorizacao.motivo);
     return autorizacao.codigo;
+  }
+
+  // Inventário da autorização (contrato do 04-37a, item 2: os valores que valem são os da guarda) — nenhum campo é
+  // ignorado em silêncio:
+  // - maxPerguntas: corta a amostra e define o teto de chamadas, aplicado ANTES de criar os motores (medirRecallHibrido);
+  // - grupo: o valor da GUARDA é o que segue; a CLI não relê --grupo com leitor próprio;
+  // - modo: escolhe o adaptador em criarMotoresDeProducao (real ou fictício);
+  // - urlFicticia: o modo fictício deste instrumento usa embeddings simulados, sem rede — o endereço fica com o ensaio
+  //   de loopback dos scripts de chat (04-37b);
+  // - modelo: este instrumento mede braços de RECUPERAÇÃO, não candidatos de conversa; a restrição não cabe aqui e
+  //   recusa em vez de passar com o seletor ignorado.
+  if (autorizacao.modelo !== null) {
+    console.error(
+      "RECUSADO: --modelo não se aplica a este instrumento (mede braços de recuperação, não modelos de conversa). Nenhuma chamada foi feita.",
+    );
+    return 2;
   }
 
   const valores = lerFlags(argumentos);
@@ -677,7 +767,7 @@ export async function main(
     console.error(USO);
     return 2;
   }
-  const grupo = valores.get("--grupo") as "aberto" | "reservado" | undefined;
+  const grupo = autorizacao.grupo ?? undefined;
   const glossarioPath = path.resolve(valores.get("--glossario") ?? GLOSSARIO_PADRAO);
   let glossarioSha256: string | undefined;
   let glossario = new Map<string, string[]>();
@@ -697,7 +787,8 @@ export async function main(
     criterios: path.resolve(valores.get("--criterios") ?? CRITERIOS_PADRAO),
     decisao: path.resolve(valores.get("--decisao") ?? DECISAO_PADRAO),
     saida: path.resolve(valores.get("--saida") ?? SAIDA_SP10_PADRAO),
-    raizDoProduto: RAIZ_DO_PRODUTO,
+    raizDoProduto: opcoes.raizDoProduto ?? RAIZ_DO_PRODUTO,
+    maxPerguntas: autorizacao.maxPerguntas,
     grupo,
     glossarioSha256,
     criarMotores:
