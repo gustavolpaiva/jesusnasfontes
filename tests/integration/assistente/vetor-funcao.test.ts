@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -94,14 +95,28 @@ async function buscar(
 
 const ids_ = (linhas: Linha[]) => linhas.map((l) => l.paragrafo_id);
 
+const shaDoTexto = (texto: string): string => createHash("sha256").update(texto, "utf8").digest("hex");
+
+async function shaDoTextoAtual(cliente: pg.Client, paragrafo: string): Promise<string> {
+  const r = await cliente.query<{ texto: string }>(
+    "select texto from acervo.fonte_paragrafo where id = $1",
+    [paragrafo],
+  );
+  const texto = r.rows[0]?.texto;
+  if (texto === undefined) throw new Error(`parágrafo de teste inexistente: ${paragrafo}`);
+  return shaDoTexto(texto);
+}
+
 async function gravarVetor(
   cliente: pg.Client,
   paragrafo: string,
   fonte: string,
   modelo: string,
   v: string,
-  sha = "d".repeat(64),
+  shaForcado?: string,
 ): Promise<void> {
+  // O sha gravado é o do texto ATUAL do parágrafo (a mesma definição do vetorizar.ts: sha256 do UTF-8): vetor com outro sha é obsoleto e a função não o devolve.
+  const sha = shaForcado ?? (await shaDoTextoAtual(cliente, paragrafo));
   await cliente.query(
     `insert into ${TABELA} (paragrafo_id, fonte_id, modelo, dim, texto_sha256, v)
      values ($1, $2::uuid, $3, 1024, $4, $5::halfvec)
@@ -278,6 +293,78 @@ describe.skipIf(emNeon())(
       // Parágrafo publicado com a fonte_id de OUTRA Fonte publicada também não volta (a linha mente sobre a origem).
       await gravarVetor(carga, B, fonteDeC, "modelo-mentiroso", E0);
       expect(ids_(await buscar(assistente, E0, "modelo-mentiroso", 20))).toEqual([A]);
+    });
+  },
+);
+
+describe.skipIf(emNeon())(
+  "vetor obsoleto nunca recupera: o texto do parágrafo mudou depois da vetorização",
+  () => {
+    const OBSOLETO = "integral-publicada-b/s1/p7";
+    const M_OBSOLETO = "modelo-obsoleto";
+    const TEXTO_NOVO = "Texto editado no painel depois da vetorização, outro conteúdo.";
+
+    it("editar o texto de um parágrafo vetorizado tira o vetor velho da busca; reescrever o vetor com o sha do texto novo o traz de volta", async () => {
+      await migra.query(
+        `insert into acervo.fonte_paragrafo (id, secao_id, ordem, ref, idioma, texto)
+         values ($1, 'integral-publicada-b/s1', 7, '1.7', 'en', 'Texto original do parágrafo vetorizado.')`,
+        [OBSOLETO],
+      );
+      try {
+        await gravarVetor(carga, OBSOLETO, fonteDeC, M_OBSOLETO, E0);
+        await gravarVetor(carga, A, fonteDeA, M_OBSOLETO, E1);
+        // Controle positivo: sha gravado = sha do texto atual, o parágrafo volta como vizinho mais próximo, a distância 0.
+        const antes = await buscar(assistente, E0, M_OBSOLETO, 20);
+        expect(ids_(antes)).toEqual([OBSOLETO, A]);
+        expect(antes[0]?.distancia).toBeCloseTo(0, 6);
+
+        // O painel edita o texto: o vetor gravado é do texto antigo e a linha continua lá (o controle mede algo).
+        await migra.query("update acervo.fonte_paragrafo set texto = $2 where id = $1", [
+          OBSOLETO,
+          TEXTO_NOVO,
+        ]);
+        const gravada = await migra.query<{ texto_sha256: string }>(
+          `select texto_sha256 from ${TABELA} where paragrafo_id = $1 and modelo = $2`,
+          [OBSOLETO, M_OBSOLETO],
+        );
+        expect(gravada.rowCount).toBe(1);
+        expect(gravada.rows[0]?.texto_sha256).not.toBe(shaDoTexto(TEXTO_NOVO));
+        const depois = await buscar(assistente, E0, M_OBSOLETO, 20);
+        expect(ids_(depois)).toEqual([A]);
+        expect(ids_(await buscar(assistente, E1, M_OBSOLETO, 20))).not.toContain(OBSOLETO);
+
+        // A carga revetoriza (upsert com o sha do texto novo): o parágrafo volta, com a distância do vetor novo.
+        await gravarVetor(carga, OBSOLETO, fonteDeC, M_OBSOLETO, E1);
+        const revetorizado = await buscar(assistente, E1, M_OBSOLETO, 20);
+        expect(ids_(revetorizado).sort()).toEqual([A, OBSOLETO].sort());
+        expect(revetorizado[0]?.distancia).toBeCloseTo(0, 6);
+        expect(ids_(await buscar(assistente, E0, M_OBSOLETO, 20))).toContain(OBSOLETO);
+      } finally {
+        await carga.query("delete from acervo.fonte_paragrafo where id = $1", [OBSOLETO]);
+      }
+    });
+
+    it("texto inalterado continua devolvendo; sha gravado que não é o do texto atual nunca devolve, qualquer que seja o vetor", async () => {
+      // O mesmo parágrafo A, no modelo do controle: sha certo volta, sha qualquer não.
+      await gravarVetor(carga, A, fonteDeA, "modelo-sha-certo", E0);
+      expect(ids_(await buscar(assistente, E0, "modelo-sha-certo", 20))).toEqual([A]);
+      await gravarVetor(carga, A, fonteDeA, "modelo-sha-errado", E0, "d".repeat(64));
+      expect(await buscar(assistente, E0, "modelo-sha-errado", 20)).toEqual([]);
+    });
+
+    it("texto com acento e emoji: o hash do banco é o mesmo do vetorizar.ts (sha256 do UTF-8), então o vetor corrente volta", async () => {
+      const acentuado = "integral-publicada-b/s1/p8";
+      await migra.query(
+        `insert into acervo.fonte_paragrafo (id, secao_id, ordem, ref, idioma, texto)
+         values ($1, 'integral-publicada-b/s1', 8, '1.8', 'pt', 'Ação, coração e aleluia: λόγος 🙂')`,
+        [acentuado],
+      );
+      try {
+        await gravarVetor(carga, acentuado, fonteDeC, "modelo-utf8", E0);
+        expect(ids_(await buscar(assistente, E0, "modelo-utf8", 20))).toEqual([acentuado]);
+      } finally {
+        await carga.query("delete from acervo.fonte_paragrafo where id = $1", [acentuado]);
+      }
     });
   },
 );

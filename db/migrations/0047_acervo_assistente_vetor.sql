@@ -8,7 +8,8 @@
 --
 -- Um vetor `halfvec(1024)` por (parágrafo, modelo): metade do espaço do `vector` (cerca de 23 MB para os 11.003 parágrafos). A chave inclui o
 -- modelo e a busca só compara com o mesmo modelo (Armadilha 6: vetores de modelos diferentes não vivem no mesmo espaço). `dim` e `texto_sha256`
--- tornam a carga idempotente e invalidam o vetor velho se o texto mudar (o plano da carga compara o sha do texto atual com o gravado).
+-- tornam a carga idempotente e invalidam o vetor velho se o texto mudar: a carga compara o sha do texto atual com o gravado, e a própria
+-- `acervo.recuperar_vetor` só considera o vetor cujo sha gravado é o do texto atual do parágrafo (correção pós-Codex do plano 04-15).
 -- SEM índice, de propósito: com ~11 mil linhas a busca exata tem recall perfeito, sem a perda de recall que um índice aproximado teria sob o
 -- filtro de visibilidade (pesquisa 04, Seção B). Só vetores de PARÁGRAFO DE FONTE INTEGRAL; nunca de ficha, revisada por IA ou não (D-35).
 --
@@ -22,6 +23,9 @@
 -- `jnf_carga` e `select` ao `jnf_assistente` em TODA tabela nova do `acervo`. Aqui os três perdem tudo e a carga volta só com
 -- `select, insert, update`. O Assistente só chega aos vetores por `acervo.recuperar_vetor` (execute só dele); o aplicativo, a ninguém.
 -- Remover parágrafo é ato autorizado da carga do Acervo: a chave estrangeira em cascata leva o vetor junto, sem `delete` na tabela para papel algum.
+--
+-- Vetor obsoleto: se o texto do parágrafo foi editado depois da vetorização, o vetor gravado descreve o texto antigo; selecionar o texto novo
+-- por ele devolveria distância sem relação com o conteúdo. Por isso a função só considera o vetor cujo `texto_sha256` é o sha256 do texto atual.
 --
 -- Códigos de erro de `acervo.recuperar_vetor`: 22023 vetor de consulta com dimensão diferente de 1024. Consulta nula, modelo nulo ou vetor zero
 -- devolvem vazio; limite nulo vale 20, o teto é 50 e limite menor que 1 devolve vazio.
@@ -94,6 +98,9 @@ begin
           join acervo.fonte f on f.id = s.fonte_id and f.id = vt.fonte_id
          where vt.modelo = p_modelo
            and f.tipo_texto = 'integral' and f.publicada
+           -- Vetor obsoleto nunca recupera: o sha gravado tem de ser o do texto ATUAL do parágrafo (sha256 do UTF-8, em hexadecimal minúsculo,
+           -- a mesma definição de scripts/assistente/vetorizar.ts). Parágrafo editado no painel fica fora da busca até a carga revetorizar.
+           and vt.texto_sha256 = encode(pg_catalog.sha256(pg_catalog.convert_to(p.texto, 'UTF8')), 'hex')
          order by dist, pid
          limit v_limite
       ) c
