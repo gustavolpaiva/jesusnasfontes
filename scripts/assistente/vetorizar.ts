@@ -22,6 +22,7 @@ import {
   DIMENSAO_DO_BGE_M3,
   entradaEstimada,
   MAXIMO_DE_TEXTOS_POR_LOTE,
+  MOTIVO_EXCESSO_DE_TOKENS,
   type PortaDeEmbeddings,
 } from "../../src/modules/assistente/porta-embeddings";
 
@@ -30,15 +31,11 @@ export const TETO_DE_NEURONS_MAXIMO = 10_000;
 export const TAMANHO_DO_LOTE_PADRAO = 32;
 export const CHAVE_DA_TRAVA = "jnf-carga-assistente-vetor";
 /** bge-m3 recusa texto acima de 8.192 tokens. A estimativa caracteres/4 NÃO pula permanente:
- * só isola o parágrafo em lote próprio. Recusa DEFINITIVA por tamanho exige sinal específico:
- * 400/422 do serviço E medição evidentemente acima do limite real — palavras, ou estimativa
- * conservadora de tokens (palavras * 1.5, para cima), só para decidir a recusa quando o
- * serviço já devolveu 400/422 num lote de um texto isolado. Qualquer outro 400/422
- * (configuração, baseUrl, pedido malformado, parágrafo curto) interrompe com
- * `parouPor: "provedor"` (saída 3), sem varrer a fila. */
+ * só isola o parágrafo em lote próprio. Recusa DEFINITIVA por tamanho exige o sinal
+ * específico `motivo: "excesso_de_tokens"` no erro `pedido_invalido` (corpo/código do
+ * serviço). Qualquer outro 400/422 (configuração, baseUrl, pedido malformado, parágrafo
+ * longo sem esse sinal) interrompe com `parouPor: "provedor"` (saída 3), sem varrer a fila. */
 export const LIMITE_DE_TOKENS_DO_MODELO = 8_192;
-/** Limite inferior conservador: cada palavra conta 1,5 token (bge-m3 no português). */
-const FATOR_CONSERVADOR_DE_TOKENS = 1.5;
 
 export type ParouPor = "completo" | "teto" | "provedor";
 
@@ -54,33 +51,14 @@ export type ResultadoDaVetorizacao = {
   idsPulados?: readonly string[];
 };
 
-/** Limite inferior de tokens: uma palavra (espaço) é no mínimo um token. Não é caracteres/4. */
-function tokensMinimosDoTexto(texto: string): number {
-  return texto
-    .trim()
-    .split(/\s+/)
-    .filter((t) => t.length > 0).length;
-}
-
-/** Estimativa conservadora (palavras * 1.5, para cima). Só alimenta o sinal de recusa
- * definitiva depois de 400/422; nunca pula permanente sozinha. */
-function tokensConservadoresDoTexto(texto: string): number {
-  return Math.ceil(tokensMinimosDoTexto(texto) * FATOR_CONSERVADOR_DE_TOKENS);
-}
-
-/** Recusa definitiva por tamanho: 400/422 do serviço E texto evidentemente acima do limite real
- * (palavras * 1.5, para cima). `pedido_invalido` sozinho não basta (baseUrl, modelo, pedido
- * malformado também usam essa classe). */
-export function eRecusaDefinitivaPorTamanho(
-  erro: {
-    readonly classe: string;
-    readonly http?: number;
-  },
-  textos: readonly string[],
-): boolean {
-  if (erro.classe !== "pedido_invalido") return false;
-  if (erro.http !== 400 && erro.http !== 422) return false;
-  return textos.some((t) => tokensConservadoresDoTexto(t) > LIMITE_DE_TOKENS_DO_MODELO);
+/** Recusa definitiva por tamanho: só o sinal específico do adaptador. Heurística de
+ * palavras/tokens locais não decide. */
+export function eRecusaDefinitivaPorTamanho(erro: {
+  readonly classe: string;
+  readonly http?: number;
+  readonly motivo?: string;
+}): boolean {
+  return erro.classe === "pedido_invalido" && erro.motivo === MOTIVO_EXCESSO_DE_TOKENS;
 }
 
 export type OpcoesDeVetorizar = {
@@ -281,7 +259,7 @@ export async function vetorizarAcervo(opcoes: OpcoesDeVetorizar): Promise<Result
       }
       const embutido = await opcoes.porta.embutir(textosDoProximo, sinal);
       if (!embutido.ok) {
-        if (eRecusaDefinitivaPorTamanho(embutido.erro, textosDoProximo)) {
+        if (eRecusaDefinitivaPorTamanho(embutido.erro)) {
           if (lote.length === 1) {
             const item = lote[0];
             if (item !== undefined) {

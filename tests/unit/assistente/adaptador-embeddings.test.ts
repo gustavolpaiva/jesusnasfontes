@@ -3,6 +3,7 @@ import {
   type ConfiguracaoDeEmbeddings,
   criarAdaptadorDeEmbeddings,
 } from "@/modules/assistente/adaptador-embeddings";
+import { MOTIVO_EXCESSO_DE_TOKENS } from "@/modules/assistente/porta-embeddings";
 import {
   type CloudflareFicticia,
   cenarioCapacidadeExcedida,
@@ -420,6 +421,94 @@ describe("erros: os mesmos do chat (reaproveitados)", () => {
       ok: false,
       erro: { classe: "pedido_invalido", http: 400 },
     });
+  });
+
+  it("400/422 cujo corpo fala de excesso de tokens: pedido_invalido com motivo excesso_de_tokens", async () => {
+    expect(
+      await erroPara(
+        com(400, {
+          success: false,
+          errors: [{ code: 4001, message: "input exceeds maximum context length of 8192 tokens" }],
+        }),
+      ),
+    ).toEqual({
+      ok: false,
+      erro: { classe: "pedido_invalido", http: 400, motivo: MOTIVO_EXCESSO_DE_TOKENS },
+    });
+    expect(
+      await erroPara(
+        com(422, {
+          error: { code: "context_length_exceeded", message: "too many tokens" },
+        }),
+      ),
+    ).toEqual({
+      ok: false,
+      erro: { classe: "pedido_invalido", http: 422, motivo: MOTIVO_EXCESSO_DE_TOKENS },
+    });
+  });
+
+  it("400 de configuracao, request too large e codigo numerico sozinho: pedido_invalido SEM motivo", async () => {
+    expect(
+      await erroPara(com(400, { errors: [{ code: 5007, message: "invalid model" }] })),
+    ).toEqual({
+      ok: false,
+      erro: { classe: "pedido_invalido", http: 400 },
+    });
+    expect(
+      await erroPara(com(400, { errors: [{ code: 3006, message: "Request too large" }] })),
+    ).toEqual({
+      ok: false,
+      erro: { classe: "pedido_invalido", http: 400 },
+    });
+    expect(await erroPara(com(400, { errors: [{ code: 4001 }] }))).toEqual({
+      ok: false,
+      erro: { classe: "pedido_invalido", http: 400 },
+    });
+    expect(await erroPara(com(422, { error: { message: "malformed json" } }))).toEqual({
+      ok: false,
+      erro: { classe: "pedido_invalido", http: 422 },
+    });
+    expect(
+      await erroPara(
+        com(400, { errors: [{ message: "you exceeded your quota of tokens for the day" }] }),
+      ),
+    ).toEqual({
+      ok: false,
+      erro: { classe: "pedido_invalido", http: 400 },
+    });
+  });
+
+  it("corpo de erro com tokens: nunca devolve nem registra a mensagem nem o texto do paragrafo", async () => {
+    const canario = "CANARIO-corpo-erro-tokens-nao-sair";
+    const paragrafo = "PARAGRAFO-PRIVADO-NAO-SAIR";
+    ficticia.definirRoteiro(() => ({
+      status: 400,
+      corpo: {
+        success: false,
+        errors: [{ code: 4001, message: `${canario} context length exceeded` }],
+      },
+    }));
+    const r = await porta().embutir([paragrafo], sinal());
+    expect(r).toEqual({
+      ok: false,
+      erro: { classe: "pedido_invalido", http: 400, motivo: MOTIVO_EXCESSO_DE_TOKENS },
+    });
+    const visto = JSON.stringify(r) + saidaDeErro.join("\n");
+    expect(visto).not.toContain(canario);
+    expect(visto).not.toContain(paragrafo);
+    expect(visto).not.toContain(CHAVE);
+  });
+
+  it("corpo acima de 4 KiB com palavras de tokens no fim: SEM motivo (JSON cortado nao e confiavel)", async () => {
+    const r = await criarAdaptadorDeEmbeddings(config(), {
+      fetch: async () =>
+        new Response(`${" ".repeat(5000)}{"errors":[{"message":"too many tokens"}]}`, {
+          status: 400,
+          headers: { "content-type": "application/json" },
+        }),
+      ambiente: AMB,
+    }).embutir(["a"], sinal());
+    expect(r).toEqual({ ok: false, erro: { classe: "pedido_invalido", http: 400 } });
   });
 
   it("prazo: servidor que nunca responde é timeout", async () => {

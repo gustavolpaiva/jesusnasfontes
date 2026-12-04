@@ -7,7 +7,17 @@
 // resultado. `bge-m3` tem 1.024 dimensões; qualquer outra dimensão é falha alta, nunca vetor truncado ou preenchido.
 
 import { createHash } from "node:crypto";
-import type { Resultado, UsoRelatado } from "./porta";
+import type { ErroDaPorta, UsoRelatado } from "./porta";
+
+/** Sinal estreito: o serviço recusou a entrada por excesso de tokens/contexto, não por configuração. */
+export const MOTIVO_EXCESSO_DE_TOKENS = "excesso_de_tokens" as const;
+export type MotivoDeEmbeddings = typeof MOTIVO_EXCESSO_DE_TOKENS;
+
+export type ErroDeEmbeddings = ErroDaPorta & { motivo?: MotivoDeEmbeddings };
+
+export type ResultadoDeEmbutir =
+  | { ok: true; valor: ResultadoDeEmbeddings }
+  | { ok: false; erro: ErroDeEmbeddings };
 
 export const MAXIMO_DE_TEXTOS_POR_LOTE = 32;
 export const DIMENSAO_DO_BGE_M3 = 1024;
@@ -25,7 +35,7 @@ export interface PortaDeEmbeddings {
   readonly id: string;
   readonly modelo: string;
   readonly dimensao: number;
-  embutir(textos: readonly string[], sinal: AbortSignal): Promise<Resultado<ResultadoDeEmbeddings>>;
+  embutir(textos: readonly string[], sinal: AbortSignal): Promise<ResultadoDeEmbutir>;
 }
 
 export function dimensaoValida(dimensao: unknown): dimensao is number {
@@ -59,6 +69,62 @@ export function normalizarVetor(vetor: readonly number[]): number[] | null {
 /** Estimativa de entrada por caracteres/4, a mesma do chat quando o provedor não relata `usage`. */
 export function entradaEstimada(textos: readonly string[]): number {
   return Math.ceil(textos.reduce((soma, t) => soma + t.length, 0) / 4);
+}
+
+const CODIGOS_TEXTO_DE_EXCESSO = new Set(["context_length_exceeded", "max_tokens_exceeded"]);
+
+function textoCurto(v: unknown): string | null {
+  return typeof v === "string" && v.length > 0 && v.length <= 4096 ? v : null;
+}
+
+function casaMensagemDeExcesso(mensagem: string): boolean {
+  const t = mensagem.toLowerCase();
+  // Cota/taxa também citam "tokens"; não são excesso de entrada.
+  if (/\b(quota|allocation|rate limit|neurons used)\b/.test(t)) return false;
+  if (
+    t.includes("context length") ||
+    t.includes("context_length") ||
+    t.includes("context window")
+  ) {
+    return true;
+  }
+  if (t.includes("too many tokens") || t.includes("token limit")) return true;
+  if (t.includes("input too long") || t.includes("sequence length")) return true;
+  if (t.includes("prompt too long") || t.includes("prompt is too long")) return true;
+  if (/\bmax(?:imum)?(?:\s+\w+){0,3}\s+tokens\b/.test(t)) return true;
+  if (/exceeds?(?:\s+\w+){0,6}\s+(?:the\s+)?(?:maximum\s+)?(?:context|tokens?\b)/.test(t)) {
+    return true;
+  }
+  return /\btokens?\b/.test(t) && /(?:limit|exceed|too\s+(?:long|many)|maximum)/.test(t);
+}
+
+function casaCodigoOuMensagem(codigo: unknown, mensagem: unknown): boolean {
+  if (typeof codigo === "string" && CODIGOS_TEXTO_DE_EXCESSO.has(codigo.toLowerCase())) return true;
+  const msg = textoCurto(mensagem);
+  return msg !== null && casaMensagemDeExcesso(msg);
+}
+
+/**
+ * O corpo de erro do `/embeddings` é [ASSUMED]: envelope Cloudflare
+ * `{ success: false, errors: [{ code, message }] }` (o mesmo do fictício) ou o de OpenAI
+ * `{ error: { code, message } }`. Confirmação pendente na primeira medição real (SP-13 / 04-40).
+ * Nunca devolve o texto: só boolean.
+ */
+export function sinalDeExcessoDeTokensNoErro(json: unknown): boolean {
+  if (json === null || typeof json !== "object") return false;
+  const obj = json as Record<string, unknown>;
+  const erros = obj.errors;
+  const primeiro = Array.isArray(erros) ? erros[0] : undefined;
+  if (primeiro !== null && typeof primeiro === "object") {
+    const p = primeiro as Record<string, unknown>;
+    if (casaCodigoOuMensagem(p.code, p.message)) return true;
+  }
+  const erro = obj.error;
+  if (erro !== null && typeof erro === "object") {
+    const e = erro as Record<string, unknown>;
+    if (casaCodigoOuMensagem(e.code, e.message)) return true;
+  }
+  return false;
 }
 
 // Vetor determinístico de `dimensao` componentes para um texto: blocos de 8 inteiros de 32 bits do `sha256` de `bloco:texto`,

@@ -4,7 +4,8 @@
 //
 // Regras de segurança (`credential-isolation`, `provedor-sem-sandbox`, T-04-31, T-04-34):
 // - a chave é lida do ambiente POR NOME, só dentro de `embutir`, e nunca entra em retorno, log, erro nem URL;
-// - o erro devolvido carrega só classe e números; do corpo de erro lê-se um inteiro de campo fixo (ver o adaptador do chat);
+// - o erro devolvido carrega só classe, números e, em 400/422 de embeddings, o motivo estreito
+//   `excesso_de_tokens` quando o corpo (≤4 KiB) casa padrões de tokens/contexto; nunca a mensagem nem o parágrafo;
 // - UMA chamada HTTP por `embutir`, sem retry interno;
 // - o pedido leva `model` e `input` e nada além: `truncate_inputs` NÃO é enviado (o padrão da API falha alto em vez de truncar em
 //   silêncio; um texto longo demais vira erro do provedor, nunca vetor de um texto cortado);
@@ -18,14 +19,18 @@ import {
   postarJson,
   prepararDestino,
 } from "./adaptador-openai";
-import type { ClasseDeErro, ErroDaPorta, Resultado, UsoRelatado } from "./porta";
+import type { ClasseDeErro, UsoRelatado } from "./porta";
 import {
   dimensaoValida,
+  type ErroDeEmbeddings,
   entradaEstimada,
   loteBemFormado,
+  MOTIVO_EXCESSO_DE_TOKENS,
   normalizarVetor,
   type PortaDeEmbeddings,
   type ResultadoDeEmbeddings,
+  type ResultadoDeEmbutir,
+  sinalDeExcessoDeTokensNoErro,
 } from "./porta-embeddings";
 
 export type ConfiguracaoDeEmbeddings = {
@@ -42,8 +47,47 @@ export type ConfiguracaoDeEmbeddings = {
 
 export type DependenciasDeEmbeddings = DependenciasDoAdaptador;
 
-function falha(classe: ClasseDeErro, extra: Omit<ErroDaPorta, "classe"> = {}): Resultado<never> {
+function falha(
+  classe: ClasseDeErro,
+  extra: Omit<ErroDeEmbeddings, "classe"> = {},
+): ResultadoDeEmbutir {
   return { ok: false, erro: { classe, ...extra } };
+}
+
+const TETO_DO_CORPO_DE_ERRO = 4096;
+
+async function jsonLimitadoDoErro(resp: Response): Promise<unknown | null> {
+  const leitor = resp.body?.getReader();
+  if (!leitor) return null;
+  try {
+    const pedacos: Uint8Array[] = [];
+    let total = 0;
+    for (;;) {
+      const { done, value } = await leitor.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > TETO_DO_CORPO_DE_ERRO) {
+        await leitor.cancel().catch(() => undefined);
+        return null;
+      }
+      pedacos.push(value);
+    }
+    const inteiro = new Uint8Array(total);
+    let deslocamento = 0;
+    for (const pedaco of pedacos) {
+      inteiro.set(pedaco, deslocamento);
+      deslocamento += pedaco.byteLength;
+    }
+    try {
+      return JSON.parse(new TextDecoder().decode(inteiro));
+    } catch {
+      return null;
+    }
+  } catch {
+    return null;
+  } finally {
+    await leitor.cancel().catch(() => undefined);
+  }
 }
 
 // `usage` do provedor quando vem legível; senão estimativa por caracteres/4, marcada. Embeddings não têm tokens de saída.
@@ -69,7 +113,7 @@ export function criarAdaptadorDeEmbeddings(
     id: config.id,
     modelo: config.modelo,
     dimensao: config.dimensao,
-    async embutir(textos, sinal): Promise<Resultado<ResultadoDeEmbeddings>> {
+    async embutir(textos, sinal): Promise<ResultadoDeEmbutir> {
       // Leitura preguiçosa: o ambiente só é consultado aqui, a cada chamada.
       const ambiente = deps.ambiente ?? process.env;
 
@@ -81,16 +125,47 @@ export function criarAdaptadorDeEmbeddings(
       if (!alvo.ok) return alvo;
       const { chave, destino } = alvo.valor;
 
+      // 400/422: o postarJson descarta o corpo. Consumimos no máximo 4 KiB aqui, só para o
+      // boolean de excesso de tokens, e devolvemos um Response vazio do mesmo status — sem clone
+      // (tee de fluxo grande trava). Nada do JSON, da mensagem ou do parágrafo entra em retorno
+      // ou log. Envelope [ASSUMED] (fictício / SUMMARY 04-14); confirmação na primeira medição real.
+      let excessoDeTokens = false;
+      const fetchOrig = deps.fetch ?? fetch;
+      const fetchComSinal = (async (input: RequestInfo | URL, init?: RequestInit) => {
+        const resp = await fetchOrig(input, init);
+        if (resp.status === 400 || resp.status === 422) {
+          excessoDeTokens = sinalDeExcessoDeTokensNoErro(await jsonLimitadoDoErro(resp));
+          return new Response(null, {
+            status: resp.status,
+            statusText: resp.statusText,
+            headers: resp.headers,
+          });
+        }
+        return resp;
+      }) as typeof fetch;
+
       const enviado = await postarJson({
         destino,
         chave,
         corpo: { model: config.modelo, input: textos },
         timeoutMs: config.timeoutMs,
         sinal,
-        ...(deps.fetch ? { fetch: deps.fetch } : {}),
+        fetch: fetchComSinal,
         ...(deps.agora ? { agora: deps.agora } : {}),
       });
-      if (!enviado.ok) return enviado;
+      if (!enviado.ok) {
+        if (
+          excessoDeTokens &&
+          enviado.erro.classe === "pedido_invalido" &&
+          (enviado.erro.http === 400 || enviado.erro.http === 422)
+        ) {
+          return {
+            ok: false,
+            erro: { ...enviado.erro, motivo: MOTIVO_EXCESSO_DE_TOKENS },
+          };
+        }
+        return enviado;
+      }
       const { texto, http } = enviado.valor;
       const invalida = () => falha("resposta_invalida", { http });
 

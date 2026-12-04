@@ -3,6 +3,7 @@ import { criarAdaptadorDeEmbeddings } from "@/modules/assistente/adaptador-embed
 import type { ClasseDeErro } from "@/modules/assistente/porta";
 import {
   criarEmbeddingsSimulado,
+  MOTIVO_EXCESSO_DE_TOKENS,
   type PortaDeEmbeddings,
 } from "@/modules/assistente/porta-embeddings";
 import type { ResultadoDaVetorizacao } from "../../../scripts/assistente/vetorizar";
@@ -88,7 +89,10 @@ function portaQueRecusaPorTamanhoReal(): PortaDeEmbeddings & { chamadas(): numbe
     async embutir(textos, sinal) {
       n += 1;
       if (textos.some((t) => tokensReaisDoServico(t) > LIMITE_DE_TOKENS_DO_MODELO)) {
-        return { ok: false, erro: { classe: "pedido_invalido", http: 400 } };
+        return {
+          ok: false,
+          erro: { classe: "pedido_invalido", http: 400, motivo: MOTIVO_EXCESSO_DE_TOKENS },
+        };
       }
       return inner.embutir(textos, sinal);
     },
@@ -393,36 +397,28 @@ describe("executar contra o servidor ficticio", () => {
 });
 
 describe("eRecusaDefinitivaPorTamanho (sinal especifico de tamanho)", () => {
-  it("so 400/422 com texto evidentemente acima do limite real; curto e sem http nao", () => {
-    const curto = ["paragrafo curto"];
-    const gigante = [TEXTO_ACIMA_DO_LIMITE_REAL];
-    expect(eRecusaDefinitivaPorTamanho({ classe: "pedido_invalido", http: 400 }, curto)).toBe(
-      false,
-    );
-    expect(eRecusaDefinitivaPorTamanho({ classe: "pedido_invalido", http: 422 }, curto)).toBe(
-      false,
-    );
-    expect(eRecusaDefinitivaPorTamanho({ classe: "pedido_invalido" }, gigante)).toBe(false);
-    expect(eRecusaDefinitivaPorTamanho({ classe: "pedido_invalido", http: 400 }, gigante)).toBe(
-      true,
-    );
-    expect(eRecusaDefinitivaPorTamanho({ classe: "pedido_invalido", http: 422 }, gigante)).toBe(
-      true,
-    );
+  it("so o motivo excesso_de_tokens em pedido_invalido; 400/422 sem motivo nao", () => {
     expect(
-      eRecusaDefinitivaPorTamanho({ classe: "pedido_invalido", http: 400 }, [TEXTO_5500_PALAVRAS]),
+      eRecusaDefinitivaPorTamanho({
+        classe: "pedido_invalido",
+        http: 400,
+        motivo: MOTIVO_EXCESSO_DE_TOKENS,
+      }),
     ).toBe(true);
     expect(
-      eRecusaDefinitivaPorTamanho({ classe: "pedido_invalido", http: 422 }, [TEXTO_5500_PALAVRAS]),
+      eRecusaDefinitivaPorTamanho({
+        classe: "pedido_invalido",
+        http: 422,
+        motivo: MOTIVO_EXCESSO_DE_TOKENS,
+      }),
     ).toBe(true);
+    expect(eRecusaDefinitivaPorTamanho({ classe: "pedido_invalido", http: 400 })).toBe(false);
+    expect(eRecusaDefinitivaPorTamanho({ classe: "pedido_invalido", http: 422 })).toBe(false);
     expect(
-      eRecusaDefinitivaPorTamanho({ classe: "pedido_invalido", http: 400 }, [TEXTO_5000_PALAVRAS]),
-    ).toBe(false);
-    expect(
-      eRecusaDefinitivaPorTamanho({ classe: "pedido_invalido", http: 400 }, [
-        TEXTO_ACIMA_DO_LIMITE_REAL,
-        "curto",
-      ]),
+      eRecusaDefinitivaPorTamanho({
+        classe: "pedido_invalido",
+        motivo: MOTIVO_EXCESSO_DE_TOKENS,
+      }),
     ).toBe(true);
     for (const classe of [
       "limite_de_taxa",
@@ -433,7 +429,14 @@ describe("eRecusaDefinitivaPorTamanho (sinal especifico de tamanho)", () => {
       "modelo_aposentado",
       "resposta_invalida",
     ] as const) {
-      expect(eRecusaDefinitivaPorTamanho({ classe, http: 400 }, gigante), classe).toBe(false);
+      expect(
+        eRecusaDefinitivaPorTamanho({
+          classe,
+          http: 400,
+          motivo: MOTIVO_EXCESSO_DE_TOKENS,
+        }),
+        classe,
+      ).toBe(false);
     }
   });
 });
@@ -578,6 +581,7 @@ describe("vetorizarAcervo: recusa definitiva por tamanho nao bloqueia a fila (ac
 function portaQueSempreRecusa(erro: {
   classe: ClasseDeErro;
   http?: number;
+  motivo?: "excesso_de_tokens";
 }): PortaDeEmbeddings & { chamadas(): number } {
   let n = 0;
   return {
@@ -737,7 +741,10 @@ describe("vetorizarAcervo: 400/422 de configuracao nao e recusa por tamanho (reg
       async embutir(textos, sinal) {
         n += 1;
         if (textos.some((t) => tokensReaisDoServico(t) > LIMITE_DE_TOKENS_DO_MODELO)) {
-          return { ok: false, erro: { classe: "pedido_invalido", http: 422 } };
+          return {
+            ok: false,
+            erro: { classe: "pedido_invalido", http: 422, motivo: MOTIVO_EXCESSO_DE_TOKENS },
+          };
         }
         return inner.embutir(textos, sinal);
       },
@@ -761,8 +768,8 @@ describe("vetorizarAcervo: 400/422 de configuracao nao e recusa por tamanho (reg
   });
 });
 
-function portaQueRecusaAcimaDePalavras(minimo: number): PortaDeEmbeddings & { chamadas(): number } {
-  const inner = criarEmbeddingsSimulado({ id: "sim-p0419e-palavras", dimensao: 1024, modelo: "m" });
+function portaQueRecusaComMotivo(): PortaDeEmbeddings & { chamadas(): number } {
+  const inner = criarEmbeddingsSimulado({ id: "sim-p0419f-motivo", dimensao: 1024, modelo: "m" });
   let n = 0;
   return {
     id: inner.id,
@@ -770,8 +777,11 @@ function portaQueRecusaAcimaDePalavras(minimo: number): PortaDeEmbeddings & { ch
     dimensao: inner.dimensao,
     async embutir(textos, sinal) {
       n += 1;
-      if (textos.some((t) => tokensReaisDoServico(t) >= minimo)) {
-        return { ok: false, erro: { classe: "pedido_invalido", http: 400 } };
+      if (textos.some((t) => t.includes(CANARIO_TAMANHO))) {
+        return {
+          ok: false,
+          erro: { classe: "pedido_invalido", http: 400, motivo: MOTIVO_EXCESSO_DE_TOKENS },
+        };
       }
       return inner.embutir(textos, sinal);
     },
@@ -779,14 +789,34 @@ function portaQueRecusaAcimaDePalavras(minimo: number): PortaDeEmbeddings & { ch
   };
 }
 
-describe("vetorizarAcervo: ~5500 palavras com 400 nao bloqueia a fila (pos-Codex 4)", () => {
-  it("400 num paragrafo de 5500 palavras (tokens conservadores > 8192) pula so ele e grava os seguintes", async () => {
+describe("vetorizarAcervo: recusa por tamanho so com motivo excesso_de_tokens", () => {
+  it("5500 palavras + 400 de configuracao (sem motivo) para com provedor e saida 3", async () => {
     const itens = [
       { id: "p-5500", texto: TEXTO_5500_PALAVRAS, fonte_id: "f1" },
+      { id: "p-5500-b", texto: `${TEXTO_5500_PALAVRAS} b`, fonte_id: "f1" },
+    ];
+    const porta = portaQueSempreRecusa({ classe: "pedido_invalido", http: 400 });
+    const r = await vetorizarAcervo({
+      porta,
+      modelo: MODELO_DE_EMBEDDINGS,
+      abrirBanco: async () => clienteMemoria(itens) as never,
+    });
+    expect(r.parouPor).toBe("provedor");
+    expect(r.parouPor).not.toBe("completo");
+    expect(r.pulados).toBe(0);
+    expect(r.gravados).toBe(0);
+    expect(r.restantes).not.toBe(0);
+    expect(codigoDeSaida(r)).toBe(3);
+    expect(porta.chamadas()).toBe(1);
+  });
+
+  it("400 com sinal de tokens em texto curto pula so ele e grava os seguintes", async () => {
+    const itens = [
+      { id: "p-sinal", texto: `curto com canario ${CANARIO_TAMANHO}`, fonte_id: "f1" },
       { id: "p-ok-1", texto: "curto um", fonte_id: "f1" },
       { id: "p-ok-2", texto: "curto dois", fonte_id: "f1" },
     ];
-    const porta = portaQueRecusaAcimaDePalavras(5_500);
+    const porta = portaQueRecusaComMotivo();
     const r = await vetorizarAcervo({
       porta,
       modelo: MODELO_DE_EMBEDDINGS,
@@ -796,18 +826,18 @@ describe("vetorizarAcervo: ~5500 palavras com 400 nao bloqueia a fila (pos-Codex
     expect(r.pulados).toBe(1);
     expect(r.gravados).toBe(2);
     expect(r.restantes).toBe(0);
-    expect(r.idsPulados).toEqual(["p-5500"]);
+    expect(r.idsPulados).toEqual(["p-sinal"]);
     expect(codigoDeSaida(r)).toBe(0);
     expect(porta.chamadas()).toBeGreaterThanOrEqual(2);
   });
 
-  it("lote misto: 5500 palavras + curto com 400 explode e nao afunda o valido", async () => {
+  it("lote misto: 400 com motivo explode e nao afunda o valido", async () => {
     const itens = [
-      { id: "p-5500", texto: TEXTO_5500_PALAVRAS, fonte_id: "f1" },
+      { id: "p-sinal", texto: `misto ${CANARIO_TAMANHO}`, fonte_id: "f1" },
       { id: "p-b", texto: "valido", fonte_id: "f1" },
     ];
     const r = await vetorizarAcervo({
-      porta: portaQueRecusaAcimaDePalavras(5_500),
+      porta: portaQueRecusaComMotivo(),
       modelo: MODELO_DE_EMBEDDINGS,
       abrirBanco: async () => clienteMemoria(itens) as never,
       tamanhoDoLote: 32,
@@ -815,11 +845,11 @@ describe("vetorizarAcervo: ~5500 palavras com 400 nao bloqueia a fila (pos-Codex
     expect(r.parouPor).toBe("completo");
     expect(r.pulados).toBe(1);
     expect(r.gravados).toBe(1);
-    expect(r.idsPulados).toEqual(["p-5500"]);
+    expect(r.idsPulados).toEqual(["p-sinal"]);
     expect(codigoDeSaida(r)).toBe(0);
   });
 
-  it("400 em 5000 palavras continua interrompendo com provedor (nao e tamanho)", async () => {
+  it("400 em 5000 palavras sem motivo continua interrompendo com provedor", async () => {
     const porta = portaQueSempreRecusa({ classe: "pedido_invalido", http: 400 });
     const r = await vetorizarAcervo({
       porta,
@@ -854,19 +884,34 @@ describe("vetorizarAcervo: ~5500 palavras com 400 nao bloqueia a fila (pos-Codex
     expect(codigoDeSaida(r)).toBe(0);
   });
 
-  it("executar: 400 em 5500 palavras sai 0, lista o id e nao imprime o texto", async () => {
+  it("executar: 5500 palavras + 400 de config sai 3 e nao imprime completo nem o texto", async () => {
     const r = await executar([], {
       ambiente: ambienteCom(),
-      porta: portaQueRecusaAcimaDePalavras(5_500),
+      porta: portaQueSempreRecusa({ classe: "pedido_invalido", http: 400 }),
+      abrirBanco: async () =>
+        clienteMemoria([{ id: "p-5500", texto: TEXTO_5500_PALAVRAS, fonte_id: "f1" }]) as never,
+    });
+    expect(r.codigo).toBe(3);
+    expect(r.stdout ?? "").toMatch(/parou=provedor/);
+    expect(r.stdout ?? "").not.toMatch(/parou=completo/);
+    const texto = junta() + (r.stdout ?? "") + (r.stderr ?? "");
+    expect(texto).not.toContain(CANARIO_TAMANHO);
+    expect(texto).not.toContain(CHAVE);
+  });
+
+  it("executar: 400 com motivo sai 0, lista o id e nao imprime o texto", async () => {
+    const r = await executar([], {
+      ambiente: ambienteCom(),
+      porta: portaQueRecusaComMotivo(),
       abrirBanco: async () =>
         clienteMemoria([
-          { id: "p-5500", texto: TEXTO_5500_PALAVRAS, fonte_id: "f1" },
+          { id: "p-sinal", texto: `curto ${CANARIO_TAMANHO}`, fonte_id: "f1" },
           { id: "p-ok", texto: "curto um", fonte_id: "f1" },
         ]) as never,
     });
     expect(r.codigo).toBe(0);
     expect(r.stdout ?? "").toMatch(/pulados=1/);
-    expect(r.stdout ?? "").toMatch(/p-5500/);
+    expect(r.stdout ?? "").toMatch(/p-sinal/);
     expect(r.stdout ?? "").toMatch(/parou=completo/);
     const texto = junta() + (r.stdout ?? "") + (r.stderr ?? "");
     expect(texto).not.toContain(CANARIO_TAMANHO);

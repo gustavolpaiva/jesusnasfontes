@@ -19,6 +19,7 @@ import {
 import { urlDoPapel } from "../../../src/db/url";
 import {
   criarEmbeddingsSimulado,
+  MOTIVO_EXCESSO_DE_TOKENS,
   type PortaDeEmbeddings,
 } from "../../../src/modules/assistente/porta-embeddings";
 import {
@@ -401,7 +402,12 @@ describe.skipIf(emNeon())("vetorizarAcervo: so elegiveis, idempotente, em lotes"
                 .split(/\s+/)
                 .filter((p) => p.length > 0).length > LIMITE_DE_TOKENS_DO_MODELO,
           );
-          if (acima) return { ok: false, erro: { classe: "pedido_invalido", http: 400 } };
+          if (acima) {
+            return {
+              ok: false,
+              erro: { classe: "pedido_invalido", http: 400, motivo: MOTIVO_EXCESSO_DE_TOKENS },
+            };
+          }
           return inner.embutir(textos, sinal);
         },
         chamadas: () => n,
@@ -531,7 +537,7 @@ describe.skipIf(emNeon())("vetorizarAcervo: so elegiveis, idempotente, em lotes"
     expect(saidaJunta()).not.toContain(CANARIO);
   });
 
-  it("400 em paragrafo de 5500 palavras (tokens conservadores > 8192) pula so ele e grava os seguintes", async () => {
+  it("5500 palavras + 400 de configuracao (sem motivo) para com provedor e nao varre a fila", async () => {
     const id5500 = "vetorizar-pub/s1/p0-5500";
     const texto5500 = `${Array.from({ length: 5_499 }, (_, i) => `w${i}`).join(" ")} ${CANARIO}`;
     await carga.query(
@@ -561,15 +567,55 @@ describe.skipIf(emNeon())("vetorizarAcervo: so elegiveis, idempotente, em lotes"
         chamadas: () => n,
       };
       const { resultado } = await vetorizar({ porta });
-      expect(resultado.parouPor).toBe("completo");
-      expect(resultado.pulados).toBe(1);
-      expect(resultado.gravados).toBe(5);
-      expect(resultado.idsPulados).toEqual([id5500]);
-      expect((await linhas()).some((l) => l.paragrafo_id === id5500)).toBe(false);
-      expect((await linhas()).map((l) => l.paragrafo_id)).toEqual([...PUB]);
+      expect(resultado.parouPor).toBe("provedor");
+      expect(resultado.parouPor).not.toBe("completo");
+      expect(resultado.pulados).toBe(0);
+      expect(resultado.gravados).toBe(0);
+      expect(resultado.restantes).not.toBe(0);
+      expect(porta.chamadas()).toBe(1);
+      expect(await linhas()).toEqual([]);
       expect(saidaJunta()).not.toContain(CANARIO);
     } finally {
       await carga.query("delete from acervo.fonte_paragrafo where id = $1", [id5500]);
+    }
+  });
+
+  it("400 com motivo excesso_de_tokens pula so o recusado e grava os seguintes", async () => {
+    const idSinal = "vetorizar-pub/s1/p0-sinal";
+    await carga.query(
+      `insert into acervo.fonte_paragrafo (id, secao_id, ordem, ref, idioma, texto)
+       values ($1, 'vetorizar-pub/s1', 0, '1.0-sinal', 'en', $2)`,
+      [idSinal, `paragrafo curto recusado ${CANARIO}`],
+    );
+    try {
+      const inner = portaSimulada();
+      let n = 0;
+      const porta: PortaDeEmbeddings & { chamadas(): number } = {
+        id: inner.id,
+        modelo: inner.modelo,
+        dimensao: inner.dimensao,
+        async embutir(textos, sinal) {
+          n += 1;
+          if (textos.some((t) => t.includes("paragrafo curto recusado"))) {
+            return {
+              ok: false,
+              erro: { classe: "pedido_invalido", http: 400, motivo: MOTIVO_EXCESSO_DE_TOKENS },
+            };
+          }
+          return inner.embutir(textos, sinal);
+        },
+        chamadas: () => n,
+      };
+      const { resultado } = await vetorizar({ porta });
+      expect(resultado.parouPor).toBe("completo");
+      expect(resultado.pulados).toBe(1);
+      expect(resultado.gravados).toBe(5);
+      expect(resultado.idsPulados).toEqual([idSinal]);
+      expect((await linhas()).some((l) => l.paragrafo_id === idSinal)).toBe(false);
+      expect((await linhas()).map((l) => l.paragrafo_id)).toEqual([...PUB]);
+      expect(saidaJunta()).not.toContain(CANARIO);
+    } finally {
+      await carga.query("delete from acervo.fonte_paragrafo where id = $1", [idSinal]);
     }
   });
 

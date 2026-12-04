@@ -4,7 +4,9 @@ import {
   DIMENSAO_DO_BGE_M3,
   loteBemFormado,
   MAXIMO_DE_TEXTOS_POR_LOTE,
+  MOTIVO_EXCESSO_DE_TOKENS,
   normalizarVetor,
+  sinalDeExcessoDeTokensNoErro,
 } from "@/modules/assistente/porta-embeddings";
 
 // Nenhum teste toca a rede: o simulado é puro (plano 04-14, T-04-34).
@@ -181,6 +183,61 @@ describe("criarEmbeddingsSimulado", () => {
     await porta.embutir([], sinal());
     await porta.embutir(["b", "c"], sinal());
     expect(porta.chamadas()).toBe(3);
+  });
+});
+
+describe("sinalDeExcessoDeTokensNoErro (classe estreita, envelope [ASSUMED])", () => {
+  it("envelope Cloudflare com mensagem de contexto/tokens: verdadeiro", () => {
+    expect(
+      sinalDeExcessoDeTokensNoErro({
+        success: false,
+        errors: [{ code: 4001, message: "input exceeds maximum context length of 8192 tokens" }],
+      }),
+    ).toBe(true);
+    expect(
+      sinalDeExcessoDeTokensNoErro({
+        errors: [{ message: "too many tokens in the input" }],
+      }),
+    ).toBe(true);
+  });
+
+  it("envelope OpenAI-compativel com code context_length_exceeded: verdadeiro", () => {
+    expect(
+      sinalDeExcessoDeTokensNoErro({
+        error: { code: "context_length_exceeded", message: "x" },
+      }),
+    ).toBe(true);
+  });
+
+  it("400 de configuracao, request too large e codigo numerico sozinho: falso", () => {
+    expect(
+      sinalDeExcessoDeTokensNoErro({
+        success: false,
+        errors: [{ code: 5007, message: "invalid model" }],
+      }),
+    ).toBe(false);
+    expect(
+      sinalDeExcessoDeTokensNoErro({
+        errors: [{ code: 3006, message: "Request too large" }],
+      }),
+    ).toBe(false);
+    expect(sinalDeExcessoDeTokensNoErro({ errors: [{ code: 4001 }] })).toBe(false);
+    expect(sinalDeExcessoDeTokensNoErro({ error: { message: "malformed request" } })).toBe(false);
+    expect(
+      sinalDeExcessoDeTokensNoErro({
+        errors: [{ message: "you exceeded your quota of tokens for the day" }],
+      }),
+    ).toBe(false);
+    expect(sinalDeExcessoDeTokensNoErro(null)).toBe(false);
+    expect(sinalDeExcessoDeTokensNoErro("too many tokens")).toBe(false);
+  });
+
+  it("nao devolve o texto: so boolean, constante fechada", () => {
+    const corpo = {
+      errors: [{ message: "CANARIO-corpo-de-erro-nao-sair context length exceeded" }],
+    };
+    expect(sinalDeExcessoDeTokensNoErro(corpo)).toBe(true);
+    expect(MOTIVO_EXCESSO_DE_TOKENS).toBe("excesso_de_tokens");
   });
 });
 
