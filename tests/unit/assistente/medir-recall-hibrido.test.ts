@@ -3,6 +3,9 @@
 // nenhum provedor, nenhum arquivo real de gabarito. A pergunta SENTINELA nunca aparece na saída.
 // Correção pós-Codex (fatia p0428b): o teto de perguntas devolvido pela guarda (04-37a) corta a amostra ANTES de
 // criar os motores e de qualquer chamada; motor espião e porta espiã contam as chamadas — zero quando aborta.
+// Correção pós-Codex (fatia p0428d): falha de embeddings INVALIDA a medição — o braço afetado fica INDETERMINADO
+// (nunca zero, nunca "recall baixo"), a saída é diferente de zero e a decisão SP-10 não é emitida; e o quantil do
+// limiar conta para CIMA (Math.ceil), sem o erro de ponto flutuante de (1−fracao)·n.
 
 import { execFileSync } from "node:child_process";
 import {
@@ -23,6 +26,7 @@ import {
   calibrarLimiar,
   conferirTetoDeChamadas,
   interpretarCriterioSp10,
+  LIMITE_DE_FALHAS_DE_EMBEDDINGS,
   main,
   medirRecallHibrido,
   recusarGrupoReservado,
@@ -38,7 +42,10 @@ import {
   SEMENTE_DO_EMBARALHAMENTO,
 } from "../../../scripts/assistente/motores-de-recall";
 import { expandirConsulta } from "../../../src/modules/assistente/expansao";
-import { criarEmbeddingsSimulado } from "../../../src/modules/assistente/porta-embeddings";
+import {
+  criarEmbeddingsSimulado,
+  type PortaDeEmbeddings,
+} from "../../../src/modules/assistente/porta-embeddings";
 import type {
   Candidato,
   PedidoDeRecuperacao,
@@ -177,6 +184,8 @@ function motorFixo(
   expansao: Motor["expansao"] = "desligada",
 ): MotorDeRecall {
   const distancias = new Map<string, number | null>();
+  // motores FIXOS não embutem: nenhuma falha de embeddings a registrar (o limite continua zero)
+  const semFalhas = new Set<string>();
   const motor: MotorDeRecall = {
     nome,
     tipo: "lexical",
@@ -185,6 +194,7 @@ function motorFixo(
     expansao,
     limite: 10,
     distancias: () => distancias,
+    falhasDeEmbeddings: () => semFalhas,
     async rodar({ id }) {
       const r = roteiro(id);
       distancias.set(id, r.distancia ?? null);
@@ -369,8 +379,10 @@ describe("calibrarLimiar", () => {
     });
     expect(r).not.toBeNull();
     if (r === null) return;
-    expect(r.limiar).toBeCloseTo(0.1, 10);
-    expect(r.mantidasComResposta).toBe(10);
+    // ceil(0.9·10) = 9: o limiar é o 9º maior (0.15) e mantém 9 — o arredondamento antigo (para baixo) dava 0.1 e
+    // mantinha as 10, aceitando indevidamente negativos entre 0.1 e 0.15 (correção pós-Codex p0428d)
+    expect(r.limiar).toBeCloseTo(0.15, 10);
+    expect(r.mantidasComResposta).toBe(9);
     expect(r.nComResposta).toBe(10);
     expect(r.recusariaSemResposta).toBe(2);
     expect(r.nSemResposta).toBe(3);
@@ -384,6 +396,77 @@ describe("calibrarLimiar", () => {
         fracao: 0.9,
       }),
     ).toBeNull();
+  });
+});
+
+describe("calibrarLimiar: quantil com contagem para CIMA (correção pós-Codex p0428d)", () => {
+  const dez = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0];
+
+  it("RED do achado: fracao 0.9 sobre [0.1..1.0] dá limiar 0.2 — o 0.1 do arredondamento antigo mantinha as 10 e aceitava indevidamente negativos entre ambos", () => {
+    const r = calibrarLimiar({
+      similaridadesComResposta: dez,
+      similaridadesSemResposta: [0.15],
+      fracao: 0.9,
+    });
+    expect(r).not.toBeNull();
+    if (r === null) return;
+    expect(r.limiar).toBeCloseTo(0.2, 10);
+    expect(r.mantidasComResposta).toBe(9);
+    expect(r.nComResposta).toBe(10);
+    // 0.15 é negativo recusado com limiar 0.2; com o 0.1 antigo ele seria aceito
+    expect(r.recusariaSemResposta).toBe(1);
+    expect(r.fracaoExigida).toBe(0.9);
+  });
+
+  it("fracao 1 mantém todas: o limiar é o MENOR valor", () => {
+    const r = calibrarLimiar({
+      similaridadesComResposta: dez,
+      similaridadesSemResposta: [0.05],
+      fracao: 1,
+    });
+    expect(r).not.toBeNull();
+    if (r === null) return;
+    expect(r.limiar).toBeCloseTo(0.1, 10);
+    expect(r.mantidasComResposta).toBe(10);
+    expect(r.nComResposta).toBe(10);
+  });
+
+  it("fracao próxima de 0: ceil(0.01·10) = 1 — o limiar sobe ao máximo e mantém 1", () => {
+    const r = calibrarLimiar({
+      similaridadesComResposta: dez,
+      similaridadesSemResposta: [0.99],
+      fracao: 0.01,
+    });
+    expect(r).not.toBeNull();
+    if (r === null) return;
+    expect(r.limiar).toBeCloseTo(1.0, 10);
+    expect(r.mantidasComResposta).toBe(1);
+    expect(r.nComResposta).toBe(10);
+  });
+
+  it("lista de 1 elemento: qualquer fração mantém o único valor", () => {
+    const r = calibrarLimiar({
+      similaridadesComResposta: [0.7],
+      similaridadesSemResposta: [0.69],
+      fracao: 0.9,
+    });
+    expect(r).not.toBeNull();
+    if (r === null) return;
+    expect(r.limiar).toBeCloseTo(0.7, 10);
+    expect(r.mantidasComResposta).toBe(1);
+    expect(r.nComResposta).toBe(1);
+  });
+
+  it("entrada desordenada é ordenada antes do quantil: a fórmula conta do menor para o maior", () => {
+    const r = calibrarLimiar({
+      similaridadesComResposta: [...dez].reverse(),
+      similaridadesSemResposta: [],
+      fracao: 0.9,
+    });
+    expect(r).not.toBeNull();
+    if (r === null) return;
+    expect(r.limiar).toBeCloseTo(0.2, 10);
+    expect(r.mantidasComResposta).toBe(9);
   });
 });
 
@@ -539,6 +622,7 @@ describe("medirRecallHibrido: metade reservada e canário", () => {
       criarMotores: () =>
         seteFixos((nome) => {
           const distancias = new Map<string, number | null>();
+          const semFalhas = new Set<string>();
           const motor: MotorDeRecall = {
             nome,
             tipo: "lexical",
@@ -547,6 +631,7 @@ describe("medirRecallHibrido: metade reservada e canário", () => {
             expansao: nome === "lexical" ? "desligada" : "ligada",
             limite: 10,
             distancias: () => distancias,
+            falhasDeEmbeddings: () => semFalhas,
             async rodar({ id, texto }) {
               idsVistos.push(id);
               textosVistos.push(texto);
@@ -1209,5 +1294,286 @@ describe("motores de recall com embeddings simulados e Acervo semeado", () => {
     const errado = await motores["vetor-embaralhado"].rodar({ id: "a", texto: "alpha-seed-one" });
     expect(certo.recuperados[0]?.fonteSlug).toBe("fonte-a");
     expect(errado.recuperados[0]?.fonteSlug).not.toBe("fonte-a");
+  });
+});
+
+describe("correção pós-Codex p0428d: falha de embeddings é contada por braço e invalida a medição", () => {
+  const paragrafosFalha = [
+    { id: "p-a", slug: "fonte-a", ref: "1.1", texto: "alpha-seed-one" },
+    { id: "p-b", slug: "fonte-b", ref: "2.1", texto: "beta-seed-two" },
+  ];
+  const refsFalha = new Map(paragrafosFalha.map((p) => [p.id, p.ref]));
+
+  /** O cenário do achado: porta que erra TODA chamada de embeddings (provedor devolve erro em todas). */
+  const portaQueSempreFalha = (): PortaDeEmbeddings => ({
+    id: "porta-sempre-falha",
+    modelo: "modelo-de-teste",
+    dimensao: 8,
+    async embutir() {
+      return { ok: false, erro: { classe: "indisponivel" } };
+    },
+  });
+
+  /** Falha parcial: erra as `quantas` PRIMEIRAS chamadas e acerta o resto. */
+  function portaQueFalhaAsNPrimeiras(quantas: number): PortaDeEmbeddings {
+    const boa = criarEmbeddingsSimulado({ id: "porta-parcial", dimensao: 8 });
+    let chamadas = 0;
+    return {
+      id: boa.id,
+      modelo: boa.modelo,
+      dimensao: boa.dimensao,
+      async embutir(textos, sinal) {
+        chamadas += 1;
+        if (chamadas <= quantas) return { ok: false, erro: { classe: "indisponivel" } };
+        return boa.embutir(textos, sinal);
+      },
+    };
+  }
+
+  /** Porta que responde ok SEM o vetor prometido (o contrato é um vetor por texto). */
+  const portaSemVetor = (): PortaDeEmbeddings => ({
+    id: "porta-sem-vetor",
+    modelo: "modelo-de-teste",
+    dimensao: 8,
+    async embutir() {
+      return {
+        ok: true,
+        valor: {
+          vetores: [],
+          uso: { entrada: 1, saida: null, total: 1, origem: "estimado" },
+          modelo: "modelo-de-teste",
+        },
+      };
+    },
+  });
+
+  function depsComPorta(embutir: PortaDeEmbeddings) {
+    return {
+      glossario: new Map<string, string[]>(),
+      limite: 10,
+      sementeDoEmbaralhamento: SEMENTE_DO_EMBARALHAMENTO,
+      embutir,
+      lerRefs: async (ids: readonly string[]) => {
+        const m = new Map<string, string>();
+        for (const id of ids) {
+          const r = refsFalha.get(id);
+          if (r !== undefined) m.set(id, r);
+        }
+        return m;
+      },
+      recuperarLexical: async (pedido: PedidoDeRecuperacao) => {
+        const achados = paragrafosFalha.filter((p) =>
+          p.texto.toLowerCase().includes(pedido.consultaPt.toLowerCase()),
+        );
+        return achados.map((p, i) => trechoDe({ ...p, n: i + 1 }));
+      },
+      recuperarVetor: async () => [] as CandidatoVetorial[],
+      lerTrechos: async (candidatos: readonly Candidato[]) => {
+        const saida: TrechoRecuperado[] = [];
+        for (const [i, c] of candidatos.entries()) {
+          const p = paragrafosFalha.find((x) => x.id === c.paragrafoId);
+          if (p !== undefined) saida.push(trechoDe({ ...p, n: i + 1 }));
+        }
+        return saida;
+      },
+      recuperarGrafo: async () => [] as Candidato[],
+    };
+  }
+
+  function ambienteDeDuasAbertas() {
+    const p = planejamento();
+    const prod = produtoRepo();
+    const fora = pastaTemporaria("p0428d");
+    const perguntas = path.join(fora, "perguntas.yaml");
+    writeFileSync(
+      perguntas,
+      yamlPerguntas([
+        perguntaYaml({
+          id: "aberta-1",
+          pergunta: "alpha-seed-one",
+          tem_resposta: true,
+          grupo: "aberto",
+          slug: "fonte-a",
+          ref: "1.1",
+        }),
+        perguntaYaml({
+          id: "aberta-2",
+          pergunta: "beta-seed-two",
+          tem_resposta: true,
+          grupo: "aberto",
+          slug: "fonte-b",
+          ref: "2.1",
+        }),
+      ]),
+    );
+    return { p, prod, fora, perguntas };
+  }
+
+  const contagensNaSaida = (fora: string) =>
+    readdirSync(path.join(fora, "saida")).filter((n) => n.startsWith("contagens-"));
+
+  it("unit: porta que erra TODA chamada — cada braço vetorial e híbrido registra a falha por pergunta; os lexicais, nenhuma", async () => {
+    const motores = criarMotoresDeRecall({
+      ...depsComPorta(portaQueSempreFalha()),
+      consultasDoEmbaralhamento: ["alpha-seed-one", "beta-seed-two"],
+    });
+    for (const nome of NOMES_DOS_BRACOS) {
+      await motores[nome].rodar({ id: "q-falha", texto: "alpha-seed-one" });
+      const esperado = (NOMES_DOS_BRACOS_VETORIAIS as readonly string[]).includes(nome) ? 1 : 0;
+      expect(motores[nome].falhasDeEmbeddings().size, `braco=${nome}`).toBe(esperado);
+      if (esperado === 1) {
+        expect(motores[nome].falhasDeEmbeddings().has("q-falha"), `braco=${nome}`).toBe(true);
+      }
+    }
+  });
+
+  it("unit: resposta ok SEM o vetor prometido também é falha — a porta promete um vetor por texto", async () => {
+    const motores = criarMotoresDeRecall({
+      ...depsComPorta(portaSemVetor()),
+      consultasDoEmbaralhamento: ["alpha-seed-one", "beta-seed-two"],
+    });
+    await motores.vetor.rodar({ id: "q-sem-vetor", texto: "alpha-seed-one" });
+    expect(motores.vetor.falhasDeEmbeddings().has("q-sem-vetor")).toBe(true);
+    await motores.hibrido.rodar({ id: "q-sem-vetor", texto: "alpha-seed-one" });
+    expect(motores.hibrido.falhasDeEmbeddings().has("q-sem-vetor")).toBe(true);
+  });
+
+  it("unit: porta que acosta não registra falha em NENHUM braço — igual a hoje", async () => {
+    const motores = criarMotoresDeRecall({
+      ...depsComPorta(criarEmbeddingsSimulado({ id: "porta-boa", dimensao: 8 })),
+      consultasDoEmbaralhamento: ["alpha-seed-one", "beta-seed-two"],
+    });
+    for (const nome of NOMES_DOS_BRACOS) {
+      await motores[nome].rodar({ id: "q-boa", texto: "alpha-seed-one" });
+      expect(motores[nome].falhasDeEmbeddings().size, `braco=${nome}`).toBe(0);
+    }
+  });
+
+  it("CONTROLE NEGATIVO do achado: provedor 100% falho com o lexical acertando sai 2, braço INDETERMINADO sem número, sem decisão SP-10", async () => {
+    const { p, prod, fora, perguntas } = ambienteDeDuasAbertas();
+    const r = await medirRecallHibrido({
+      perguntas,
+      criterios: p.criterios,
+      decisao: p.decisao,
+      saida: path.join(fora, "saida"),
+      raizDoProduto: prod.dir,
+      maxPerguntas: 10,
+      criarMotores: (cs) =>
+        criarMotoresDeRecall({
+          ...depsComPorta(portaQueSempreFalha()),
+          consultasDoEmbaralhamento: cs,
+        }),
+    });
+    expect(r.codigo).toBe(2);
+    // a conferência de falhas vem ANTES do controle negativo: um braço indisponível "perderia" para o lexical
+    // por não ter rodado, e o controle passaria em silêncio — a indisponibilidade não é qualidade
+    expect(r.regra).toBe("embeddings-falharam");
+    expect(r.calibracao).toBeNull();
+    expect(r.recomendacao).toBeNull();
+    const texto = r.linhas.join("\n");
+    for (const nome of NOMES_DOS_BRACOS_VETORIAIS) {
+      // nenhum número de recall para os braços afetados: INDETERMINADO, nunca zero, nunca "recall baixo"
+      expect(texto).toContain(`braco=${nome} · @5 INDETERMINADO · @10 INDETERMINADO`);
+    }
+    expect(texto).not.toMatch(/@5 0\/2/);
+    expect(texto).not.toMatch(/\(0%\)/);
+    // o JSON de contagens (números de recall) não é gravado para uma medição inválida
+    expect(contagensNaSaida(fora)).toEqual([]);
+    expect(texto).not.toContain("alpha-seed-one");
+  });
+
+  it("CONTROLE da falha parcial: UMA chamada que erra já está acima do limite declarado (zero) — idem ao provedor todo falho", async () => {
+    const { p, prod, fora, perguntas } = ambienteDeDuasAbertas();
+    // o limite é DECLARADO e é zero: qualquer chamada que erra (parcial ou total) invalida a medição
+    expect(LIMITE_DE_FALHAS_DE_EMBEDDINGS).toBe(0);
+    const r = await medirRecallHibrido({
+      perguntas,
+      criterios: p.criterios,
+      decisao: p.decisao,
+      saida: path.join(fora, "saida"),
+      raizDoProduto: prod.dir,
+      maxPerguntas: 10,
+      // o braço `vetor` é o primeiro vetorial a rodar: só a primeira chamada erra (1 de 2 perguntas)
+      criarMotores: (cs) =>
+        criarMotoresDeRecall({
+          ...depsComPorta(portaQueFalhaAsNPrimeiras(1)),
+          consultasDoEmbaralhamento: cs,
+        }),
+    });
+    expect(r.codigo).toBe(2);
+    expect(r.regra).toBe("embeddings-falharam");
+    expect(r.calibracao).toBeNull();
+    expect(r.recomendacao).toBeNull();
+    const texto = r.linhas.join("\n");
+    expect(texto).toContain(
+      "braco=vetor · @5 INDETERMINADO · @10 INDETERMINADO · falhas-de-embeddings=1/2",
+    );
+    // braço NÃO afetado não ganha número nem INDETERMINADO: a medição inválida não exibe recall de ninguém
+    expect(texto).not.toContain("braco=hibrido");
+    expect(contagensNaSaida(fora)).toEqual([]);
+  });
+
+  it("inventário p0428d: o percentual de acertos arredonda a UMA casa (1/3 → 33.3) — proporção de exibição, sem quantil", async () => {
+    const p = planejamento();
+    const prod = produtoRepo();
+    const fora = pastaTemporaria("frac");
+    const perguntas = path.join(fora, "perguntas.yaml");
+    writeFileSync(
+      perguntas,
+      yamlPerguntas([
+        perguntaYaml({
+          id: "aberta-1",
+          pergunta: "alpha-seed-one",
+          tem_resposta: true,
+          grupo: "aberto",
+          slug: "fonte-a",
+          ref: "1.1",
+        }),
+        perguntaYaml({
+          id: "aberta-2",
+          pergunta: "beta-seed-two",
+          tem_resposta: true,
+          grupo: "aberto",
+          slug: "fonte-b",
+          ref: "2.1",
+        }),
+        perguntaYaml({
+          id: "aberta-3",
+          pergunta: "gamma-seed-three",
+          tem_resposta: true,
+          grupo: "aberto",
+          slug: "fonte-c",
+          ref: "3.1",
+        }),
+      ]),
+    );
+    const r = await medirRecallHibrido({
+      perguntas,
+      criterios: p.criterios,
+      decisao: p.decisao,
+      saida: path.join(fora, "saida"),
+      raizDoProduto: prod.dir,
+      maxPerguntas: 10,
+      criarMotores: () =>
+        seteFixos((nome) =>
+          motorFixo(
+            nome,
+            (id) => {
+              if (nome === "vetor-embaralhado")
+                return { recuperados: [acerto("fonte-errada", "0.0")], distancia: 0.9 };
+              return {
+                recuperados: id === "aberta-1" ? [acerto("fonte-a", "1.1")] : [],
+                distancia: nome === "vetor" ? 0.05 : undefined,
+              };
+            },
+            nome === "lexical" ? "desligada" : "ligada",
+          ),
+        ),
+    });
+    expect(r.codigo).toBe(0);
+    const r5 = r.relatorio?.bracos["lexical-expandido"]?.todas?.recall5;
+    expect(r5?.acertos).toBe(1);
+    expect(r5?.n).toBe(3);
+    expect(r5?.percentual).toBe(33.3);
   });
 });

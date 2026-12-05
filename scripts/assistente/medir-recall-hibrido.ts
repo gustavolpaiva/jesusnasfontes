@@ -3,13 +3,19 @@
 // reservada é recusada. A regra de decisão (`sp10-decisao.md`) tem de estar commitada e limpa, como o arnês faz com
 // os critérios. Nenhum texto de pergunta na saída; JSON de contagens fora do produto.
 //
-// Códigos: 0 mediu · 1 falha · 2 recusa (grupo, decisão, amostra, integridade, controle negativo).
+// Códigos: 0 mediu · 1 falha · 2 recusa (grupo, decisão, amostra, integridade, controle negativo, embeddings).
 // A porta real e o gabarito real só entram no plano 04-41; este arquivo é o instrumento.
 //
 // Orçamento (correção pós-Codex p0428b): todo limite devolvido pela guarda (04-37a) é aplicado ANTES de criar os
 // motores e de qualquer chamada ao provedor. A amostra aberta é cortada em `maxPerguntas` e o número total de
 // chamadas previsto (perguntas × braços vetoriais) é conferido contra o teto; excedeu = aborta com saída diferente
 // de zero, sem chamar provedor — erro de configuração nunca vira "medi zero".
+//
+// Falha de embeddings (correção pós-Codex p0428d): a porta que ERRA em qualquer braço vetorial ou híbrido INVALIDA
+// a medição — o braço afetado é marcado INDETERMINADO no relatório (nunca zero, nunca "recall baixo"), a execução
+// sai com código diferente de zero e a decisão SP-10 não é emitida. A conferência vem ANTES do controle negativo:
+// um braço indisponível "perde" para o lexical por não ter rodado, e o controle passaria em silêncio, comparando
+// indisponibilidade como se fosse qualidade.
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -210,6 +216,15 @@ export function validarMaxPerguntas(
   return { ok: true };
 }
 
+/**
+ * Falhas de embeddings toleradas por braço antes de a medição ser invalidada. ZERO é deliberado (correção pós-Codex
+ * p0428d, achado 1): QUALQUER chamada que erra — nos braços vetoriais E nos híbridos — marca o braço como
+ * INDETERMINADO, a execução sai com código diferente de zero e a decisão SP-10 não é emitida; indisponibilidade do
+ * provedor nunca vira "recall baixo". O limite é DECLARADO (não enterrado numa comparação solta) para que a regra
+ * seja auditável: com zero, "falha parcial acima do limite" é qualquer falha — de 1 chamada a todas.
+ */
+export const LIMITE_DE_FALHAS_DE_EMBEDDINGS = 0;
+
 export type OrcamentoDeChamadas =
   | { ok: true; chamadasPrevistas: number; tetoDeChamadas: number }
   | {
@@ -250,6 +265,16 @@ export type Calibracao = {
 /**
  * O maior limiar de similaridade que ainda mantém `fracao` das perguntas com resposta acima dele
  * (o quantil 1−fração). Sem similaridades, `null`: nunca inventa zero.
+ *
+ * Conserto do quantil (correção pós-Codex p0428d, achado 2): manter a fração é exigir `ceil(fracao·n)` dos `n`
+ * valores ORDENADOS CRESCENTES — o limiar é `com[n − ceil(fracao·n)]`. O arredondamento antigo, `floor((1 −
+ * fracao)·n)`, perdia a fração exigida por erro de ponto flutuante: com os 10 valores [0.1..1.0] e fração 0.9,
+ * `(1 − 0.9)·10 = 0.999…` dava índice 0, limiar 0.1 e as 10 mantidas (100%), quando 0.2 mantém exatamente os 90%
+ * exigidos — aceitando indevidamente negativos entre ambos.
+ *
+ * Inventário p0428d — esta é a ÚNICA conta de QUANTIL por fração do arquivo; as demais contas de fração/percentual
+ * (`Math.round((acertos/n)·1000)/10` em `contar`, deltas em pontos em `recomendar`, `p = acertos/n` em `wilson95`)
+ * são proporções de exibição/intervalo, arredondadas para FORA do limiar, sem decisão de corte dependente delas.
  */
 export function calibrarLimiar(entrada: {
   similaridadesComResposta: readonly number[];
@@ -258,7 +283,10 @@ export function calibrarLimiar(entrada: {
 }): Calibracao | null {
   const com = [...entrada.similaridadesComResposta].sort((a, b) => a - b);
   if (com.length === 0) return null;
-  const i = Math.min(com.length - 1, Math.floor((1 - entrada.fracao) * com.length));
+  // fracao ∈ (0,1] mantém o índice em [0, n−1]; o clamp defende fracao fora do contrato (≤0 ou >1) de virar
+  // índice fora do array — limiar undefined e NaN — em vez de recusar
+  const indice = com.length - Math.ceil(entrada.fracao * com.length);
+  const i = Math.max(0, Math.min(com.length - 1, indice));
   const limiar = com[i] as number;
   const mantidasComResposta = com.filter((s) => s >= limiar).length;
   const recusariaSemResposta = entrada.similaridadesSemResposta.filter((s) => s < limiar).length;
@@ -504,6 +532,30 @@ export async function medirRecallHibrido(
     if (e.git_sha !== primeira.git_sha) return recusa("git-diferente");
     if (e.produto_sujo || primeira.produto_sujo) return recusa("produto-sujo");
     if (e.criterios_commit !== primeira.criterios_commit) return recusa("criterios-diferentes");
+  }
+
+  // falha de embeddings INVALIDA a medição (p0428d): o braço afetado fica INDETERMINADO — nunca zero, nunca "recall
+  // baixo" — e a decisão SP-10 não é emitida. ANTES do controle negativo: um braço indisponível "perde" para o
+  // lexical por não ter rodado, o controle passaria em silêncio e a indisponibilidade viraria qualidade. Acima do
+  // LIMITE declarado (zero) vale de UMA chamada a todas: parcial e total são o mesmo defeito de classe.
+  const bracosIndeterminados = NOMES_DOS_BRACOS.filter(
+    (nome) => motores[nome].falhasDeEmbeddings().size > LIMITE_DE_FALHAS_DE_EMBEDDINGS,
+  );
+  if (bracosIndeterminados.length > 0) {
+    return {
+      codigo: 2,
+      regra: "embeddings-falharam",
+      linhas: [
+        "RECUSADO: embeddings-falharam",
+        "braços com chamada de embeddings que errou ficam INDETERMINADOS: indisponibilidade do provedor não é qualidade",
+        ...bracosIndeterminados.map(
+          (nome) =>
+            `braco=${nome} · @5 INDETERMINADO · @10 INDETERMINADO · falhas-de-embeddings=${motores[nome].falhasDeEmbeddings().size}/${amostra.length}`,
+        ),
+      ],
+      calibracao: null,
+      recomendacao: null,
+    };
   }
 
   const relatorio: RelatorioHibrido = {

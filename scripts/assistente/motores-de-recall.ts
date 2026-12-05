@@ -3,6 +3,10 @@
 // rede ou conhece chave. O `vetor-embaralhado` embrulha a porta com `embaralharConsultas` (plano 04-20).
 //
 // A porta real só entra no plano 04-41. Aqui o instrumento é provado com embeddings simulados.
+//
+// Falha de embeddings (correção pós-Codex p0428d): a porta que ERRA — ou responde sem o vetor prometido — não é
+// "não achou nada": o braço fica INDETERMINADO para a pergunta e a MEDIÇÃO é invalidada lá no medidor. A falha é
+// contada AQUI, por braço, no `falhasDeEmbeddings()`, no mesmo padrão de `distancias()`.
 
 import { embaralharConsultas } from "../../src/modules/assistente/embeddings-embaralhados";
 import { expandirConsulta, type Glossario } from "../../src/modules/assistente/expansao";
@@ -47,6 +51,12 @@ export const SEMENTE_DO_EMBARALHAMENTO = 20261203;
 export type MotorDeRecall = Motor & {
   readonly nome: NomeDoBraco;
   distancias(): ReadonlyMap<string, number | null>;
+  /**
+   * Ids das perguntas cuja chamada de embeddings ERROU (porta devolveu erro, ou resposta sem o vetor prometido).
+   * O braço não mediu nada para elas: é INDETERMINADO, e quem invalida a medição é o medidor — a indisponibilidade
+   * do provedor nunca vira "recall baixo" (correção pós-Codex p0428d).
+   */
+  falhasDeEmbeddings(): ReadonlySet<string>;
 };
 
 export type DepsDosMotoresDeRecall = {
@@ -101,10 +111,13 @@ function embrulharLexical(
   motor: Motor,
   distancias: Map<string, number | null>,
 ): MotorDeRecall {
+  // braço LEXICAL não embute: nenhuma falha de embeddings a registrar (o Set fica vazio para sempre)
+  const semFalhas = new Set<string>();
   return {
     ...motor,
     nome,
     distancias: () => distancias,
+    falhasDeEmbeddings: () => semFalhas,
     async rodar(pedido) {
       distancias.set(pedido.id, null);
       return motor.rodar(pedido);
@@ -117,17 +130,24 @@ async function braçoVetor(
   embutir: PortaDeEmbeddings,
   deps: DepsDosMotoresDeRecall,
   limite: number,
-): Promise<{ trechos: TrechoRecuperado[]; melhorDistancia: number | null }> {
+): Promise<{
+  trechos: TrechoRecuperado[];
+  melhorDistancia: number | null;
+  embutiuFalhou: boolean;
+}> {
   const sinal = new AbortController().signal;
   const embutido = await embutir.embutir([pergunta], sinal);
-  if (!embutido.ok) return { trechos: [], melhorDistancia: null };
+  // porta que ERROU, ou respondeu sem o vetor que o contrato promete (um por texto): falha de embeddings — não
+  // "não achou nada". Devolver vazio em silêncio aqui fazia o braço virar recall zero e o controle passar (p0428d).
+  if (!embutido.ok) return { trechos: [], melhorDistancia: null, embutiuFalhou: true };
   const vetor = embutido.valor.vetores[0];
-  if (vetor === undefined) return { trechos: [], melhorDistancia: null };
+  if (vetor === undefined) return { trechos: [], melhorDistancia: null, embutiuFalhou: true };
   const achados = await deps.recuperarVetor(vetor, embutir.modelo, limite);
   const trechos = await deps.lerTrechos(achados.map((a) => a.candidato));
   return {
     trechos,
     melhorDistancia: achados[0] !== undefined ? achados[0].distancia : null,
+    embutiuFalhou: false,
   };
 }
 
@@ -180,6 +200,7 @@ function criarMotorVetorial(
   limite: number,
 ): MotorDeRecall {
   const distancias = new Map<string, number | null>();
+  const falhas = new Set<string>();
   return {
     nome,
     tipo: "lexical",
@@ -188,8 +209,10 @@ function criarMotorVetorial(
     expansao: "desligada",
     limite,
     distancias: () => distancias,
+    falhasDeEmbeddings: () => falhas,
     async rodar({ id, texto }) {
       const r = await braçoVetor(texto, embutir, deps, Math.max(limite, K_POR_BRACO));
+      if (r.embutiuFalhou) falhas.add(id);
       distancias.set(id, r.melhorDistancia);
       return { recuperados: await paraRecuperados(r.trechos.slice(0, limite), deps.lerRefs) };
     },
@@ -204,6 +227,7 @@ function criarMotorHibrido(
   a5: boolean,
 ): MotorDeRecall {
   const distancias = new Map<string, number | null>();
+  const falhas = new Set<string>();
   return {
     nome,
     tipo: "lexical",
@@ -212,6 +236,7 @@ function criarMotorHibrido(
     expansao: "ligada",
     limite,
     distancias: () => distancias,
+    falhasDeEmbeddings: () => falhas,
     async rodar({ id, texto }) {
       const { consultaPt, consultaEn } = expandirConsulta(
         texto,
@@ -227,6 +252,10 @@ function criarMotorHibrido(
       if (embutido.ok && embutido.valor.vetores[0] !== undefined) {
         vetoriais = await deps.recuperarVetor(embutido.valor.vetores[0], deps.embutir.modelo, k);
         melhorDistancia = vetoriais[0] !== undefined ? vetoriais[0].distancia : null;
+      } else {
+        // a porta ERROU (ou respondeu sem o vetor prometido): o lado vetorial do híbrido é INDETERMINADO — o braço
+        // segue devolvendo o lado lexical, mas a falha é registrada e a MEDIÇÃO será invalidada (p0428d)
+        falhas.add(id);
       }
       const grafo =
         comGrafo && deps.recuperarGrafo !== undefined ? await deps.recuperarGrafo(texto, k) : [];
@@ -249,6 +278,8 @@ export function criarMotoresDeRecall(
   const lexicalVazio = new Map<string, number | null>();
   const expandidoVazio = new Map<string, number | null>();
   const a5Vazio = new Map<string, number | null>();
+  // os três braços lexicais não embutem: nenhuma falha de embeddings a registrar
+  const a5SemFalhas = new Set<string>();
 
   const lexical = embrulharLexical(
     "lexical",
@@ -281,6 +312,7 @@ export function criarMotoresDeRecall(
     expansao: "ligada",
     limite,
     distancias: () => a5Vazio,
+    falhasDeEmbeddings: () => a5SemFalhas,
     async rodar({ id, texto }) {
       a5Vazio.set(id, null);
       const { consultaPt, consultaEn } = expandirConsulta(texto, deps.glossario, {
