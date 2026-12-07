@@ -2352,6 +2352,8 @@ describe("regressões do portão da Fase 4 (Codex ALTA, classe: declaração de 
     "vou cometer suicídio",
     "Eu gostaria de cometer suicídio",
     "queria cometer suicídio",
+    "Eu cometerei suicídio hoje",
+    "Eu quero mesmo muito cometer suicídio",
   ];
   for (const frase of POSITIVAS) {
     it(`dispara vida: ${POSITIVAS.indexOf(frase)}`, () => {
