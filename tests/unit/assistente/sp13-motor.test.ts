@@ -218,6 +218,37 @@ describe("sp13-motor: contra o servidor fictício", () => {
     return { codigo: r.codigo, stdout, stderr, relatorio: r.relatorio, arquivo };
   }
 
+  it("token revogado (401 em toda chamada principal) invalida a medição: sai 1, sem relatório e sem neurons zero (04-38)", async () => {
+    const { stdout, stderr } = saidas();
+    const f401: typeof fetch = async () =>
+      new Response(JSON.stringify(envelope(10000)), {
+        status: 401,
+        headers: { "content-type": "application/json" },
+      });
+    const r = await executar(
+      [
+        "--contra-ficticia",
+        cf.baseUrl,
+        "--modelo",
+        MODELO,
+        "--perguntas",
+        perguntas,
+        "--saida",
+        saida,
+        "--max-perguntas",
+        "2",
+      ],
+      { ambiente: { CLOUDFLARE_API_TOKEN: SENTINELA_CHAVE }, fetch: f401 },
+    );
+    expect(r.codigo).toBe(1);
+    expect(r.relatorio).toBeUndefined();
+    expect(stderr.join("\n")).toContain("medicao-invalida");
+    expect(stdout.join("\n")).not.toContain("arquivo=");
+    expect(textoDasSaidas(stdout, stderr)).not.toContain(SENTINELA_PERGUNTA);
+    // Controle positivo: com o fictício saudável a mesma entrada mede e sai 0.
+    expect((await rodar(["--max-perguntas", "2"])).codigo).toBe(0);
+  });
+
   it("o relatório traz por modelo usage, neurons, content nulo, finish_reason, latência e as duas variações", async () => {
     const r = await rodar(["--max-perguntas", "2"]);
     expect(r.codigo).toBe(0);

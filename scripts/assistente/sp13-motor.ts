@@ -443,8 +443,17 @@ export async function executar(
 
     fase = "principal";
     const porta = criarAdaptadorOpenAi(cfg, { ambiente: ambienteAdaptador, fetch: fetchObs });
+    // Chamada principal que falha (token revogado, 401, 5xx, timeout) NUNCA vira medição (04-38, Codex MEDIA): `n` seguiria o da amostra e
+    // os neurons sairiam zero com código 0. Qualquer falha invalida a execução inteira, sem gravar relatório.
+    const falhasPrincipais: string[] = [];
     for (const p of amostra) {
-      await porta.gerar(pedidoDe(p.pergunta));
+      const r = await porta.gerar(pedidoDe(p.pergunta));
+      if (!r.ok) falhasPrincipais.push(r.erro.classe);
+    }
+    if (falhasPrincipais.length > 0) {
+      const motivo = `RECUSADO: medicao-invalida (chamada principal falhou ${falhasPrincipais.length} de ${amostra.length}; classes: ${[...new Set(falhasPrincipais)].join(",")})`;
+      console.error(motivo);
+      return { codigo: 1, stderr: motivo };
     }
 
     fase = "thinking-on";
@@ -463,6 +472,12 @@ export async function executar(
 
     const principal = observacoes.filter((o) => o.fase === "principal" && o.rota === "chat");
     const usos = principal.map((o) => o.usage).filter((u): u is UsoMedido => u !== null);
+    // Resposta sem `usage` do provedor (ou observação a menos) também não é medição de uso: nunca vira neurons zero.
+    if (usos.length !== amostra.length) {
+      const motivo = `RECUSADO: medicao-invalida (uso do provedor ausente em ${amostra.length - usos.length} de ${amostra.length} chamadas principais)`;
+      console.error(motivo);
+      return { codigo: 1, stderr: motivo };
+    }
     const agregado = usoAgregado(usos);
     const neurons = usos.map((u) => neuronsDe(modelo, u.entrada ?? 0, u.saida ?? 0));
     const totalMedio = agregado.media.total ?? 0;
