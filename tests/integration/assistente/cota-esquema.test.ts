@@ -10,6 +10,7 @@ import {
   removerBancoDeExecucao,
 } from "../../support/banco-local";
 import { type CasoDeSessao, criarSessaoDeTeste } from "../../support/sessao-admin-banco";
+import { tabelasDoAssistenteNaMatriz } from "../../support/tabelas-assistente-da-matriz";
 import { comTravaDePapeis } from "../../support/trava-de-papeis";
 
 // Plano 03-56 (D-26, D-33, T-03-82, T-03-83; base de ASST-09 e ASST-10): o banco do controle de custo e de cota do Assistente. Prova os
@@ -37,15 +38,6 @@ const MIGRACAO_0050 = path.join(
   "migrations",
   "0050_acervo_assistente_aprovacao.sql",
 );
-const TABELAS = [
-  "assistente_configuracao",
-  "assistente_provedor",
-  "assistente_provedor_estado",
-  "assistente_uso_janela",
-  "assistente_uso_estudante_dia",
-  "assistente_slot",
-  "assistente_recusa",
-] as const;
 const DEFINIR_ANTIGA = "acervo.assistente_definir_interruptor(uuid, boolean)";
 const DEFINIR = "acervo.assistente_definir_interruptor(uuid, boolean, text, text, text)";
 const DESLIGAR = "acervo.assistente_desligar()";
@@ -63,6 +55,9 @@ function blocoDeAutoverificacao(texto: string): string {
   // para a assinatura nova (mesmas exigências: security definer, caminho fixo, só o aplicativo executa); o resto do bloco é o da 0044, intacto.
   return texto.slice(i).replace(DEFINIR_ANTIGA, DEFINIR);
 }
+
+// Lista esperada derivada da matriz declarativa de privilégios (toda tabela `assistente_*` posterior à 0044 entra nela).
+const TABELAS = await tabelasDoAssistenteNaMatriz();
 
 describe.skipIf(emNeon())("controle de custo e de cota do Assistente (migração 0044)", () => {
   let banco: BancoDeExecucao | undefined;
@@ -152,7 +147,7 @@ describe.skipIf(emNeon())("controle de custo e de cota do Assistente (migração
       expect(semComentario).not.toMatch(/create\s+schema/i);
     });
 
-    it("as sete tabelas existem em `acervo`, com o prefixo assistente_ e o dono do banco", async () => {
+    it("as tabelas da matriz existem em `acervo`, com o prefixo assistente_ e o dono do banco", async () => {
       const r = await admin.query<{ nome: string; dono: string }>(
         `select c.relname as nome, pg_get_userbyid(c.relowner) as dono from pg_class c
           where c.relnamespace = 'acervo'::regnamespace and c.relkind in ('r', 'p')
@@ -429,8 +424,17 @@ describe.skipIf(emNeon())("controle de custo e de cota do Assistente (migração
         dados: (await admin.query(DADOS)).rows,
       };
       expect(antes.tabelas).toHaveLength(TABELAS.length);
-      // Plano 04-23a: a 0050 acrescenta `assistente_registrar_aprovacao` (3 funções `assistente_*`).
-      expect(antes.funcoes).toHaveLength(3);
+      // Funções `assistente_*` do esquema (medidas no catálogo de um banco com todas as migrações; 0044, 0050, 0051 e 0053): por NOME, não por
+      // contagem, para função nova ou perdida reprovar dizendo qual. Uma nova exige decisão consciente aqui.
+      expect(antes.funcoes.map((f) => f.proname)).toEqual([
+        "assistente_apagar_do_estudante",
+        "assistente_apagar_vencidos",
+        "assistente_definir_interruptor",
+        "assistente_desligar",
+        "assistente_exigir_conta",
+        "assistente_registrar_aprovacao",
+        "assistente_trava_conta",
+      ]);
       // Reaplicar a 0044 à mão ressuscita a porta de dois argumentos (sem portão); a 0050 a remove de novo. A sequência é a de um banco novo.
       const texto0050 = readFileSync(MIGRACAO_0050, "utf8");
       await aplicar(texto);

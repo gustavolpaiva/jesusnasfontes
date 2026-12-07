@@ -6,6 +6,10 @@ import {
   criarBancoPreparado,
   removerBancoDeExecucao,
 } from "../../support/banco-local";
+import {
+  tabelasDoAssistenteNaMatriz,
+  tabelasSemPrivilegioParaOPapel,
+} from "../../support/tabelas-assistente-da-matriz";
 
 // Plano 03-56 (D-30, T-03-81, T-03-82; ASST-08 é verificado na Fase 4): o papel `jnf_assistente` não alcança nada de pessoa nem do Mapa. Negação
 // por papel, com a conexão de cada um: o Assistente leva 42501 em `privado`, `auth`, `admin` e `acervo.mapa_*`; o aplicativo e a carga levam 42501
@@ -15,15 +19,6 @@ import {
 
 const emNeon = () => inject("alvoBanco") === "neon";
 const ESQUEMAS_NEGADOS = ["privado", "auth", "admin"] as const;
-const TABELAS_DO_CONTROLE = [
-  "assistente_configuracao",
-  "assistente_provedor",
-  "assistente_provedor_estado",
-  "assistente_uso_janela",
-  "assistente_uso_estudante_dia",
-  "assistente_slot",
-  "assistente_recusa",
-] as const;
 const ID_FICTICIO = "00000000-0000-4000-8000-0000000000cc";
 
 const codigoDe = (erro: unknown) => (erro as { code?: string }).code;
@@ -123,8 +118,18 @@ describe.skipIf(emNeon())("o papel do Assistente não alcança o que não é del
       // Controle positivo: a mesma conexão lê uma tabela do acervo que a matriz lhe dá.
       await expect(c.query("select 1 from acervo.versiculo limit 1")).resolves.toBeDefined();
       const noCatalogo = await tabelasDe("acervo", "assistente\\_");
-      expect(noCatalogo).toEqual([...TABELAS_DO_CONTROLE].sort());
-      for (const tabela of noCatalogo) {
+      // A lista esperada vem da matriz declarativa (toda tabela nova do Assistente entra nela). Controle positivo: as sete da 0044 estão lá;
+      // negativo: tabela do catálogo fora da matriz (ou da matriz fora do catálogo) reprova a igualdade.
+      const esperadas = await tabelasDoAssistenteNaMatriz();
+      expect(esperadas).toEqual(
+        expect.arrayContaining(["assistente_configuracao", "assistente_recusa", "assistente_slot"]),
+      );
+      expect(noCatalogo).toEqual(esperadas);
+      // O 42501 vale onde a matriz diz `nenhum` para o papel; onde ela dá privilégio (ex.: DML da carga em `assistente_vetor`), quem confere é o
+      // harness de privilégios. Controle positivo: ao menos as sete da 0044 estão na lista negada.
+      const negadas = await tabelasSemPrivilegioParaOPapel(papel);
+      expect(negadas.length).toBeGreaterThanOrEqual(7);
+      for (const tabela of negadas) {
         // Uma coluna que existe: o analisador recusa coluna inexistente (42703) ANTES da checagem de permissão (42501).
         const primeira = (
           await admin.query<{ nome: string }>(
