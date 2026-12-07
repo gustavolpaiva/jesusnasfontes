@@ -28,7 +28,8 @@ const PASTA_DOS_COMPONENTES = join(SRC, "components", "assistente");
 function temDiretriz(conteudo: string, diretriz: string): boolean {
   for (const linha of conteudo.split("\n")) {
     const limpa = linha.trim();
-    if (limpa === "" || limpa.startsWith("//") || limpa.startsWith("/*") || limpa.startsWith("*")) continue;
+    if (limpa === "" || limpa.startsWith("//") || limpa.startsWith("/*") || limpa.startsWith("*"))
+      continue;
     const semPontoEVirgula = limpa.replace(/;$/, "");
     return semPontoEVirgula === `"${diretriz}"` || semPontoEVirgula === `'${diretriz}'`;
   }
@@ -66,7 +67,13 @@ function caminhoInterno(especificador: string, arquivoQueImporta: string): strin
 
 /** O caminho exato, depois .ts, .tsx e index: o arquivo que existe de verdade, ou null. */
 function arquivoExiste(base: string): string | null {
-  const candidatos = [base, `${base}.ts`, `${base}.tsx`, join(base, "index.ts"), join(base, "index.tsx")];
+  const candidatos = [
+    base,
+    `${base}.ts`,
+    `${base}.tsx`,
+    join(base, "index.ts"),
+    join(base, "index.tsx"),
+  ];
   for (const candidato of candidatos) {
     try {
       if (statSync(candidato).isFile()) return candidato;
@@ -131,8 +138,8 @@ const componentesCliente = arquivosDaPasta(PASTA_DOS_COMPONENTES)
   .map((caminho) => ({ caminho, conteudo: readFileSync(caminho, "utf8") }))
   .filter(({ conteudo }) => temDiretriz(conteudo, "use client"));
 
-describe("sem node:* no cliente: o grafo de imports dos componentes \"use client\" do Assistente", () => {
-  it("a varredura achou os componentes \"use client\" conhecidos (o teste não passa no vazio)", () => {
+describe('sem node:* no cliente: o grafo de imports dos componentes "use client" do Assistente', () => {
+  it('a varredura achou os componentes "use client" conhecidos (o teste não passa no vazio)', () => {
     const nomes = componentesCliente.map(({ caminho }) => caminho.slice(SRC.length + 1));
     for (const esperado of [
       join("components", "assistente", "resposta-do-assistente.tsx"),
@@ -143,10 +150,13 @@ describe("sem node:* no cliente: o grafo de imports dos componentes \"use client
     }
   });
 
-  it("nenhum módulo alcançável por um \"use client\" importa node:* (o navegador não tem Node)", () => {
+  it('nenhum módulo alcançável por um "use client" importa node:* (o navegador não tem Node)', () => {
     const violacoes = componentesCliente.flatMap(({ caminho }) => violacoesDeNode(caminho));
     const relatorio = violacoes
-      .map((v) => `${v.cadeia.map((c) => c.slice(RAIZ.length + 1)).join(" → ")} importa "${v.especificador}"`)
+      .map(
+        (v) =>
+          `${v.cadeia.map((c) => c.slice(RAIZ.length + 1)).join(" → ")} importa "${v.especificador}"`,
+      )
       .join("\n");
     expect(relatorio, `node:* alcançável pelo bundle do cliente:\n${relatorio}`).toBe("");
   });
@@ -178,7 +188,10 @@ describe("sem node:* no cliente: controles com arquivos sintéticos", () => {
   });
 
   it("controle negativo: cliente cujo intermediário reexporta de módulo com node:crypto é APONTADO, com a cadeia", () => {
-    const cliente = sintetico("cliente-impuro.tsx", '"use client";\nimport { h } from "./intermediario";');
+    const cliente = sintetico(
+      "cliente-impuro.tsx",
+      '"use client";\nimport { h } from "./intermediario";',
+    );
     const intermediario = sintetico("intermediario.ts", 'export { h } from "./impuro";');
     const impuro = sintetico(
       "impuro.ts",
@@ -191,8 +204,11 @@ describe("sem node:* no cliente: controles com arquivos sintéticos", () => {
     expect(violacoes[0]?.cadeia).toEqual([cliente, intermediario, impuro]);
   });
 
-  it("módulo \"use server\" termina o ramo: o corpo da Server Action não vai ao bundle do cliente", () => {
-    const cliente = sintetico("cliente-acao.tsx", '"use client";\nimport { ler } from "./acao-sintetica";');
+  it('módulo "use server" termina o ramo: o corpo da Server Action não vai ao bundle do cliente', () => {
+    const cliente = sintetico(
+      "cliente-acao.tsx",
+      '"use client";\nimport { ler } from "./acao-sintetica";',
+    );
     sintetico(
       "acao-sintetica.ts",
       '"use server";\nimport { readFileSync } from "node:fs";\nexport async function ler() { return readFileSync("/dev/null", "utf8"); }',
@@ -201,7 +217,10 @@ describe("sem node:* no cliente: controles com arquivos sintéticos", () => {
   });
 
   it("`import type` é apagado na compilação: não atravessa o grafo", () => {
-    const cliente = sintetico("cliente-tipo.tsx", '"use client";\nimport type { Coisa } from "./impuro";');
+    const cliente = sintetico(
+      "cliente-tipo.tsx",
+      '"use client";\nimport type { Coisa } from "./impuro";',
+    );
     expect(violacoesDeNode(cliente)).toEqual([]);
   });
 });

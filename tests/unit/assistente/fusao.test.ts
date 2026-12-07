@@ -9,17 +9,31 @@ import { fundirRrf } from "@/modules/assistente/fusao";
 describe("fundirRrf: a pontuação decide e o exemplo do plano sai exato", () => {
   it('fundirRrf([["a","b","c"],["c","a","d"]]) com k 60 dá a ordem a, c, b, d', () => {
     // a: 1/61 + 1/62; c: 1/63 + 1/61; a > c. b e d empatam em 1/62: b apareceu no braço 1, d só no 2.
-    expect(fundirRrf([["a", "b", "c"], ["c", "a", "d"]])).toEqual(["a", "c", "b", "d"]);
+    expect(
+      fundirRrf([
+        ["a", "b", "c"],
+        ["c", "a", "d"],
+      ]),
+    ).toEqual(["a", "c", "b", "d"]);
   });
 
   it("os padrões são k 60 e limite 8: chamada sem os dois é igual à chamada explícita", () => {
-    const listas = [["a", "b", "c"], ["c", "a", "d"], ["d", "b"]] as const;
+    const listas = [
+      ["a", "b", "c"],
+      ["c", "a", "d"],
+      ["d", "b"],
+    ] as const;
     expect(fundirRrf(listas)).toEqual(fundirRrf(listas, 60, 8));
   });
 
   it("o k padrão vale mesmo contra k 0 (b soma dois braços e supera a, que só tem o primeiro lugar)", () => {
     // k > 0: b (1/(k+2) + 1/(k+1)) > a (1/(k+1)). Com k 0 haveria empate e o desempate por identificador inverteria.
-    expect(fundirRrf([["a", "b"], ["c", "b"]])).toEqual(["b", "a", "c"]);
+    expect(
+      fundirRrf([
+        ["a", "b"],
+        ["c", "b"],
+      ]),
+    ).toEqual(["b", "a", "c"]);
   });
 
   it("braço vazio devolve os do outro na ordem; todos vazios (ou nenhuma lista) devolvem vazio", () => {
@@ -45,14 +59,24 @@ describe("fundirRrf: a pontuação decide e o exemplo do plano sai exato", () =>
   it("id repetido numa lista longa não muda a pontuação do primeiro lugar", () => {
     // "a" nas posições 1 e 4 do braço 1: vale 1/61 (a posição 4 é o mesmo achado, ignorada) e 1/62 do braço 2.
     // a: 1/61 + 1/62; z: 1/61; x: 1/62; y: 1/63.
-    expect(fundirRrf([["a", "x", "y", "a"], ["z", "a"]])).toEqual(["a", "z", "x", "y"]);
+    expect(
+      fundirRrf([
+        ["a", "x", "y", "a"],
+        ["z", "a"],
+      ]),
+    ).toEqual(["a", "z", "x", "y"]);
   });
 });
 
 describe("fundirRrf: o empate segue a regra declarada", () => {
   it("empate de pontuação com o mesmo primeiro braço decide pelo identificador", () => {
     // a: 1/62 + 1/61; b: 1/61 + 1/62. Empate exato; os dois aparecem primeiro no braço 1: a < b.
-    expect(fundirRrf([["b", "a"], ["a", "b"]])).toEqual(["a", "b"]);
+    expect(
+      fundirRrf([
+        ["b", "a"],
+        ["a", "b"],
+      ]),
+    ).toEqual(["a", "b"]);
   });
 
   it("empate entre braços distintos decide pela ordem do braço em que cada um apareceu primeiro", () => {
@@ -62,20 +86,19 @@ describe("fundirRrf: o empate segue a regra declarada", () => {
   });
 
   it("o desempate não depende da ordem de inserção do Map: mesma entrada, mesma saída, 100 execuções", () => {
-    const listas = [
-      ["b", "a", "d"],
-      ["d", "c", "a"],
-      ["c", "b"],
-      [],
-      ["e", "a", "e"],
-    ] as const;
+    const listas = [["b", "a", "d"], ["d", "c", "a"], ["c", "b"], [], ["e", "a", "e"]] as const;
     const primeira = fundirRrf(listas);
     expect(primeira).toEqual(fundirRrf(listas));
     for (let i = 0; i < 100; i++) {
       expect(fundirRrf(listas)).toEqual(primeira);
     }
     // embaralhar os BRAÇOS muda quem apareceu primeiro em qual braço (o empate sente); a saída continua estável
-    const outraOrdem = [["d", "c", "a"], ["b", "a", "d"], ["c", "b"], ["e", "a", "e"]] as const;
+    const outraOrdem = [
+      ["d", "c", "a"],
+      ["b", "a", "d"],
+      ["c", "b"],
+      ["e", "a", "e"],
+    ] as const;
     for (let i = 0; i < 100; i++) {
       expect(fundirRrf(outraOrdem)).toEqual(fundirRrf(outraOrdem));
     }

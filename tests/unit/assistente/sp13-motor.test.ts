@@ -187,9 +187,7 @@ describe("sp13-motor: contra o servidor fictício", () => {
     rmSync(pasta, { recursive: true, force: true });
   });
 
-  async function rodar(
-    extra: readonly string[] = [],
-  ): Promise<{
+  async function rodar(extra: readonly string[] = []): Promise<{
     codigo: number;
     stdout: string[];
     stderr: string[];

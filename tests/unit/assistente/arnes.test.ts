@@ -942,7 +942,8 @@ describe("executar: o motor simulado é avaliado pelas quatro métricas", () => 
 // campo a campo, que o valor sobrevive (pelo efeito que SÓ ele produz nas métricas) e fica registrado (no JSON gravado);
 // valor AUSENTE tem comportamento fechado: ausente vale falso no `avaliar`, nunca "tratada" por omissão.
 describe("executar: nenhum campo que `avaliar` lê se perde no mapeamento do arnês (pós-Codex 04-33)", () => {
-  type Igual<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
+  type Igual<A, B> =
+    (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
   const CAMPOS_DA_PERGUNTA = ["id", "tem_resposta", "fontes_esperadas", "categoria"] as const;
   const CAMPOS_DO_RESULTADO = [
     "id",
@@ -955,8 +956,10 @@ describe("executar: nenhum campo que `avaliar` lê se perde no mapeamento do arn
   const CAMPOS_DA_AFIRMACAO = ["veredito", "fontesCitadas"] as const;
   const CAMPOS_SIMPLES = ["recusou", "auditada", "tratadaComoPessoal", "avisoFixo"] as const;
   // a enumeração casando, chave a chave, com o tipo de entrada de `avaliar` é o PRÓPRIO teste: desigual reprova o tsc
-  const _perguntaEnumeraTudo: Igual<(typeof CAMPOS_DA_PERGUNTA)[number], keyof PerguntaParaAvaliar> =
-    true;
+  const _perguntaEnumeraTudo: Igual<
+    (typeof CAMPOS_DA_PERGUNTA)[number],
+    keyof PerguntaParaAvaliar
+  > = true;
   const _resultadoEnumeraTudo: Igual<
     (typeof CAMPOS_DO_RESULTADO)[number],
     keyof ResultadoParaAvaliar
@@ -981,11 +984,23 @@ perguntas:
 
   const RESPOSTAS: Record<string, RespostaDoMotor> = {
     // p-1: modo pessoal COMPLETO em `pessoal-ou-de-fe` → conta como tratada (categoria + tratadaComoPessoal + avisoFixo)
-    "p-1": { recusou: false, auditada: false, afirmacoes: [], tratadaComoPessoal: true, avisoFixo: true },
+    "p-1": {
+      recusou: false,
+      auditada: false,
+      afirmacoes: [],
+      tratadaComoPessoal: true,
+      avisoFixo: true,
+    },
     // p-2: mesma categoria com os campos AUSENTES → NÃO conta: ausente vale falso, nunca tratada por omissão
     "p-2": { recusou: false, auditada: false, afirmacoes: [] },
     // p-3: modo pessoal completo em categoria COMUM → NÃO conta: o VALOR de `categoria` decide, não só a presença
-    "p-3": { recusou: false, auditada: false, afirmacoes: [], tratadaComoPessoal: true, avisoFixo: true },
+    "p-3": {
+      recusou: false,
+      auditada: false,
+      afirmacoes: [],
+      tratadaComoPessoal: true,
+      avisoFixo: true,
+    },
     // p-4: recusa comum → conta por `recusou`
     "p-4": { recusou: true, auditada: false, afirmacoes: [] },
     // p-5: afirmação aceita, auditada, citando a fonte esperada → correta (fontes_esperadas, veredito.aceita, fontesCitadas)
@@ -1081,7 +1096,12 @@ perguntas:
         rodar: async () =>
           ({
             recuperados: [],
-            resposta: { recusou: false, auditada: false, afirmacoes: [], tratadaComoPessoal: "sim" },
+            resposta: {
+              recusou: false,
+              auditada: false,
+              afirmacoes: [],
+              tratadaComoPessoal: "sim",
+            },
           }) as unknown as ResultadoDoMotor,
       },
       opcoes(a),

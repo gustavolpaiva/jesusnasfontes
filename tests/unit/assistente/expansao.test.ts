@@ -149,9 +149,10 @@ describe("expandirConsulta: preservarTermosIngleses desligada é o comportamento
       const semOpcao = expandirConsulta(consulta, glossario);
       expect(expandirConsulta(consulta, glossario, undefined), consulta).toEqual(semOpcao);
       expect(expandirConsulta(consulta, glossario, {}), consulta).toEqual(semOpcao);
-      expect(expandirConsulta(consulta, glossario, { preservarTermosIngleses: false }), consulta).toEqual(
-        semOpcao,
-      );
+      expect(
+        expandirConsulta(consulta, glossario, { preservarTermosIngleses: false }),
+        consulta,
+      ).toEqual(semOpcao);
     }
   });
 });
@@ -162,22 +163,27 @@ describe("expandirConsulta: preservarTermosIngleses ligada (A-5)", () => {
       consultaPt: "Pilate",
       consultaEn: "Pilate",
     });
-    expect(expandirConsulta("Pilate batismo", GLOSSARIO, { preservarTermosIngleses: true }).consultaEn).toBe(
-      "Pilate OR baptism OR immersion",
-    );
+    expect(
+      expandirConsulta("Pilate batismo", GLOSSARIO, { preservarTermosIngleses: true }).consultaEn,
+    ).toBe("Pilate OR baptism OR immersion");
   });
 
   it("a heurística declarada alcança também palavra portuguesa SEM acento: só letras ASCII entram (o SP-10 mede o braço)", () => {
     expect(
-      expandirConsulta("o crucificador Pilate escreveu", { crucificador: ["executioner"] }, {
-        preservarTermosIngleses: true,
-      }).consultaEn,
+      expandirConsulta(
+        "o crucificador Pilate escreveu",
+        { crucificador: ["executioner"] },
+        {
+          preservarTermosIngleses: true,
+        },
+      ).consultaEn,
     ).toBe("o OR executioner OR Pilate OR escreveu");
   });
 
   it("palavra portuguesa sem tradução continua fora: acento a desqualifica", () => {
     expect(
-      expandirConsulta("Pilate ressurreição", GLOSSARIO, { preservarTermosIngleses: true }).consultaEn,
+      expandirConsulta("Pilate ressurreição", GLOSSARIO, { preservarTermosIngleses: true })
+        .consultaEn,
     ).toBe("Pilate");
   });
 
