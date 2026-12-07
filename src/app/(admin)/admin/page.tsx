@@ -11,6 +11,8 @@ import { listarConvites } from "@/modules/convites/consultas";
 import { exigirAdmin } from "@/modules/identidade/sessao";
 import { contagensDaFila } from "@/modules/mapa/consultas-revisao";
 import { NAVEGACAO } from "@/modules/mapa/textos";
+import { contarPropostasDeFontePendentesDoAdmin } from "@/modules/propostas-de-fonte/admin-leitura";
+import { ADMIN_ENTRADA, textoDaContagemDePendentes } from "@/modules/propostas-de-fonte/textos";
 
 // Entrada da administração (UI-SPEC tela 10): as áreas, em linhas separadas por filete, com a pendência de cada uma.
 // Uma contagem que não carrega não derruba a página: a linha fica sem contagem e o link segue valendo.
@@ -32,7 +34,7 @@ async function contar<T>(
 
 export default async function PaginaAdministracao() {
   const sessao = await exigirAdmin();
-  const [convites, fontes, fichas, graus, mapa, assistente] = await Promise.all([
+  const [convites, fontes, fichas, graus, propostas, mapa, assistente] = await Promise.all([
     contar(listarConvites, (l) => {
       const n = l.filter((c) => c.estado === "pendente").length;
       return n === 0 ? "Nenhuma pendência" : plural(n, "convite pendente", "convites pendentes");
@@ -57,6 +59,11 @@ export default async function PaginaAdministracao() {
           ? "Nenhuma pendência"
           : plural(n, "proposta de Grau pendente", "propostas de Grau pendentes"),
     ),
+    // A contagem de Propostas de fonte: o aviso de Proposta nova é SÓ ela, e a falha deixa a linha sem contagem.
+    contar(
+      () => contarPropostasDeFontePendentesDoAdmin(),
+      (n) => (n === 0 ? ADMIN_ENTRADA.nenhuma : textoDaContagemDePendentes(n)),
+    ),
     contar(
       () => contagensDaFila(sessao.sessao.id),
       (c) =>
@@ -78,6 +85,7 @@ export default async function PaginaAdministracao() {
     { href: "/admin/acervo/fontes", rotulo: "Fontes", meta: fontes },
     { href: "/admin/acervo/fichas", rotulo: "Fichas a verificar", meta: fichas },
     { href: "/admin/acervo/graus", rotulo: "Graus propostos", meta: graus },
+    { href: "/admin/acervo/propostas", rotulo: ADMIN_ENTRADA.destino, meta: propostas },
     { href: "/admin/mapa/revisao", rotulo: NAVEGACAO.destinoDeAdmin, meta: mapa },
     { href: "/admin/assistente", rotulo: "Assistente", meta: assistente },
   ];
