@@ -286,7 +286,7 @@ test.describe("conferência visual do Assistente, estado por estado", () => {
     });
   });
 
-  test("sem_fonte: título, frase, dois links de 44 px, nenhum Propor e nenhum Mapa", async ({
+  test("sem_fonte: título, frase, dois links de 44 px, o convite Propor uma Fonte com href fixo e nenhum Mapa", async ({
     page,
   }) => {
     await entrar(page, "visual-semfonte", true);
@@ -294,9 +294,15 @@ test.describe("conferência visual do Assistente, estado por estado", () => {
     await expect(
       page.getByRole("heading", { name: "O Acervo ainda não tem Fonte para isso" }),
     ).toBeVisible();
-    await expect(page.locator("body")).not.toContainText("Propor");
+    const convite = page.getByRole("link", { name: "Propor uma Fonte" });
+    await expect(convite).toHaveCount(1);
+    await expect(convite).toBeVisible();
+    await expect(convite).toHaveAttribute("href", "/acervo/propor?origem=assistente");
+    expect(await convite.evaluate((a) => a.outerHTML)).not.toContain(PERGUNTA_SEM_FONTE);
+    expect(page.url()).not.toContain(encodeURIComponent(PERGUNTA_SEM_FONTE));
     await expect(mapa(page)).toHaveCount(0);
     await porLargura(page, "sem-fonte", async () => {
+      await alvosDe44(convite, 1);
       await alvosDe44(
         page
           .locator('[data-slot="estado-sem-fonte"] a, [data-slot="estado-sem-fonte"] ~ * a')

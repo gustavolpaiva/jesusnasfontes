@@ -20,8 +20,11 @@ export {
   VERSAO_DO_TEXTO_DE_CRISE,
 } from "./texto-de-crise";
 
-/** O gancho "Propor uma Fonte" da Fase 5: escondido até esta constante ser ligada (nenhum link para rota que não existe). */
-export const OFERTA_DE_PROPOSTA_ATIVA = false;
+/** O gancho "Propor uma Fonte" (ASST-04): ligado na Fase 5 (plano 05-29), com a rota do formulário existindo. */
+export const OFERTA_DE_PROPOSTA_ATIVA = true;
+
+/** O destino do convite: texto FIXO, origem fechada; nada da pergunta do Estudante entra no endereço (PRIV-04). */
+export const ROTA_DA_PROPOSTA = "/acervo/propor?origem=assistente";
 
 /** O rótulo de IA do UI-SPEC: contorno tracejado, sem a palavra "verificada" (uma ocorrência em `src`). */
 export const ROTULO_DE_IA = "Escrito por IA e conferido contra o trecho citado.";
@@ -117,7 +120,7 @@ export const RESPOSTA = {
       : `${n} afirmações propostas foram retiradas porque nenhuma Fonte do Acervo as sustentou.`,
 } as const;
 
-/** O gancho da Fase 5 (ASST-04): só o texto; o destino nasce junto da rota (nenhum link para rota que não existe). */
+/** O gancho da Fase 5 (ASST-04): o texto do convite; o destino é `ROTA_DA_PROPOSTA`. */
 export const GANCHO_DE_PROPOSTA = {
   texto: "Propor uma Fonte",
 } as const;

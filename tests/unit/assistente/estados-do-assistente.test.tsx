@@ -364,10 +364,26 @@ describe("EstadoSemFonte e o gancho da Fase 5 (ASST-04, T-04-128)", () => {
     expect(html).not.toContain("em breve");
   });
 
-  it("com a constante ligada, o gancho 'Propor uma Fonte' aparece (o teste liga a constante)", () => {
+  it("com a constante ligada, o convite é um link com o href exato e sem nada da pergunta", () => {
     estadoDaOferta.ativa = true;
-    const html = renderToStaticMarkup(<EstadoSemFonte descartadas={0} />);
-    expect(html).toContain("Propor uma Fonte");
+    const canario = "PERGUNTA-CANARIO-quem-e-o-ancião-de-dias";
+    const html = renderToStaticMarkup(
+      <div>
+        <p>{canario}</p>
+        <EstadoSemFonte descartadas={0} />
+      </div>,
+    );
+    const ancoras = [...html.matchAll(/<a\b[^>]*>[^<]*<\/a>/g)].map((m) => m[0]);
+    const convites = ancoras.filter((a) => a.includes("Propor uma Fonte"));
+    expect(convites).toHaveLength(1);
+    expect(convites[0]).toContain('href="/acervo/propor?origem=assistente"');
+    expect(convites[0]).not.toContain("canario");
+    expect(convites[0]).not.toContain(canario);
+    const href = /href="([^"]*)"/.exec(convites[0] ?? "")?.[1] ?? "";
+    expect([...new URL(href, "http://x").searchParams.keys()]).toEqual(["origem"]);
+    // os dois links de busca seguem iguais
+    expect(html).toContain('href="/acervo"');
+    expect(html).toContain('href="/mapa"');
   });
 });
 

@@ -14,6 +14,7 @@ import {
   OFERTA_DE_PROPOSTA_ATIVA,
   PESSOAL,
   RESPOSTA,
+  ROTA_DA_PROPOSTA,
   ROTULO_DE_IA,
   SEM_FONTE,
   TEXTO_DE_CRISE_CONFIRMADO_PELO_DONO,
@@ -93,10 +94,11 @@ describe("textos de apresentação: os provisórios do dono vêm da origem, nunc
   });
 });
 
-describe("textos de apresentação: o gancho da Fase 5 começa desligado", () => {
-  it("OFERTA_DE_PROPOSTA_ATIVA é false (a Fase 5 liga; 'Propor uma Fonte' não pode aparecer antes)", () => {
-    expect(OFERTA_DE_PROPOSTA_ATIVA).toBe(false);
+describe("textos de apresentação: o gancho da Fase 5 está ligado (05-29)", () => {
+  it("OFERTA_DE_PROPOSTA_ATIVA é true e a rota é o texto fixo, sem nada da pergunta", () => {
+    expect(OFERTA_DE_PROPOSTA_ATIVA).toBe(true);
     expect(GANCHO_DE_PROPOSTA.texto).toBe("Propor uma Fonte");
+    expect(ROTA_DA_PROPOSTA).toBe("/acervo/propor?origem=assistente");
   });
 });
 

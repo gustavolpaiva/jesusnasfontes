@@ -27,6 +27,7 @@ import {
   OFERTA_DE_PROPOSTA_ATIVA,
   PESSOAL,
   RESPOSTA,
+  ROTA_DA_PROPOSTA,
   ROTULO_DE_IA,
   SEM_FONTE,
   TEXTO_DE_CRISE_CONFIRMADO_PELO_DONO,
@@ -332,19 +333,19 @@ function FraseComHoraDeVolta({ voltaEm, hora }: { voltaEm: string; hora: string 
 }
 
 /**
- * O gancho "Propor uma Fonte" (ASST-04, Fase 5): NÃO renderiza nada — nem link morto, nem botão desabilitado, nem texto "em
- * breve" — enquanto `OFERTA_DE_PROPOSTA_ATIVA` for falsa. A Fase 5 liga a constante junto da rota das Propostas.
+ * O gancho "Propor uma Fonte" (ASST-04, Fase 5): link para `ROTA_DA_PROPOSTA` (texto fixo, sem a pergunta). Com
+ * `OFERTA_DE_PROPOSTA_ATIVA` falsa não renderiza nada — nem link morto, nem botão desabilitado, nem texto "em breve".
  */
 export function GanchoProporFonte() {
   if (!OFERTA_DE_PROPOSTA_ATIVA) return null;
   return (
-    <Button type="button" variant="secondary">
-      {GANCHO_DE_PROPOSTA.texto}
+    <Button asChild variant="secondary">
+      <Link href={ROTA_DA_PROPOSTA}>{GANCHO_DE_PROPOSTA.texto}</Link>
     </Button>
   );
 }
 
-/** O estado `sem_fonte` (ASST-04): recusa honesta, os dois caminhos de busca e o gancho da Fase 5 escondido. */
+/** O estado `sem_fonte` (ASST-04): recusa honesta, os dois caminhos de busca e o convite a propor uma Fonte. */
 export function EstadoSemFonte({ descartadas }: { descartadas: number }) {
   return (
     <div data-slot="estado-sem-fonte" data-foco tabIndex={-1} className="outline-none">
