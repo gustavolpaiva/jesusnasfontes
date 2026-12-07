@@ -8,6 +8,7 @@ import {
   lerUsoDaJanela,
   type Provedor,
 } from "./livro-de-cota";
+import { lerMotores } from "./motores";
 import { montarPortasDoApp } from "./motores-do-app";
 import { versaoDeInstrucoesDoApp } from "./perguntar-do-app";
 import { CONSENTIMENTO_CONFIRMADO_PELO_DONO } from "./texto-de-consentimento";
@@ -72,6 +73,8 @@ export type ComposicaoLida = {
   modelo: string;
   /** A versão de instruções (64 hexadecimais) do app. */
   versao: string;
+  /** Os NOMES das variáveis de ambiente que o motor resolve em produção além do token (os marcadores `{NOME}` do baseUrl). Nunca valores. */
+  variaveis: readonly string[];
 };
 
 export type DependenciasDoEstado = {
@@ -128,16 +131,20 @@ export function fabricarEstadoDoPainel(deps: DependenciasDoEstado): () => Promis
       throw new ErroDoEstadoDoPainel();
     }
 
-    // O token: só a existência, pelo nome. O valor não é guardado em variável nenhuma deste módulo.
-    const token = deps.ambiente[NOME_DA_VARIAVEL_DO_TOKEN];
-    if (typeof token !== "string" || token.trim() === "") pendentes.add("sem-token");
-
     // O motor e a versão: a mesma composição que o orquestrador usa. Configuração quebrada = sem motor (fechado).
     let composicao: ComposicaoLida | null = null;
     try {
       composicao = deps.lerComposicao();
     } catch (erro) {
       avisar("assistente-admin-estado-composicao", erro);
+    }
+
+    // Token e conta: só a existência, pelo nome (o token e todo marcador `{NOME}` do baseUrl dos motores). O valor não é guardado em
+    // variável nenhuma deste módulo; o que o motor não consegue resolver em produção é pendência, nunca "pronto".
+    const exigidas = new Set<string>([NOME_DA_VARIAVEL_DO_TOKEN, ...(composicao?.variaveis ?? [])]);
+    for (const nome of exigidas) {
+      const valor = deps.ambiente[nome];
+      if (typeof valor !== "string" || valor.trim() === "") pendentes.add("sem-token");
     }
     if (composicao === null || composicao.motores.length === 0) {
       pendentes.add("sem-motor");
@@ -211,11 +218,17 @@ export function fabricarEstadoDoPainel(deps: DependenciasDoEstado): () => Promis
 export function lerComposicaoDoApp(): ComposicaoLida | null {
   const { motores, modelos, descricao } = montarPortasDoApp(process.env);
   if (descricao === undefined || motores.length === 0) return null;
+  // A mesma leitura validada de `montarPortasDoApp` (a flag de loopback é a dela): daqui só saem os NOMES dos marcadores `{NOME}`.
+  const aceitarLoopbackHttp = process.env.JNF_E2E === "1" && process.env.VERCEL_ENV === undefined;
+  const variaveis = lerMotores(process.env, { aceitarLoopbackHttp }).flatMap((c) =>
+    [...c.baseUrl.matchAll(/\{([A-Z][A-Z0-9_]*)\}/g)].map((m) => m[1] as string),
+  );
   return {
     motores,
     motor: descricao.motor,
     modelo: modelos[descricao.motor] ?? descricao.modelo,
     versao: versaoDeInstrucoesDoApp(process.env),
+    variaveis,
   };
 }
 

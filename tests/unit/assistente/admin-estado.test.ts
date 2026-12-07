@@ -18,6 +18,7 @@ import {
 const CANARIO_DO_TOKEN = "canario-do-token-zq7k-nunca-sai";
 const CANARIO_DO_ERRO = "canario-do-erro-w3xp-nunca-sai";
 const VERSAO = "a".repeat(64);
+const NOME_DA_CONTA = "CLOUDFLARE_ACCOUNT_ID";
 
 const provedorAberto = {
   id: "cloudflare",
@@ -42,9 +43,10 @@ function deps(sobre: Partial<DependenciasDoEstado> = {}): DependenciasDoEstado {
       motor: "cloudflare",
       modelo: "@cf/zai-org/glm-4.7-flash",
       versao: VERSAO,
+      variaveis: [NOME_DA_CONTA],
     }),
     aprovacaoExiste: async () => true,
-    ambiente: { [NOME_DA_VARIAVEL_DO_TOKEN]: CANARIO_DO_TOKEN },
+    ambiente: { [NOME_DA_VARIAVEL_DO_TOKEN]: CANARIO_DO_TOKEN, [NOME_DA_CONTA]: "conta-de-teste" },
     crise: { confirmadoPeloDono: true },
     consentimento: { confirmadoPeloDono: true },
     registrar: () => {},
@@ -90,6 +92,7 @@ describe("estadoDoPainel: o quadro verde (controle positivo)", () => {
         motor: "motor-a",
         modelo: "m",
         versao: VERSAO,
+        variaveis: [],
       }),
     });
     expect(lerUsoDaJanela.mock.calls.map(([p]) => p)).toEqual([
@@ -102,6 +105,13 @@ describe("estadoDoPainel: o quadro verde (controle positivo)", () => {
 describe("estadoDoPainel: cada pendência liga SÓ a sua (negativos)", () => {
   const casos: [CodigoDePendencia, Partial<DependenciasDoEstado>][] = [
     ["sem-token", { ambiente: {} }],
+    // A conta (marcador do baseUrl) ausente ou em branco: o motor não resolve a URL, então não está pronto.
+    ["sem-token", { ambiente: { [NOME_DA_VARIAVEL_DO_TOKEN]: CANARIO_DO_TOKEN } }],
+    [
+      "sem-token",
+      { ambiente: { [NOME_DA_VARIAVEL_DO_TOKEN]: CANARIO_DO_TOKEN, [NOME_DA_CONTA]: "  " } },
+    ],
+    ["sem-token", { ambiente: { [NOME_DA_CONTA]: "conta-de-teste" } }],
     ["sem-token", { ambiente: { [NOME_DA_VARIAVEL_DO_TOKEN]: "   " } }],
     ["sem-token", { ambiente: { [NOME_DA_VARIAVEL_DO_TOKEN]: "" } }],
     [
@@ -179,6 +189,7 @@ describe("estadoDoPainel: cada pendência liga SÓ a sua (negativos)", () => {
         motor: "aberto",
         modelo: "m",
         versao: VERSAO,
+        variaveis: [],
       }),
       lerProvedor: async (id) =>
         id === "fechado" ? { ...provedorAberto, ativo: false } : provedorAberto,

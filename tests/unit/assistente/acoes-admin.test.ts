@@ -60,6 +60,7 @@ beforeEach(() => {
     motor: MOTOR,
     modelo: MODELO,
     versao: VERSAO,
+    variaveis: ["CLOUDFLARE_ACCOUNT_ID"],
   });
   comAdmin.mockImplementation(async (sessao: string, fn: (tx: unknown) => Promise<unknown>) => {
     expect(sessao).toBe(SESSAO_ID);
@@ -173,6 +174,49 @@ describe("ligar", () => {
     const r = await ligar();
     expect(r.ok).toBe(false);
     expect(comAdmin).not.toHaveBeenCalled();
+  });
+
+  it("conta ausente no ambiente (token presente): o estado REAL da pendência compartilhada recusa e o banco não é chamado", async () => {
+    const real = await vi.importActual<typeof import("@/modules/assistente/admin-estado")>(
+      "@/modules/assistente/admin-estado",
+    );
+    const ambiente: Record<string, string | undefined> = {
+      [real.NOME_DA_VARIAVEL_DO_TOKEN]: "valor-opaco",
+    };
+    estadoDoPainel.mockImplementation(
+      real.fabricarEstadoDoPainel({
+        lerConfiguracao: async () => ({
+          ligado: false,
+          cotaDiariaEstudante: 20,
+          creditoMensalUnidades: 300_000,
+        }),
+        lerProvedor: async () => ({
+          id: MOTOR,
+          ativo: true,
+          limiteRpm: 1,
+          limiteRpd: 1,
+          limiteUnidadesDia: 1,
+          limiteConcorrencia: 1,
+        }),
+        lerUsoDaJanela: async () => 0,
+        lerComposicao: () => ({
+          motores: [MOTOR],
+          motor: MOTOR,
+          modelo: MODELO,
+          versao: VERSAO,
+          variaveis: ["CLOUDFLARE_ACCOUNT_ID"],
+        }),
+        aprovacaoExiste: async () => true,
+        ambiente,
+        crise: { confirmadoPeloDono: true },
+        consentimento: { confirmadoPeloDono: true },
+        registrar: () => {},
+      }),
+    );
+    const r = await ligar();
+    expect(r).toMatchObject({ ok: false, motivo: "pendencias", pendencias: ["sem-token"] });
+    expect(comAdmin).not.toHaveBeenCalled();
+    expect(JSON.stringify(r)).not.toContain("valor-opaco");
   });
 
   it("estado ilegível (INDETERMINADO) FECHA: nunca liga", async () => {
