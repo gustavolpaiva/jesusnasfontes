@@ -11,6 +11,7 @@ import {
   type Terreno,
   tabelasDoCatalogo,
 } from "../../support/conta-completa";
+import { criarSessaoDeTeste } from "../../support/sessao-admin-banco";
 
 // Exportar (PRIV-03): todos os dados da conta A e nenhum de B. As tabelas vêm do catálogo. Cria contas
 // e linhas num banco descartável só deste arquivo, então não roda no Neon.
@@ -39,11 +40,70 @@ async function semearAssistente(env: Record<string, string>, conta: Conta): Prom
   });
 }
 
+// Plano 05-07 (PRIV-03, PROP-01, PROP-05; AD5-14): Propostas de fonte e decisões. Texto genérico de teste com o marcador da conta; a
+// decisão passa pela função real do banco (`admin.decidir_proposta_de_fonte`) com a sessão de um Admin de teste com segundo fator.
+let adminDecisor = "";
+const propostasDe: Record<string, { aprovada: string; pendente: string; recusada: string }> = {};
+
+async function semearProposta(
+  env: Record<string, string>,
+  conta: Conta,
+  rotulo: string,
+  decisao: { sessao: string; valor: "aprovada" | "recusada"; motivo: string } | null,
+  endereco: string | null = null,
+): Promise<string> {
+  return comoDono(env, async (c) => {
+    const r = await c.query<{ id: string }>(
+      `insert into privado.proposta_de_fonte (estudante_id, autor, titulo, edicao, motivo, endereco)
+       values ($1, $2, $3, $4, $5, $6) returning id`,
+      [
+        conta.id,
+        `autor-${rotulo}-${conta.marcador}`,
+        `titulo-${rotulo}-${conta.marcador}`,
+        `edicao-${rotulo}`,
+        `motivo-da-proposta-${rotulo}-${conta.marcador}`,
+        endereco,
+      ],
+    );
+    const id = (r.rows[0] as { id: string }).id;
+    if (decisao) {
+      await c.query("select admin.decidir_proposta_de_fonte($1, $2, $3, $4)", [
+        decisao.sessao,
+        id,
+        decisao.valor,
+        decisao.motivo,
+      ]);
+    }
+    return id;
+  });
+}
+
+async function semearPropostas(env: Record<string, string>, conta: Conta, sessao: string) {
+  const aprovada = await semearProposta(env, conta, "aprovada", {
+    sessao,
+    valor: "aprovada",
+    motivo: `motivo-da-decisao-aprovada-${conta.marcador}`,
+  });
+  const recusada = await semearProposta(
+    env,
+    conta,
+    "recusada",
+    { sessao, valor: "recusada", motivo: `motivo-da-decisao-recusada-${conta.marcador}` },
+    "https://exemplo.invalid/obra",
+  );
+  const pendente = await semearProposta(env, conta, "pendente", null);
+  propostasDe[conta.id] = { aprovada, pendente, recusada };
+}
+
 beforeAll(async () => {
   if (emNeon()) return;
   t = await criarTerreno();
   await semearAssistente(t.env, t.a);
   await semearAssistente(t.env, t.b);
+  const admin = await comoDono(t.env, (c) => criarSessaoDeTeste(c, "admin-com-segundo-fator"));
+  adminDecisor = admin.usuarioId;
+  await semearPropostas(t.env, t.a, admin.sessaoId);
+  await semearPropostas(t.env, t.b, admin.sessaoId);
   // O pool do aplicativo nasce depois disto e aponta para o banco deste arquivo.
   Object.assign(process.env, t.env);
 });
@@ -60,7 +120,10 @@ describe.skipIf(emNeon())("exportarDados", () => {
     const privadas = await tabelasDoCatalogo(t.env, "privado");
     // Controle positivo: o catálogo traz mais de uma tabela.
     expect(privadas.length).toBeGreaterThanOrEqual(5);
-    expect(Object.keys(dados.tabelas).sort()).toEqual(privadas);
+    // Plano 05-07: a decisão da Proposta mora em `admin` e entra por acréscimo explícito, ao lado das tabelas do catálogo.
+    expect(Object.keys(dados.tabelas).sort()).toEqual(
+      [...privadas, "decisao_de_proposta_de_fonte"].sort(),
+    );
     for (const nome of privadas) {
       expect(dados.tabelas[nome]?.length, `${nome}: linhas de A`).toBeGreaterThan(0);
     }
@@ -230,6 +293,67 @@ describe.skipIf(emNeon())("exportarDados", () => {
     } finally {
       await comoDono(t.env, (c) => c.query("drop table privado.zz_sem_dono"));
     }
+  });
+
+  it("as Propostas e as decisões de A entram no arquivo de A, só as de A, sem o Admin que decidiu (plano 05-07, PRIV-03)", async () => {
+    const ids = propostasDe[t.a.id] as { aprovada: string; pendente: string; recusada: string };
+    // Controle positivo: o banco tem Propostas e decisões de B (se não tivesse, a ausência abaixo não provaria nada).
+    const noBanco = await comoDono(t.env, async (c) => {
+      const r = await c.query<{ n: number }>(
+        `select count(*)::int as n from admin.decisao_de_proposta_de_fonte d
+           join privado.proposta_de_fonte p on p.id = d.proposta_id where p.estudante_id = $1`,
+        [t.b.id],
+      );
+      return r.rows[0]?.n;
+    });
+    expect(noBanco).toBe(2);
+
+    const dados = await exportarDados(t.a.id);
+    const propostas = dados.tabelas.proposta_de_fonte ?? [];
+    expect(propostas.map((p) => p.id).sort()).toEqual(
+      [ids.aprovada, ids.pendente, ids.recusada].sort(),
+    );
+    const recusada = propostas.find((p) => p.id === ids.recusada);
+    expect(recusada).toMatchObject({
+      estudante_id: t.a.id,
+      motivo: `motivo-da-proposta-recusada-${t.a.marcador}`,
+      endereco: "https://exemplo.invalid/obra",
+      origem: "formulario",
+    });
+
+    const decisoes = dados.tabelas.decisao_de_proposta_de_fonte ?? [];
+    // Uma linha por Proposta DECIDIDA; a pendente não gera linha.
+    expect(decisoes.map((d) => d.proposta_id).sort()).toEqual([ids.aprovada, ids.recusada].sort());
+    for (const d of decisoes) {
+      expect(Object.keys(d).sort()).toEqual(["decidida_em", "decisao", "motivo", "proposta_id"]);
+    }
+    expect(decisoes.find((d) => d.proposta_id === ids.aprovada)).toMatchObject({
+      decisao: "aprovada",
+      motivo: `motivo-da-decisao-aprovada-${t.a.marcador}`,
+    });
+    expect(decisoes.find((d) => d.proposta_id === ids.recusada)).toMatchObject({
+      decisao: "recusada",
+      motivo: `motivo-da-decisao-recusada-${t.a.marcador}`,
+    });
+    // O driver devolve data como Date ou texto; o que importa é que seja um instante válido.
+    expect(decisoes.every((d) => !Number.isNaN(Date.parse(String(d.decidida_em))))).toBe(true);
+
+    // Negativo: nada de B e nada do Admin que decidiu (id) em lugar nenhum do arquivo.
+    const texto = JSON.stringify(dados);
+    expect(texto).not.toContain(t.b.marcador);
+    expect(texto).not.toContain(adminDecisor);
+    expect(texto).not.toContain(propostasDe[t.b.id]?.aprovada);
+    // E o arquivo de B traz só as dele.
+    const deB = await exportarDados(t.b.id);
+    expect(deB.tabelas.decisao_de_proposta_de_fonte).toHaveLength(2);
+    expect(JSON.stringify(deB)).not.toContain(t.a.marcador);
+  });
+
+  it("Estudante sem Proposta recebe as duas listas vazias, sem erro (plano 05-07)", async () => {
+    const vazio = await comoDono(t.env, (c) => criarSessaoDeTeste(c, "estudante"));
+    const dados = await exportarDados(vazio.usuarioId);
+    expect(dados.tabelas.proposta_de_fonte).toEqual([]);
+    expect(dados.tabelas.decisao_de_proposta_de_fonte).toEqual([]);
   });
 
   it("conta inexistente não exporta nada", async () => {

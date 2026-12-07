@@ -17,6 +17,7 @@ import {
   type Terreno,
   tabelasDoCatalogo,
 } from "../../support/conta-completa";
+import { criarSessaoDeTeste } from "../../support/sessao-admin-banco";
 
 // Apagar a conta (PRIV-03, ANOT-05): só a conta indicada por ID, nenhuma linha dela em nenhuma tabela
 // que o CATÁLOGO liga à conta, as da conta vizinha intactas. Cria e APAGA contas num banco descartável
@@ -46,11 +47,70 @@ async function semearAssistente(env: Record<string, string>, conta: Conta): Prom
   });
 }
 
+// Plano 05-07 (PRIV-03, PROP-01, PROP-05; AD5-14): cada conta recebe três Propostas (aprovada, recusada e pendente) com o marcador da conta; a
+// decisão passa pela função real do banco com a sessão de um Admin de teste com segundo fator. Texto genérico, nunca de Proposta real.
+type Propostas = { aprovada: string; recusada: string; pendente: string };
+const propostasDe: Record<string, Propostas> = {};
+
+async function semearProposta(
+  c: import("pg").Client,
+  conta: { id: string; marcador: string },
+  rotulo: string,
+  decisao?: { sessao: string; valor: "aprovada" | "recusada" },
+): Promise<string> {
+  const r = await c.query<{ id: string }>(
+    `insert into privado.proposta_de_fonte (estudante_id, autor, titulo, edicao, motivo)
+     values ($1, $2, $3, 'edicao-de-teste', $4) returning id`,
+    [
+      conta.id,
+      `autor-${rotulo}-${conta.marcador}`,
+      `titulo-${rotulo}-${conta.marcador}`,
+      `motivo-${rotulo}-${conta.marcador}`,
+    ],
+  );
+  const id = (r.rows[0] as { id: string }).id;
+  if (decisao) {
+    await c.query("select admin.decidir_proposta_de_fonte($1, $2, $3, $4)", [
+      decisao.sessao,
+      id,
+      decisao.valor,
+      `motivo-da-decisao-${rotulo}-${conta.marcador}`,
+    ]);
+  }
+  return id;
+}
+
+async function semearPropostas(
+  env: Record<string, string>,
+  conta: { id: string; marcador: string },
+  sessao: string,
+): Promise<Propostas> {
+  return comoDono(env, async (c) => ({
+    aprovada: await semearProposta(c, conta, "aprovada", { sessao, valor: "aprovada" }),
+    recusada: await semearProposta(c, conta, "recusada", { sessao, valor: "recusada" }),
+    pendente: await semearProposta(c, conta, "pendente"),
+  }));
+}
+
+const contagemDePropostas = (ids: string[]) =>
+  comoDono(t.env, async (c) => {
+    const r = await c.query<Record<string, number>>(
+      `select (select count(*) from privado.proposta_de_fonte where id = any ($1))::int as propostas,
+              (select count(*) from admin.decisao_de_proposta_de_fonte where proposta_id = any ($1))::int as decisoes,
+              (select count(*) from admin.tarefa_de_ficha where proposta_id = any ($1))::int as tarefas_ligadas`,
+      [ids],
+    );
+    return r.rows[0] as Record<string, number>;
+  });
+
 beforeAll(async () => {
   if (emNeon()) return;
   t = await criarTerreno();
   await semearAssistente(t.env, t.a);
   await semearAssistente(t.env, t.b);
+  const admin = await comoDono(t.env, (c) => criarSessaoDeTeste(c, "admin-com-segundo-fator"));
+  propostasDe[t.a.id] = await semearPropostas(t.env, t.a, admin.sessaoId);
+  propostasDe[t.b.id] = await semearPropostas(t.env, t.b, admin.sessaoId);
   Object.assign(process.env, t.env);
 });
 
@@ -94,6 +154,7 @@ describe.skipIf(emNeon())("removerConta", () => {
         const nome = `${l.tabela}.${l.coluna}`;
         if (nome === "admin.convite.criado_por") continue; // vale para quem CRIOU o convite (abaixo)
         if (nome === "admin.registro_verificacao.por") continue; // set null: o histórico fica (abaixo)
+        if (nome === "admin.decisao_de_proposta_de_fonte.por") continue; // vale para o Admin que DECIDIU (describe do plano 05-07)
         expect(
           contagem[nome],
           `${nome}: falta linha de teste de ${conta.marcador}`,
@@ -121,7 +182,59 @@ describe.skipIf(emNeon())("removerConta", () => {
     const antesA = await contagemDaConta(t.env, t.a);
     expect(Object.values(antesA).every((n) => n >= 0)).toBe(true);
 
+    // Plano 05-07, controle positivo: A e B têm Proposta, decisão e tarefa de ficha antes de apagar.
+    const idsA = Object.values(propostasDe[t.a.id] as Propostas);
+    const idsB = Object.values(propostasDe[t.b.id] as Propostas);
+    expect(await contagemDePropostas(idsA)).toEqual({
+      propostas: 3,
+      decisoes: 2,
+      tarefas_ligadas: 1,
+    });
+    const tarefaDeA = await comoDono(t.env, async (c) => {
+      const r = await c.query(
+        "select id, autor, titulo, edicao, estado from admin.tarefa_de_ficha where proposta_id = $1",
+        [(propostasDe[t.a.id] as Propostas).aprovada],
+      );
+      return r.rows[0] as {
+        id: string;
+        autor: string;
+        titulo: string;
+        edicao: string;
+        estado: string;
+      };
+    });
+    expect(tarefaDeA.autor).toBe(`autor-aprovada-${t.a.marcador}`);
+
     expect(await removerConta(t.a.id)).toEqual({ ok: true });
+
+    // Nenhuma Proposta nem decisão de A (a pendente e a decidida juntas não travaram por restrição); as de B intactas.
+    expect(await contagemDePropostas(idsA)).toEqual({
+      propostas: 0,
+      decisoes: 0,
+      tarefas_ligadas: 0,
+    });
+    expect(await contagemDePropostas(idsB)).toEqual({
+      propostas: 3,
+      decisoes: 2,
+      tarefas_ligadas: 1,
+    });
+    // A tarefa de ficha de A sobrevive: autor, título e edição da obra, estado rascunho, vínculo nulo.
+    const tarefaDepois = await comoDono(t.env, async (c) => {
+      const r = await c.query(
+        "select autor, titulo, edicao, estado, proposta_id from admin.tarefa_de_ficha where id = $1",
+        [tarefaDeA.id],
+      );
+      return r.rows;
+    });
+    expect(tarefaDepois).toEqual([
+      {
+        autor: tarefaDeA.autor,
+        titulo: tarefaDeA.titulo,
+        edicao: tarefaDeA.edicao,
+        estado: "rascunho",
+        proposta_id: null,
+      },
+    ]);
 
     const depoisA = await contagemDaConta(t.env, t.a);
     for (const [onde, n] of Object.entries(depoisA)) expect(n, `A em ${onde}`).toBe(0);
@@ -625,6 +738,73 @@ describe.skipIf(emNeon())(
         janelaDia: 0,
         janelaMes: 0,
       });
+    });
+  },
+);
+
+describe.skipIf(emNeon())(
+  "apagar a conta e a Proposta de fonte (plano 05-07, PRIV-03, AD5-14)",
+  () => {
+    it("controle negativo da prova: com a cascata trocada por 'sem ação', apagar a conta falha (a prova discrimina)", async () => {
+      await comoDono(t.env, async (c) => {
+        const aluno = await criarSessaoDeTeste(c, "estudante");
+        await semearProposta(c, { id: aluno.usuarioId, marcador: "controle" }, "controle");
+        await c.query("begin");
+        try {
+          await c.query(
+            `alter table privado.proposta_de_fonte
+             drop constraint proposta_de_fonte_estudante_fk,
+             add constraint proposta_de_fonte_estudante_fk foreign key (estudante_id) references auth."user" (id)`,
+          );
+          let codigo = "";
+          try {
+            await c.query('delete from auth."user" where id = $1', [aluno.usuarioId]);
+          } catch (erro) {
+            codigo = (erro as { code?: string }).code ?? "";
+          }
+          expect(codigo).toBe("23503");
+        } finally {
+          await c.query("rollback");
+        }
+        // O desfazer valeu: a cascata original voltou e a conta de controle ainda existe.
+        const r = await c.query(
+          `select confdeltype from pg_constraint where conname = 'proposta_de_fonte_estudante_fk'`,
+        );
+        expect(r.rows).toEqual([{ confdeltype: "c" }]);
+      });
+    });
+
+    it("apagar a conta do Admin que decidiu mantém a decisão e deixa `por` nulo; a Proposta do Estudante segue", async () => {
+      const { adminA, adminB, aluno } = await comoDono(t.env, async (c) => ({
+        adminA: await criarSessaoDeTeste(c, "admin-com-segundo-fator"),
+        adminB: await criarSessaoDeTeste(c, "admin-com-segundo-fator"),
+        aluno: await criarSessaoDeTeste(c, "estudante"),
+      }));
+      const conta = { id: aluno.usuarioId, marcador: `MARCADOR-admin-${aluno.usuarioId}` };
+      const decidida = await comoDono(t.env, (c) =>
+        semearProposta(c, conta, "decidida", { sessao: adminA.sessaoId, valor: "aprovada" }),
+      );
+      const porDe = () =>
+        comoDono(t.env, async (c) => {
+          const r = await c.query(
+            "select por, decisao from admin.decisao_de_proposta_de_fonte where proposta_id = $1",
+            [decidida],
+          );
+          return r.rows;
+        });
+      // Controle positivo: antes de apagar, a decisão traz o Admin.
+      expect(await porDe()).toEqual([{ por: adminA.usuarioId, decisao: "aprovada" }]);
+      expect(await removerConta(adminA.usuarioId)).toEqual({ ok: true });
+      expect(await existe(adminA.usuarioId)).toBe(false);
+      expect(await porDe()).toEqual([{ por: null, decisao: "aprovada" }]);
+      expect(await contagemDePropostas([decidida])).toEqual({
+        propostas: 1,
+        decisoes: 1,
+        tarefas_ligadas: 1,
+      });
+      // O outro Admin e a conta do Estudante seguem existindo.
+      expect(await existe(adminB.usuarioId)).toBe(true);
+      expect(await existe(aluno.usuarioId)).toBe(true);
     });
   },
 );
