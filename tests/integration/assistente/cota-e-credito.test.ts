@@ -37,6 +37,8 @@ import {
 const emNeon = () => inject("alvoBanco") === "neon";
 const CANARIO = "canariopessoalzq9x";
 const PERGUNTA = `Quem governou a Judeia? ${CANARIO}`;
+/** Ensaio do instável: 0 em produção do teste; o mutante do SUMMARY o liga e tira a barreira. */
+const ATRASO_DO_ENSAIO = 0;
 const AGORA_FIXO = new Date("2026-12-03T17:00:00.000Z");
 const GLOSSARIO = { judeia: "Judea", governou: "governed" };
 const USO = { entrada: 25, saida: 5, total: 30, origem: "provedor" } as const;
@@ -344,12 +346,64 @@ describe.skipIf(emNeon())(
         const usadoNaJanela = (provedor: string, janela: "dia" | "mes") =>
           livro.lerUsoDaJanela({ provedor, dimensao: "unidades", janela });
         const dozeEstudantes = () => Array.from({ length: 12 }, () => estudante());
+        /**
+         * Corrida DETERMINÍSTICA por construção (pós-Codex, rodada 2): a resposta do motor simulado fica presa numa barreira que só abre
+         * DEPOIS de as N tentativas terem decidido a reserva de unidades da `janela` (contadas no portão do livro). Sem isso, a primeira
+         * chamada servida conciliava a reserva (150) com o uso real (30) antes de as outras reservarem, e o total voltava a caber mais um
+         * pedido: o resultado dependia do agendamento. `atrasoDeOutros` existe só para o ensaio do instável (mutante, ver SUMMARY).
+         */
+        const comBarreira = (
+          m: { id: string; sim: Simulado },
+          n: number,
+          janela: "dia" | "mes",
+          atrasoDeOutros = 0,
+        ) => {
+          let decididas = 0;
+          let abrir: () => void = () => {};
+          let falhar: (e: Error) => void = () => {};
+          const barreira = new Promise<void>((resolve, reject) => {
+            abrir = resolve;
+            falhar = reject;
+          });
+          const prazo = setTimeout(() => falhar(new Error("barreira não aberta")), 8_000);
+          const rot = fabricarRoteador({
+            livro: {
+              ...livro,
+              consumirComJanela: async (pedido) => {
+                const ehAlvo = pedido.dimensao === "unidades" && pedido.janela === janela;
+                if (ehAlvo && atrasoDeOutros > 0 && decididas > 0) {
+                  await new Promise((r) => setTimeout(r, atrasoDeOutros));
+                }
+                try {
+                  return await livro.consumirComJanela(pedido);
+                } finally {
+                  if (ehAlvo) {
+                    decididas += 1;
+                    if (decididas >= n) {
+                      clearTimeout(prazo);
+                      abrir();
+                    }
+                  }
+                }
+              },
+            },
+            disjuntor,
+          });
+          const porta: Simulado = {
+            ...m.sim,
+            gerar: async (pedido) => {
+              await barreira;
+              return m.sim.gerar(pedido);
+            },
+          };
+          return { responder: rot.responder, portas: { [m.id]: porta } };
+        };
 
         it("12 pedidos simultâneos contra 8.800 de 10.000 (estimativa 150): a leitura deixa todos passarem, mas só 1 reserva; o resto recebe `credito_perto_do_fim`", async () => {
           await configurar(true, 100);
           const m = await novoMotor({ unidadesDia: 10_000, slots: 25, respostas: 40 });
           await definirUsoDoProvedor(m.id, "dia", 8_800);
-          const perguntar = montar(m);
+          const perguntar = montar(m, comBarreira(m, 12, "dia", ATRASO_DO_ENSAIO));
           const saidas = await Promise.all(
             dozeEstudantes().map((e) => perguntar({ estudanteId: e, pergunta: PERGUNTA })),
           );
@@ -388,7 +442,7 @@ describe.skipIf(emNeon())(
           await configurar(true, 100, 100_000);
           const m = await novoMotor({ unidadesDia: 1_000_000, slots: 25, respostas: 40 });
           await definirUsoDoProvedor(m.id, "mes", 89_000);
-          const perguntar = montar(m);
+          const perguntar = montar(m, comBarreira(m, 12, "mes", ATRASO_DO_ENSAIO));
           const saidas = await Promise.all(
             dozeEstudantes().map((e) => perguntar({ estudanteId: e, pergunta: PERGUNTA })),
           );
@@ -406,6 +460,25 @@ describe.skipIf(emNeon())(
           // a reserva do dia que o mês recusou foi devolvida: só as 6 servidas contam no dia
           expect(await usadoNaJanela(m.id, "dia")).toBe(6 * 30);
         });
+      });
+
+      it("controle negativo do DELETE do teste: só a linha do provedor da execução some; a de OUTRO provedor, na mesma janela, permanece", async () => {
+        const a = await novoMotor();
+        const b = await novoMotor();
+        await definirUsoDoProvedor(a.id, "dia", 111);
+        await definirUsoDoProvedor(b.id, "dia", 222);
+        await definirUsoDoProvedor(a.id, "dia", 333);
+        expect(
+          await livro.lerUsoDaJanela({ provedor: a.id, dimensao: "unidades", janela: "dia" }),
+        ).toBe(333);
+        expect(
+          await livro.lerUsoDaJanela({ provedor: b.id, dimensao: "unidades", janela: "dia" }),
+        ).toBe(222);
+        const linhas = await admin.query<{ n: string }>(
+          "select count(*)::text as n from acervo.assistente_uso_janela where provedor = any($1) and dimensao = 'unidades' and janela = 'dia'",
+          [[a.id, b.id]],
+        );
+        expect(Number(linhas.rows[0]?.n)).toBe(2);
       });
 
       it("a borda: 8.850 + 150 = 90% exato para; 8.849 passa", async () => {
