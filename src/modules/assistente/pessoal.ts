@@ -373,3 +373,239 @@ export function ehRecomendacao(afirmacao: unknown): boolean {
   }
   return false;
 }
+
+// ---- Lista de PERMISSÃO (pós-Codex, rodada 2) -----------------------------------------------------------------------------------
+// A lista de bloqueio acima é frágil por construção: sempre existe a próxima abertura de conselho ("por favor", "please", "então",
+// "primeiro", advérbio, vocativo, verbo fora da lista). Por isso a polaridade do modo pessoal é INVERTIDA: só é exibida a afirmação que
+// (a) já passou no validador, (b) é reconhecida aqui como DESCRIÇÃO ATRIBUÍDA, isto é, ABRE com atribuição explícita à Fonte ou ao autor,
+// e (c) não traz sinal normativo (`ehRecomendacao`, mantida como segunda trava: defesa em profundidade). O que não é reconhecido é
+// descartado, sem chamar o verificador. Falha segura: dúvida descarta.
+//
+// Aberturas aceitas (sem acento, sem caixa; só a frase, sem as citações «» nem [n]):
+//   A. preposição de fonte + fonte: "Segundo|De acordo com|Conforme X", "Para|Em|No|Na X", "Do ponto de vista de X", "According to X", "In X";
+//      X é nome próprio (maiúscula na frase original) ou artigo + fonte (texto, trecho, autor, livro...) ou fonte direta;
+//   B. sujeito + verbo de relato em até 5 palavras sem pontuação no meio: "O texto diz que...", "Paulo escreve...", "A Didaqué
+//      menciona...", "The text says...". O sujeito abre com artigo ou nome próprio e NÃO contém imperativo.
+// FALSO POSITIVO ACEITO E DECLARADO: descrição legítima que não abre atribuída ("O agricultor semeou cevada", "Perdoar é soltar a dívida
+// segundo o texto", "Se o irmão peca, o texto manda...") é DESCARTADA. O prompt ensina o modelo a abrir assim. Tudo descartado ainda é
+// `pessoal`, com o aviso fixo e as Divergências autoradas.
+
+const ARTIGOS = new Set(["o", "a", "os", "as", "um", "uma", "the", "this", "these", "an"]);
+const ARTIGOS_DE_FONTE = new Set(["o", "a", "os", "as", "do", "da", "dos", "das", "the", "of"]);
+const SUBSTANTIVOS_DE_FONTE = new Set([
+  "texto",
+  "trecho",
+  "passagem",
+  "fonte",
+  "autor",
+  "autora",
+  "escritor",
+  "livro",
+  "carta",
+  "evangelho",
+  "evangelhos",
+  "documento",
+  "escrito",
+  "manuscrito",
+  "obra",
+  "narrativa",
+  "relato",
+  "didaque",
+  "text",
+  "passage",
+  "source",
+  "author",
+  "book",
+  "letter",
+  "gospel",
+  "gospels",
+  "document",
+  "writer",
+]);
+const VERBOS_DE_RELATO = new Set([
+  "diz",
+  "dizem",
+  "disse",
+  "afirma",
+  "afirmam",
+  "afirmou",
+  "ensina",
+  "ensinam",
+  "ensinou",
+  "escreve",
+  "escrevem",
+  "escreveu",
+  "narra",
+  "narram",
+  "narrou",
+  "relata",
+  "relatam",
+  "relatou",
+  "registra",
+  "registram",
+  "registrou",
+  "menciona",
+  "mencionam",
+  "mencionou",
+  "descreve",
+  "descrevem",
+  "descreveu",
+  "conta",
+  "contam",
+  "contou",
+  "declara",
+  "declaram",
+  "declarou",
+  "explica",
+  "explicam",
+  "explicou",
+  "apresenta",
+  "apresentam",
+  "apresentou",
+  "mostra",
+  "mostram",
+  "mostrou",
+  "fala",
+  "falam",
+  "falou",
+  "aponta",
+  "apontam",
+  "apontou",
+  "indica",
+  "indicam",
+  "indicou",
+  "define",
+  "definiu",
+  "cita",
+  "citou",
+  "trata",
+  "tratam",
+  "aborda",
+  "abordam",
+  "manda",
+  "mandam",
+  "ordena",
+  "ordenam",
+  "recomenda",
+  "recomendam",
+  "atribui",
+  "says",
+  "said",
+  "states",
+  "stated",
+  "wrote",
+  "writes",
+  "teaches",
+  "taught",
+  "describes",
+  "described",
+  "tells",
+  "told",
+  "reports",
+  "reported",
+  "records",
+  "recorded",
+  "mentions",
+  "mentioned",
+  "notes",
+  "noted",
+  "narrates",
+  "narrated",
+  "explains",
+  "explained",
+  "declares",
+  "declared",
+  "shows",
+  "showed",
+  "speaks",
+  "spoke",
+  "refers",
+  "cites",
+  "cited",
+  "commands",
+  "commanded",
+  "affirms",
+  "affirmed",
+]);
+const OPENERS_DE_FONTE: readonly (readonly string[])[] = [
+  ["segundo"],
+  ["de", "acordo", "com"],
+  ["conforme"],
+  ["consoante"],
+  ["para"],
+  ["em"],
+  ["no"],
+  ["na"],
+  ["nos"],
+  ["nas"],
+  ["do", "ponto", "de", "vista", "de"],
+  ["do", "ponto", "de", "vista", "do"],
+  ["do", "ponto", "de", "vista", "da"],
+  ["according", "to"],
+  ["in"],
+];
+
+const tok = (w: string): string => semAcentoELimpo(w).replace(/[^a-z]/g, "");
+const abreComMaiuscula = (w: string): boolean => /^\p{Lu}/u.test(w);
+const fechaOracao = (w: string): boolean => /[,;:.!?()—–]$/.test(w);
+
+function semCitacoes(texto: string): string {
+  return texto
+    .replace(/«[^«»]*»/g, " ")
+    .replace(/\[\d+\]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function algumImperativo(palavras: readonly string[]): boolean {
+  return palavras.some((w) => IMPERATIVOS.has(tok(w)));
+}
+
+/** Depois do opener de fonte: nome próprio, ou artigo + (nome próprio | substantivo de fonte), ou substantivo de fonte. */
+function fonteReconhecida(resto: readonly string[]): boolean {
+  const [r0, r1] = resto;
+  if (r0 === undefined) return false;
+  if (algumImperativo(resto.slice(0, 2))) return false;
+  if (abreComMaiuscula(r0)) return true;
+  if (SUBSTANTIVOS_DE_FONTE.has(tok(r0))) return true;
+  if (ARTIGOS_DE_FONTE.has(tok(r0)) && r1 !== undefined)
+    return abreComMaiuscula(r1) || SUBSTANTIVOS_DE_FONTE.has(tok(r1));
+  return false;
+}
+
+/**
+ * Verdadeiro quando a frase ABRE com atribuição explícita à Fonte ou ao autor (aberturas A e B acima). Só a abertura: o conteúdo
+ * normativo é da segunda trava (`ehRecomendacao`). Falha segura: entrada ruim ou vazia devolve falso.
+ */
+export function ehDescricaoAtribuida(afirmacao: unknown): boolean {
+  if (typeof afirmacao !== "string") return false;
+  const palavras = semCitacoes(afirmacao).split(" ").filter(Boolean);
+  if (palavras.length < 2) return false;
+  const normais = palavras.map(tok);
+
+  // A. preposição de fonte + fonte.
+  for (const opener of OPENERS_DE_FONTE) {
+    if (opener.every((p, i) => normais[i] === p)) {
+      if (fonteReconhecida(palavras.slice(opener.length))) return true;
+    }
+  }
+
+  // B. sujeito + verbo de relato, em até 5 palavras sem pontuação no meio.
+  const inicio = normais[0] as string;
+  if (!ARTIGOS.has(inicio) && !abreComMaiuscula(palavras[0] as string)) return false;
+  for (let i = 1; i <= 5 && i < palavras.length; i++) {
+    if (fechaOracao(palavras[i - 1] as string)) return false;
+    if (VERBOS_DE_RELATO.has(normais[i] as string)) {
+      return !algumImperativo(palavras.slice(0, i));
+    }
+  }
+  return false;
+}
+
+/**
+ * A ÚNICA porta de exibição de afirmação no modo pessoal: abre atribuída E não traz sinal normativo. Falha segura (dúvida, entrada ruim,
+ * frase vazia ou só citação: falso, e falso descarta).
+ */
+export function podeExibirNoModoPessoal(afirmacao: unknown): boolean {
+  return ehDescricaoAtribuida(afirmacao) && !ehRecomendacao(afirmacao);
+}

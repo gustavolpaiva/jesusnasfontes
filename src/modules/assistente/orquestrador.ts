@@ -18,7 +18,7 @@ import {
   trechosSemFronteira,
 } from "./instrucoes";
 import { LIMIAR_DE_SIMILARIDADE } from "./limiar";
-import { ehPerguntaPessoal, ehRecomendacao } from "./pessoal";
+import { ehPerguntaPessoal, podeExibirNoModoPessoal } from "./pessoal";
 import type { PortaDeProvedor } from "./porta";
 import {
   type PedidoDeRecuperacao,
@@ -392,9 +392,10 @@ export function fabricarPerguntar(deps: DependenciasDoOrquestrador) {
       let descartadas = analise.descartadas;
       const modoPessoal = pessoalPorHeuristica || analise.modo === "pessoal";
       for (const afirmacao of analise.afirmacoes) {
-        // Modo pessoal: conselho, ordem ou recomendação NUNCA é exibida, mesmo com citação válida e confirmação semântica (pós-Codex).
-        // O leitor roda ANTES do validador (poupa o verificador) e falha seguro: na dúvida, descarta.
-        if (modoPessoal && ehRecomendacao(afirmacao.texto)) {
+        // Modo pessoal, LISTA DE PERMISSÃO (pós-Codex, rodada 2): só passa a descrição que ABRE com atribuição explícita à Fonte e não traz
+        // sinal normativo; o resto é descartado, mesmo com citação válida e confirmação semântica. Roda ANTES do validador (poupa o
+        // verificador) e falha seguro: na dúvida, descarta.
+        if (modoPessoal && !podeExibirNoModoPessoal(afirmacao.texto)) {
           descartadas += 1;
           continue;
         }

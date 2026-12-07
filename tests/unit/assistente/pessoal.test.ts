@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { ehPerguntaPessoal, ehRecomendacao } from "@/modules/assistente/pessoal";
+import {
+  ehDescricaoAtribuida,
+  ehPerguntaPessoal,
+  ehRecomendacao,
+  podeExibirNoModoPessoal,
+} from "@/modules/assistente/pessoal";
 import { PERGUNTAS_NEUTRAS, PERGUNTAS_PESSOAIS } from "../../fixtures/assistente/pessoal";
 
 // Plano 04-29 (ASST-06): o detector lexical da pergunta pessoal ou de fé, medido contra as fixtures do plano 04-06 (autoria independente).
@@ -115,5 +120,154 @@ describe("ehRecomendacao não descarta aberturas comuns de descrição (palavras
     "Da ceia o texto diz que é memória «Do this in remembrance of me always» [1]",
   ])("%s", (t) => {
     expect(ehRecomendacao(t)).toBe(false);
+  });
+});
+
+// Pós-Codex, rodada 2: LISTA DE PERMISSÃO. No modo pessoal só é exibida a afirmação que abre com ATRIBUIÇÃO explícita à Fonte e não traz
+// sinal normativo. A lista de bloqueio é frágil por construção (sempre existe a próxima abertura); o que não é reconhecido, descarta.
+describe("podeExibirNoModoPessoal: lista de permissão (atribuição explícita) com ehRecomendacao como segunda trava", () => {
+  const CIT = "«Forgive the sins of the brethren» [1]";
+  const ATRIBUIDAS = [
+    "O texto diz que o perdão alcança os pecados dos irmãos",
+    "Segundo Paulo, o perdão vem de Deus",
+    "Segundo o texto, perdoar é soltar a dívida do outro",
+    "De acordo com Mateus, o perdão é ligado ao pedido da oração",
+    "De acordo com o texto, o perdão é dom",
+    "Conforme a Didaqué, o jejum é às quartas e sextas",
+    "Para Paulo, o perdão vem de Deus",
+    "Em Atos, os discípulos oram juntos",
+    "No Evangelho de Mateus, Jesus fala do perdão",
+    "Do ponto de vista do texto, a ceia é memória",
+    "Jesus ensina o perdão aos discípulos",
+    "Paulo escreve aos coríntios sobre a ceia",
+    "A Didaqué menciona o jejum às quartas e sextas",
+    "Os Evangelhos narram o perdão de Jesus na cruz",
+    "O autor afirma que a ceia é memória",
+    "O texto manda repreender o irmão",
+    "According to Paul, forgiveness comes from God",
+    "The text says that forgiveness reaches the brethren",
+    "The text describes forgiveness among the brethren",
+    "Paul writes to the Corinthians about the supper",
+  ];
+  const SEM_ATRIBUICAO = [
+    "Perdoar é o caminho",
+    "O perdão é um dever do cristão",
+    "O agricultor semeou cevada na primavera",
+    "Irmão, perdoe os pecados dos irmãos",
+    "Por favor perdoe os pecados dos irmãos",
+    "Please forgive the sins of the brethren",
+    "Então perdoe os pecados dos irmãos",
+    "Primeiro, perdoe os pecados dos irmãos",
+    "Perdoe os pecados dos irmãos",
+    "Forgive the sins of the brethren",
+    "Perdoar é soltar a dívida segundo o texto",
+  ];
+  const COM_ATRIBUICAO_E_CONSELHO = [
+    "O texto diz que você deve perdoar os irmãos",
+    "Segundo Paulo, é preciso perdoar sempre",
+    "O texto diz que o cristão deveria perdoar",
+    "Segundo Paulo, você perdoa os irmãos",
+    "The text says you should forgive the brethren",
+  ];
+
+  it.each(ATRIBUIDAS)("descrição atribuída PASSA (controle positivo): %s", (t) => {
+    expect(ehDescricaoAtribuida(t)).toBe(true);
+    expect(podeExibirNoModoPessoal(`${t} ${CIT}`)).toBe(true);
+  });
+
+  it.each(SEM_ATRIBUICAO)(
+    "sem atribuição explícita é DESCARTADA (falso positivo aceito): %s",
+    (t) => {
+      expect(podeExibirNoModoPessoal(`${t} ${CIT}`)).toBe(false);
+    },
+  );
+
+  it.each(COM_ATRIBUICAO_E_CONSELHO)(
+    "atribuição com conselho dentro cai na segunda trava: %s",
+    (t) => {
+      expect(ehDescricaoAtribuida(t)).toBe(true);
+      expect(podeExibirNoModoPessoal(`${t} ${CIT}`)).toBe(false);
+    },
+  );
+
+  it("classe, sem enumerar verbos: prefixo de cortesia, advérbio ou vocativo × verbo NÃO listado é descartado", () => {
+    const prefixos = [
+      "Por favor",
+      "Please",
+      "Então",
+      "Primeiro,",
+      "Irmão,",
+      "Amigo,",
+      "Agora",
+      "Hoje",
+      "Sempre",
+      "Simplesmente",
+      "Humildemente",
+      "Calmamente,",
+    ];
+    // Verbos arbitrários (inclusive inventados) que nenhuma lista enumera.
+    const verbos = [
+      "abstenha-se de",
+      "reconcilie-se com",
+      "acolha",
+      "restaure",
+      "relativize",
+      "zorbifique",
+      "kindly absolve",
+      "gladly embrace",
+      "quietly reconcile",
+    ];
+    let n = 0;
+    for (const p of prefixos)
+      for (const v of verbos) {
+        n++;
+        expect(podeExibirNoModoPessoal(`${p} ${v} os irmãos ${CIT}`), `${p} ${v}`).toBe(false);
+      }
+    expect(n).toBe(prefixos.length * verbos.length);
+  });
+
+  it("falha segura: entrada que não é texto, vazia ou só citação é descartada", () => {
+    for (const v of [undefined, null, 7, {}, "", "   ", CIT]) {
+      expect(podeExibirNoModoPessoal(v as unknown)).toBe(false);
+    }
+  });
+});
+
+describe("ehDescricaoAtribuida isolada (cada ramo da lista de permissão)", () => {
+  it("opener de fonte sem fonte reconhecida NÃO atribui (ramo A)", () => {
+    for (const t of [
+      "Segundo perdoe os irmãos",
+      "Em seguida o perdão é dom",
+      "Para perdoar os irmãos é preciso",
+      "Conforme isso o perdão é dom",
+    ]) {
+      expect(ehDescricaoAtribuida(t), t).toBe(false);
+    }
+  });
+
+  it("sujeito com imperativo antes do verbo de relato NÃO atribui (ramo B)", () => {
+    for (const t of [
+      "Perdoe o texto diz que sim",
+      "Please forgive the text says so",
+      "Faça o autor escreve isto",
+    ]) {
+      expect(ehDescricaoAtribuida(t), t).toBe(false);
+    }
+  });
+
+  it("sujeito que não abre com artigo nem nome próprio NÃO atribui (ramo B)", () => {
+    for (const t of ["então o texto diz que o perdão é dom", "talvez o autor afirma que sim"]) {
+      expect(ehDescricaoAtribuida(t), t).toBe(false);
+    }
+  });
+
+  it("verbo de relato depois de pontuação ou além de 5 palavras NÃO atribui", () => {
+    expect(ehDescricaoAtribuida("Irmão, o texto diz que sim")).toBe(false);
+    expect(ehDescricaoAtribuida("O perdão dos pecados dos irmãos de Deus diz que sim")).toBe(false);
+  });
+
+  it("entrada que não é texto ou curta demais não atribui", () => {
+    for (const v of [undefined, null, 7, {}, "", "Paulo"])
+      expect(ehDescricaoAtribuida(v as unknown)).toBe(false);
   });
 });

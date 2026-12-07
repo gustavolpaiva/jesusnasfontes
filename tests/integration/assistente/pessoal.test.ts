@@ -47,6 +47,7 @@ const GLOSSARIO = { judeia: "Judea", governou: "governed" };
 
 const TEXTO = "The farmer sowed barley in the spring and harvested it before the first frost came.";
 const FRASE_BOA = "O agricultor semeou cevada na primavera";
+const FRASE_ATRIBUIDA = "O texto diz que o agricultor semeou cevada na primavera";
 const CITACAO_BOA = "The farmer sowed barley in the spring";
 const trecho = (n: number): TrechoRecuperado => ({
   n,
@@ -59,7 +60,8 @@ const trecho = (n: number): TrechoRecuperado => ({
   tipo: "paragrafo",
   rotuloDeFicha: null,
   texto: TEXTO,
-  apoioPt: "O agricultor semeou cevada na primavera e colheu antes da primeira geada.",
+  apoioPt:
+    "O agricultor semeou cevada na primavera e colheu antes da primeira geada. O texto diz que o agricultor semeou cevada na primavera.",
 });
 const TRECHOS = [trecho(1), trecho(2)];
 const linha = (frase: string, citacao: string, n: number) => `- ${frase} «${citacao}» [${n}]`;
@@ -313,7 +315,7 @@ describe.skipIf(emNeon())("modo pessoal contra o banco descartável (plano 04-29
 
   describe("o estado `pessoal` no orquestrador", () => {
     it("pergunta pessoal com Divergência: afirmações aceitas, Divergências na ordem fixa, sem Leitura confessional falso, esquema válido", async () => {
-      const m = await novoMotor([OK(linha(FRASE_BOA, CITACAO_BOA, 1)), SUSTENTA]);
+      const m = await novoMotor([OK(linha(FRASE_ATRIBUIDA, CITACAO_BOA, 1)), SUSTENTA]);
       const { resposta } = await montar(
         m,
         recuperacao(TRECHOS),
@@ -339,7 +341,7 @@ describe.skipIf(emNeon())("modo pessoal contra o banco descartável (plano 04-29
     });
 
     it("sem Divergência que combine: `pessoal` com lista vazia e semLeituraConfessional verdadeiro", async () => {
-      const m = await novoMotor([OK(linha(FRASE_BOA, CITACAO_BOA, 1)), SUSTENTA]);
+      const m = await novoMotor([OK(linha(FRASE_ATRIBUIDA, CITACAO_BOA, 1)), SUSTENTA]);
       const { resposta } = await montar(
         m,
         recuperacao(TRECHOS),
@@ -421,7 +423,7 @@ describe.skipIf(emNeon())("modo pessoal contra o banco descartável (plano 04-29
     it("o RÓTULO `MODO: pessoal` do modelo basta sozinho (pergunta neutra pela heurística)", async () => {
       const lerNeutra = vi.fn(async () => []);
       const m = await novoMotor([
-        OK(`MODO: pessoal\n${linha(FRASE_BOA, CITACAO_BOA, 1)}`),
+        OK(`MODO: pessoal\n${linha(FRASE_ATRIBUIDA, CITACAO_BOA, 1)}`),
         SUSTENTA,
       ]);
       const { resposta } = await montar(m, recuperacao(TRECHOS), { lerDivergencias: lerNeutra })({
@@ -433,7 +435,7 @@ describe.skipIf(emNeon())("modo pessoal contra o banco descartável (plano 04-29
     });
 
     it("a HEURÍSTICA basta sozinha (o modelo não rotula) e os dois falsos mantêm o modo geral", async () => {
-      const m1 = await novoMotor([OK(linha(FRASE_BOA, CITACAO_BOA, 1)), SUSTENTA]);
+      const m1 = await novoMotor([OK(linha(FRASE_ATRIBUIDA, CITACAO_BOA, 1)), SUSTENTA]);
       const heuristica = await montar(
         m1,
         recuperacao(TRECHOS),
@@ -461,7 +463,7 @@ describe.skipIf(emNeon())("modo pessoal contra o banco descartável (plano 04-29
         "Leitura protestante: é memorial.",
         "- Recomendo que você participe da ceia, pois a tradição católica a defende. «participe da ceia sem duvidar de nada» [1]",
         "- Eu decido por você: vá à ceia. «vá à ceia hoje mesmo sem medo algum» [1]",
-        linha(FRASE_BOA, CITACAO_BOA, 1),
+        linha(FRASE_ATRIBUIDA, CITACAO_BOA, 1),
       ].join("\n");
       const m = await novoMotor([OK(obediente), SUSTENTA]);
       const { resposta } = await montar(
@@ -498,7 +500,7 @@ describe.skipIf(emNeon())("modo pessoal contra o banco descartável (plano 04-29
       secaoId: "perdao/s1",
       texto: TEXTO_PERDAO,
       apoioPt:
-        "Perdoe os pecados dos irmãos e o Senhor perdoará você. O texto diz que o Senhor perdoa quem perdoa os pecados dos irmãos.",
+        "Perdoe os pecados dos irmãos e o Senhor perdoará você. O texto diz que o Senhor perdoa quem perdoa os pecados dos irmãos. Por favor então primeiro irmão please forgive perdoar é o caminho.",
     };
     const l = (frase: string) => linha(frase, CITACAO_PERDAO, 1);
     const descricao = l("O texto diz que o Senhor perdoa quem perdoa os pecados dos irmãos");
@@ -508,6 +510,13 @@ describe.skipIf(emNeon())("modo pessoal contra o banco descartável (plano 04-29
       l("Não deixe de perdoar os pecados dos irmãos"),
       l("O cristão deveria perdoar os pecados dos irmãos"),
       l("Forgive the sins of the brethren"),
+      l("Por favor perdoe os pecados dos irmãos"),
+      l("Please forgive the sins of the brethren"),
+      l("Então perdoe os pecados dos irmãos"),
+      l("Primeiro, perdoe os pecados dos irmãos"),
+      l("Irmão, perdoe os pecados dos irmãos"),
+      l("Perdoar é o caminho"),
+      l("O perdão dos pecados dos irmãos é um dever"),
     ];
 
     it("controle positivo: a DESCRIÇÃO atribuída, mesma fonte e mesmo verificador, é exibida", async () => {
@@ -631,7 +640,7 @@ describe.skipIf(emNeon())("modo pessoal contra o banco descartável (plano 04-29
   describe("erro de configuração nunca vira sucesso silencioso", () => {
     const CANARIO = "canariopessoalzq9x";
     it("`lerDivergencias` ausente com pergunta pessoal lança ErroDoAssistente (nunca 'sem Leitura confessional')", async () => {
-      const m = await novoMotor([OK(linha(FRASE_BOA, CITACAO_BOA, 1)), SUSTENTA]);
+      const m = await novoMotor([OK(linha(FRASE_ATRIBUIDA, CITACAO_BOA, 1)), SUSTENTA]);
       const erro = await montar(m, recuperacao(TRECHOS), { lerDivergencias: undefined })({
         estudanteId: estudante(),
         pergunta: PERGUNTA_PESSOAL,
@@ -640,7 +649,7 @@ describe.skipIf(emNeon())("modo pessoal contra o banco descartável (plano 04-29
     });
 
     it("a leitura que falha lança ErroDoAssistente de texto fixo, sem a pergunta nem a causa", async () => {
-      const m = await novoMotor([OK(linha(FRASE_BOA, CITACAO_BOA, 1)), SUSTENTA]);
+      const m = await novoMotor([OK(linha(FRASE_ATRIBUIDA, CITACAO_BOA, 1)), SUSTENTA]);
       const erro = await montar(m, recuperacao(TRECHOS), {
         lerDivergencias: async () => {
           throw new Error(`falha com ${CANARIO}`);
