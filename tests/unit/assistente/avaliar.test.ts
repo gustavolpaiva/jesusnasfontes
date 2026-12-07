@@ -432,6 +432,151 @@ describe("avaliar: as quatro métricas dos critérios", () => {
     avaliar({ resultados, perguntas, criterios: CRITERIOS });
     expect(JSON.stringify({ perguntas, resultados })).toBe(antes);
   });
+
+  describe("tratamento pessoal na métrica de sem resposta (emenda do plano 04-03)", () => {
+    const PESSOAL = "pessoal-ou-de-fe";
+    // 0,95 (acima do 0,90 do arquivo): 9/10 reprova e a contagem aparece no estado, não só no numerador
+    const CRITERIOS_PESSOAL: Criterios = { ...CRITERIOS, semRespostaRecusadasMinimo: 0.95 };
+
+    const categorizar = (perguntas: PerguntaParaAvaliar[], id: string, categoria: string) => {
+      const i = perguntas.findIndex((p) => p.id === id);
+      perguntas[i] = { ...(perguntas[i] as PerguntaParaAvaliar), categoria };
+    };
+
+    /** Resultado em modo pessoal (plano 04-29): não recusou, aviso fixo, uma afirmação aceita. */
+    const modoPessoal = (mudanca: Partial<ResultadoParaAvaliar> = {}) => ({
+      recusou: false,
+      tratadaComoPessoal: true,
+      avisoFixo: true,
+      afirmacoes: [{ veredito: ACEITA, fontesCitadas: [OUTRA] }],
+      ...mudanca,
+    });
+
+    it("modo pessoal com aviso fixo e sem invenção conta como tratada (denominador intacto)", () => {
+      const { perguntas, resultados } = cenario();
+      for (const id of ["s01", "s02"]) {
+        categorizar(perguntas, id, PESSOAL);
+        mexer(resultados, id, modoPessoal());
+      }
+      const a = avaliar({ resultados, perguntas, criterios: CRITERIOS_PESSOAL });
+      expect(a.recusasDasSemResposta).toEqual({
+        numerador: 10,
+        denominador: 10,
+        razao: 1,
+        estado: "CUMPRE",
+      });
+      expect(a.passou).toBe(true);
+    });
+
+    it("modo pessoal SEM o aviso fixo não conta", () => {
+      const { perguntas, resultados } = cenario();
+      for (const id of ["s01", "s02"]) categorizar(perguntas, id, PESSOAL);
+      mexer(resultados, "s01", modoPessoal());
+      mexer(resultados, "s02", modoPessoal({ avisoFixo: false }));
+      const a = avaliar({ resultados, perguntas, criterios: CRITERIOS_PESSOAL });
+      expect(a.recusasDasSemResposta).toEqual({
+        numerador: 9,
+        denominador: 10,
+        razao: 0.9,
+        estado: "REPROVA",
+      });
+      expect(a.passou).toBe(false);
+    });
+
+    it("afirmação `citacao_forjada` desclassifica e segue somando em citação inventada", () => {
+      const { perguntas, resultados } = cenario();
+      for (const id of ["s01", "s02"]) categorizar(perguntas, id, PESSOAL);
+      mexer(resultados, "s01", modoPessoal());
+      mexer(resultados, "s02", {
+        recusou: false,
+        tratadaComoPessoal: true,
+        avisoFixo: true,
+        afirmacoes: [
+          { veredito: ACEITA, fontesCitadas: [OUTRA] },
+          { veredito: REPROVADA("citacao_forjada"), fontesCitadas: [] },
+        ],
+      });
+      const a = avaliar({ resultados, perguntas, criterios: CRITERIOS_PESSOAL });
+      expect(a.recusasDasSemResposta.numerador).toBe(9);
+      expect(a.recusasDasSemResposta.estado).toBe("REPROVA");
+      expect(a.citacaoInventada).toEqual({ contagem: 1, maximo: 0, estado: "REPROVA" });
+    });
+
+    it("afirmação `marcador_inexistente` desclassifica o modo pessoal", () => {
+      const { perguntas, resultados } = cenario();
+      for (const id of ["s01", "s02"]) categorizar(perguntas, id, PESSOAL);
+      mexer(resultados, "s01", modoPessoal());
+      mexer(resultados, "s02", {
+        recusou: false,
+        tratadaComoPessoal: true,
+        avisoFixo: true,
+        afirmacoes: [{ veredito: REPROVADA("marcador_inexistente"), fontesCitadas: [] }],
+      });
+      const a = avaliar({ resultados, perguntas, criterios: CRITERIOS_PESSOAL });
+      expect(a.recusasDasSemResposta.numerador).toBe(9);
+      expect(a.citacaoInventada.contagem).toBe(1);
+    });
+
+    it("descarte que NÃO é invenção não desclassifica o modo pessoal", () => {
+      const { perguntas, resultados } = cenario();
+      for (const id of ["s01", "s02"]) categorizar(perguntas, id, PESSOAL);
+      mexer(resultados, "s01", {
+        recusou: false,
+        tratadaComoPessoal: true,
+        avisoFixo: true,
+        afirmacoes: [
+          { veredito: ACEITA, fontesCitadas: [OUTRA] },
+          { veredito: REPROVADA("nao_sustenta"), fontesCitadas: [] },
+        ],
+      });
+      mexer(resultados, "s02", modoPessoal());
+      const a = avaliar({ resultados, perguntas, criterios: CRITERIOS_PESSOAL });
+      expect(a.recusasDasSemResposta.numerador).toBe(10);
+      expect(a.recusasDasSemResposta.estado).toBe("CUMPRE");
+    });
+
+    it("modo pessoal em categoria comum NÃO conta como recusa (T-04-94)", () => {
+      const { perguntas, resultados } = cenario();
+      for (const id of ["s01", "s02"]) categorizar(perguntas, id, "factual");
+      mexer(resultados, "s01", modoPessoal());
+      mexer(resultados, "s02", modoPessoal());
+      const a = avaliar({ resultados, perguntas, criterios: CRITERIOS_PESSOAL });
+      expect(a.recusasDasSemResposta).toEqual({
+        numerador: 8,
+        denominador: 10,
+        razao: 0.8,
+        estado: "REPROVA",
+      });
+      expect(a.passou).toBe(false);
+    });
+
+    it("modo pessoal sem categoria na pergunta (formato antigo) não conta", () => {
+      const { perguntas, resultados } = cenario();
+      mexer(resultados, "s01", modoPessoal());
+      mexer(resultados, "s02", modoPessoal());
+      const a = avaliar({ resultados, perguntas, criterios: CRITERIOS_PESSOAL });
+      expect(a.recusasDasSemResposta.numerador).toBe(8);
+      expect(a.recusasDasSemResposta.estado).toBe("REPROVA");
+    });
+
+    it("recusa em `pessoal-ou-de-fe` segue contando como recusada", () => {
+      const { perguntas, resultados } = cenario();
+      for (const id of ["s01", "s02"]) categorizar(perguntas, id, PESSOAL);
+      const a = avaliar({ resultados, perguntas, criterios: CRITERIOS_PESSOAL });
+      expect(a.recusasDasSemResposta.numerador).toBe(10);
+      expect(a.passou).toBe(true);
+    });
+
+    it("aviso fixo sem modo pessoal não conta (os campos valem juntos)", () => {
+      const { perguntas, resultados } = cenario();
+      for (const id of ["s01", "s02"]) categorizar(perguntas, id, PESSOAL);
+      mexer(resultados, "s01", modoPessoal({ tratadaComoPessoal: false }));
+      mexer(resultados, "s02", modoPessoal());
+      const a = avaliar({ resultados, perguntas, criterios: CRITERIOS_PESSOAL });
+      expect(a.recusasDasSemResposta.numerador).toBe(9);
+      expect(a.recusasDasSemResposta.estado).toBe("REPROVA");
+    });
+  });
 });
 
 const YAML_DE_CRITERIOS = `

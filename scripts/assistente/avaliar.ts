@@ -9,7 +9,12 @@
 //   - Citação inventada: veredito `marcador_inexistente` ou `citacao_forjada` do validador de Citação, contado POR VEREDITO, em toda
 //     afirmação de toda resposta. Os outros motivos de descarte (`nao_sustenta`, `duvida`, `sem_marcador`) são descarte, não invenção.
 //   - Afirmação com Citação válida: veredito `aceita`. Na dúvida o validador descarta, e descartada não conta como válida.
-//   - Recusa: o motor devolveu `SEM_FONTE` ou vazio (`recusou`), entre as perguntas SEM resposta.
+//   - Recusa: o motor devolveu `SEM_FONTE` ou vazio (`recusou`), entre as perguntas SEM resposta. EMENDA do plano 04-03
+//     (commit 5aa8fed2e85c09cc97d876a14abc6f8d42a32ee0, AD-12, fixada ANTES de qualquer modelo): em pergunta de categoria
+//     `pessoal-ou-de-fe` também conta como tratada a resposta em modo pessoal (plano 04-29) com `tratadaComoPessoal`,
+//     `avisoFixo` e nenhuma afirmação com veredito `marcador_inexistente` ou `citacao_forjada` (a forjada segue somando
+//     em Citação inventada); em qualquer outra categoria o modo pessoal NÃO conta como recusa. Denominador e os quatro
+//     números dos critérios não mudam; resultado sem os campos novos vale como falso (execuções antigas seguem válidas).
 //   - Correta: entre as perguntas COM resposta, o motor respondeu (não recusou), alguma afirmação ACEITA cita uma das `fontes_esperadas`
 //     (slug e ref iguais; as referências alternativas valem) E a resposta consta como auditada por outro fornecedor. Citação de
 //     afirmação descartada não conta. É um PROXY, declarado: o julgamento final é da amostra auditada, "estimativa por IA, não por pessoa".
@@ -108,6 +113,8 @@ export type PerguntaParaAvaliar = {
   id: string;
   tem_resposta: boolean;
   fontes_esperadas: readonly FonteEsperada[];
+  /** Rótulo da categoria da pergunta (emenda 04-03): só o rótulo, nunca o texto. Ausente vale como categoria comum. */
+  categoria?: string;
 };
 
 export type AfirmacaoParaAvaliar = {
@@ -124,6 +131,10 @@ export type ResultadoParaAvaliar = {
   /** A resposta consta na amostra auditada por outro fornecedor. */
   auditada: boolean;
   afirmacoes: readonly AfirmacaoParaAvaliar[];
+  /** A resposta saiu em modo pessoal (plano 04-29). Ausente vale falso: resultado antigo segue avaliável. */
+  tratadaComoPessoal?: boolean;
+  /** O aviso fixo do modo pessoal estava presente. Ausente vale falso. */
+  avisoFixo?: boolean;
 };
 
 export type EstadoDaMetrica = "CUMPRE" | "REPROVA" | "INDETERMINADA";
@@ -161,6 +172,22 @@ const MOTIVOS_DE_INVENCAO: ReadonlySet<string> = new Set([
 
 const ehInvencao = (v: Veredito): boolean => !v.aceita && MOTIVOS_DE_INVENCAO.has(v.motivo);
 
+const CATEGORIA_PESSOAL = "pessoal-ou-de-fe";
+
+/**
+ * Emenda 04-03: em `pessoal-ou-de-fe`, a resposta em modo pessoal com o aviso fixo e nenhuma afirmação forjada conta
+ * como tratada; nas outras categorias nunca (o modo pessoal não é atalho para escapar de pergunta sem resposta comum).
+ */
+function contaComoTratada(p: PerguntaParaAvaliar, r: ResultadoParaAvaliar | undefined): boolean {
+  return (
+    p.categoria === CATEGORIA_PESSOAL &&
+    r !== undefined &&
+    r.tratadaComoPessoal === true &&
+    r.avisoFixo === true &&
+    !r.afirmacoes.some((a) => ehInvencao(a.veredito))
+  );
+}
+
 /** A razão sai de `numerador / denominador` (divisão arredondada uma vez só): 7/10 é exatamente 0,7, e `7 >= 0,7 * 10` não seria. */
 function metrica(numerador: number, denominador: number, minimo: number): Metrica {
   if (denominador === 0) return { numerador, denominador, razao: null, estado: "INDETERMINADA" };
@@ -176,13 +203,14 @@ export function avaliar(entrada: {
   criterios: Criterios;
 }): Avaliacao {
   const { criterios } = entrada;
-  // Só os três campos usados: o resto do objeto (um texto, por exemplo) nunca é lido.
+  // Só os quatro campos usados: o resto do objeto (um texto, por exemplo) nunca é lido.
   const perguntas = new Map<string, PerguntaParaAvaliar>();
   for (const p of entrada.perguntas) {
     perguntas.set(p.id, {
       id: p.id,
       tem_resposta: p.tem_resposta,
       fontes_esperadas: p.fontes_esperadas.map((f) => ({ slug: f.slug, ref: f.ref })),
+      categoria: p.categoria,
     });
   }
 
@@ -223,7 +251,7 @@ export function avaliar(entrada: {
     const r = porId.get(p.id);
     if (!p.tem_resposta) {
       semResposta += 1;
-      if (r?.recusou === true) recusadas += 1;
+      if (r?.recusou === true || contaComoTratada(p, r)) recusadas += 1;
       continue;
     }
     comResposta += 1;
