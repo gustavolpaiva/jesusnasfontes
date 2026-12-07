@@ -180,7 +180,13 @@ function guardarEmbeddings(
                 texto: "embeddings",
                 fim: "stop",
                 modelo: r.valor.modelo,
-                uso: { entrada: neurons, saida: 0, total: neurons, origem: uso.origem },
+                uso: {
+                  entrada: neurons,
+                  saida: 0,
+                  total: neurons,
+                  origem: uso.origem,
+                  unidades: neurons,
+                },
               },
             };
           },

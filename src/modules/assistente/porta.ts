@@ -17,6 +17,13 @@ export type UsoRelatado = {
   saida: number | null;
   total: number | null;
   origem: "provedor" | "estimado";
+  /**
+   * O gasto do pedido na UNIDADE do livro de cota (neurons), já convertido pelo adaptador que conhece o modelo (04-38, Codex ALTA):
+   * `entrada`, `saida` e `total` são TOKENS e nunca entram no livro. Um número: é o que o roteador concilia. `null`: o adaptador não
+   * consegue converter (uso parcial, modelo sem preço) e a reserva fica como está. Ausente: porta que já relata em unidades (portas
+   * de teste e a de embeddings guardada), e então `total` vale como unidade.
+   */
+  unidades?: number | null;
 };
 
 export type ClasseDeErro =

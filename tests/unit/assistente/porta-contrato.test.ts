@@ -147,7 +147,7 @@ describe("contrato da porta por configuração (T3.1)", () => {
         valor: {
           texto: TEXTO_RESPOSTA,
           fim: "stop",
-          uso: { ...USO_RESPOSTA, origem: "provedor" },
+          uso: { ...USO_RESPOSTA, origem: "provedor", unidades: null },
           modelo: forma.modelo,
         },
       });
@@ -277,7 +277,7 @@ describe("contrato da porta por configuração (T3.1)", () => {
         valor: {
           texto: TEXTO_RESPOSTA,
           fim: "stop",
-          uso: { ...USO_RESPOSTA, origem: "provedor" },
+          uso: { ...USO_RESPOSTA, origem: "provedor", unidades: null },
           modelo: forma.modelo,
         },
       });

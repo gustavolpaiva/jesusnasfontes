@@ -11,6 +11,7 @@
 // - nenhum import de `src/lib/env.ts` e nenhuma rota importa este módulo (D-01).
 
 import { registrarErro } from "@/lib/registro";
+import { neuronsDe } from "./neurons";
 import type {
   ClasseDeErro,
   ErroDaPorta,
@@ -192,14 +193,34 @@ export function inteiroOuNulo(v: unknown): number | null {
   return typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : null;
 }
 
-function usoDe(usage: unknown, pedido: PedidoGerar, texto: string): UsoRelatado {
+/** Tokens do provedor em neurons (a unidade do livro de cota); `null` se faltar um dos lados ou se o modelo não tem preço. */
+function unidadesDoUso(
+  modelo: string,
+  entrada: number | null,
+  saida: number | null,
+): number | null {
+  if (entrada === null || saida === null) return null;
+  try {
+    return Math.max(1, neuronsDe(modelo, entrada, saida));
+  } catch {
+    return null;
+  }
+}
+
+function usoDe(usage: unknown, pedido: PedidoGerar, texto: string, modelo: string): UsoRelatado {
   if (usage !== null && typeof usage === "object") {
     const u = usage as Record<string, unknown>;
     const entrada = inteiroOuNulo(u.prompt_tokens);
     const saida = inteiroOuNulo(u.completion_tokens);
     const total = inteiroOuNulo(u.total_tokens);
     if (entrada !== null || saida !== null || total !== null) {
-      return { entrada, saida, total, origem: "provedor" };
+      return {
+        entrada,
+        saida,
+        total,
+        origem: "provedor",
+        unidades: unidadesDoUso(modelo, entrada, saida),
+      };
     }
   }
   // Sem `usage`: estimativa por caracteres/4, marcada. Nunca se apresenta como número do provedor.
@@ -436,7 +457,7 @@ export function criarAdaptadorOpenAi(
       const valor: RespostaGerada = {
         texto: conteudo,
         fim: fimDe(primeira?.finish_reason),
-        uso: usoDe((json as { usage?: unknown }).usage, pedido, conteudo),
+        uso: usoDe((json as { usage?: unknown }).usage, pedido, conteudo, config.modelo),
         modelo: config.modelo,
       };
       // Texto do modelo é dado não confiável: se QUALQUER parte do retorno serializado contém a chave (eco no conteúdo,

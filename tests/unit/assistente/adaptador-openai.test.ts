@@ -7,6 +7,7 @@ import {
   criarAdaptadorOpenAi,
   marcadoresSeguros,
 } from "@/modules/assistente/adaptador-openai";
+import { neuronsDe } from "@/modules/assistente/neurons";
 import type { PedidoGerar } from "@/modules/assistente/porta";
 import {
   type CloudflareFicticia,
@@ -112,7 +113,7 @@ describe("sucesso", () => {
       valor: {
         texto: "Davi foi rei.",
         fim: "stop",
-        uso: { entrada: 12, saida: 5, total: 17, origem: "provedor" },
+        uso: { entrada: 12, saida: 5, total: 17, origem: "provedor", unidades: null },
         modelo: "modelo-de-teste",
       },
     });
@@ -137,6 +138,42 @@ describe("sucesso", () => {
     const entrada = Math.ceil(("Responda em português." + "Quem foi Davi?").length / 4);
     const saida = Math.ceil("Davi foi rei.".length / 4);
     expect(r.valor.uso).toEqual({ entrada, saida, total: entrada + saida, origem: "estimado" });
+  });
+
+  it("o uso do provedor traz as UNIDADES do livro (neurons) à parte dos tokens; modelo sem preço ou uso parcial: null (04-38)", async () => {
+    const modelo = "@cf/zai-org/glm-4.7-flash";
+    const grande = {
+      ...CORPO_OK,
+      usage: { prompt_tokens: 1000, completion_tokens: 100, total_tokens: 1100 },
+    };
+    const comPreco = criarAdaptadorOpenAi(
+      { ...CONFIG, modelo },
+      { fetch: async () => resposta(grande), ambiente: AMBIENTE },
+    );
+    const r = await comPreco.gerar(pedido());
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    // Tokens seguem tokens (a detecção de truncamento os lê); as unidades são o preço da tabela, nunca o total de tokens.
+    expect(r.valor.uso.entrada).toBe(1000);
+    expect(r.valor.uso.saida).toBe(100);
+    expect(r.valor.uso.total).toBe(1100);
+    expect(r.valor.uso.unidades).toBe(Math.max(1, neuronsDe(modelo, 1000, 100)));
+    expect(r.valor.uso.unidades).not.toBe(1100);
+    // Controle: o modelo de teste não está na tabela (sem preço): nada a converter, nunca o total de tokens.
+    const semPreco = await criarAdaptadorOpenAi(CONFIG, {
+      fetch: async () => resposta(grande),
+      ambiente: AMBIENTE,
+    }).gerar(pedido());
+    expect(semPreco.ok && semPreco.valor.uso.unidades).toBeNull();
+    // Uso parcial (só o total): também null.
+    const parcial = await criarAdaptadorOpenAi(
+      { ...CONFIG, modelo },
+      {
+        fetch: async () => resposta({ ...CORPO_OK, usage: { total_tokens: 1100 } }),
+        ambiente: AMBIENTE,
+      },
+    ).gerar(pedido());
+    expect(parcial.ok && parcial.valor.uso.unidades).toBeNull();
   });
 
   it("usage malformado também vira estimado", async () => {

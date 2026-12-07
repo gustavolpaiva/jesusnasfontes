@@ -391,6 +391,32 @@ describe.skipIf(emNeon())(
         expect(await estadoDe(p)).toBeUndefined();
       });
 
+      it("o uso do chat em TOKENS não vira unidade do livro: `unidades` (neurons) corrige; `null` deixa a reserva (04-38, Codex ALTA)", async () => {
+        await configurar(true, 20);
+        const p = await novoProvedor();
+        // 1.100 tokens, mas só 10 neurons pela tabela: o dia fica com 10 (e não com 1.100, que fecharia o provedor para os outros).
+        const tokens = motor(p, [
+          {
+            ok: true,
+            texto: "a",
+            uso: { entrada: 1000, saida: 100, total: 1100, origem: "provedor", unidades: 10 },
+          },
+        ]);
+        await pedir([tokens], { unidadesEstimadas: 100 });
+        expect(await usado(p, "unidades", "dia")).toBe(10);
+        // `unidades: null` (adaptador sem como converter): a reserva fica, os tokens não corrigem nada.
+        const q = await novoProvedor();
+        const nulo = motor(q, [
+          {
+            ok: true,
+            texto: "b",
+            uso: { entrada: 1000, saida: 100, total: 1100, origem: "provedor", unidades: null },
+          },
+        ]);
+        await pedir([nulo], { unidadesEstimadas: 100 });
+        expect(await usado(q, "unidades", "dia")).toBe(100);
+      });
+
       it("uso maior que a estimativa sobe o dia; uso estimado (não do provedor) ou sem total deixa a estimativa", async () => {
         await configurar(true, 20);
         const p = await novoProvedor();

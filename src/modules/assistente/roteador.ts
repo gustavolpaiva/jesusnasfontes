@@ -198,6 +198,8 @@ const inteiroOuNulo = (v: unknown): number | null =>
 /** O uso real em unidades; só vale o que o PROVEDOR relatou. Estimativa ou valor ilegível não corrige nada. */
 function unidadesReais(uso: UsoRelatado): number | null {
   if (uso.origem !== "provedor") return null;
+  // Tokens não são unidades do livro: quem relata `unidades` (o adaptador do provedor real) decide; `null` não corrige nada.
+  if (uso.unidades !== undefined) return inteiroOuNulo(uso.unidades);
   const total = inteiroOuNulo(uso.total);
   if (total !== null) return total;
   const entradaDoUso = inteiroOuNulo(uso.entrada);
