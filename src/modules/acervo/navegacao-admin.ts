@@ -1,6 +1,6 @@
 import type { ItemDeNavegacao } from "@/components/shell/navegacao";
 import { NAVEGACAO } from "@/modules/mapa/textos";
-import { ADMIN_ENTRADA } from "@/modules/propostas-de-fonte/textos";
+import { ADMIN_ENTRADA, textoDaContagemDePendentes } from "@/modules/propostas-de-fonte/textos";
 
 // Destinos de administração, que vivem no Menu (bloco "Administração", só para Admin) e não na faixa de
 // navegação. Cada plano que cria uma rota de administração acrescenta o seu destino AQUI, junto da rota:
@@ -15,3 +15,24 @@ export const DESTINOS_DE_ADMINISTRACAO: readonly ItemDeNavegacao[] = [
   { href: "/admin/acervo/propostas", rotulo: ADMIN_ENTRADA.destino },
   { href: "/admin/mapa/revisao", rotulo: NAVEGACAO.destinoDeAdmin },
 ];
+
+/** O texto da linha "Propostas de fonte" na entrada da Administração: "Nenhuma pendência" só com 0, singular só com 1. */
+export function textoDaLinhaDePropostas(n: number): string {
+  return n === 0 ? ADMIN_ENTRADA.nenhuma : textoDaContagemDePendentes(n);
+}
+
+/**
+ * A meta da linha: o texto da contagem lida, ou `null` quando a leitura falha (a linha fica sem contagem, nunca com um
+ * número inventado). `repassar` devolve ao framework o erro que ele usa para fluxo (redirecionamento, 404).
+ */
+export async function metaDaLinhaDePropostas(
+  ler: () => Promise<number>,
+  repassar: (erro: unknown) => void = () => {},
+): Promise<string | null> {
+  try {
+    return textoDaLinhaDePropostas(await ler());
+  } catch (erro) {
+    repassar(erro);
+    return null;
+  }
+}

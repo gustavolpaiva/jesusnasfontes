@@ -22,8 +22,10 @@ import { criarSessaoDeTeste } from "../../support/sessao-admin-banco";
 // A entrada do Admin para a fila de Propostas (plano 05-28; PROP-03; AD5-09, AD5-12; T-05-74, T-05-75): a linha
 // "Propostas de fonte" na entrada da Administração com a contagem de pendentes (o ÚNICO aviso de Proposta nova) e o
 // destino no Menu. As Propostas são SINTÉTICAS, semeadas pela semente real no banco descartável da execução, e a
-// decisão passa pela função real do banco com a sessão de um Admin de teste. O banco é compartilhado, então nenhuma
-// leitura afirma o total em absoluto: mede-se a DIFERENÇA que a própria execução causa. Nenhum texto de Proposta vai
+// decisão passa pela função real do banco com a sessão de um Admin de teste. O banco é compartilhado e a contagem é GLOBAL
+// (outro spec semeia, decide e limpa no meio), então aqui só se afirma o que vale sob concorrência: o formato do texto e uma
+// COTA INFERIOR (a contagem cobre as pendentes desta execução). A prova EXATA (+2, −1, falha que some) mora em
+// tests/integration/propostas-de-fonte/entrada-do-admin-contagem.test.ts, em banco exclusivo. Nenhum texto de Proposta vai
 // para log, erro ou endereço; o Estudante aparece, na fila, só pelo identificador curto.
 test.describe.configure({ mode: "default", timeout: 120_000 });
 const expect = esperar.configure({ timeout: 30000 });
@@ -51,13 +53,14 @@ const linhaDaEntrada = (page: Page) =>
     .locator('[data-slot="areas-de-administracao"] li')
     .filter({ hasText: ADMIN_ENTRADA.destino });
 
-/** A contagem da linha: "Nenhuma pendência" vale 0; o resto tem de ser o texto EXATO da constante (singular só com 1). */
+/** A contagem da linha: "Nenhuma pendência" vale 0; o resto tem de ser o texto EXATO da constante (singular só com 1) e positivo. */
 async function lerContagem(page: Page): Promise<number> {
   const texto = ((await linhaDaEntrada(page).locator("span").textContent()) ?? "").trim();
   if (texto === ADMIN_ENTRADA.nenhuma) return 0;
   const m = /^(\d+) /.exec(texto);
   if (!m) throw new Error("a linha da entrada não trouxe a contagem");
   const n = Number(m[1]);
+  expect(n).toBeGreaterThan(0);
   expect(texto).toBe(textoDaContagemDePendentes(n));
   return n;
 }
@@ -77,8 +80,8 @@ test("a entrada e o Menu do Admin: a linha com a contagem, o destino, e os dois 
   const semProblema: string[] = [];
   page.on("pageerror", (e) => semProblema.push(e.message));
 
-  // A contagem não é afirmada em absoluto (o banco é o descartável da execução): mede-se a DIFERENÇA da própria execução.
-  const base = await abrirEntrada(page);
+  // Sob concorrência a contagem global não se afirma por igualdade: a linha existe uma vez, o texto é o exato da constante para o
+  // n lido, e n é COTA INFERIOR das pendentes desta execução que seguem pendentes (nunca igualdade).
   semeadas = await semearPropostas({
     estudanteId,
     prefixo,
@@ -86,10 +89,9 @@ test("a entrada e o Menu do Admin: a linha com a contagem, o destino, e os dois 
     aprovadas: 0,
     recusadas: 0,
   });
-  const comDuas = await abrirEntrada(page);
-  expect(comDuas).toBe(base + 2);
+  expect(await abrirEntrada(page)).toBeGreaterThanOrEqual(2);
 
-  // Uma é decidida pela função real do banco, com a sessão de um Admin de teste com segundo fator: a contagem desce.
+  // Uma é decidida pela função real do banco, com a sessão de um Admin de teste com segundo fator: resta 1 desta execução.
   const alvo = semeadas.pendentes[0];
   if (!alvo) throw new Error("semente sem pendente");
   const { default: pg } = await import("pg");
@@ -105,8 +107,7 @@ test("a entrada e o Menu do Admin: a linha com a contagem, o destino, e os dois 
   } finally {
     await c.end();
   }
-  const comUma = await abrirEntrada(page);
-  expect(comUma).toBe(comDuas - 1);
+  expect(await abrirEntrada(page)).toBeGreaterThanOrEqual(1);
 
   // A linha da entrada leva à fila: o link vale sozinho, sem depender da contagem.
   await page.getByRole("link", { name: ADMIN_ENTRADA.destino, exact: true }).click();

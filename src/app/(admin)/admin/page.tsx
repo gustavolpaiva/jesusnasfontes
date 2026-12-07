@@ -6,13 +6,14 @@ import {
   pendentesDaFila,
 } from "@/modules/acervo/consultas-admin";
 import { contarPropostasPendentes } from "@/modules/acervo/consultas-graus";
+import { metaDaLinhaDePropostas } from "@/modules/acervo/navegacao-admin";
 import { estadoDoPainel } from "@/modules/assistente/admin-estado";
 import { listarConvites } from "@/modules/convites/consultas";
 import { exigirAdmin } from "@/modules/identidade/sessao";
 import { contagensDaFila } from "@/modules/mapa/consultas-revisao";
 import { NAVEGACAO } from "@/modules/mapa/textos";
 import { contarPropostasDeFontePendentesDoAdmin } from "@/modules/propostas-de-fonte/admin-leitura";
-import { ADMIN_ENTRADA, textoDaContagemDePendentes } from "@/modules/propostas-de-fonte/textos";
+import { ADMIN_ENTRADA } from "@/modules/propostas-de-fonte/textos";
 
 // Entrada da administração (UI-SPEC tela 10): as áreas, em linhas separadas por filete, com a pendência de cada uma.
 // Uma contagem que não carrega não derruba a página: a linha fica sem contagem e o link segue valendo.
@@ -60,10 +61,7 @@ export default async function PaginaAdministracao() {
           : plural(n, "proposta de Grau pendente", "propostas de Grau pendentes"),
     ),
     // A contagem de Propostas de fonte: o aviso de Proposta nova é SÓ ela, e a falha deixa a linha sem contagem.
-    contar(
-      () => contarPropostasDeFontePendentesDoAdmin(),
-      (n) => (n === 0 ? ADMIN_ENTRADA.nenhuma : textoDaContagemDePendentes(n)),
-    ),
+    metaDaLinhaDePropostas(() => contarPropostasDeFontePendentesDoAdmin(), unstable_rethrow),
     contar(
       () => contagensDaFila(sessao.sessao.id),
       (c) =>
