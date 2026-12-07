@@ -368,6 +368,9 @@ const PUBLICAS = new Set([
   "/casca-teste",
   "/api/ambiente",
   "/api/auth/[...all]",
+  // 04-38: o cron da retenção do Assistente (04-21b) não tem sessão: fecha por `Authorization: Bearer <CRON_SECRET>` (503 sem o segredo
+  // configurado, 401 com segredo errado), provado em `tests/unit/assistente/purga*.test.ts`. Não é rota de Admin.
+  "/api/cron/purga-assistente",
 ]);
 const ISENTAS = new Set(["/admin/segundo-fator"]);
 // Rotas que respondem com um anexo (download), não com uma página.
