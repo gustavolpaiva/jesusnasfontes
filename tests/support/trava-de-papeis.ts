@@ -18,3 +18,30 @@ export async function comTravaDePapeis<T>(urlDeUmBanco: string, fn: () => Promis
     await trava.end();
   }
 }
+
+/**
+ * Sabotagem de pertinência de papel (`grant <papel> to <papel>`): a pertinência é GLOBAL ao cluster e uma migração de OUTRO banco
+ * (rodando em paralelo) a enxerga enquanto ela existe e reprova com 42501. Por isso a sabotagem roda numa transação que NUNCA confirma,
+ * sob a trava de papéis, e a transação volta no fim (o papel não muda para ninguém). Devolve o erro de `consulta`, ou undefined se passou.
+ */
+export async function comPapelSabotado(
+  urlDoBanco: string,
+  sabotagem: string,
+  consulta: string,
+): Promise<{ code?: string; message?: string } | undefined> {
+  return comTravaDePapeis(urlDoBanco, async () => {
+    const c = new pg.Client({ connectionString: urlDoBanco });
+    await c.connect();
+    try {
+      await c.query("begin");
+      await c.query(sabotagem);
+      return await c.query(consulta).then(
+        () => undefined,
+        (e: unknown) => e as { code?: string; message?: string },
+      );
+    } finally {
+      await c.query("rollback").catch(() => {});
+      await c.end();
+    }
+  });
+}

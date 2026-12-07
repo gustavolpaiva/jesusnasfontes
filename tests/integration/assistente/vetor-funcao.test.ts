@@ -13,6 +13,7 @@ import {
   criarBancoPreparado,
   removerBancoDeExecucao,
 } from "../../support/banco-local";
+import { comPapelSabotado } from "../../support/trava-de-papeis";
 
 // Busca vetorial exata do Assistente (plano 04-15, ASST-01, ASST-04; D-35, D-37): a função `acervo.recuperar_vetor` devolve só
 // IDENTIFICADORES e distância, só ao `jnf_assistente`, e só de parágrafo de Fonte integral PUBLICADA, que o Estudante (`jnf_app`) também lê. A
@@ -755,7 +756,7 @@ describe.skipIf(emNeon())(
     it("a autoverificação passa no estado limpo e reprova cada privilégio fora da matriz (e volta a passar ao restaurar)", async () => {
       const bloco = blocoDeAutoverificacao(textoDaMigracao);
       const F = FUNCAO;
-      const casos: { nome: string; quebra: string; restaura: string }[] = [
+      const casos: { nome: string; quebra: string; restaura: string; papel?: boolean }[] = [
         {
           nome: "Assistente com select na tabela",
           quebra: `grant select on ${TABELA} to jnf_assistente`,
@@ -825,10 +826,19 @@ describe.skipIf(emNeon())(
           nome: "Assistente membro de papel de leitura geral",
           quebra: "grant pg_read_all_data to jnf_assistente",
           restaura: "revoke pg_read_all_data from jnf_assistente",
+          papel: true,
         },
       ];
       await admin.query(bloco);
       for (const caso of casos) {
+        if (caso.papel) {
+          // Pertinência de papel é global ao cluster: só dentro de transação que volta, sob a trava de papéis.
+          const erro = await comPapelSabotado(banco?.url ?? "", caso.quebra, bloco);
+          expect(erro?.code, caso.nome).toBe("42501");
+          expect(erro?.message, caso.nome).toMatch(/^privilegio fora da matriz/);
+          await admin.query(bloco);
+          continue;
+        }
         await admin.query(caso.quebra);
         try {
           const erro = await admin.query(bloco).then(
@@ -848,7 +858,13 @@ describe.skipIf(emNeon())(
       const bloco = blocoDeAutoverificacao(textoDoFiltro);
       const F = FUNCAO;
       await admin.query(bloco);
-      const casos: { nome: string; quebra: string; restaura: string; codigo: string }[] = [
+      const casos: {
+        nome: string;
+        quebra: string;
+        restaura: string;
+        codigo: string;
+        papel?: boolean;
+      }[] = [
         {
           nome: "aplicativo executa a função",
           quebra: `grant execute on function ${F} to jnf_app`,
@@ -884,9 +900,16 @@ describe.skipIf(emNeon())(
           quebra: "grant pg_read_all_data to jnf_carga",
           restaura: "revoke pg_read_all_data from jnf_carga",
           codigo: "42501",
+          papel: true,
         },
       ];
       for (const caso of casos) {
+        if (caso.papel) {
+          const erro = await comPapelSabotado(banco?.url ?? "", caso.quebra, bloco);
+          expect(erro?.code, caso.nome).toBe(caso.codigo);
+          await admin.query(bloco);
+          continue;
+        }
         await admin.query(caso.quebra);
         try {
           const erro = await admin.query(bloco).then(
