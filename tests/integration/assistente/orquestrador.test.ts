@@ -669,6 +669,14 @@ describe("orquestrador: partes que não dependem do banco", () => {
     it("quem monta `perguntarDoApp` (a única porta de entrada com pergunta) é só a ação, e ela autentica SEM exigir consentimento", () => {
       const importadores = arquivosDe(RAIZ_SRC).filter((arquivo) => {
         if (arquivo.endsWith(`${path.sep}perguntar-do-app.ts`)) return false;
+        // O painel do Admin (plano 04-31a) importa SÓ `versaoDeInstrucoesDoApp` (o triplete da aprovação): não recebe pergunta nem monta o pipeline.
+        if (
+          arquivo.endsWith(`${path.sep}admin-estado.ts`) &&
+          /import\s*\{\s*versaoDeInstrucoesDoApp\s*\}\s*from\s+["']\.\/perguntar-do-app["']/.test(
+            readFileSync(arquivo, "utf8"),
+          )
+        )
+          return false;
         return /from\s+["'][^"']*perguntar-do-app["']|from\s+["'][^"']*\/orquestrador["']/.test(
           readFileSync(arquivo, "utf8"),
         );

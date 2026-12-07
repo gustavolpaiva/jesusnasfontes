@@ -88,7 +88,14 @@ const SDK_PROIBIDO = (pacote: string): boolean =>
   ["@ai-sdk/", "@anthropic-ai/", "@cloudflare/"].some((prefixo) => pacote.startsWith(prefixo));
 
 /** Quem pode citar o nome da chave do provedor e quem pode chamar `fetch` dentro do módulo (nomes relativos ao módulo). */
-const LE_A_CHAVE = new Set(["adaptador-openai.ts", "adaptador-embeddings.ts", "motores-do-app.ts"]);
+// `admin-estado.ts` (plano 04-31a) só confere a EXISTÊNCIA da variável do token, pelo nome, para o painel do Admin: nunca lê nem devolve o valor
+// (o teste dele prende isso).
+const LE_A_CHAVE = new Set([
+  "adaptador-openai.ts",
+  "adaptador-embeddings.ts",
+  "motores-do-app.ts",
+  "admin-estado.ts",
+]);
 const CHAMA_FETCH = new Set(["adaptador-openai.ts", "adaptador-embeddings.ts"]);
 const NOME_DA_CHAVE_DO_PROVEDOR = /CLOUDFLARE_API_TOKEN/;
 const NOME_DE_CHAVE_DE_API = /\b[A-Z0-9_]*API_KEY\b/;

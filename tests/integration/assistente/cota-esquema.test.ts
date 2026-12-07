@@ -424,11 +424,13 @@ describe.skipIf(emNeon())("controle de custo e de cota do Assistente (migração
         dados: (await admin.query(DADOS)).rows,
       };
       expect(antes.tabelas).toHaveLength(TABELAS.length);
-      // Funções `assistente_*` do esquema (medidas no catálogo de um banco com todas as migrações; 0044, 0050, 0051 e 0053): por NOME, não por
+      // Funções `assistente_*` do esquema (medidas no catálogo de um banco com todas as migrações; 0044, 0050, 0051, 0052 e 0053): por NOME, não por
       // contagem, para função nova ou perdida reprovar dizendo qual. Uma nova exige decisão consciente aqui.
       expect(antes.funcoes.map((f) => f.proname)).toEqual([
+        "assistente_admin_ler_perguntas",
         "assistente_apagar_do_estudante",
         "assistente_apagar_vencidos",
+        "assistente_aprovacao_existe",
         "assistente_definir_interruptor",
         "assistente_desligar",
         "assistente_exigir_conta",
