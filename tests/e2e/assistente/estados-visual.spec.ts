@@ -12,11 +12,11 @@ import {
 } from "../../support/assistente-e2e";
 import {
   desligarAssistenteDeTeste,
+  encerrarOEstadoDoAssistente,
   escreverNoDescartavel,
   ID_DO_PROVEDOR_DE_TESTE,
   ligarAssistenteDeTeste,
   restaurarOLivroDeTeste,
-  soltarOEstadoDoAssistente,
   tomarOEstadoDoAssistente,
 } from "../../support/assistente-ligado";
 import { esperarHidratado } from "../../support/hidratacao";
@@ -168,12 +168,7 @@ test.describe("conferência visual do Assistente, estado por estado", () => {
   });
   test.afterAll(async () => {
     // Também quando um teste falha: o banco da execução volta ao estado de fábrica (Assistente desligado, livro limpo).
-    try {
-      await restaurarOLivroDeTeste(estudantesSinteticos);
-      await desligarAssistenteDeTeste();
-    } finally {
-      await soltarOEstadoDoAssistente();
-    }
+    await encerrarOEstadoDoAssistente(estudantesSinteticos);
   });
 
   test("vazio e resposta: Citação em inglês, rótulo de IA e o Mapa por largura", async ({

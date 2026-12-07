@@ -4,9 +4,8 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { semearAceiteDoAssistente, semearNoHistorico } from "../../support/assistente-e2e";
 import {
-  desligarAssistenteDeTeste,
+  encerrarOEstadoDoAssistente,
   ligarAssistenteDeTeste,
-  soltarOEstadoDoAssistente,
   tomarOEstadoDoAssistente,
 } from "../../support/assistente-ligado";
 import { esperarHidratado } from "../../support/hidratacao";
@@ -58,11 +57,7 @@ test.describe("painel do Admin do Assistente", () => {
     await ligarAssistenteDeTeste();
   });
   test.afterAll(async () => {
-    try {
-      await desligarAssistenteDeTeste();
-    } finally {
-      await soltarOEstadoDoAssistente();
-    }
+    await encerrarOEstadoDoAssistente(undefined);
   });
 
   test("Estudante comum recebe a resposta de rota inexistente em /admin/assistente", async ({

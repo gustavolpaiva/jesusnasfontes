@@ -17,9 +17,8 @@ import {
   semearNoHistorico,
 } from "../../support/assistente-e2e";
 import {
-  desligarAssistenteDeTeste,
+  encerrarOEstadoDoAssistente,
   ligarAssistenteDeTeste,
-  soltarOEstadoDoAssistente,
   tomarOEstadoDoAssistente,
 } from "../../support/assistente-ligado";
 import { esperarHidratado } from "../../support/hidratacao";
@@ -88,11 +87,7 @@ test.describe("consentimento e histórico do Assistente", () => {
   });
   test.afterAll(async () => {
     // Também quando um teste falha: o banco da execução volta ao estado de fábrica.
-    try {
-      await desligarAssistenteDeTeste();
-    } finally {
-      await soltarOEstadoDoAssistente();
-    }
+    await encerrarOEstadoDoAssistente(undefined);
   });
 
   test("sem aceite: só o aviso, sem campo de pergunta; aceitar grava versão e hash e abre o campo", async ({

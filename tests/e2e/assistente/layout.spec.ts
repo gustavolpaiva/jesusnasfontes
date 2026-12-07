@@ -8,10 +8,9 @@ import {
   VERSAO_DO_CONSENTIMENTO,
 } from "../../../src/modules/assistente/texto-de-consentimento";
 import {
-  desligarAssistenteDeTeste,
+  encerrarOEstadoDoAssistente,
   escreverNoDescartavel,
   ligarAssistenteDeTeste,
-  soltarOEstadoDoAssistente,
   tomarOEstadoDoAssistente,
 } from "../../support/assistente-ligado";
 import { aprovarPelaFuncao } from "../../support/citacao-e2e";
@@ -195,11 +194,7 @@ test.describe("assistente layout por largura", () => {
   });
   test.afterAll(async () => {
     // Também quando um teste falha: o banco da execução volta ao estado de fábrica.
-    try {
-      await desligarAssistenteDeTeste();
-    } finally {
-      await soltarOEstadoDoAssistente();
-    }
+    await encerrarOEstadoDoAssistente(undefined);
   });
 
   test("lado a lado a partir de 1024 px e pilha com o Mapa fechado abaixo, em seis larguras, sem rolagem horizontal", async ({

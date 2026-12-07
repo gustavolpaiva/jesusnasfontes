@@ -9,8 +9,8 @@ import { recuperar } from "../../../src/modules/assistente/recuperacao";
 import { semearAceiteDoAssistente } from "../../support/assistente-e2e";
 import {
   desligarAssistenteDeTeste,
+  encerrarOEstadoDoAssistente,
   ligarAssistenteDeTeste,
-  soltarOEstadoDoAssistente,
   tomarOEstadoDoAssistente,
 } from "../../support/assistente-ligado";
 import { aprovarPelaFuncao } from "../../support/citacao-e2e";
@@ -148,11 +148,7 @@ test.describe("assistente tracer", () => {
   });
   test.afterAll(async () => {
     // Também quando um teste falha: o banco da execução volta ao estado de fábrica.
-    try {
-      await desligarAssistenteDeTeste();
-    } finally {
-      await soltarOEstadoDoAssistente();
-    }
+    await encerrarOEstadoDoAssistente(undefined);
   });
 
   test("a recuperação acha a Fonte semeada para a pergunta (precondição do percurso)", async () => {

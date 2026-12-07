@@ -288,3 +288,22 @@ export async function desligarAssistenteDeTeste(
     }
   });
 }
+
+/**
+ * O fim de cada arquivo e2e do Assistente (`afterAll`): SÓ escreve quem tomou a trava. Aquisição que falhou (prazo esgotado, banco recusado) ou
+ * nunca tentada deixa isto como no-op, sem abrir cliente: desligar o Assistente que OUTRO worker está usando é a falha que esta guarda impede
+ * (Codex, 04-35c). Com a trava: restaura o livro (só os ids informados, se houver), desliga e SEMPRE solta.
+ */
+export async function encerrarOEstadoDoAssistente(
+  estudanteIds: string[] | undefined,
+  env: FonteDeEnv = process.env,
+  opcoes: OpcoesDoAjudante = {},
+): Promise<void> {
+  if (travaTomada === undefined) return;
+  try {
+    if (estudanteIds !== undefined) await restaurarOLivroDeTeste(estudanteIds, env, opcoes);
+    await desligarAssistenteDeTeste(env, opcoes);
+  } finally {
+    await soltarOEstadoDoAssistente();
+  }
+}

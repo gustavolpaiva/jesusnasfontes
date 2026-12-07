@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   type ClienteDeTeste,
+  encerrarOEstadoDoAssistente,
   escreverNoDescartavel,
   ID_DO_PROVEDOR_DE_TESTE,
   restaurarOLivroDeTeste,
@@ -196,5 +197,49 @@ describe("a trava do interruptor global (tomar e soltar)", () => {
       ),
     ).rejects.toThrow(/trava/i);
     expect(c.fechou).toBe(1);
+  });
+});
+
+describe("encerrarOEstadoDoAssistente: só escreve quem tomou a trava (pós-Codex 04-35c, MÉDIA)", () => {
+  it("aquisição que estoura o prazo: encerrar é no-op, não abre cliente nem escreve (não desliga o Assistente do outro worker)", async () => {
+    const c = simulado({ travasNegadas: 1_000 });
+    const abrir = { abrirCliente: () => c, esperaEntreTentativasMs: 1, prazoMs: 20 };
+    await expect(
+      tomarOEstadoDoAssistente({ DATABASE_URL_OWNER: DESCARTAVEL }, abrir),
+    ).rejects.toThrow(/trava/i);
+    const abriuAntes = c.abriu;
+    const consultasAntes = c.consultas.length;
+    await encerrarOEstadoDoAssistente([ID_A], { DATABASE_URL_OWNER: DESCARTAVEL }, abrir);
+    expect(c.abriu).toBe(abriuAntes);
+    expect(c.consultas).toHaveLength(consultasAntes);
+    expect(escritas(c)).toEqual([]);
+  });
+
+  it("nunca tomou a trava (beforeAll recusou o banco): encerrar não toca banco algum", async () => {
+    const c = simulado();
+    await encerrarOEstadoDoAssistente(
+      undefined,
+      { DATABASE_URL_OWNER: PERSISTENTE },
+      { abrirCliente: () => c },
+    );
+    expect(c.abriu).toBe(0);
+  });
+
+  it("aquisição ok: restaura (só os ids), desliga e solta a trava, nessa ordem", async () => {
+    const c = simulado();
+    const opc = { abrirCliente: () => c, esperaEntreTentativasMs: 1 };
+    await tomarOEstadoDoAssistente({ DATABASE_URL_OWNER: DESCARTAVEL }, opc);
+    await encerrarOEstadoDoAssistente([ID_A], { DATABASE_URL_OWNER: DESCARTAVEL }, opc);
+    const textos = c.consultas.map((q) => q.texto);
+    const iRestaura = textos.findIndex((t) =>
+      /delete from acervo\.assistente_uso_estudante_dia/.test(t),
+    );
+    const iDesliga = textos.findIndex((t) => /set ligado = false/.test(t));
+    const iSolta = textos.findIndex((t) => /pg_advisory_unlock/.test(t));
+    expect(iRestaura).toBeGreaterThan(-1);
+    expect(iDesliga).toBeGreaterThan(iRestaura);
+    expect(iSolta).toBeGreaterThan(iDesliga);
+    await encerrarOEstadoDoAssistente([ID_A], { DATABASE_URL_OWNER: DESCARTAVEL }, opc); // idempotente: já solta, é no-op
+    expect(textos.filter((t) => /set ligado = false/.test(t))).toHaveLength(1);
   });
 });
