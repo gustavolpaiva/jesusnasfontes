@@ -8,6 +8,7 @@ import {
 } from "../../support/banco-local";
 import {
   conferirBancoDescartavel,
+  conferirTetosDaSemente,
   limparPropostasSemeadas,
   semearPropostas,
 } from "../../support/propostas-de-fonte-e2e";
@@ -418,6 +419,41 @@ describe.skipIf(emNeon())("Semente de Propostas de fonte (plano 05-14)", () => {
       };
       await limparPropostasSemeadas("Vazio M", vazio, banco?.url);
       expect(await situacoes(estudante)).toEqual({ pendente: 1, aprovada: 1, recusada: 1 });
+    });
+
+    it("tudo que a semente aceita, a limpeza limpa por inteiro (50 aprovadas + 50 recusadas + 1 pendente)", async () => {
+      const estudante = await novoEstudante();
+      const tarefasAntes = await tarefas();
+      const grande = await semearPropostas({
+        urlDoDono: banco?.url,
+        estudanteId: estudante,
+        prefixo: "Maximo O",
+        pendentes: 1,
+        aprovadas: 50,
+        recusadas: 50,
+      });
+      expect(await tarefas()).toBe(tarefasAntes + 50);
+      await limparPropostasSemeadas("Maximo O", grande, banco?.url);
+      expect(await situacoes(estudante)).toEqual({});
+      expect(await tarefas()).toBe(tarefasAntes);
+    }, 120_000);
+
+    it("o que excede é recusado ANTES de qualquer escrita, com a mesma conferência dos dois lados", async () => {
+      const estudante = await novoEstudante();
+      await expect(
+        semearPropostas({
+          urlDoDono: banco?.url,
+          estudanteId: estudante,
+          prefixo: "Excesso P",
+          pendentes: 0,
+          aprovadas: 51,
+          recusadas: 0,
+        }),
+      ).rejects.toThrow(/contagem|teto/);
+      expect(await situacoes(estudante)).toEqual({});
+      expect(() => conferirTetosDaSemente(150, 50)).not.toThrow();
+      expect(() => conferirTetosDaSemente(151, 50)).toThrow(/teto/);
+      expect(() => conferirTetosDaSemente(150, 51)).toThrow(/teto/);
     });
 
     it.each(["", "   ", "ab", "Li%", "x".repeat(81)])(

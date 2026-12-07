@@ -119,7 +119,20 @@ export type Semeadas = {
   adminUsuarioId: string | null;
 };
 
-const contagemValida = (v: number) => Number.isInteger(v) && v >= 0 && v <= 50;
+/** UM contrato de tamanho para criar e para limpar: por situação, e daí os tetos de Propostas (3 situações) e de tarefas (só as aprovadas). */
+const MAXIMO_POR_SITUACAO = 50;
+const TETO_DE_PROPOSTAS = 3 * MAXIMO_POR_SITUACAO;
+const TETO_DE_TAREFAS = MAXIMO_POR_SITUACAO;
+const contagemValida = (v: number) => Number.isInteger(v) && v >= 0 && v <= MAXIMO_POR_SITUACAO;
+
+/** A MESMA conferência para `semearPropostas` (o que vai criar) e `limparPropostasSemeadas` (o que vai apagar): o que uma aceita, a outra limpa. */
+export function conferirTetosDaSemente(propostas: number, tarefas: number): void {
+  if (propostas > TETO_DE_PROPOSTAS || tarefas > TETO_DE_TAREFAS) {
+    throw new Error(
+      `Recusado: passa do teto de ${TETO_DE_PROPOSTAS} Propostas e ${TETO_DE_TAREFAS} tarefas; nada foi escrito nem apagado.`,
+    );
+  }
+}
 
 /**
  * Cria as Propostas pedidas para o Estudante, tudo numa transação (falha no meio não deixa meia semente). O teto de pendentes por
@@ -131,8 +144,11 @@ export async function semearPropostas(opcoes: OpcoesDaSemente): Promise<Semeadas
   conferirBancoDescartavel(url);
   const prefixo = prefixoOuErro(opcoes.prefixo);
   for (const v of [opcoes.pendentes, opcoes.aprovadas, opcoes.recusadas]) {
-    if (!contagemValida(v)) throw new Error("Recusado: contagem de Propostas fora de 0 a 50.");
+    if (!contagemValida(v)) {
+      throw new Error(`Recusado: contagem de Propostas fora de 0 a ${MAXIMO_POR_SITUACAO}.`);
+    }
   }
+  conferirTetosDaSemente(opcoes.pendentes + opcoes.aprovadas + opcoes.recusadas, opcoes.aprovadas);
 
   const cliente = await conectarNoDescartavel(url);
   try {
@@ -228,8 +244,6 @@ export async function semearPropostas(opcoes: OpcoesDaSemente): Promise<Semeadas
   }
 }
 
-/** Teto de alvos de uma limpeza: o máximo que uma semente cria (3 situações x 50), acima disso o registro não é de uma semente. */
-const TETO_DE_ALVOS = 150;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /**
@@ -249,11 +263,7 @@ export async function limparPropostasSemeadas(
   const decididas = [...semeadas.aprovadas, ...semeadas.recusadas];
   const propostas = [...semeadas.pendentes, ...decididas].map((x) => x.id);
   const tarefas = semeadas.aprovadas.flatMap((x) => (x.tarefaId ? [x.tarefaId] : []));
-  if (propostas.length + tarefas.length > TETO_DE_ALVOS) {
-    throw new Error(
-      `Recusado: o registro passa do teto de ${TETO_DE_ALVOS} alvos; nada foi apagado.`,
-    );
-  }
+  conferirTetosDaSemente(propostas.length, tarefas.length);
   if ([...propostas, ...tarefas].some((id) => !UUID.test(id))) {
     throw new Error("Recusado: o registro tem ID malformado; nada foi apagado.");
   }
