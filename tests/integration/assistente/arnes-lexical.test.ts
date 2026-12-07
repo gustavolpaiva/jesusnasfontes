@@ -9,6 +9,7 @@ import { fabricarComAssistente } from "@/db/com-assistente";
 import { expandirConsulta } from "@/modules/assistente/expansao";
 import { fabricarRecuperar } from "@/modules/assistente/recuperacao";
 import {
+  ACERVO_LIDO,
   criarMotorLexical,
   esquemaExecucao,
   executar,
@@ -19,7 +20,7 @@ import {
 } from "../../../scripts/assistente/arnes";
 import { lerExecucao, medirRecall } from "../../../scripts/assistente/medir-recall";
 import { urlDoPapel } from "../../../src/db/url";
-import { semearIntegral } from "../../support/acervo-do-assistente";
+import { semearFicha, semearIntegral } from "../../support/acervo-do-assistente";
 import {
   type BancoDeExecucao,
   criarBancoPreparado,
@@ -76,6 +77,7 @@ describe.skipIf(emNeon())("arnês: execução lexical sobre o Acervo semeado", (
   let banco: BancoDeExecucao | undefined;
   let env: Record<string, string>;
   let carga: pg.Client;
+  let migraCli: pg.Client;
   let poolAssistente: pg.Pool;
   let poolApp: pg.Pool;
   const temporarios: string[] = [];
@@ -156,29 +158,26 @@ describe.skipIf(emNeon())("arnês: execução lexical sobre o Acervo semeado", (
     };
     carga = await conectar("carga");
     const migra = await conectar("migra");
-    try {
-      // Duas Fontes integrais publicadas; palavras sem sentido, escolhidas à mão (nada sorteado). O resumo da seção é em português e o
-      // parágrafo, em inglês.
-      await semearIntegral({ carga }, "integral-publicada-a", true, [
-        {
-          resumo: ["zangarilho", "mirabolante"],
-          paragrafos: [
-            ["quixotic", "zephyr"],
-            ["lugubrious", "nefarious"],
-          ],
-        },
-        { resumo: ["pindaiba"], paragrafos: [["pernicious", "sesquipedalian"]] },
-      ]);
-      await semearIntegral({ carga }, "integral-publicada-b", true, [
-        {
-          resumo: ["xexelento", "bajulador"],
-          paragrafos: [["tenebrous", "obsequious"], ["mellifluous"]],
-        },
-        { resumo: ["quebranto"], paragrafos: [["perspicacious"]] },
-      ]);
-    } finally {
-      await migra.end().catch(() => {});
-    }
+    migraCli = migra;
+    // Duas Fontes integrais publicadas; palavras sem sentido, escolhidas à mão (nada sorteado). O resumo da seção é em português e o
+    // parágrafo, em inglês.
+    await semearIntegral({ carga }, "integral-publicada-a", true, [
+      {
+        resumo: ["zangarilho", "mirabolante"],
+        paragrafos: [
+          ["quixotic", "zephyr"],
+          ["lugubrious", "nefarious"],
+        ],
+      },
+      { resumo: ["pindaiba"], paragrafos: [["pernicious", "sesquipedalian"]] },
+    ]);
+    await semearIntegral({ carga }, "integral-publicada-b", true, [
+      {
+        resumo: ["xexelento", "bajulador"],
+        paragrafos: [["tenebrous", "obsequious"], ["mellifluous"]],
+      },
+      { resumo: ["quebranto"], paragrafos: [["perspicacious"]] },
+    ]);
     poolAssistente = new pg.Pool({
       connectionString: urlDoPapel("assistente", { agrupada: false }, env),
       max: 4,
@@ -205,6 +204,7 @@ describe.skipIf(emNeon())("arnês: execução lexical sobre o Acervo semeado", (
     await poolAssistente?.end().catch(() => {});
     await poolApp?.end().catch(() => {});
     await carga?.end().catch(() => {});
+    await migraCli?.end().catch(() => {});
     if (banco) await removerBancoDeExecucao(banco.nome);
     for (const d of temporarios) rmSync(d, { recursive: true, force: true });
   });
@@ -632,5 +632,288 @@ perguntas:
           ])
           .catch(() => {});
     }
+  });
+
+  // ─────────── a identidade cobre TODO campo que a recuperação lê (classe, pós-Codex do plano 04-33) ───────────
+  // Cada campo de `ACERVO_LIDO` é mudado SOZINHO (e devolvido): a identidade tem de mudar e voltar. Os campos que a recuperação NÃO lê
+  // (carimbos, revisão, notas, hash de carga) mudam e a identidade fica. Banco descartável, dado semeado; nenhuma verificação real.
+
+  describe("classe: identidade x campos lidos", () => {
+    const ler = () => identidadeDoAcervo(porta(poolAssistente));
+    const q = (sql: string, args: unknown[] = []) => carga.query(sql, args);
+    /** A verificação humana vale pelo hash do conteúdo atual: depois de mudar a tese, só o banco-dono a renova (dado semeado). */
+    const reverificar = () =>
+      migraCli.query(
+        `update acervo.verificacao_ficha v set ficha_hash = f.conteudo_hash from acervo.ficha f
+          where f.fonte_id = v.ficha_id and v.ficha_hash <> f.conteudo_hash`,
+      );
+    let fichaId = "";
+    let ficha2Id = "";
+    let vazia = "";
+
+    beforeAll(async () => {
+      await semearIntegral({ carga }, "cls-a", true, [
+        { resumo: ["alfaquera"], paragrafos: [["bravura"], ["cintilante"]] },
+        { resumo: ["dolorido"], paragrafos: [["estrepitoso"]] },
+        { resumo: ["fagulhento"], paragrafos: [] },
+      ]);
+      await semearIntegral({ carga }, "cls-b", true, [
+        { resumo: ["gargalhante"], paragrafos: [["hialino"]] },
+      ]);
+      vazia = (await semearIntegral({ carga }, "cls-vazia", true, [])).fonte;
+      const conexoes = { carga, migra: migraCli };
+      const f1 = await semearFicha(conexoes, "cls-ficha");
+      const f2 = await semearFicha(conexoes, "cls-ficha2");
+      // a segunda ficha fica sem item: assim `ficha_item.ficha_id` muda sozinho (o id só exige o sufixo `/<tipo>-<ordem>`)
+      await carga.query("delete from acervo.ficha_item where ficha_id = $1", [f2.id]);
+      fichaId = f1.id;
+      ficha2Id = f2.id;
+      // a verificação nasce DEPOIS de a ficha estar como ficará (o hash lido é o vigente): dado semeado, nunca verificação real
+      await migraCli.query(
+        "insert into acervo.verificacao_ficha (ficha_id, ficha_hash) select fonte_id, conteudo_hash from acervo.ficha where fonte_id = any($1::uuid[])",
+        [[f1.id, f2.id]],
+      );
+    }, 60_000);
+
+    const sec = (campo: string, de: string, para: string) => ({
+      cima: () => q(`update acervo.fonte_secao set ${campo} = $1 where id = 'cls-a/s2'`, [para]),
+      baixo: () => q(`update acervo.fonte_secao set ${campo} = $1 where id = 'cls-a/s2'`, [de]),
+    });
+    const par = (campo: string, de: string | number, para: string | number) => ({
+      cima: () =>
+        q(`update acervo.fonte_paragrafo set ${campo} = $1 where id = 'cls-a/s1/p2'`, [para]),
+      baixo: () =>
+        q(`update acervo.fonte_paragrafo set ${campo} = $1 where id = 'cls-a/s1/p2'`, [de]),
+    });
+    const fonte = (campo: string, de: string | boolean, para: string | boolean) => ({
+      cima: () => q(`update acervo.fonte set ${campo} = $1 where slug = 'cls-b'`, [para]),
+      baixo: () => q(`update acervo.fonte set ${campo} = $1 where slug = 'cls-b'`, [de]),
+    });
+
+    type Mutacao = { cima: () => Promise<unknown>; baixo: () => Promise<unknown> };
+    // As chaves são a lista INDEPENDENTE do que a recuperação lê (recuperacao.ts, migração 0045): o teste também a compara com a constante.
+    const MUTACOES: Record<string, () => Mutacao> = {
+      "fonte.id": () => ({
+        cima: () =>
+          q("update acervo.fonte set id = $1 where id = $2", [
+            "10000000-0000-4000-8000-000000000001",
+            vazia,
+          ]),
+        baixo: () =>
+          q("update acervo.fonte set id = $1 where id = $2", [
+            vazia,
+            "10000000-0000-4000-8000-000000000001",
+          ]),
+      }),
+      "fonte.slug": () => ({
+        cima: () => q("update acervo.fonte set slug = 'cls-b-novo' where slug = 'cls-b'"),
+        baixo: () => q("update acervo.fonte set slug = 'cls-b' where slug = 'cls-b-novo'"),
+      }),
+      "fonte.titulo": () => fonte("titulo", "Texto cls-b", "Titulo outro"),
+      "fonte.nivel": () => fonte("nivel", "primaria", "academica"),
+      "fonte.idioma": () => fonte("idioma", "en", "pt"),
+      "fonte.tipo_texto": () => ({
+        cima: () => q("update acervo.fonte set tipo_texto = 'ficha' where id = $1", [vazia]),
+        baixo: () => q("update acervo.fonte set tipo_texto = 'integral' where id = $1", [vazia]),
+      }),
+      "fonte.publicada": () => fonte("publicada", true, false),
+      "fonte_secao.id": () => ({
+        cima: () => q("update acervo.fonte_secao set id = 'cls-a/s3x' where id = 'cls-a/s3'"),
+        baixo: () => q("update acervo.fonte_secao set id = 'cls-a/s3' where id = 'cls-a/s3x'"),
+      }),
+      "fonte_secao.fonte_id": () => ({
+        cima: () =>
+          q(
+            "update acervo.fonte_secao set fonte_id = (select id from acervo.fonte where slug = 'cls-b'), ordem = 9 where id = 'cls-a/s3'",
+          ),
+        baixo: () =>
+          q(
+            "update acervo.fonte_secao set fonte_id = (select id from acervo.fonte where slug = 'cls-a'), ordem = 3 where id = 'cls-a/s3'",
+          ),
+      }),
+      "fonte_secao.titulo": () => sec("titulo", "Seção 2", "Titulo da secao outro"),
+      "fonte_secao.resumo_pt": () => ({
+        cima: () =>
+          q(
+            "update acervo.fonte_secao set resumo_pt = resumo_pt || ' acrescimo' where id = 'cls-a/s2'",
+          ),
+        baixo: () =>
+          q(
+            "update acervo.fonte_secao set resumo_pt = replace(resumo_pt, ' acrescimo', '') where id = 'cls-a/s2'",
+          ),
+      }),
+      "fonte_secao.palavras_chave_pt": () => ({
+        cima: () =>
+          q(
+            "update acervo.fonte_secao set palavras_chave_pt = array['chave'] where id = 'cls-a/s2'",
+          ),
+        baixo: () =>
+          q("update acervo.fonte_secao set palavras_chave_pt = '{}' where id = 'cls-a/s2'"),
+      }),
+      "fonte_paragrafo.id": () => ({
+        cima: () =>
+          q("update acervo.fonte_paragrafo set id = 'cls-a/s2/p1x' where id = 'cls-a/s2/p1'"),
+        baixo: () =>
+          q("update acervo.fonte_paragrafo set id = 'cls-a/s2/p1' where id = 'cls-a/s2/p1x'"),
+      }),
+      "fonte_paragrafo.secao_id": () => ({
+        cima: () =>
+          q("update acervo.fonte_paragrafo set secao_id = 'cls-a/s3' where id = 'cls-a/s2/p1'"),
+        baixo: () =>
+          q("update acervo.fonte_paragrafo set secao_id = 'cls-a/s2' where id = 'cls-a/s2/p1'"),
+      }),
+      "fonte_paragrafo.ordem": () => ({
+        cima: () => q("update acervo.fonte_paragrafo set ordem = 9 where id = 'cls-a/s1/p2'"),
+        baixo: () => q("update acervo.fonte_paragrafo set ordem = 2 where id = 'cls-a/s1/p2'"),
+      }),
+      "fonte_paragrafo.texto": () => ({
+        cima: () =>
+          q(
+            "update acervo.fonte_paragrafo set texto = texto || ' acrescimo' where id = 'cls-a/s1/p2'",
+          ),
+        baixo: () =>
+          q(
+            "update acervo.fonte_paragrafo set texto = replace(texto, ' acrescimo', '') where id = 'cls-a/s1/p2'",
+          ),
+      }),
+      "fonte_paragrafo.idioma": () => par("idioma", "en", "pt"),
+      "fonte_paragrafo.ref": () => par("ref", "1.2", "9.9"),
+      // chave natural da ficha (PK sob FK): não há `update`; ela só muda quando a ficha entra ou sai do que o papel lê
+      "ficha.fonte_id": () => ({
+        cima: () =>
+          migraCli.query("delete from acervo.verificacao_ficha where ficha_id = $1", [ficha2Id]),
+        baixo: () =>
+          migraCli.query(
+            "insert into acervo.verificacao_ficha (ficha_id, ficha_hash) select fonte_id, conteudo_hash from acervo.ficha where fonte_id = $1",
+            [ficha2Id],
+          ),
+      }),
+      "ficha.tese_pt": () => ({
+        cima: async () => {
+          await q("update acervo.ficha set tese_pt = tese_pt || ' acrescimo' where fonte_id = $1", [
+            fichaId,
+          ]);
+          await reverificar();
+        },
+        baixo: async () => {
+          await q(
+            "update acervo.ficha set tese_pt = replace(tese_pt, ' acrescimo', '') where fonte_id = $1",
+            [fichaId],
+          );
+          await reverificar();
+        },
+      }),
+      "ficha_item.id": () => ({
+        cima: () =>
+          q(
+            "update acervo.ficha_item set id = 'cls-ficha/argumento-7', ordem = 7 where id = 'cls-ficha/argumento-1'",
+          ),
+        baixo: () =>
+          q(
+            "update acervo.ficha_item set id = 'cls-ficha/argumento-1', ordem = 1 where id = 'cls-ficha/argumento-7'",
+          ),
+      }),
+      "ficha_item.ficha_id": () => ({
+        cima: () =>
+          q("update acervo.ficha_item set ficha_id = $1 where id = 'cls-ficha/argumento-1'", [
+            ficha2Id,
+          ]),
+        baixo: () =>
+          q("update acervo.ficha_item set ficha_id = $1 where id = 'cls-ficha/argumento-1'", [
+            fichaId,
+          ]),
+      }),
+      "ficha_item.texto_pt": () => ({
+        cima: () =>
+          q(
+            "update acervo.ficha_item set texto_pt = texto_pt || ' acrescimo' where id = 'cls-ficha/argumento-1'",
+          ),
+        baixo: () =>
+          q(
+            "update acervo.ficha_item set texto_pt = replace(texto_pt, ' acrescimo', '') where id = 'cls-ficha/argumento-1'",
+          ),
+      }),
+    };
+
+    it("a constante lista EXATAMENTE os campos que o teste conhece (campo removido ou esquecido reprova)", () => {
+      const daConstante = ACERVO_LIDO.flatMap((t) => t.campos.map((c) => `${t.tabela}.${c.nome}`));
+      expect([...daConstante].sort()).toEqual(Object.keys(MUTACOES).sort());
+    });
+
+    it("controle positivo: o mesmo Acervo, a mesma identidade (duas leituras)", async () => {
+      expect(await ler()).toBe(await ler());
+    });
+
+    it.each(Object.keys(MUTACOES))(
+      "mudar SÓ `%s` muda a identidade; devolvido, ela volta",
+      async (campo) => {
+        const m = (MUTACOES[campo] as () => Mutacao)();
+        const base = await ler();
+        try {
+          await m.cima();
+          expect(await ler()).not.toBe(base);
+        } finally {
+          await m.baixo();
+        }
+        expect(await ler()).toBe(base);
+      },
+    );
+
+    const NAO_LIDOS: Record<string, [() => Promise<unknown>, () => Promise<unknown>]> = {
+      "fonte.criada_em": [
+        () =>
+          q(
+            "update acervo.fonte set criada_em = criada_em + interval '1 day' where slug = 'cls-b'",
+          ),
+        () =>
+          q(
+            "update acervo.fonte set criada_em = criada_em - interval '1 day' where slug = 'cls-b'",
+          ),
+      ],
+      "fonte.hash_ultima_carga": [
+        () => q("update acervo.fonte set hash_ultima_carga = 'x' where slug = 'cls-b'"),
+        () => q("update acervo.fonte set hash_ultima_carga = null where slug = 'cls-b'"),
+      ],
+      "fonte_secao.revisao": [
+        () => q("update acervo.fonte_secao set revisao = revisao + 1 where id = 'cls-a/s2'"),
+        () => q("update acervo.fonte_secao set revisao = revisao - 1 where id = 'cls-a/s2'"),
+      ],
+      "fonte_paragrafo.notas": [
+        () =>
+          q(
+            `update acervo.fonte_paragrafo set notas = '[{"n":1}]'::jsonb where id = 'cls-a/s1/p2'`,
+          ),
+        () => q("update acervo.fonte_paragrafo set notas = '[]'::jsonb where id = 'cls-a/s1/p2'"),
+      ],
+      "ficha_item.confianca": [
+        () =>
+          q("update acervo.ficha_item set confianca = 'baixa' where id = 'cls-ficha/argumento-1'"),
+        () =>
+          q("update acervo.ficha_item set confianca = 'media' where id = 'cls-ficha/argumento-1'"),
+      ],
+    };
+
+    it.each(Object.keys(NAO_LIDOS))(
+      "mudar `%s`, que a recuperação NÃO lê, não muda a identidade",
+      async (campo) => {
+        const [cima, baixo] = NAO_LIDOS[campo] as [() => Promise<unknown>, () => Promise<unknown>];
+        const base = await ler();
+        try {
+          await cima();
+          expect(await ler()).toBe(base);
+        } finally {
+          await baixo();
+        }
+      },
+    );
+
+    it("ficha em rascunho (sem verificação) e Fonte não publicada não entram na identidade", async () => {
+      const base = await ler();
+      await semearFicha({ carga, migra: migraCli }, "cls-ficha-rascunho");
+      await semearIntegral({ carga }, "cls-nao-publicada", false, [
+        { resumo: ["inefavel"], paragrafos: [["jubiloso"]] },
+      ]);
+      expect(await ler()).toBe(base);
+    });
   });
 });

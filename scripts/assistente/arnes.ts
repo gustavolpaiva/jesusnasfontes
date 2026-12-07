@@ -368,47 +368,106 @@ export function fabricarLerRefs(porta: Porta) {
   };
 }
 
+type CampoLido = { readonly nome: string; readonly expr: string };
+type TabelaLida = {
+  readonly tabela: string;
+  /** `from` + `where` (estático, sem entrada de usuário): o que o papel do Assistente enxerga, como a recuperação o enxerga. */
+  readonly de: string;
+  readonly chave: string;
+  readonly campos: readonly CampoLido[];
+};
+
 /**
- * A IDENTIDADE DO ACERVO que o papel do Assistente lê (plano 04-33, A-6 da revisão cruzada da Fase 3): sha256 da lista canônica
- * das Fontes integrais publicadas (slug, revisão/sha256 da entrada — o derivado mais o YAML normalizado — quando existirem,
- * contagem de parágrafos) e dos parágrafos que o papel lê (id e sha256 do texto, calculado NO BANCO: nenhum texto de parágrafo sai da consulta, entra só o hash). Ordenada por slug
- * e por id: o mesmo banco dá o mesmo valor em duas leituras; publicar ou despublicar uma Fonte, ou mudar um parágrafo, muda o
- * valor. A política de linha vale nas duas consultas (a mesma visibilidade do motor).
+ * TUDO o que a recuperação lexical lê do Acervo (plano 04-33, A-6; correção pós-Codex): `acervo.recuperar_trechos` (migração 0045:
+ * resumo, palavras-chave e título da seção via `tsv_pt`; texto e idioma do parágrafo via `tsv_en`; tese da ficha; texto do item;
+ * publicação e verificação como predicado) e `lerTextoDosCandidatos` (src/modules/assistente/recuperacao.ts: slug, título, nível e idioma
+ * da Fonte; id, ordem, texto, idioma e `ref` do parágrafo; texto do item) mais `fabricarLerRefs` (`ref`). A identidade é o sha256 desta lista,
+ * UMA constante: campo novo que a recuperação passe a ler entra AQUI (o teste de classe confere o conjunto e muda cada campo). Fora dela
+ * fica o que a recuperação não lê (carimbos de auditoria, hash da última carga, notas, revisão, `conteudo_hash`, que só deriva dos campos
+ * já listados). Visibilidade: Fonte integral publicada; ficha só com verificação humana válida, que a política de linha do papel aplica.
+ * Cada linha vira um hash feito NO BANCO: nenhum texto sai da consulta.
+ */
+export const ACERVO_LIDO: readonly TabelaLida[] = [
+  {
+    tabela: "fonte",
+    de: `acervo.fonte f where (f.tipo_texto = 'integral' and f.publicada) or f.tipo_texto = 'ficha'`,
+    chave: "f.id::text",
+    campos: [
+      { nome: "id", expr: "f.id::text" },
+      { nome: "slug", expr: "f.slug" },
+      { nome: "titulo", expr: "f.titulo" },
+      { nome: "nivel", expr: "f.nivel" },
+      { nome: "idioma", expr: "f.idioma" },
+      { nome: "tipo_texto", expr: "f.tipo_texto" },
+      { nome: "publicada", expr: "f.publicada" },
+    ],
+  },
+  {
+    tabela: "fonte_secao",
+    de: `acervo.fonte_secao s join acervo.fonte f on f.id = s.fonte_id where f.tipo_texto = 'integral' and f.publicada`,
+    chave: "s.id",
+    campos: [
+      { nome: "id", expr: "s.id" },
+      { nome: "fonte_id", expr: "s.fonte_id::text" },
+      { nome: "titulo", expr: "s.titulo" },
+      { nome: "resumo_pt", expr: "s.resumo_pt" },
+      { nome: "palavras_chave_pt", expr: "to_jsonb(s.palavras_chave_pt)" },
+    ],
+  },
+  {
+    tabela: "fonte_paragrafo",
+    de: `acervo.fonte_paragrafo p join acervo.fonte_secao s on s.id = p.secao_id join acervo.fonte f on f.id = s.fonte_id where f.tipo_texto = 'integral' and f.publicada`,
+    chave: "p.id",
+    campos: [
+      { nome: "id", expr: "p.id" },
+      { nome: "secao_id", expr: "p.secao_id" },
+      { nome: "ordem", expr: "p.ordem" },
+      { nome: "texto", expr: "p.texto" },
+      { nome: "idioma", expr: "p.idioma" },
+      { nome: "ref", expr: "p.ref" },
+    ],
+  },
+  {
+    tabela: "ficha",
+    de: `acervo.ficha fi join acervo.fonte f on f.id = fi.fonte_id where f.tipo_texto = 'ficha'`,
+    chave: "fi.fonte_id::text",
+    campos: [
+      { nome: "fonte_id", expr: "fi.fonte_id::text" },
+      { nome: "tese_pt", expr: "fi.tese_pt" },
+    ],
+  },
+  {
+    tabela: "ficha_item",
+    de: `acervo.ficha_item i join acervo.ficha fi on fi.fonte_id = i.ficha_id join acervo.fonte f on f.id = fi.fonte_id where f.tipo_texto = 'ficha'`,
+    chave: "i.id",
+    campos: [
+      { nome: "id", expr: "i.id" },
+      { nome: "ficha_id", expr: "i.ficha_id::text" },
+      { nome: "texto_pt", expr: "i.texto_pt" },
+    ],
+  },
+];
+
+/**
+ * A IDENTIDADE DO ACERVO que o papel do Assistente lê (plano 04-33, A-6): sha256 canônico de `ACERVO_LIDO`, por tabela e por chave
+ * ordenada. O mesmo banco dá o mesmo valor; mudar qualquer campo lido, publicar/despublicar uma Fonte ou verificar/invalidar uma ficha
+ * muda o valor; mudar campo não lido, não. A política de linha vale em todas as consultas (a mesma visibilidade do motor).
  */
 export async function identidadeDoAcervo(porta: Porta): Promise<string> {
   return porta(async (tx) => {
-    const fontes = await tx.execute<{
-      slug: string;
-      revisao: number | null;
-      entrada: string | null;
-      paragrafos: number;
-    }>(sql`
-      select f.slug as slug, f.entrada_revisao as revisao, f.entrada_sha256 as entrada,
-             count(p.id)::int as paragrafos
-        from acervo.fonte f
-        left join acervo.fonte_secao s on s.fonte_id = f.id
-        left join acervo.fonte_paragrafo p on p.secao_id = s.id
-       where f.tipo_texto = 'integral' and f.publicada
-       group by f.slug, f.entrada_revisao, f.entrada_sha256
-       order by f.slug`);
-    const paragrafos = await tx.execute<{ id: string; hash: string }>(sql`
-      select p.id as id, encode(sha256(convert_to(p.texto, 'UTF8')), 'hex') as hash
-        from acervo.fonte_paragrafo p
-        join acervo.fonte_secao s on s.id = p.secao_id
-        join acervo.fonte f on f.id = s.fonte_id
-       where f.tipo_texto = 'integral' and f.publicada
-       order by p.id`);
-    // forma canônica: lista de listas em JSON (escapada por construção, sem separador ambíguo)
-    const lista = [
-      ...fontes.rows.map((f) => [
-        "F",
-        f.slug,
-        f.revisao === null ? "" : String(f.revisao),
-        f.entrada ?? "",
-        String(f.paragrafos),
-      ]),
-      ...paragrafos.rows.map((p) => ["P", p.id, p.hash]),
-    ];
+    const lista: unknown[] = [];
+    for (const t of ACERVO_LIDO) {
+      const linhas = await tx.execute<{ k: string; h: string }>(
+        sql.raw(
+          `select ${t.chave} as k, encode(sha256(convert_to(jsonb_build_array(${t.campos
+            .map((c) => c.expr)
+            .join(
+              ", ",
+            )})::text, 'UTF8')), 'hex') as h from ${t.de} order by (${t.chave}) collate "C"`,
+        ),
+      );
+      lista.push([t.tabela, ...linhas.rows.map((l) => [l.k, l.h])]);
+    }
     return sha256(JSON.stringify(lista));
   });
 }
