@@ -25,12 +25,19 @@ const SEM_VINCULO_COM_A_CONTA: Record<string, string> = {
   "admin.tentativa": "removerConta apaga as chaves da pessoa (resumos); as por IP não têm dono",
   "auth.rate_limit": "contadores da biblioteca por chave de IP e rota; nenhum dado da pessoa",
   "admin.migracao": "livro das migrações; nenhum dado de pessoa",
+  "admin.tarefa_de_ficha":
+    "autor, título e edição da obra, sem dado da pessoa; o vínculo com a Proposta vira nulo ao apagar a conta (set null)",
 };
 
 // Colunas que apontam para a conta mas NÃO em cascata, de propósito.
 // `admin.registro_verificacao.por`: quem verificou uma ficha; apagar a conta do Admin não apaga o
 // histórico de verificação (o registro fica, sem o nome).
-const SET_NULL_ESPERADO = new Set(["admin.convite.criado_por", "admin.registro_verificacao.por"]);
+// `admin.decisao_de_proposta_de_fonte.por`: o Admin que decidiu uma Proposta; apagar a conta dele não apaga a decisão.
+const SET_NULL_ESPERADO = new Set([
+  "admin.convite.criado_por",
+  "admin.registro_verificacao.por",
+  "admin.decisao_de_proposta_de_fonte.por",
+]);
 
 describe("catálogo: exportar e apagar a conta cobrem toda tabela", () => {
   it("exportar: as tabelas lidas são exatamente as de `privado` do catálogo, e todas têm estudante_id", async () => {
