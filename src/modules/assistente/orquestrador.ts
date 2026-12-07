@@ -18,7 +18,7 @@ import {
   trechosSemFronteira,
 } from "./instrucoes";
 import { LIMIAR_DE_SIMILARIDADE } from "./limiar";
-import { ehPerguntaPessoal } from "./pessoal";
+import { ehPerguntaPessoal, ehRecomendacao } from "./pessoal";
 import type { PortaDeProvedor } from "./porta";
 import {
   type PedidoDeRecuperacao,
@@ -390,7 +390,14 @@ export function fabricarPerguntar(deps: DependenciasDoOrquestrador) {
       const verificador = deps.criarVerificador(estudanteId);
       const afirmacoes: AfirmacaoExibida[] = [];
       let descartadas = analise.descartadas;
+      const modoPessoal = pessoalPorHeuristica || analise.modo === "pessoal";
       for (const afirmacao of analise.afirmacoes) {
+        // Modo pessoal: conselho, ordem ou recomendação NUNCA é exibida, mesmo com citação válida e confirmação semântica (pós-Codex).
+        // O leitor roda ANTES do validador (poupa o verificador) e falha seguro: na dúvida, descarta.
+        if (modoPessoal && ehRecomendacao(afirmacao.texto)) {
+          descartadas += 1;
+          continue;
+        }
         const veredito = await validarComSemantico(
           afirmacao,
           paraOValidador,
@@ -402,7 +409,7 @@ export function fabricarPerguntar(deps: DependenciasDoOrquestrador) {
       }
 
       // (9) Pessoal (heurística ou rótulo): nunca `sem_fonte`, mesmo com zero afirmações aceitas.
-      if (pessoalPorHeuristica || analise.modo === "pessoal") {
+      if (modoPessoal) {
         return await desfechoPessoal(afirmacoes, descartadas, motor, recuperacao);
       }
       // Nenhuma sobreviveu: sem fonte, com a contagem.

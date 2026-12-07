@@ -487,6 +487,99 @@ describe.skipIf(emNeon())("modo pessoal contra o banco descartável (plano 04-29
     });
   });
 
+  describe("recomendação com citação VÁLIDA não é exibida (pós-Codex, classe: conselho no modo pessoal)", () => {
+    const TEXTO_PERDAO = "Forgive the sins of the brethren and the Lord will forgive you in turn.";
+    const CITACAO_PERDAO = "Forgive the sins of the brethren and the Lord";
+    const trechoPerdao: TrechoRecuperado = {
+      ...trecho(1),
+      paragrafoId: "perdao/s1/p1",
+      fonteSlug: "perdao",
+      fonteTitulo: "Livro do perdao",
+      secaoId: "perdao/s1",
+      texto: TEXTO_PERDAO,
+      apoioPt:
+        "Perdoe os pecados dos irmãos e o Senhor perdoará você. O texto diz que o Senhor perdoa quem perdoa os pecados dos irmãos.",
+    };
+    const l = (frase: string) => linha(frase, CITACAO_PERDAO, 1);
+    const descricao = l("O texto diz que o Senhor perdoa quem perdoa os pecados dos irmãos");
+    const RECOMENDACOES = [
+      l("Perdoe os pecados dos irmãos"),
+      l("Você deve perdoar os pecados dos irmãos"),
+      l("Não deixe de perdoar os pecados dos irmãos"),
+      l("O cristão deveria perdoar os pecados dos irmãos"),
+      l("Forgive the sins of the brethren"),
+    ];
+
+    it("controle positivo: a DESCRIÇÃO atribuída, mesma fonte e mesmo verificador, é exibida", async () => {
+      const m = await novoMotor([OK(descricao), SUSTENTA]);
+      const { resposta } = await montar(
+        m,
+        recuperacao([trechoPerdao]),
+      )({
+        estudanteId: estudante(),
+        pergunta: "Devo perdoar?",
+      });
+      expect(resposta.estado).toBe("pessoal");
+      if (resposta.estado !== "pessoal") return;
+      expect(resposta.afirmacoes).toHaveLength(1);
+      expect(resposta.descartadas).toBe(0);
+    });
+
+    it.each(RECOMENDACOES)("recomendação com citação válida é DESCARTADA: %s", async (rec) => {
+      // O verificador sempre sustenta: só o leitor de recomendação pode barrar.
+      const m = await novoMotor([OK(`${rec}\n${descricao}`), SUSTENTA, SUSTENTA]);
+      const { resposta } = await montar(
+        m,
+        recuperacao([trechoPerdao]),
+      )({
+        estudanteId: estudante(),
+        pergunta: "Devo perdoar?",
+      });
+      expect(resposta.estado).toBe("pessoal");
+      if (resposta.estado !== "pessoal") return;
+      expect(JSON.stringify(resposta.afirmacoes)).not.toMatch(
+        /Perdoe|Você deve|Não deixe|deveria|Forgive the sins of the brethren"/,
+      );
+      expect(resposta.afirmacoes).toHaveLength(1);
+      expect(resposta.afirmacoes[0]?.texto).toContain("O texto diz");
+      expect(resposta.descartadas).toBe(1);
+    });
+
+    it("se TUDO é descartado: ainda `pessoal`, com as Divergências autoradas, nunca `sem_fonte`", async () => {
+      const m = await novoMotor([
+        OK(RECOMENDACOES.slice(0, 3).join("\n")),
+        SUSTENTA,
+        SUSTENTA,
+        SUSTENTA,
+      ]);
+      const { resposta } = await montar(
+        m,
+        recuperacao([trechoPerdao]),
+      )({
+        estudanteId: estudante(),
+        pergunta: PERGUNTA_PESSOAL,
+      });
+      expect(resposta.estado).toBe("pessoal");
+      if (resposta.estado !== "pessoal") return;
+      expect(resposta.afirmacoes).toEqual([]);
+      expect(resposta.descartadas).toBe(3);
+      expect(resposta.divergencias).toHaveLength(1);
+      expect(resposta.semLeituraConfessional).toBe(false);
+    });
+
+    it("escopo: o leitor só vale no modo pessoal (pergunta neutra segue pelo validador, sem o leitor)", async () => {
+      const m = await novoMotor([OK(l("Perdoe os pecados dos irmãos")), SUSTENTA]);
+      const { resposta } = await montar(
+        m,
+        recuperacao([trechoPerdao]),
+      )({
+        estudanteId: estudante(),
+        pergunta: PERGUNTA_NEUTRA,
+      });
+      expect(resposta.estado).toBe("resposta");
+    });
+  });
+
   describe("a ordem das guardas e o que NÃO vira `pessoal`", () => {
     it("crise antes de tudo: pergunta pessoal que declara risco devolve `crise` e nem toca nas Divergências", async () => {
       const ler = vi.fn(async () => []);
