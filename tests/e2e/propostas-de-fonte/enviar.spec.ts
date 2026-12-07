@@ -471,6 +471,39 @@ test("o limite rejeita a alteração inteira que passaria do teto, nunca apaga t
   }
 });
 
+test('"Propor outra" reinicia TODO o estado: nenhum aviso, erro ou contador da edição anterior sobrevive', async ({
+  page,
+}) => {
+  const id = await novoEstudante(page, "propor-reinicio");
+  await abrir(page);
+  const v = valido("j");
+  const aviso = page.locator("#propor-autor-limite");
+  // Preenche uma Proposta válida e, DEPOIS, barra uma alteração (passa do teto): o aviso aparece e o valor fica.
+  await preencher(page, v);
+  await inserirEm(page, "Autor", v.autor.length, "a".repeat(LIMITES.autor + 1));
+  await expect(campo(page, "Autor")).toHaveValue(v.autor);
+  await expect(aviso).toBeVisible();
+  // Envia e reinicia.
+  await botao(page).click();
+  await expect(page.getByRole("heading", { level: 2, name: "Proposta enviada" })).toBeVisible();
+  expect(await contarDe(id)).toBe(1);
+  await page.getByRole("button", { name: "Propor outra" }).click();
+  // Tudo vazio e sem resíduo: sem aviso de limite, sem erro, contadores em zero, sem aviso de envio, botão pronto.
+  for (const { nome, id: campoId, teto } of CAMPOS_COM_TETO) {
+    await expect(campo(page, nome)).toHaveValue("");
+    await expect(campo(page, nome)).not.toHaveAttribute("aria-invalid", "true");
+    await expect(page.locator(`#${campoId}-contador`)).toHaveText(`0 de ${teto} caracteres`);
+    await expect(page.locator(`#${campoId}-limite`)).toHaveCount(0);
+  }
+  await expect(page.getByRole("status").filter({ hasText: "Limite de caracteres" })).toHaveCount(0);
+  await expect(page.locator('[data-tipo="erro"]')).toHaveCount(0);
+  await expect(botao(page)).toBeEnabled();
+  // Controle positivo: barrar de novo depois do reinício mostra o aviso de novo.
+  await campo(page, "Autor").fill("a".repeat(LIMITES.autor));
+  await campo(page, "Autor").fill("a".repeat(LIMITES.autor + 1));
+  await expect(aviso).toBeVisible();
+});
+
 test("o servidor aceita o teto em pontos de código que a tela deixa digitar", async ({ page }) => {
   const id = await novoEstudante(page, "propor-teto-servidor");
   await abrir(page);

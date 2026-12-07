@@ -59,13 +59,25 @@ function Contador({ id, texto, teto }: { id: string; texto: string; teto: number
   );
 }
 
-export function FormularioProposta({
+type Props = { origem: "formulario" | "assistente"; textos: TextosDoFormulario };
+
+/**
+ * O ÚNICO ponto de reinício: "Propor outra" troca a `key` do formulário e o React o REMONTA do zero. Todo estado (valores, erros, aviso de
+ * limite, aviso de envio, "enviada", `pronto`, foco) nasce de novo; nenhum estado de uma edição anterior sobrevive, inclusive os que
+ * forem acrescentados depois (não há lista de estados para lembrar de zerar).
+ */
+export function FormularioProposta(props: Props) {
+  const [geracao, setGeracao] = useState(0);
+  return (
+    <FormularioDaProposta key={geracao} {...props} aoReiniciar={() => setGeracao((g) => g + 1)} />
+  );
+}
+
+function FormularioDaProposta({
   origem,
   textos,
-}: {
-  origem: "formulario" | "assistente";
-  textos: TextosDoFormulario;
-}) {
+  aoReiniciar,
+}: Props & { aoReiniciar: () => void }) {
   const [valores, setValores] = useState<Valores>(VAZIOS);
   const [barrado, setBarrado] = useState<Partial<Record<Campo, boolean>>>({});
   const [erros, setErros] = useState<Partial<Record<Campo, string>>>({});
@@ -166,13 +178,7 @@ export function FormularioProposta({
           <Button asChild variant="secondary">
             <Link href="/acervo/propostas">Ver minhas propostas</Link>
           </Button>
-          <Button
-            variant="ghost"
-            onClick={() => {
-              setEnviada(false);
-              setAviso(null);
-            }}
-          >
+          <Button variant="ghost" onClick={aoReiniciar}>
             Propor outra
           </Button>
         </div>
