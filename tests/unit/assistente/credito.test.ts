@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decidirCredito, FRACAO_DE_PARADA } from "@/modules/assistente/credito";
+import { decidirCredito, FRACAO_DE_PARADA, tetoDeReserva } from "@/modules/assistente/credito";
 
 // Plano 04-30 (ASST-10, AD-11): a regra pura da parada a 90%. O crédito da camada gratuita é o dia da Cloudflare (reinicia às 00:00 UTC);
 // havendo crédito mensal, ele vale também. Fechado por padrão (D-26): limite nulo, zero, negativo ou ilegível para o pedido. Todo valor é sintético.
@@ -108,5 +108,28 @@ describe("decidirCredito (ASST-10)", () => {
     const limiteDia = 9_007_199_254_740_000;
     const r = decidirCredito({ ...base, limiteDia, usadoDia: 8_106_479_329_266_000 - 150 });
     expect(r.estado).toBe("perto_do_fim");
+  });
+
+  describe("tetoDeReserva: o limite que a reserva atômica recebe (pós-Codex)", () => {
+    it("é o maior total ESTRITAMENTE abaixo de 90%", () => {
+      expect(tetoDeReserva(10_000)).toBe(8_999);
+      expect(tetoDeReserva(10)).toBe(8);
+      expect(tetoDeReserva(1)).toBe(0);
+      expect(tetoDeReserva(100_000)).toBe(89_999);
+    });
+    it("limite nulo, zero, negativo, fracionário ou ilegível: 0 (nada passa)", () => {
+      for (const v of [null, undefined, 0, -3, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+        expect(tetoDeReserva(v as number), String(v)).toBe(0);
+      }
+    });
+    it("é o complemento exato de decidirCredito: o teto passa e um a mais para, para qualquer limite", () => {
+      for (const limiteDia of [2, 7, 10, 99, 100, 10_000, 9_007_199_254_740_000]) {
+        const teto = tetoDeReserva(limiteDia);
+        const mais = (usado: number) =>
+          decidirCredito({ ...base, limiteDia, usadoDia: usado, estimativa: 0 }).estado;
+        if (teto > 0) expect(mais(teto), `L=${limiteDia} no teto`).toBe("ok");
+        expect(mais(teto + 1), `L=${limiteDia} acima`).toBe("perto_do_fim");
+      }
+    });
   });
 });

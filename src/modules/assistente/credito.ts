@@ -45,8 +45,20 @@ function chegouAosNoventa(usado: unknown, estimativa: unknown, limite: unknown):
   );
 }
 
+/**
+ * O maior TOTAL (usado + reserva) que a parada de 90% deixa passar: o maior inteiro ESTRITAMENTE abaixo de 90% do limite, o complemento
+ * exato de `decidirCredito` (que para na borda). É o limite que a reserva ATÔMICA do livro recebe no lugar do limite cheio (pós-Codex,
+ * plano 04-30): a leitura prévia é só o pré-controle barato; o ponto de corrida é a reserva, e ela aplica a MESMA regra. Limite nulo,
+ * zero, negativo ou ilegível dá 0 (nada passa).
+ */
+export function tetoDeReserva(limite: number | null | undefined): number {
+  if (!inteiroPositivo(limite)) return 0;
+  const teto = (BigInt(limite) * PARADA_NUMERADOR - 1n) / PARADA_DENOMINADOR;
+  return Number(teto);
+}
+
 /** As próximas 00:00 UTC, estritamente depois de `agora`; `null` para instante inválido. */
-function proximaMeiaNoiteUtc(agora: Date): Date | null {
+export function proximaMeiaNoiteUtc(agora: Date): Date | null {
   const t = agora instanceof Date ? agora.getTime() : Number.NaN;
   if (!Number.isFinite(t)) return null;
   const dia = 24 * 60 * 60 * 1_000;

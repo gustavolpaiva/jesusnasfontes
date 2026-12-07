@@ -8,7 +8,7 @@ import type {
   RespostaDoAssistente,
 } from "./contrato";
 import { exaustivo } from "./contrato";
-import { decidirCredito } from "./credito";
+import { decidirCredito, proximaMeiaNoiteUtc } from "./credito";
 import type { ResultadoDeCrise } from "./crise";
 import type { EstadoDoDisjuntor } from "./disjuntor";
 import type { ConsultaExpandida } from "./expansao";
@@ -288,6 +288,13 @@ export function fabricarPerguntar(deps: DependenciasDoOrquestrador) {
   };
   const leitura = deps.leituraDeUso;
 
+  /** O estado `credito_perto_do_fim`: do dia volta nas próximas 00:00 UTC; do mês não volta amanhã (`null`). */
+  const respostaDeCredito = (doDia: boolean): RespostaDoAssistente => ({
+    estado: "indisponivel",
+    motivo: "credito_perto_do_fim",
+    voltaEm: doDia ? (proximaMeiaNoiteUtc(agora())?.toISOString() ?? null) : null,
+  });
+
   /** `cota_do_estudante` com o que o livro leu. Número ilegível lança (vira `indisponivel`): nunca um contador inventado. */
   const cotaEsgotada = (limite: number, usadas: number): RespostaDoAssistente => {
     if (!Number.isSafeInteger(limite) || limite < 0 || !Number.isSafeInteger(usadas) || usadas < 0)
@@ -328,6 +335,7 @@ export function fabricarPerguntar(deps: DependenciasDoOrquestrador) {
   async function estadoSemTexto(
     estado: Exclude<Resposta["estado"], "ok">,
     estudanteId: string,
+    credito?: "dia" | "mes",
   ): Promise<RespostaDoAssistente> {
     switch (estado) {
       case "desligado":
@@ -353,6 +361,8 @@ export function fabricarPerguntar(deps: DependenciasDoOrquestrador) {
           return INDISPONIVEL_SEM_HORA;
         }
       case "indisponivel":
+        // A reserva atômica recusou pela parada de 90%: o MESMO estado que o pré-controle devolve (nunca `cota_do_provedor` nem `motor`).
+        if (credito !== undefined) return respostaDeCredito(credito === "dia");
         if (leitura === undefined) return INDISPONIVEL_SEM_HORA;
         try {
           for (const id of deps.motores) {
@@ -556,7 +566,15 @@ export function fabricarPerguntar(deps: DependenciasDoOrquestrador) {
         semCotaDoEstudante: recuperacao.cotaDoEstudanteConsumida === true,
       });
       if (dadoPeloRoteador.estado !== "ok")
-        return saida(await estadoSemTexto(dadoPeloRoteador.estado, estudanteId), null, recuperacao);
+        return saida(
+          await estadoSemTexto(
+            dadoPeloRoteador.estado,
+            estudanteId,
+            dadoPeloRoteador.estado === "indisponivel" ? dadoPeloRoteador.credito : undefined,
+          ),
+          null,
+          recuperacao,
+        );
       const { motor, texto, uso } = dadoPeloRoteador;
 
       // (7) Analisador estrito. O roteador não expõe o motivo de parada: `uso.saida` no teto de `maxTokens` é o sinal de corte, e a

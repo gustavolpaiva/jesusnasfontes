@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { tetoDeReserva } from "./credito";
 import {
   type fabricarDisjuntor,
   PRAZO_DA_SONDA_SEGUNDOS,
@@ -69,7 +70,12 @@ export type EstadoDaResposta = (typeof ESTADOS)[number];
 
 export type Resposta =
   | { estado: "ok"; texto: string; motor: string; uso: UsoRelatado }
-  | { estado: "desligado" | "cota_do_estudante" | "ocupado" | "indisponivel" };
+  | { estado: "desligado" | "cota_do_estudante" | "ocupado" }
+  /**
+   * `credito`: a reserva atômica recusou porque o pedido passaria da parada de 90% (plano 04-30, `tetoDeReserva`), do dia ou do mês. É o
+   * mesmo estado que o pré-controle do orquestrador devolve (`credito_perto_do_fim`); ausente é indisponibilidade genérica.
+   */
+  | { estado: "indisponivel"; credito?: "dia" | "mes" };
 
 export const MAXIMO_DE_MOTORES_POR_PEDIDO = 2;
 export const MAX_TOKENS_PADRAO = 512;
@@ -179,6 +185,7 @@ const INDISPONIVEL: Resposta = { estado: "indisponivel" };
 type Desfecho =
   | { tipo: "ok"; resposta: Extract<Resposta, { estado: "ok" }> }
   | { tipo: "pulou" }
+  | { tipo: "sem_credito"; janela: "dia" | "mes" }
   | { tipo: "sem_slot" }
   | { tipo: "falhou"; pedidoInvalido: boolean };
 
@@ -281,6 +288,10 @@ export function fabricarRoteador(deps: {
     creditoMensalUnidades: number,
   ): Promise<Desfecho> {
     const pulou: Desfecho = { tipo: "pulou" };
+    // Recusa da reserva pelo teto de 90%: só é "crédito perto do fim" quando o limite é válido; limite nulo, zero ou ilegível é
+    // configuração fechada (indisponível genérico, como sempre foi).
+    const semCreditoOuPulou = (janela: "dia" | "mes", limite: number): Desfecho =>
+      limiteValido(limite) ? { tipo: "sem_credito", janela } : pulou;
 
     let provedor: Provedor | null;
     try {
@@ -323,9 +334,10 @@ export function fabricarRoteador(deps: {
         dimensao: "unidades",
         janela: "dia",
         quantidade: pedido.unidadesEstimadas,
-        limite: provedor.limiteUnidadesDia,
+        // A reserva atômica aplica a parada de 90% (a mesma regra do pré-controle do orquestrador), não o limite cheio.
+        limite: tetoDeReserva(provedor.limiteUnidadesDia),
       });
-      if (unidades === null) return pulou;
+      if (unidades === null) return semCreditoOuPulou("dia", provedor.limiteUnidadesDia);
       inicioDasUnidades = unidades.inicio;
       // O crédito MENSAL (revisão cruzada da Fase 3, plano 03-69): sem ele o gasto acumulado do mês não limitava nada. O limite é da
       // configuração, vale por provedor (a janela `mes` do livro) e crédito 0, ausente ou negativo NUNCA deixa passar (fecha, não abre).
@@ -334,7 +346,7 @@ export function fabricarRoteador(deps: {
         dimensao: "unidades",
         janela: "mes",
         quantidade: pedido.unidadesEstimadas,
-        limite: creditoMensalUnidades,
+        limite: tetoDeReserva(creditoMensalUnidades),
       });
       if (mes === null) {
         // O consumo do dia já foi gasto e a chamada não sai: devolve (a mesma janela que gastou).
@@ -346,7 +358,7 @@ export function fabricarRoteador(deps: {
             delta: -pedido.unidadesEstimadas,
           }),
         );
-        return pulou;
+        return semCreditoOuPulou("mes", creditoMensalUnidades);
       }
       inicioDoMes = mes.inicio;
     } catch {
@@ -479,18 +491,22 @@ export function fabricarRoteador(deps: {
 
     let chamou = false;
     let pulouPorSlot = false;
+    let semCredito: "dia" | "mes" | undefined;
     for (const id of pedido.motores) {
       const porta = Object.hasOwn(bruto.portas, id) ? bruto.portas[id] : undefined;
       if (porta === undefined) continue;
       const desfecho = await tentarMotor(id, porta, pedido, configuracao.creditoMensalUnidades);
       if (desfecho.tipo === "ok") return desfecho.resposta;
       if (desfecho.tipo === "sem_slot") pulouPorSlot = true;
+      if (desfecho.tipo === "sem_credito") semCredito ??= desfecho.janela;
       if (desfecho.tipo === "falhou") {
         chamou = true;
         if (desfecho.pedidoInvalido) return INDISPONIVEL;
       }
     }
-    return !chamou && pulouPorSlot ? OCUPADO : INDISPONIVEL;
+    if (!chamou && pulouPorSlot) return OCUPADO;
+    if (!chamou && semCredito !== undefined) return { estado: "indisponivel", credito: semCredito };
+    return INDISPONIVEL;
   }
 
   return { responder };

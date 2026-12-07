@@ -313,7 +313,11 @@ describe.skipIf(emNeon())(
 
         const pPouco = await novoProvedor({ unidades: 50 });
         const n = motor(pPouco, REPETIR(3, OK()));
-        expect(await pedir([n], { unidadesEstimadas: 100 })).toEqual({ estado: "indisponivel" });
+        // Plano 04-30: a reserva recusada pelo teto de 90% do dia diz de qual janela (o orquestrador a mapeia em `credito_perto_do_fim`).
+        expect(await pedir([n], { unidadesEstimadas: 100 })).toEqual({
+          estado: "indisponivel",
+          credito: "dia",
+        });
         expect(n.sim.chamadas()).toBe(0);
       });
 
@@ -336,12 +340,15 @@ describe.skipIf(emNeon())(
         expect(await usado(p, "unidades", "mes")).toBe(40);
         expect(await usado(p, "unidades", "dia")).toBe(40);
         // Mais 120 estimadas estouram o mês (40 + 120 > 150): não chama e o dia não fica com a reserva.
-        expect(await pedir([m], { unidadesEstimadas: 120 })).toEqual({ estado: "indisponivel" });
+        expect(await pedir([m], { unidadesEstimadas: 120 })).toEqual({
+          estado: "indisponivel",
+          credito: "mes",
+        });
         expect(m.sim.chamadas()).toBe(1);
         expect(await usado(p, "unidades", "mes")).toBe(40);
         expect(await usado(p, "unidades", "dia")).toBe(40);
-        // Cabe o que sobra (110): chama de novo.
-        expect((await pedir([m], { unidadesEstimadas: 100 })).estado).toBe("ok");
+        // Cabe sob o teto de 90% (134 - 40 = 94): chama de novo.
+        expect((await pedir([m], { unidadesEstimadas: 90 })).estado).toBe("ok");
         expect(m.sim.chamadas()).toBe(2);
         expect(await usado(p, "unidades", "mes")).toBe(80);
       });
@@ -409,11 +416,15 @@ describe.skipIf(emNeon())(
     describe("o excedente do uso real", () => {
       it("uso real acima da reserva é gravado inteiro (é o gasto que ocorreu) e o dia gasto fecha o provedor para os pedidos seguintes", async () => {
         await configurar(true, 50);
-        const p = await novoProvedor({ unidades: 100 });
+        // Limite 200: a reserva de 100 cabe sob o teto de 90% (179); o uso real de 250 passa do limite e fecha o dia.
+        const p = await novoProvedor({ unidades: 200 });
         const m = motor(p, [OK("passou da reserva", 250), OK("não deve sair")]);
         expect((await pedir([m], { unidadesEstimadas: 100 })).estado).toBe("ok");
         expect(await usado(p, "unidades", "dia")).toBe(250);
-        expect(await pedir([m], { unidadesEstimadas: 1 })).toEqual({ estado: "indisponivel" });
+        expect(await pedir([m], { unidadesEstimadas: 1 })).toEqual({
+          estado: "indisponivel",
+          credito: "dia",
+        });
         expect(m.sim.chamadas()).toBe(1);
       });
     });

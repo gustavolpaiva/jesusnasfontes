@@ -155,6 +155,12 @@ describe.skipIf(emNeon())(
         ).rows[0]?.usado,
       );
     const definirUsoDoProvedor = async (provedor: string, janela: "dia" | "mes", usado: number) => {
+      // Teto do DELETE (revisão cruzada, BAIXA): o alvo é a UMA linha da janela do provedor que o próprio teste criou; mais que isso aborta.
+      const existentes = await admin.query<{ n: string }>(
+        "select count(*)::text as n from acervo.assistente_uso_janela where provedor = $1 and dimensao = 'unidades' and janela = $2",
+        [provedor, janela],
+      );
+      expect(Number(existentes.rows[0]?.n)).toBeLessThanOrEqual(1);
       await admin.query(
         "delete from acervo.assistente_uso_janela where provedor = $1 and dimensao = 'unidades' and janela = $2",
         [provedor, janela],
@@ -332,6 +338,74 @@ describe.skipIf(emNeon())(
         expect(depois.resposta.estado).toBe("sem_fonte");
         expect(m.sim.chamadas()).toBe(1);
         expect(await usadoDoEstudante(e)).toBe(1);
+      });
+
+      describe("o teto de 90% vale na RESERVA ATÔMICA, não só na leitura (pós-Codex, MÉDIA)", () => {
+        const usadoNaJanela = (provedor: string, janela: "dia" | "mes") =>
+          livro.lerUsoDaJanela({ provedor, dimensao: "unidades", janela });
+        const dozeEstudantes = () => Array.from({ length: 12 }, () => estudante());
+
+        it("12 pedidos simultâneos contra 8.800 de 10.000 (estimativa 150): a leitura deixa todos passarem, mas só 1 reserva; o resto recebe `credito_perto_do_fim`", async () => {
+          await configurar(true, 100);
+          const m = await novoMotor({ unidadesDia: 10_000, slots: 25, respostas: 40 });
+          await definirUsoDoProvedor(m.id, "dia", 8_800);
+          const perguntar = montar(m);
+          const saidas = await Promise.all(
+            dozeEstudantes().map((e) => perguntar({ estudanteId: e, pergunta: PERGUNTA })),
+          );
+          const estados = saidas.map((x) => x.resposta);
+          expect(estados.filter((r) => r.estado === "sem_fonte")).toHaveLength(1);
+          const recusados = estados.filter((r) => r.estado !== "sem_fonte");
+          expect(recusados).toHaveLength(11);
+          for (const r of recusados) {
+            expect(r).toEqual({
+              estado: "indisponivel",
+              motivo: "credito_perto_do_fim",
+              voltaEm: "2026-12-04T00:00:00.000Z",
+            });
+          }
+          // O total que o livro guarda nunca passou do teto (8.800 + 150 = 8.950 < 9.000) e bate com o que o motor serviu: 1 chamada.
+          expect(m.sim.chamadas()).toBe(1);
+          const total = await usadoNaJanela(m.id, "dia");
+          expect(total).toBeLessThan(9_000);
+          expect(total).toBe(8_800 + 30); // reserva de 150 conciliada com o uso real relatado (30)
+        });
+
+        it("controle positivo: abaixo do teto todos passam (12 x 150 a partir de 5.000)", async () => {
+          await configurar(true, 100);
+          const m = await novoMotor({ unidadesDia: 10_000, slots: 25, respostas: 40 });
+          await definirUsoDoProvedor(m.id, "dia", 5_000);
+          const perguntar = montar(m);
+          const saidas = await Promise.all(
+            dozeEstudantes().map((e) => perguntar({ estudanteId: e, pergunta: PERGUNTA })),
+          );
+          expect(saidas.every((x) => x.resposta.estado === "sem_fonte")).toBe(true);
+          expect(m.sim.chamadas()).toBe(12);
+          expect(await usadoNaJanela(m.id, "dia")).toBe(5_000 + 12 * 30);
+        });
+
+        it("o crédito do MÊS também: 12 simultâneos contra 89.000 de 100.000 passam 6 (até 89.999) e os outros 6 recebem a volta nula", async () => {
+          await configurar(true, 100, 100_000);
+          const m = await novoMotor({ unidadesDia: 1_000_000, slots: 25, respostas: 40 });
+          await definirUsoDoProvedor(m.id, "mes", 89_000);
+          const perguntar = montar(m);
+          const saidas = await Promise.all(
+            dozeEstudantes().map((e) => perguntar({ estudanteId: e, pergunta: PERGUNTA })),
+          );
+          const estados = saidas.map((x) => x.resposta);
+          expect(estados.filter((r) => r.estado === "sem_fonte")).toHaveLength(6);
+          for (const r of estados.filter((x) => x.estado !== "sem_fonte")) {
+            expect(r).toEqual({
+              estado: "indisponivel",
+              motivo: "credito_perto_do_fim",
+              voltaEm: null,
+            });
+          }
+          expect(m.sim.chamadas()).toBe(6);
+          expect(await usadoNaJanela(m.id, "mes")).toBe(89_000 + 6 * 30);
+          // a reserva do dia que o mês recusou foi devolvida: só as 6 servidas contam no dia
+          expect(await usadoNaJanela(m.id, "dia")).toBe(6 * 30);
+        });
       });
 
       it("a borda: 8.850 + 150 = 90% exato para; 8.849 passa", async () => {
