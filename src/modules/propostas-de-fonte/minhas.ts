@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { comEstudante } from "@/db/com-estudante";
+import { type SituacaoDaProposta, situacaoDaProposta } from "./situacao";
 
 // A leitura das PRÓPRIAS Propostas de fonte, com a decisão (PROP-05; AD5-02, AD5-06, AD5-07; T-05-38, T-05-39).
 // Tudo passa por `comEstudante` (RLS forçada): `dono_ve` na Proposta e na decisão; o filtro por Estudante no SQL é só um cinto.
@@ -11,7 +12,7 @@ type Porta = typeof comEstudante;
 
 export const POR_PAGINA = 20;
 
-export type SituacaoDaProposta = "pendente" | "aprovada" | "recusada";
+export type { SituacaoDaProposta };
 
 export type DecisaoDaProposta = {
   decisao: "aprovada" | "recusada";
@@ -39,11 +40,11 @@ export type PaginaDeMinhasPropostas = {
   proximoCursor: string | null;
 };
 
-// debt: derivação local. O plano 05-05 (situacao.ts: `situacaoDaProposta`) ainda não pousou; quando pousar, trocar por ele.
+// A situação vem de `situacaoDaProposta` (05-05); aqui só se estreita o texto lido do banco ao tipo da decisão.
 function situacaoDaDecisao(decisao: string | null): SituacaoDaProposta {
-  if (decisao === null) return "pendente";
-  if (decisao === "aprovada" || decisao === "recusada") return decisao;
-  throw new Error("decisão fora da lista");
+  if (decisao !== null && decisao !== "aprovada" && decisao !== "recusada")
+    throw new Error("decisão fora da lista");
+  return situacaoDaProposta(decisao);
 }
 
 // O cursor é (instante com toda a precisão do banco, id) em base64url; vem do navegador, então é validado ANTES de a porta do banco abrir.
