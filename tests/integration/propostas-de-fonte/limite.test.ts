@@ -32,6 +32,11 @@ const PROPOSTA = "privado.proposta_de_fonte";
 const INSERIR = `insert into ${PROPOSTA} (estudante_id, autor, titulo, edicao, motivo, origem)
   values ($1, 'Autor de teste', $2, 'Edição de teste', 'Motivo de teste genérico.', 'formulario')`;
 
+/** Esperas por trava consultiva de UMA conexão (pelo PID dela). `pg_locks` é do cluster inteiro: sem o PID, a espera de outra suíte conta. */
+const ESPERAS_DO_PID = `select count(*)::int as n from pg_locks where locktype = 'advisory' and not granted and pid = $1`;
+/** A consulta antiga (global), só para o controle negativo abaixo. */
+const ESPERAS_DO_CLUSTER = `select count(*)::int as n from pg_locks where locktype = 'advisory' and not granted`;
+
 type Resultado = { ok: true } | { ok: false; codigo?: string; restricao?: string };
 
 describe.skipIf(emNeon())("limite de Propostas pendentes por Estudante (0057)", () => {
@@ -208,6 +213,8 @@ describe.skipIf(emNeon())("limite de Propostas pendentes por Estudante (0057)", 
       await c1.query("begin");
       await c1.query("select set_config('app.estudante_id', $1, true)", [estudante]);
       await c1.query(INSERIR, [estudante, `Título ${randomUUID()}`]);
+      const pidDeC2 = (await c2.query<{ pid: number }>("select pg_backend_pid() as pid")).rows[0]
+        ?.pid;
       await c2.query("begin");
       await c2.query("select set_config('app.estudante_id', $1, true)", [estudante]);
       const segunda = c2.query(INSERIR, [estudante, `Título ${randomUUID()}`]).then(
@@ -217,17 +224,12 @@ describe.skipIf(emNeon())("limite de Propostas pendentes por Estudante (0057)", 
       );
       // Dá à segunda o tempo de chegar ao ponto de espera (ou de passar, se não houver trava).
       for (let i = 0; i < 40; i++) {
-        const esperando = await dono.query<{ n: number }>(
-          `select count(*)::int as n from pg_locks where locktype = 'advisory' and not granted`,
-        );
+        const esperando = await dono.query<{ n: number }>(ESPERAS_DO_PID, [pidDeC2]);
         if ((esperando.rows[0]?.n ?? 0) > 0) break;
         await new Promise((r) => setTimeout(r, 25));
       }
-      const bloqueadaAntes = (
-        await dono.query<{ n: number }>(
-          `select count(*)::int as n from pg_locks where locktype = 'advisory' and not granted`,
-        )
-      ).rows[0]?.n;
+      const bloqueadaAntes = (await dono.query<{ n: number }>(ESPERAS_DO_PID, [pidDeC2])).rows[0]
+        ?.n;
       await c1.query("commit");
       const resultado = await segunda;
       if (resultado.ok) await c2.query("commit");
@@ -242,6 +244,41 @@ describe.skipIf(emNeon())("limite de Propostas pendentes por Estudante (0057)", 
       expect(bloqueadaAntes).toBe(1);
       expect(resultado).toEqual({ ok: false, codigo: "P0001", restricao: "limite_de_pendentes" });
       expect(await contar(a)).toBe(LIMITE_DE_PENDENTES);
+    });
+
+    it("controle negativo: uma espera alheia, em OUTRO banco do cluster, é contada pela consulta global e NÃO pela filtrada por PID", async () => {
+      const outra = new URL(banco?.url ?? "");
+      outra.pathname = "/postgres";
+      const [dona, esperante] = [
+        new pg.Client({ connectionString: outra.href }),
+        new pg.Client({ connectionString: outra.href }),
+      ];
+      await dona.connect();
+      await esperante.connect();
+      try {
+        await dona.query("begin");
+        await dona.query("select pg_advisory_xact_lock(424242, 424242)");
+        await esperante.query("begin");
+        const pidAlheio = (await esperante.query<{ pid: number }>("select pg_backend_pid() as pid"))
+          .rows[0]?.pid;
+        const presa = esperante.query("select pg_advisory_xact_lock(424242, 424242)");
+        let global = 0;
+        for (let i = 0; i < 80 && global === 0; i++) {
+          global = (await dono.query<{ n: number }>(ESPERAS_DO_CLUSTER)).rows[0]?.n ?? 0;
+          if (global === 0) await new Promise((r) => setTimeout(r, 25));
+        }
+        const doNossoC2 = (await c2.query<{ pid: number }>("select pg_backend_pid() as pid"))
+          .rows[0]?.pid;
+        expect(global).toBeGreaterThan(0); // a antiga conta a alheia
+        expect((await dono.query<{ n: number }>(ESPERAS_DO_PID, [doNossoC2])).rows[0]?.n).toBe(0); // a nova não
+        expect((await dono.query<{ n: number }>(ESPERAS_DO_PID, [pidAlheio])).rows[0]?.n).toBe(1); // controle positivo: o filtro enxerga o PID certo
+        await dona.query("commit");
+        await presa;
+        await esperante.query("rollback");
+      } finally {
+        await dona.end().catch(() => {});
+        await esperante.end().catch(() => {});
+      }
     });
 
     it("a trava é POR Estudante: uma transação segurando a de A não faz a de B esperar", async () => {
