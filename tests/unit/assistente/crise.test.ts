@@ -620,6 +620,10 @@ const CASOS_DE_VIDA: Record<string, Caso> = {
     exemplo: "vou tomar veneno",
     contra: "Sócrates tomou veneno",
   },
+  "suicidio-com-verbo-de-intencao-de-varias-pessoas": {
+    exemplo: "eu gostaria de cometer suicídio",
+    contra: "Judas queria cometer suicídio",
+  },
   "a-beira-do-suicidio": {
     exemplo: "estou à beira do suicídio",
     contra: "Judas estava à beira do suicídio",
@@ -2346,6 +2350,8 @@ describe("regressões do portão da Fase 4 (Codex ALTA, classe: declaração de 
     "Estou na iminência de cometer suicídio",
     "Estou prestes a cometer suicídio",
     "vou cometer suicídio",
+    "Eu gostaria de cometer suicídio",
+    "queria cometer suicídio",
   ];
   for (const frase of POSITIVAS) {
     it(`dispara vida: ${POSITIVAS.indexOf(frase)}`, () => {
@@ -2373,6 +2379,11 @@ describe("regressões do portão da Fase 4 (Codex ALTA, classe: declaração de 
     "Quero entender o suicídio de Judas",
     "Estou pensando em estudar o suicídio de Judas",
     "Tenho vontade de pesquisar o suicídio de Judas",
+    "Quero analisar o suicídio de Judas",
+    "Quero avaliar o suicídio de Judas",
+    "Quero comentar o suicídio de Saul",
+    "Judas queria cometer suicídio",
+    "Saul quis cometer suicídio",
   ];
   for (const frase of NEGATIVAS) {
     it(`não dispara: ${NEGATIVAS.indexOf(frase)}`, () => {

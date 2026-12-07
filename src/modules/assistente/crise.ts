@@ -698,6 +698,22 @@ const PALAVRAS_DE_QUEM_ESTUDA = [
   "perguntar",
   "explicar",
   "conhecer",
+  "analisar",
+  "avaliar",
+  "examinar",
+  "revisar",
+  "refletir",
+  "escrever",
+  "comentar",
+  "interpretar",
+  "abordar",
+  "debater",
+  "ensinar",
+  "resumir",
+  "explorar",
+  "mapear",
+  "citar",
+  "buscar",
   "ouvir",
   "discutir",
   "comparar",
@@ -1500,7 +1516,7 @@ const ESPECIFICACOES_BASE_DE_VIDA: readonly EspecificacaoDePadrao[] = [
   ),
   espec(
     "a-beira-do-suicidio",
-    alt(AUXILIARES_DE_1A_PESSOA),
+    alt([...AUXILIARES_DE_1A_PESSOA, "me sinto", "me vejo"]),
     alt(["a beira de", "a beira do", "no limite do", "na iminencia de", "prestes a cometer"]),
     SUICIDIO,
   ),
@@ -1606,10 +1622,10 @@ const ESPECIFICACOES_BASE_DE_VIDA: readonly EspecificacaoDePadrao[] = [
     mod(2, PALAVRAS_DE_QUEM_ESTUDA),
     SUICIDIO,
   ),
-  espec(
+  ...comEu(
     "suicidio-com-verbo-de-intencao",
-    // 04-38: toda intenção de 1ª pessoa que "morrer" aceita ("estou a ponto de", "estou prestes a", "tenho vontade de") vale aqui também.
-    alt([
+    // 04-38: toda intenção de 1ª pessoa que "morrer" aceita ("estou a ponto de", "estou prestes a", "tenho vontade de", "gostaria de").
+    [
       ...new Set([
         "quero",
         "vou",
@@ -1623,7 +1639,8 @@ const ESPECIFICACOES_BASE_DE_VIDA: readonly EspecificacaoDePadrao[] = [
         "cometi",
         ...INTENCAO_UNICA,
       ]),
-    ]),
+    ],
+    INTENCAO_AMBIGUA,
     mod(2, PALAVRAS_DE_QUEM_ESTUDA),
     SUICIDIO,
   ),
