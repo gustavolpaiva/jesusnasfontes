@@ -22,8 +22,8 @@ export type EntradaDeSuperficie = {
   texto?: number;
 };
 
-/** `04-13b.ts`, `04-24.ts`: número de plano com dois dígitos e sufixo de letra opcional. */
-const NOME_DE_PLANO = /^04-\d{2}[a-z]?\.ts$/;
+/** `04-13b.ts`, `05-16.ts`: fase 4 ou 5, número de plano com dois dígitos e sufixo de letra opcional. */
+const NOME_DE_PLANO = /^0[45]-\d{2}[a-z]?\.ts$/;
 /** Arquivos que moram na pasta e não são listas de plano. */
 const NOMES_DA_PASTA = new Set(["carregar.ts", "fase3.ts"]);
 
