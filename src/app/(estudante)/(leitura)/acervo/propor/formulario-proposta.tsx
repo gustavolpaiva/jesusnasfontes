@@ -36,7 +36,12 @@ type Valores = Record<Campo, string>;
 const VAZIOS: Valores = { autor: "", titulo: "", edicao: "", motivo: "", endereco: "" };
 type Aviso = "limite" | "duplicada" | "falha" | null;
 
+// A unidade é a do servidor (`lerProposta`: `Array.from(t).length`, PONTOS DE CÓDIGO) e o teto é o mesmo `LIMITES`. O `maxlength` nativo
+// conta unidades UTF-16 (um caractere suplementar vale 2) e divergiria do contador e do servidor; por isso não é usado: o limite é
+// imposto aqui, cortando por pontos de código (nunca no meio de um par substituto).
 const contar = (s: string) => Array.from(s).length;
+const limitar = (s: string, teto: number) =>
+  contar(s) > teto ? Array.from(s).slice(0, teto).join("") : s;
 
 function Contador({ id, texto, teto }: { id: string; texto: string; teto: number }) {
   const n = contar(texto);
@@ -82,7 +87,7 @@ export function FormularioProposta({
   }, [enviada]);
 
   function aoDigitar(c: Campo, v: string) {
-    setValores((a) => ({ ...a, [c]: v }));
+    setValores((a) => ({ ...a, [c]: limitar(v, textos.tetos[c]) }));
     if (erros[c]) setErros((a) => ({ ...a, [c]: undefined }));
   }
 
@@ -184,7 +189,6 @@ export function FormularioProposta({
       id: idDe(c),
       name: c,
       value: valores[c],
-      maxLength: textos.tetos[c],
       readOnly: enviando,
       "aria-invalid": erros[c] ? (true as const) : undefined,
       "aria-describedby": descritores,

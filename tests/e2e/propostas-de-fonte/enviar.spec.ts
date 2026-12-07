@@ -21,6 +21,8 @@ import {
   lerTexto,
 } from "../../support/login-e2e";
 import {
+  conferirBancoDescartavel,
+  conferirTetosDaSemente,
   limparPropostasSemeadas,
   type Semeadas,
   semearPropostas,
@@ -45,7 +47,14 @@ const registros: { prefixo: string; semeadas: Semeadas }[] = [];
 test.afterAll(async () => {
   for (const r of registros) await limparPropostasSemeadas(r.prefixo, r.semeadas);
   // As Propostas que o próprio formulário criou: só as dos Estudantes de teste desta execução, por ID de dono.
+  // O mesmo padrão da semente: só o banco descartável desta execução e o teto de alvos do helper; passou do teto, aborta sem apagar.
+  conferirBancoDescartavel(process.env.DATABASE_URL_OWNER);
   for (const id of donos) {
+    const alvos = await contar(
+      "select count(*) as n from privado.proposta_de_fonte where estudante_id = $1",
+      [id],
+    );
+    conferirTetosDaSemente(alvos, 0);
     await escrever("delete from privado.proposta_de_fonte where estudante_id = $1", [id]);
   }
 });
@@ -288,7 +297,7 @@ test("recusa do servidor por campo (caractere proibido, endereço inválido): er
   ).toBe("NULO");
 });
 
-test("contadores: o teto vem de LIMITES, o maxlength o repete, e o aviso aos 90% e aos 100%", async ({
+test("contadores: o teto vem de LIMITES, sem maxlength em UTF-16, e o aviso aos 90% e aos 100%", async ({
   page,
 }) => {
   await novoEstudante(page, "propor-contador");
@@ -301,7 +310,9 @@ test("contadores: o teto vem de LIMITES, o maxlength o repete, e o aviso aos 90%
     "Endereço (opcional)": LIMITES.endereco,
   };
   for (const [nome, teto] of Object.entries(tetos)) {
-    await expect(campo(page, nome)).toHaveAttribute("maxlength", String(teto));
+    // Sem `maxlength` nativo: ele conta unidades UTF-16 e divergiria do contador e do servidor (pontos de código).
+    await expect(campo(page, nome)).not.toHaveAttribute("maxlength");
+    expect(teto).toBeGreaterThan(0);
   }
   await campo(page, "Autor").fill("a".repeat(5));
   await expect(page.getByText(`5 de ${LIMITES.autor} caracteres`)).toBeVisible();
@@ -318,6 +329,82 @@ test("contadores: o teto vem de LIMITES, o maxlength o repete, e o aviso aos 90%
   await expect(
     page.getByRole("status").filter({ hasText: "Limite de caracteres atingido" }),
   ).toBeVisible();
+});
+
+// A MESMA unidade em tudo: o servidor (`lerProposta`) conta PONTOS DE CÓDIGO (`Array.from`); o contador, o aviso de 90% e 100% e o limite
+// que a tela impõe contam igual, com o mesmo `LIMITES`. Caractere suplementar vale 1 (2 em UTF-16) e emoji com tom de pele vale 2.
+const SUPLEMENTAR = "\u{10400}";
+const EMOJI_COM_TOM = "\u{1F44D}\u{1F3FD}";
+const pontos = (t: string) => Array.from(t).length;
+const CAMPOS_COM_TETO = [
+  { nome: "Autor", id: "propor-autor", teto: LIMITES.autor },
+  { nome: "Título", id: "propor-titulo", teto: LIMITES.titulo },
+  { nome: "Edição", id: "propor-edicao", teto: LIMITES.edicao },
+  { nome: "Motivo", id: "propor-motivo", teto: LIMITES.motivo },
+  { nome: "Endereço (opcional)", id: "propor-endereco", teto: LIMITES.endereco },
+];
+
+test("o limite é em pontos de código nos cinco campos: contador, aviso e barreira batem, com suplementar, emoji e texto comum", async ({
+  page,
+}) => {
+  await novoEstudante(page, "propor-pontos");
+  await abrir(page);
+  for (const { nome, id, teto } of CAMPOS_COM_TETO) {
+    const contador = page.locator(`#${id}-contador`);
+    const limite = page.getByRole("status").filter({ hasText: "Limite de caracteres atingido" });
+    // Texto suplementar no teto: aceito inteiro, contador "teto de teto" (em UTF-16 seriam 2x).
+    await campo(page, nome).fill(SUPLEMENTAR.repeat(teto));
+    expect(pontos(await campo(page, nome).inputValue()), `${nome}: suplementar no teto`).toBe(teto);
+    await expect(contador).toHaveText(`${teto} de ${teto} caracteres`);
+    await expect(limite).toHaveCount(1);
+    // Um acima do teto: barrado, sem cortar um par no meio (nenhum substituto solto).
+    await campo(page, nome).fill(SUPLEMENTAR.repeat(teto + 1));
+    const barrado = await campo(page, nome).inputValue();
+    expect(pontos(barrado), `${nome}: suplementar acima do teto`).toBe(teto);
+    expect(barrado).toBe(SUPLEMENTAR.repeat(teto));
+    // Controle positivo: texto comum (BMP) no teto e um acima.
+    await campo(page, nome).fill("a".repeat(teto));
+    await expect(contador).toHaveText(`${teto} de ${teto} caracteres`);
+    await campo(page, nome).fill("a".repeat(teto + 1));
+    expect(pontos(await campo(page, nome).inputValue()), `${nome}: comum acima do teto`).toBe(teto);
+    // Emoji com tom de pele (2 pontos de código, 4 unidades): metade do teto enche o campo; um a mais é barrado sem partir o emoji.
+    const metade = Math.floor(teto / 2);
+    await campo(page, nome).fill(EMOJI_COM_TOM.repeat(metade));
+    await expect(contador).toHaveText(`${metade * 2} de ${teto} caracteres`);
+    await campo(page, nome).fill(EMOJI_COM_TOM.repeat(metade + 1));
+    const emoji = await campo(page, nome).inputValue();
+    expect(pontos(emoji), `${nome}: emoji acima do teto`).toBe(metade * 2 + (teto % 2));
+    expect(/\p{Surrogate}/u.test(emoji), `${nome}: substituto solto`).toBe(false);
+    await campo(page, nome).fill("");
+  }
+});
+
+test("o servidor aceita o teto em pontos de código que a tela deixa digitar", async ({ page }) => {
+  const id = await novoEstudante(page, "propor-teto-servidor");
+  await abrir(page);
+  const endereco = `https://exemplo.invalid/${"b".repeat(LIMITES.endereco - "https://exemplo.invalid/".length)}`;
+  await preencher(page, {
+    autor: SUPLEMENTAR.repeat(LIMITES.autor),
+    titulo: SUPLEMENTAR.repeat(LIMITES.titulo),
+    edicao: SUPLEMENTAR.repeat(LIMITES.edicao),
+    motivo: SUPLEMENTAR.repeat(LIMITES.motivo),
+    endereco,
+  });
+  await botao(page).click();
+  await expect(page.getByRole("heading", { level: 2, name: "Proposta enviada" })).toBeVisible();
+  expect(await contarDe(id)).toBe(1);
+  expect(
+    await lerTexto(
+      "select char_length(autor)::text as t from privado.proposta_de_fonte where estudante_id = $1",
+      [id],
+    ),
+  ).toBe(String(LIMITES.autor));
+  expect(
+    await lerTexto(
+      "select char_length(motivo)::text as t from privado.proposta_de_fonte where estudante_id = $1",
+      [id],
+    ),
+  ).toBe(String(LIMITES.motivo));
 });
 
 test("?origem=assistente: faixa sem a pergunta, a Proposta grava `assistente`; outro valor não tem faixa", async ({
