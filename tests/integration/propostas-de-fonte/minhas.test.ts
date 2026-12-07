@@ -341,6 +341,28 @@ describe.skipIf(emNeon())("listarMinhasPropostas contra o banco descartável (00
       ["data inválida", base64url(`ontem-de-manha|${randomUUID()}`)],
       ["mês 13", base64url(`2026-13-01 10:00:00+00|${randomUUID()}`)],
       ["uuid inválido", base64url("2026-02-01 10:00:00+00|nao-e-um-uuid")],
+      ["dia 31 em fevereiro", base64url(`2026-02-31 10:00:00+00|${randomUUID()}`)],
+      ["dia 31 em abril", base64url(`2026-04-31 10:00:00+00|${randomUUID()}`)],
+      ["29/02 em ano não bissexto", base64url(`2027-02-29 10:00:00+00|${randomUUID()}`)],
+      ["29/02 em ano de século não bissexto", base64url(`2100-02-29 10:00:00+00|${randomUUID()}`)],
+      ["ano zero", base64url(`0000-02-01 10:00:00+00|${randomUUID()}`)],
+      ["hora 24", base64url(`2026-02-01 24:00:00+00|${randomUUID()}`)],
+      ["minuto 60", base64url(`2026-02-01 10:60:00+00|${randomUUID()}`)],
+      ["segundo 60", base64url(`2026-02-01 10:00:60+00|${randomUUID()}`)],
+      ["deslocamento de horas 24", base64url(`2026-02-01 10:00:00+24|${randomUUID()}`)],
+      [
+        "deslocamento de 16 horas (o banco recusa acima de 15:59)",
+        base64url(`2026-02-01 10:00:00+16:00|${randomUUID()}`),
+      ],
+      ["deslocamento de minutos 60", base64url(`2026-02-01 10:00:00+05:60|${randomUUID()}`)],
+      [
+        "uuid com letra fora de hex",
+        base64url(`2026-02-01 10:00:00+00|0000000g-0000-4000-8000-000000000001`),
+      ],
+      [
+        "uuid fixo do achado de revisão",
+        base64url("2026-02-31 10:00:00+00|00000000-0000-4000-8000-000000000001"),
+      ],
       ["injeção", base64url(`2026-02-01 10:00:00+00'; drop table x; --|${randomUUID()}`)],
       ["cursor vazio de conteúdo", base64url("|")],
       ["alfabeto que não é base64url", `${ok()}=`],
@@ -361,9 +383,44 @@ describe.skipIf(emNeon())("listarMinhasPropostas contra o banco descartável (00
       });
     }
 
-    it("controle positivo: um cursor bem formado é aceito", async () => {
+    it("controle positivo: um cursor bem formado é aceito e a porta do banco ABRE", async () => {
       const a = await novoEstudante();
+      const antes = contagemDePortas;
       await expect(listar(a, ok())).resolves.toEqual({ propostas: [], proximoCursor: null });
+      expect(contagemDePortas).toBe(antes + 1);
+    });
+
+    it.each([
+      ["29/02 de ano bissexto", "2028-02-29 23:59:59.999999+00"],
+      ["29/02 de século bissexto", "2000-02-29 00:00:00+00"],
+      ["deslocamento com minutos", "2026-02-01 10:00:00.5+05:30"],
+      ["deslocamento negativo no limite do banco", "2026-02-01 10:00:00-15:59"],
+    ])("cursor possível aceito (%s): a porta abre", async (_nome, instante) => {
+      const a = await novoEstudante();
+      const antes = contagemDePortas;
+      await expect(listar(a, base64url(`${instante}|${randomUUID()}`))).resolves.toEqual({
+        propostas: [],
+        proximoCursor: null,
+      });
+      expect(contagemDePortas).toBe(antes + 1);
+    });
+
+    it("ida e volta: o cursor que a página 1 emite (29/02 e microssegundos) é aceito na página 2", async () => {
+      const a = await novoEstudante();
+      const ids: string[] = [];
+      for (let i = 0; i < 21; i++) {
+        ids.push(
+          await semear(a, {
+            criadaEm: `2028-02-29T12:00:00.${String(100000 + i * 7919).padStart(6, "0")}Z`,
+            decisao: i < 16 ? "recusada" : undefined,
+          }),
+        );
+      }
+      const p1 = await listar(a);
+      expect(p1.proximoCursor).not.toBeNull();
+      const p2 = await listar(a, p1.proximoCursor);
+      expect([...p1.propostas, ...p2.propostas].map((p) => p.id)).toEqual([...ids].reverse());
+      expect(p2.proximoCursor).toBeNull();
     });
   });
 });

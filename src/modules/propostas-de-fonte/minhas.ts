@@ -46,11 +46,28 @@ function situacaoDaDecisao(decisao: string | null): SituacaoDaProposta {
   throw new Error("decisão fora da lista");
 }
 
-// O cursor é (instante com toda a precisão do banco, id) em base64url; vem do navegador, então é validado antes de ir ao banco.
+// O cursor é (instante com toda a precisão do banco, id) em base64url; vem do navegador, então é validado ANTES de a porta do banco abrir.
+// A validação é por FATO, não só por forma: dia que existe no mês (ano bissexto inclusive), hora 00-23, minuto e segundo 00-59 e deslocamento
+// até 15:59 (o limite do `timestamptz` do banco; acima dele o banco recusa a conversão). Tudo o que a própria paginação emite passa.
 const FORMATO_DO_INSTANTE =
-  /^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]) \d{2}:\d{2}:\d{2}(?:\.\d{1,6})?[+-]\d{2}(?::\d{2})?$/;
+  /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})(?:\.\d{1,6})?(?:[+-](\d{2})(?::(\d{2}))?)$/;
 const FORMATO_DO_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const FORMATO_BASE64URL = /^[A-Za-z0-9_-]+$/;
+
+function instanteExiste(em: string): boolean {
+  const m = FORMATO_DO_INSTANTE.exec(em);
+  if (!m) return false;
+  const [ano, mes, dia, hora, minuto, segundo, dh, dm] = m
+    .slice(1)
+    .map((x) => (x === undefined ? 0 : Number(x)));
+  if (ano === undefined || mes === undefined || dia === undefined) return false;
+  if (ano < 1 || mes < 1 || mes > 12 || dia < 1) return false;
+  const diasDoMes = new Date(Date.UTC(2000, mes, 0)).getUTCDate();
+  const bissexto = (ano % 4 === 0 && ano % 100 !== 0) || ano % 400 === 0;
+  if (dia > (mes === 2 && !bissexto ? 28 : diasDoMes)) return false;
+  if ((hora ?? 99) > 23 || (minuto ?? 99) > 59 || (segundo ?? 99) > 59) return false;
+  return (dh ?? 99) <= 15 && (dm ?? 99) <= 59;
+}
 
 function lerCursor(cursor: string): { em: string; id: string } {
   if (!FORMATO_BASE64URL.test(cursor)) throw new Error("cursor inválido");
@@ -61,7 +78,7 @@ function lerCursor(cursor: string): { em: string; id: string } {
     partes.length !== 2 ||
     em === undefined ||
     id === undefined ||
-    !FORMATO_DO_INSTANTE.test(em) ||
+    !instanteExiste(em) ||
     !FORMATO_DO_ID.test(id)
   )
     throw new Error("cursor inválido");
