@@ -16,6 +16,7 @@ import {
   montarMensagens,
   trechosSemFronteira,
 } from "./instrucoes";
+import { LIMIAR_DE_SIMILARIDADE } from "./limiar";
 import type { PortaDeProvedor } from "./porta";
 import {
   type PedidoDeRecuperacao,
@@ -45,6 +46,11 @@ import type { VerificadorSemantico } from "./verificador-semantico";
 //      trechos, a distância do topo do vetor (do plano 04-26b), os braços que responderam e se o vetor ficou indisponível; os dois últimos
 //      vão à `meta`, nunca ao Estudante, ao modelo nem ao histórico. Zero trechos devolve `sem_fonte` sem chamar o provedor (poupa a
 //      chamada; a recusa nunca depende só de busca vazia: o plano 04-26b acrescenta as outras camadas);
+//   4b. CAMADA 1 da recusa (plano 04-26b): com `limiarDeSimilaridade` configurado e a distância do topo do vetor ACIMA dele, devolve
+//      `sem_fonte` ANTES de montar mensagens e de chamar o roteador: só poupa a geração (zero provedor, zero cota, zero unidades). Nasce
+//      desligada (`null`, não calibrada: só o SP-10 a define); sem braço vetorial (`melhorDistancia` nulo) ela não age. As outras duas
+//      camadas existem sem ela: (2) `SEM_FONTE` do modelo (passo 7) e (3) zero afirmações sobreviventes ao validador (passo 9), a rede de
+//      segurança, que não depende de calibração nem de a busca vir vazia;
 //   5. `trechosSemFronteira` é a lista ÚNICA: o prompt e o conjunto que o validador recebe saem dela (o modelo nunca cita o que não viu e
 //      o validador nunca aceita o que o modelo não viu);
 //   6. o roteador decide interruptor, cota e provedor; os quatro estados que não são `ok` viram os estados do contrato;
@@ -132,8 +138,8 @@ export type PedidoDeRecuperacaoDoOrquestrador = PedidoDeRecuperacao & {
 export type RecuperacaoDoOrquestrador = {
   trechos: TrechoRecuperado[];
   /**
-   * A menor distância vetorial (a do topo) ou `null` sem braço vetorial. O orquestrador ainda não a usa: o limiar de recusa
-   * (`LIMIAR_DE_SIMILARIDADE`, nasce `null`) é do plano 04-26b.
+   * A menor distância vetorial (a do topo) ou `null` sem braço vetorial. Alimenta a camada 1 da recusa (plano 04-26b):
+   * `LIMIAR_DE_SIMILARIDADE` nasce `null` (desligada).
    */
   melhorDistancia: number | null;
   /** Os braços que RESPONDERAM. */
@@ -173,6 +179,12 @@ export type DependenciasDoOrquestrador = {
   gerarFronteira?: () => string;
   agora?: () => Date;
   versaoInstrucoes: string;
+  /**
+   * Camada 1 da recusa (plano 04-26b): distância vetorial acima da qual a pergunta é `sem_fonte` sem chamar o provedor. Ausente vale
+   * `LIMIAR_DE_SIMILARIDADE` (hoje `null`: desligada, NÃO calibrada). A composição do app nunca o troca (ele entra na versão de instruções);
+   * só os testes injetam. Valor que não seja `null` nem número finito e não negativo é erro de configuração (lança na fábrica).
+   */
+  limiarDeSimilaridade?: number | null;
   /** O Estudante aceitou a versão atual do aviso da plataforma? Consultado DEPOIS da crise (plano 04-22). Só `true` libera. */
   consentimentoDaPlataforma: (estudanteId: string) => Promise<boolean>;
   /** O Estudante aceitou a versão atual do texto do Assistente? Consultado DEPOIS da crise e do aviso da plataforma. Só `true` libera. */
@@ -188,6 +200,17 @@ export type SaidaDoOrquestrador = { resposta: RespostaDoAssistente; meta: MetaDo
 export function fabricarPerguntar(deps: DependenciasDoOrquestrador) {
   const gerarFronteira = deps.gerarFronteira ?? (() => gerarFronteiraPadrao());
   const agora = deps.agora ?? (() => new Date());
+  const limiarDeSimilaridade =
+    deps.limiarDeSimilaridade === undefined ? LIMIAR_DE_SIMILARIDADE : deps.limiarDeSimilaridade;
+  // Erro de configuração é falha alta: NaN ou negativo nunca viram "camada desligada" em silêncio.
+  if (
+    limiarDeSimilaridade !== null &&
+    !(Number.isFinite(limiarDeSimilaridade) && limiarDeSimilaridade >= 0)
+  ) {
+    throw new Error(
+      "limiar de similaridade invalido: precisa ser null ou numero finito nao negativo",
+    );
+  }
 
   // Antes da recuperação (crise, consentimento) nenhum braço rodou: a meta leva os campos neutros. Depois dela, o que ela declarou.
   const saida = (
@@ -269,6 +292,15 @@ export function fabricarPerguntar(deps: DependenciasDoOrquestrador) {
         return saida(estadoSemTexto(recuperacao.bloqueio), null, recuperacao);
       }
       if (recuperados.length === 0) {
+        return saida({ estado: "sem_fonte", descartadas: 0 }, null, recuperacao);
+      }
+
+      // (4b) Camada 1: pré-filtro por similaridade. Só poupa a geração; nunca o único portão (ver o cabeçalho).
+      if (
+        limiarDeSimilaridade !== null &&
+        recuperacao.melhorDistancia !== null &&
+        recuperacao.melhorDistancia > limiarDeSimilaridade
+      ) {
         return saida({ estado: "sem_fonte", descartadas: 0 }, null, recuperacao);
       }
 
