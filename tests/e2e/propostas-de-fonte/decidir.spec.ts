@@ -41,6 +41,7 @@ let prefixo = "";
 let prefixoDeOutro = "";
 let principal: Semeadas;
 let outro: Semeadas;
+let doEmoji: Semeadas;
 
 const titulo = (n: number) => `${prefixo} obra ${n}`;
 const idDe = (n: number) => {
@@ -72,6 +73,7 @@ test.beforeAll(async ({}, info) => {
   // O prefixo da semente nomeia as obras como `${prefixo} pendente N`; a tela procura pelo título gravado, lido do banco.
   principal = await semearGrupo("dono-decide", 5, prefixo);
   outro = await semearGrupo("outro-decide", 1, prefixoDeOutro);
+  doEmoji = await semearGrupo("emoji-decide", 3, `Decide emoji ${sufixo}`);
   // Renomeia as pendentes do dono para `obra 1..5` (ordem fixa, achável por texto sem ambiguidade com o prefixo de outro grupo).
   for (const [i, p] of principal.pendentes.entries()) {
     const novo = titulo(i + 1);
@@ -272,11 +274,21 @@ test("segundo fator vencido: mensagem fixa com o caminho de confirmar, motivo ma
   await d
     .getByLabel("Motivo da decisão")
     .fill("Vale escrever a ficha, mesmo com a sessão vencida.");
-  // O segundo fator vence no meio do fluxo (a linha da sessão some do banco).
+  // O segundo fator vence no meio do fluxo (a linha da sessão some do banco). A exclusão é só do Admin sintético desta execução:
+  // antes, conta as linhas dele (controle positivo: há >= 1) e o total; depois, o total cai EXATAMENTE por essas linhas (teto: nenhuma
+  // linha de outra conta some) e ele fica com 0.
+  const dele = `select count(*) as n from admin.sessao_mfa where session_id in (select s.id from auth.session s join auth."user" u on u.id = s.user_id where u.email = $1)`;
+  const email = a.endereco.toLowerCase();
+  const dasLinhas = await contar(dele, [email]);
+  const totalAntes = await contar("select count(*) as n from admin.sessao_mfa");
+  expect(dasLinhas).toBeGreaterThanOrEqual(1);
+  expect(dasLinhas).toBeLessThanOrEqual(5);
   await escrever(
     'delete from admin.sessao_mfa where session_id in (select s.id from auth.session s join auth."user" u on u.id = s.user_id where u.email = $1)',
-    [a.endereco.toLowerCase()],
+    [email],
   );
+  expect(await contar(dele, [email])).toBe(0);
+  expect(await contar("select count(*) as n from admin.sessao_mfa")).toBe(totalAntes - dasLinhas);
   await d.getByRole("button", { name: "Aprovar", exact: true }).click();
   const erro = dialogo(page)
     .getByRole("alert")
@@ -374,6 +386,88 @@ test("Estudante comum que repete a chamada da ação do Admin não decide; o Adm
   });
   await expect.poll(() => decisoes(alvo.id)).toBe(1);
   expect((await decisaoNoBanco(alvo.id)).startsWith("recusada|")).toBe(true);
+});
+
+// O teto do motivo é de 1.000 PONTOS DE CÓDIGO depois da normalização do servidor (`lerDecisao`), não 1.000 unidades UTF-16: o botão, o
+// contador e o erro da tela contam na mesma unidade. Cada caso decide uma Proposta do grupo do emoji (3 pendentes).
+const pontosNoBanco = (id: string) =>
+  lerTexto(
+    "select coalesce((select char_length(motivo)::text from admin.decisao_de_proposta_de_fonte where proposta_id = $1), 'nenhuma') as t",
+    [id],
+  );
+const SUPLEMENTARES = "\u{1F600}"; // 1 ponto de código, 2 unidades UTF-16
+const TOM_DE_PELE = "\u{1F44D}\u{1F3FD}"; // polegar + tom de pele: 2 pontos de código, 4 unidades, já em NFC
+
+test("motivo no teto de 1.000 pontos de código: 500 suplementares + 500 BMP valem no botão e no servidor; 1.001 é barrado; o corte do texto não apaga nada", async ({
+  page,
+}) => {
+  await entrarComoAdmin(page, "admin-decide-pontos");
+  const alvo = doEmoji.pendentes[0];
+  if (!alvo) throw new Error("sem Proposta do grupo do emoji");
+  await page.goto(FILA);
+  await abrir(page, alvo.titulo, "Recusar");
+  const d = dialogo(page);
+  const campo = d.getByLabel("Motivo da decisão");
+  const confirmar = d.getByRole("button", { name: "Recusar", exact: true });
+
+  // Controle negativo: 1.001 pontos (501 suplementares + 500 BMP; 1.502 unidades) é barrado, com o erro e o contador nos pontos reais.
+  const longo = SUPLEMENTARES.repeat(501) + "a".repeat(500);
+  await campo.fill(longo);
+  await expect(d.getByText("Use no máximo 1000 caracteres neste campo.")).toBeVisible();
+  await expect(d.getByText("1.001 de 1.000 caracteres")).toBeVisible();
+  await expect(confirmar).toBeDisabled();
+  expect(await decisoes(alvo.id)).toBe(0);
+  // A tela não corta o que foi digitado: o texto continua inteiro no campo.
+  await expect(campo).toHaveValue(longo);
+
+  // Controle positivo: tirar UM suplementar (1.000 pontos, 1.500 unidades) libera o botão e a decisão é gravada com 1.000 pontos.
+  const noTeto = SUPLEMENTARES.repeat(500) + "a".repeat(500);
+  await campo.fill(noTeto);
+  await expect(d.getByText("1.000 de 1.000 caracteres")).toBeVisible();
+  await expect(d.getByText("Use no máximo 1000 caracteres neste campo.")).toHaveCount(0);
+  await expect(confirmar).toBeEnabled();
+  await confirmar.click();
+  await expect(page.getByRole("status").filter({ hasText: MENSAGEM_RECUSADA })).toBeVisible();
+  expect(await pontosNoBanco(alvo.id)).toBe("1000");
+  expect(await decisaoNoBanco(alvo.id)).toBe(`recusada|${noTeto}`);
+});
+
+test("motivo com emoji de tom de pele e com BMP no teto: 1.000 pontos valem; 1.001 não", async ({
+  page,
+}) => {
+  await entrarComoAdmin(page, "admin-decide-tom");
+  const [, tom, bmp] = doEmoji.pendentes;
+  if (!tom || !bmp) throw new Error("sem Propostas do grupo do emoji");
+  await page.goto(FILA);
+
+  await abrir(page, tom.titulo, "Aprovar");
+  let d = dialogo(page);
+  let campo = d.getByLabel("Motivo da decisão");
+  let confirmar = d.getByRole("button", { name: "Aprovar", exact: true });
+  // 500 x (polegar + tom) = 1.000 pontos, 2.000 unidades: vale. Um ponto a mais (BMP) não.
+  await campo.fill(`${TOM_DE_PELE.repeat(500)}a`);
+  await expect(d.getByText("1.001 de 1.000 caracteres")).toBeVisible();
+  await expect(confirmar).toBeDisabled();
+  await campo.fill(TOM_DE_PELE.repeat(500));
+  await expect(d.getByText("1.000 de 1.000 caracteres")).toBeVisible();
+  await expect(confirmar).toBeEnabled();
+  await confirmar.click();
+  await expect(page.getByRole("status").filter({ hasText: MENSAGEM_APROVADA })).toBeVisible();
+  expect(await pontosNoBanco(tom.id)).toBe("1000");
+  await registrarTarefa(doEmoji, tom.id);
+
+  // BMP puro no teto (controle positivo da contagem comum): 1.000 vale, 1.001 não.
+  await abrir(page, bmp.titulo, "Recusar");
+  d = dialogo(page);
+  campo = d.getByLabel("Motivo da decisão");
+  confirmar = d.getByRole("button", { name: "Recusar", exact: true });
+  await campo.fill("b".repeat(1001));
+  await expect(confirmar).toBeDisabled();
+  await campo.fill("b".repeat(1000));
+  await expect(confirmar).toBeEnabled();
+  await confirmar.click();
+  await expect(page.getByRole("status").filter({ hasText: MENSAGEM_RECUSADA })).toBeVisible();
+  expect(await pontosNoBanco(bmp.id)).toBe("1000");
 });
 
 // Conferência visual com o diálogo ABERTO (critério no cabeçalho do arquivo). Capturas só se `JNF_CAPTURAS_DIR` existir.

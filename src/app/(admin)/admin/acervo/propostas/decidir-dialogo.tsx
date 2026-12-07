@@ -21,7 +21,7 @@ import { MENSAGENS_FICHA } from "@/modules/acervo/painel-fichas";
 import { enderecoDoSegundoFator as rotaDoSegundoFator } from "@/modules/identidade/retorno-segundo-fator";
 import { semPalavraDeAbertura } from "@/modules/mapa/erros-da-revisao";
 import { decidirPropostaAction } from "@/modules/propostas-de-fonte/acoes-admin";
-import { LIMITES } from "@/modules/propostas-de-fonte/campos";
+import { LIMITES, lerDecisao } from "@/modules/propostas-de-fonte/campos";
 import {
   CRITERIO_DE_ACEITE_PROVISORIO,
   MENSAGENS_DO_ADMIN,
@@ -42,7 +42,6 @@ const ROTULO_DO_MOTIVO = "Motivo da decisão";
 const AJUDA_DO_MOTIVO = "O Estudante vai ler este motivo. Não escreva o seu nome.";
 const RECARREGAR_A_FILA = "Recarregar a fila";
 const DECIDINDO = "Decidindo…";
-const MINIMO = LIMITES.motivoDaDecisaoMin;
 const MAXIMO = LIMITES.motivoDaDecisaoMax;
 const DE_1000 = new Intl.NumberFormat("pt-BR");
 
@@ -124,16 +123,21 @@ export function DecidirDialogo({ propostaId, titulo, autor }: Props) {
 
   useEffect(() => setPronto(true), []);
 
-  const util = motivo.trim().length;
-  const curto = util < MINIMO;
-  const longo = motivo.length > MAXIMO;
-  const erroDoCampo = longo
-    ? mensagemDeCampo("motivo", "longo", "decisao")
-    : tocou && curto
-      ? mensagemDeCampo("motivo", "vazio", "decisao")
-      : recusa?.tipo === "campo"
-        ? recusa.mensagem
-        : null;
+  // A validade e a contagem são do SERVIDOR: `lerDecisao` (a mesma função que a ação usa) normaliza (NFC, espaços, quebras) e conta em
+  // PONTOS DE CÓDIGO, não em unidades UTF-16. A tela não reescreve essa regra nem corta o que foi digitado: só lê o veredito.
+  const lido = lerDecisao({ propostaId, decisao: decisao ?? "aprovada", motivo });
+  const problema = lido.ok ? null : lido.campo === "motivo" ? lido.problema : "forma";
+  const curto = problema === "vazio";
+  const invalido = problema !== null;
+  const pontos = Array.from(lido.ok ? lido.valor.motivo : motivo).length;
+  const erroDoCampo =
+    problema === "longo" || problema === "caractere"
+      ? mensagemDeCampo("motivo", problema, "decisao")
+      : tocou && curto
+        ? mensagemDeCampo("motivo", "vazio", "decisao")
+        : recusa?.tipo === "campo"
+          ? recusa.mensagem
+          : null;
 
   function abrir(d: Decisao) {
     if (!pronto) return;
@@ -151,7 +155,7 @@ export function DecidirDialogo({ propostaId, titulo, autor }: Props) {
   }
 
   async function confirmar() {
-    if (decisao === null || enviando || curto || longo) return;
+    if (decisao === null || enviando || invalido) return;
     setEnviando(true);
     setRecusa(null);
     try {
@@ -253,7 +257,7 @@ export function DecidirDialogo({ propostaId, titulo, autor }: Props) {
                   }}
                 />
                 <p id={`contador-${propostaId}`} className="text-meta text-ink-muted" role="status">
-                  {DE_1000.format(motivo.length)} de {DE_1000.format(MAXIMO)} caracteres
+                  {DE_1000.format(pontos)} de {DE_1000.format(MAXIMO)} caracteres
                 </p>
                 {erroDoCampo ? (
                   <p id={`erro-${propostaId}`} className="text-meta text-signal-error">
@@ -300,7 +304,7 @@ export function DecidirDialogo({ propostaId, titulo, autor }: Props) {
                   variant="primary"
                   className="min-h-11"
                   aria-busy={enviando || undefined}
-                  disabled={enviando || curto || longo}
+                  disabled={enviando || invalido}
                 >
                   {enviando ? DECIDINDO : VERBO[decisao]}
                 </Button>
