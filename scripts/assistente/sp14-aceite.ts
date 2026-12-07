@@ -5,7 +5,9 @@
 // nenhuma execução toca o banco. O script NUNCA muda o limiar, o prompt nem a definição: só
 // conta. JSON de contagens FORA do produto; nenhum texto de pergunta, afirmação ou trecho sai.
 
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { stringify as yamlStringify } from "yaml";
@@ -26,6 +28,7 @@ import {
 import { interpretarGlossarioYaml } from "./glossario-esquema";
 import { exigirAutorizacaoDeSpike } from "./guarda-do-token";
 import { criarMotorDoAssistenteDoProcesso } from "./motor-do-assistente";
+import { configuracaoDaAutorizacao } from "./sp13-motor";
 
 export const FRASE_AO_DONO =
   "levar o dado ao dono: relaxar o léxico ou forçar o vocabulário do modelo (D-55)";
@@ -339,12 +342,29 @@ function lerResultadosDeExecucao(caminho: string): {
   };
 }
 
-function carregarGlossario(caminho: string): Glossario | null {
+/** O glossário e o sha256 dos MESMOS bytes lidos (o hash que o atestado do arnês exige com a expansão ligada). */
+function carregarGlossario(caminho: string): { glossario: Glossario; sha256: string } | null {
   try {
     const texto = readFileSync(caminho, "utf8");
-    return new Map(interpretarGlossarioYaml(texto).entradas.map((e) => [e.pt, [...e.en]] as const));
+    return {
+      glossario: new Map(
+        interpretarGlossarioYaml(texto).entradas.map((e) => [e.pt, [...e.en]] as const),
+      ),
+      sha256: createHash("sha256").update(texto).digest("hex"),
+    };
   } catch {
     return null;
+  }
+}
+
+/** Algum ancestral é repositório git (pasta ou arquivo `.git`): texto de pergunta não vai para dentro de repositório. */
+function dentroDeRepositorio(absoluto: string): boolean {
+  let pasta = absoluto;
+  for (;;) {
+    if (existsSync(path.join(pasta, ".git"))) return true;
+    const pai = path.dirname(pasta);
+    if (pai === pasta) return false;
+    pasta = pai;
   }
 }
 
@@ -409,54 +429,74 @@ export async function executar(
   if (amostra.length === 0) return recusa("RECUSADO: amostra-vazia");
 
   mkdirSync(caminhoSaida, { recursive: true });
-  const yamlFatia = yamlStringify({
-    versao_formato: 1,
-    perguntas: amostra.map((p) => ({
-      id: p.id,
-      pergunta: p.pergunta,
-      tem_resposta: p.tem_resposta,
-      fontes_esperadas: [...p.fontes_esperadas],
-      grupo: p.grupo,
-      categoria: p.categoria,
-    })),
-  });
-  const arquivoFatia = path.join(caminhoSaida, "sp14-perguntas-fatia.yaml");
-  writeFileSync(arquivoFatia, yamlFatia, { mode: 0o600 });
-
   const caminhoCriterios = path.resolve(lerFlag(argumentos, "--criterios") ?? CRITERIOS_PADRAO);
   const executarArnes = opcoes.executarArnes ?? executarArnesPadrao;
 
-  let motor = opcoes.motor;
+  // As perguntas da fatia (TEXTO de gabarito privado) vão a um arquivo temporário 0600 numa pasta 0700 fora de repositório e fora da pasta de
+  // contagens, e saem em `finally` (sucesso, falha ou exceção). O único arquivo que este script deixa para trás são os JSON de contagens.
+  let pastaPrivada: string | null = null;
   let fechar: (() => Promise<boolean>) | undefined;
-  let acervoIdentidade: (() => Promise<string>) | undefined;
-  if (motor === undefined) {
-    const glossario = carregarGlossario(lerFlag(argumentos, "--glossario") ?? GLOSSARIO_PADRAO);
-    if (glossario === null) {
+  let saidaArnes: SaidaDeExecucao;
+  try {
+    const pasta = mkdtempSync(path.join(tmpdir(), "sp14-priv-"));
+    pastaPrivada = pasta;
+    if (dentroDeRepositorio(pasta)) return recusa("RECUSADO: pasta-privada-dentro-de-repositorio");
+    const arquivoFatia = path.join(pasta, "perguntas-fatia.yaml");
+    writeFileSync(
+      arquivoFatia,
+      yamlStringify({
+        versao_formato: 1,
+        perguntas: amostra.map((p) => ({
+          id: p.id,
+          pergunta: p.pergunta,
+          tem_resposta: p.tem_resposta,
+          fontes_esperadas: [...p.fontes_esperadas],
+          grupo: p.grupo,
+          categoria: p.categoria,
+        })),
+      }),
+      { mode: 0o600 },
+    );
+
+    let motor = opcoes.motor;
+    let acervoIdentidade: (() => Promise<string>) | undefined;
+    let glossarioSha256: string | undefined;
+    const carregado =
+      motor === undefined || motor.expansao === "ligada"
+        ? carregarGlossario(lerFlag(argumentos, "--glossario") ?? GLOSSARIO_PADRAO)
+        : null;
+    if ((motor === undefined || motor.expansao === "ligada") && carregado === null) {
       console.error("REPROVADO glossário: ilegível ou fora do contrato");
       return { codigo: 1, stderr: "REPROVADO glossário: ilegível ou fora do contrato" };
     }
-    const criar = opcoes.criarMotor ?? criarMotorDoAssistenteDoProcesso;
-    const aberto = criar({
-      glossario,
-      prazoDeFecharMs: 10_000,
-      ambiente: ambiente as Record<string, string | undefined>,
-    });
-    motor = aberto.motor;
-    fechar = aberto.fechar;
-    acervoIdentidade = aberto.acervoIdentidade;
-  }
+    if (carregado !== null && (motor === undefined || motor.expansao === "ligada"))
+      glossarioSha256 = carregado.sha256;
+    if (motor === undefined) {
+      // URL, chave e modelo do motor vêm da AUTORIZAÇÃO da guarda; o ambiente só empresta o que a autorização não cobre.
+      const configurada = configuracaoDaAutorizacao(autorizacao, ambiente);
+      if (!configurada.ok) return recusa(configurada.motivo);
+      const criar = opcoes.criarMotor ?? criarMotorDoAssistenteDoProcesso;
+      const aberto = criar({
+        glossario: (carregado as NonNullable<typeof carregado>).glossario,
+        prazoDeFecharMs: 10_000,
+        ambiente: configurada.ambiente,
+      });
+      motor = aberto.motor;
+      fechar = aberto.fechar;
+      acervoIdentidade = aberto.acervoIdentidade;
+    }
 
-  let saidaArnes: SaidaDeExecucao;
-  try {
     saidaArnes = await executarArnes(motor, {
       perguntas: arquivoFatia,
       criterios: caminhoCriterios,
       saida: caminhoSaida,
       raizDoProduto: raiz,
       ...(acervoIdentidade === undefined ? {} : { acervoIdentidade }),
+      ...(glossarioSha256 === undefined ? {} : { glossarioSha256 }),
     });
   } finally {
     if (fechar !== undefined) await fechar();
+    if (pastaPrivada !== null) rmSync(pastaPrivada, { recursive: true, force: true });
   }
 
   if (saidaArnes.codigo !== 0 || saidaArnes.arquivo === undefined) {

@@ -1,23 +1,41 @@
 // Instrumento do SP-14 (plano 04-37b): taxa de aceite do validador por Motivo, só a metade aberta.
 // Arquivo de perguntas SINTÉTICO em diretório temporário; motor injetado (não toca banco nem provedor).
 // As sentinelas nunca aparecem na saída.
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   carregarPerguntas,
+  GLOSSARIO_PADRAO,
   type Motor,
   type OpcoesDeExecucao,
   type SaidaDeExecucao,
 } from "../../../scripts/assistente/arnes";
 import { MOTIVOS_DE_RECUSA } from "../../../scripts/assistente/guarda-do-token";
+import { CHAVE_DO_FICTICIO } from "../../../scripts/assistente/sp13-motor";
 import {
   contarAceite,
   executar,
   FRASE_AO_DONO,
   type RelatorioSp14,
 } from "../../../scripts/assistente/sp14-aceite";
+import { montarPortasDoApp } from "../../../src/modules/assistente/motores-do-app";
+import {
+  type CloudflareFicticia,
+  iniciarCloudflareFicticia,
+  roteiroEco,
+} from "../../support/cloudflare-ficticia";
 
 const SENTINELA_PERGUNTA = "PERGUNTA-CANARIO-NAO-SAIR-sp14b2";
 const SENTINELA_RESERVADA = "PERGUNTA-RESERVADA-NAO-SAIR-sp14b2";
@@ -474,5 +492,336 @@ describe("sp14-aceite: fatia, somar e canário contra o simulado", () => {
     );
     expect(recusaAcervo.codigo).toBe(2);
     expect(recusaAcervo.stderr).toBe("RECUSADO: identidade-do-acervo-diferente");
+  });
+});
+
+// ───────── pós-Codex (04-37b): cada modo × cada dado que o motor e o arnês exigem, pelo CAMINHO REAL ─────────
+
+const sha256 = (b: string) => createHash("sha256").update(b).digest("hex");
+const MODELO_B = "@cf/google/gemma-4-26b-a4b-it";
+const URL_REAL = "https://provedor-real.example.test/v1";
+const MOTORES_DO_AMBIENTE = JSON.stringify([
+  {
+    id: "ambiente",
+    baseUrl: URL_REAL,
+    modelo: "@cf/mistralai/mistral-small-3.1-24b-instruct",
+    nomeDaVariavelDaChave: "CLOUDFLARE_API_TOKEN",
+    timeoutMs: 15000,
+    embeddings: { modelo: "@cf/baai/bge-m3", dimensao: 1024 },
+  },
+  {
+    id: "segundo",
+    baseUrl: "https://outro-real.example.test/v1",
+    modelo: "@cf/zai-org/glm-4.7-flash",
+    nomeDaVariavelDaChave: "CLOUDFLARE_API_TOKEN",
+    timeoutMs: 15000,
+  },
+]);
+
+describe("sp14-aceite: o que a guarda autorizou chega ao motor e ao arnês, nunca o do ambiente", () => {
+  let pasta: string;
+  let produto: string;
+  let perguntas: string;
+  let saida: string;
+  let cf: CloudflareFicticia;
+  let modelosVistos: (string | null)[];
+
+  beforeEach(async () => {
+    modelosVistos = [];
+    cf = await iniciarCloudflareFicticia({
+      roteiro: (p) => {
+        modelosVistos.push(p.modelo);
+        return roteiroEco(p);
+      },
+    });
+    pasta = mkdtempSync(path.join(tmpdir(), "sp14c-"));
+    produto = path.join(pasta, "produto");
+    mkdirSync(produto);
+    perguntas = path.join(pasta, "perguntas.yaml");
+    saida = path.join(pasta, "contagens");
+    mkdirSync(saida);
+    writeFileSync(
+      perguntas,
+      yamlDe([
+        { id: "a-01", pergunta: `${SENTINELA_PERGUNTA}-1`, grupo: "aberto", categoria: "factual" },
+        { id: "a-02", pergunta: `${SENTINELA_PERGUNTA}-2`, grupo: "aberto", categoria: "factual" },
+      ]),
+    );
+  });
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await cf.parar();
+    rmSync(pasta, { recursive: true, force: true });
+  });
+
+  type CriarOpcoes = {
+    glossario: unknown;
+    ambiente?: Record<string, string | undefined>;
+  };
+
+  /** criarMotor que COMPÕE as portas reais a partir do ambiente recebido (o mesmo `montarPortasDoApp` do app). */
+  function fabricaDeMotor(recebidos: CriarOpcoes[]) {
+    return ((o: CriarOpcoes) => {
+      recebidos.push(o);
+      const portas = montarPortasDoApp(o.ambiente ?? {});
+      const motor: Motor = {
+        ...motorMudo(),
+        async rodar() {
+          const id = portas.motores[0];
+          const porta = id === undefined ? undefined : portas.portas[id];
+          if (porta === undefined) throw new Error("sem motor composto");
+          await porta.gerar({
+            mensagens: [{ papel: "user", conteudo: "x" }],
+            maxTokens: 16,
+            temperatura: 0,
+            sinal: AbortSignal.timeout(10_000),
+          });
+          return { recuperados: [], resposta: { recusou: true, auditada: false, afirmacoes: [] } };
+        },
+      };
+      return { motor, acervoIdentidade: async () => ACERVO, fechar: async () => true };
+    }) as never;
+  }
+
+  type Capturas = {
+    opcoes: OpcoesDeExecucao[];
+    arquivo?: { modo: number; modoPasta: number; conteudo: string; dentroDeSaida: boolean };
+  };
+
+  function arnesQueRoda(cap: Capturas, depois: "ok" | "lanca" | "falha" = "ok") {
+    return async (motor: Motor, opcoes: OpcoesDeExecucao): Promise<SaidaDeExecucao> => {
+      cap.opcoes.push(opcoes);
+      const a = opcoes.perguntas;
+      cap.arquivo = {
+        modo: statSync(a).mode & 0o777,
+        modoPasta: statSync(path.dirname(a)).mode & 0o777,
+        conteudo: readFileSync(a, "utf8"),
+        dentroDeSaida: path.resolve(a).startsWith(path.resolve(opcoes.saida)),
+      };
+      await motor.rodar({ id: "a-01", texto: "x" });
+      if (depois === "lanca") throw new Error("falha do arnês");
+      if (depois === "falha") return { codigo: 1, linhas: ["FALHA: arnes"] };
+      mkdirSync(opcoes.saida, { recursive: true });
+      const arq = path.join(opcoes.saida, "execucao-falsa.json");
+      writeFileSync(
+        arq,
+        JSON.stringify({
+          modelo: MODELO,
+          versao_instrucoes: VERSAO,
+          acervo_identidade: ACERVO,
+          resultados: [],
+        }),
+      );
+      return { codigo: 0, linhas: [], arquivo: arq };
+    };
+  }
+
+  async function rodar(
+    args: readonly string[],
+    ambiente: Record<string, string | undefined>,
+    arnes: ReturnType<typeof arnesQueRoda>,
+    criarMotor: unknown,
+  ) {
+    saidas();
+    return executar(
+      ["--grupo", "aberto", "--fatia", "1-2", "--perguntas", perguntas, "--saida", saida, ...args],
+      { ambiente, executarArnes: arnes, criarMotor: criarMotor as never, raizDoProduto: produto },
+    );
+  }
+
+  it("fictício com ASSISTENTE_MOTORES do ambiente: URL, chave e modelo são os da autorização", async () => {
+    const recebidos: CriarOpcoes[] = [];
+    const cap: Capturas = { opcoes: [] };
+    const r = await rodar(
+      ["--contra-ficticia", cf.baseUrl, "--modelo", MODELO_B],
+      { CLOUDFLARE_API_TOKEN: SENTINELA_CHAVE, ASSISTENTE_MOTORES: MOTORES_DO_AMBIENTE },
+      arnesQueRoda(cap),
+      fabricaDeMotor(recebidos),
+    );
+    expect(r.codigo).toBe(0);
+    expect(cf.pedidos()).toBe(1);
+    expect(cf.pedidosSemChave()).toBe(0);
+    expect(modelosVistos).toEqual([MODELO_B]);
+    const amb = recebidos[0]?.ambiente ?? {};
+    expect(amb.CLOUDFLARE_API_TOKEN).toBe(CHAVE_DO_FICTICIO);
+    expect(JSON.stringify(amb)).not.toContain(SENTINELA_CHAVE);
+    expect(amb.ASSISTENTE_MOTORES ?? "").not.toContain("example.test");
+    expect((JSON.parse(amb.ASSISTENTE_MOTORES ?? "[]") as unknown[]).length).toBe(1);
+  });
+
+  it("fictício sem ASSISTENTE_MOTORES e sem --modelo: monta a partir da autorização (primeiro candidato)", async () => {
+    const recebidos: CriarOpcoes[] = [];
+    const cap: Capturas = { opcoes: [] };
+    const r = await rodar(
+      ["--contra-ficticia", cf.baseUrl],
+      { CLOUDFLARE_API_TOKEN: SENTINELA_CHAVE },
+      arnesQueRoda(cap),
+      fabricaDeMotor(recebidos),
+    );
+    expect(r.codigo).toBe(0);
+    expect(modelosVistos).toEqual([MODELO]);
+  });
+
+  it("real autorizado: URL e modelo do --modelo sobre a configuração validada, chave do ambiente, loopback fechado", async () => {
+    const recebidos: CriarOpcoes[] = [];
+    const cap: Capturas = { opcoes: [] };
+    const r = await rodar(
+      ["--confirmo-token-real", "--modelo", MODELO_B],
+      {
+        CLOUDFLARE_API_TOKEN: SENTINELA_CHAVE,
+        ASSISTENTE_MOTORES: MOTORES_DO_AMBIENTE,
+        JNF_E2E: "1",
+      },
+      arnesQueRoda(cap),
+      vi.fn((o: CriarOpcoes) => {
+        recebidos.push(o);
+        return {
+          motor: motorMudo(),
+          acervoIdentidade: async () => ACERVO,
+          fechar: async () => true,
+        };
+      }),
+    );
+    expect(r.codigo).toBe(0);
+    const amb = recebidos[0]?.ambiente ?? {};
+    const lista = JSON.parse(amb.ASSISTENTE_MOTORES ?? "[]") as {
+      baseUrl: string;
+      modelo: string;
+    }[];
+    expect(lista).toHaveLength(1);
+    expect(lista[0]?.baseUrl).toBe(URL_REAL);
+    expect(lista[0]?.modelo).toBe(MODELO_B);
+    expect(amb.CLOUDFLARE_API_TOKEN).toBe(SENTINELA_CHAVE);
+    expect(amb.JNF_E2E).toBeUndefined();
+  });
+
+  it("real sem configuração do provedor sai 2 sem criar motor", async () => {
+    const criar = vi.fn();
+    const arnes = vi.fn();
+    const r = await rodar(
+      ["--confirmo-token-real"],
+      { CLOUDFLARE_API_TOKEN: SENTINELA_CHAVE },
+      arnes as never,
+      criar,
+    );
+    expect(r.codigo).toBe(2);
+    expect(r.stderr).toBe("RECUSADO: configuracao-do-provedor-ausente");
+    expect(criar).not.toHaveBeenCalled();
+    expect(arnes).not.toHaveBeenCalled();
+  });
+
+  it("real com configuração inválida sai 2 e não ecoa o valor", async () => {
+    const criar = vi.fn();
+    const r = await rodar(
+      ["--confirmo-token-real"],
+      { CLOUDFLARE_API_TOKEN: SENTINELA_CHAVE, ASSISTENTE_MOTORES: `{"x":"${SENTINELA_AFIRMACAO}` },
+      vi.fn() as never,
+      criar,
+    );
+    expect(r.codigo).toBe(2);
+    expect(r.stderr).toBe("RECUSADO: configuracao-do-provedor-invalida");
+    expect(criar).not.toHaveBeenCalled();
+  });
+
+  it("o hash do glossário enviado ao arnês é o sha256 dos bytes do glossário carregado (padrão e --glossario)", async () => {
+    const cap: Capturas = { opcoes: [] };
+    const base = {
+      CLOUDFLARE_API_TOKEN: SENTINELA_CHAVE,
+    };
+    await rodar(["--contra-ficticia", cf.baseUrl], base, arnesQueRoda(cap), fabricaDeMotor([]));
+    const bytes = readFileSync(GLOSSARIO_PADRAO, "utf8");
+    expect(cap.opcoes[0]?.glossarioSha256).toBe(sha256(bytes));
+
+    const outro = path.join(pasta, "glossario.yaml");
+    writeFileSync(outro, `${bytes}\n# alterado\n`);
+    await rodar(
+      ["--contra-ficticia", cf.baseUrl, "--glossario", outro],
+      base,
+      arnesQueRoda(cap),
+      fabricaDeMotor([]),
+    );
+    expect(cap.opcoes[1]?.glossarioSha256).toBe(sha256(`${bytes}\n# alterado\n`));
+    expect(cap.opcoes[1]?.glossarioSha256).not.toBe(cap.opcoes[0]?.glossarioSha256);
+  });
+
+  it("motor injetado com expansão ligada também leva o hash do glossário", async () => {
+    const cap: Capturas = { opcoes: [] };
+    saidas();
+    await executar(
+      [
+        "--contra-ficticia",
+        cf.baseUrl,
+        "--grupo",
+        "aberto",
+        "--fatia",
+        "1-2",
+        "--perguntas",
+        perguntas,
+        "--saida",
+        saida,
+      ],
+      {
+        ambiente: { CLOUDFLARE_API_TOKEN: SENTINELA_CHAVE },
+        motor: motorMudo(),
+        executarArnes: arnesQueRoda(cap),
+        raizDoProduto: produto,
+      },
+    );
+    expect(cap.opcoes[0]?.glossarioSha256).toBe(sha256(readFileSync(GLOSSARIO_PADRAO, "utf8")));
+  });
+
+  describe("as perguntas da fatia: arquivo privado, 0600, fora de repositório, removido em sucesso e em falha", () => {
+    const modos = ["ok", "lanca", "falha"] as const;
+    for (const modo of modos) {
+      it(`modo ${modo}`, async () => {
+        const cap: Capturas = { opcoes: [] };
+        const promessa = rodar(
+          ["--contra-ficticia", cf.baseUrl],
+          { CLOUDFLARE_API_TOKEN: SENTINELA_CHAVE },
+          arnesQueRoda(cap, modo),
+          fabricaDeMotor([]),
+        );
+        if (modo === "lanca") await expect(promessa).rejects.toThrow();
+        else await promessa;
+        const a = cap.opcoes[0]?.perguntas ?? "";
+        expect(a).not.toBe("");
+        expect(cap.arquivo?.modo).toBe(0o600);
+        expect(cap.arquivo?.modoPasta).toBe(0o700);
+        expect(cap.arquivo?.dentroDeSaida).toBe(false);
+        expect(cap.arquivo?.conteudo).toContain(SENTINELA_PERGUNTA);
+        expect(existsSync(a)).toBe(false);
+        expect(existsSync(path.dirname(a))).toBe(false);
+        // nada com texto de pergunta sobra na pasta de contagens
+        for (const f of readdirSync(saida)) {
+          expect(readFileSync(path.join(saida, f), "utf8")).not.toContain(SENTINELA_PERGUNTA);
+        }
+        expect(readdirSync(saida).filter((f) => f.includes("perguntas"))).toEqual([]);
+      });
+    }
+
+    it("pasta temporária dentro de repositório git é recusada sem criar motor nem rodar o arnês", async () => {
+      const repo = path.join(pasta, "repo");
+      mkdirSync(path.join(repo, ".git"), { recursive: true });
+      const antes = process.env.TMPDIR;
+      process.env.TMPDIR = repo;
+      try {
+        const criar = vi.fn();
+        const arnes = vi.fn();
+        const r = await rodar(
+          ["--contra-ficticia", cf.baseUrl],
+          { CLOUDFLARE_API_TOKEN: SENTINELA_CHAVE },
+          arnes as never,
+          criar,
+        );
+        expect(r.codigo).toBe(2);
+        expect(r.stderr).toBe("RECUSADO: pasta-privada-dentro-de-repositorio");
+        expect(arnes).not.toHaveBeenCalled();
+        expect(readdirSync(repo).filter((f) => f !== ".git")).toEqual([]);
+      } finally {
+        if (antes === undefined) delete process.env.TMPDIR;
+        else process.env.TMPDIR = antes;
+      }
+    });
   });
 });

@@ -5,13 +5,13 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MODELOS_CANDIDATOS, MOTIVOS_DE_RECUSA } from "../../../scripts/assistente/guarda-do-token";
 import {
   CHAVE_DO_FICTICIO,
   CHAVE_INVALIDA_DE_PROVA,
   executar,
   MODELO_INEXISTENTE,
 } from "../../../scripts/assistente/sp13-motor";
-import { MODELOS_CANDIDATOS, MOTIVOS_DE_RECUSA } from "../../../scripts/assistente/guarda-do-token";
 import {
   type CloudflareFicticia,
   cenarioContentNulo,
@@ -31,7 +31,9 @@ const SENTINELA_TRECHO = "TRECHO canario com seis palavras literais aqui";
 
 const MODELO = MODELOS_CANDIDATOS[0];
 
-function yamlDe(perguntas: readonly { id: string; pergunta: string; grupo: "aberto" | "reservado" }[]): string {
+function yamlDe(
+  perguntas: readonly { id: string; pergunta: string; grupo: "aberto" | "reservado" }[],
+): string {
   const linhas = perguntas.map(
     (p) =>
       `  - {id: ${p.id}, pergunta: ${JSON.stringify(p.pergunta)}, tem_resposta: false, grupo: ${p.grupo}, categoria: factual}`,
@@ -99,7 +101,11 @@ function saidas(): { stdout: string[]; stderr: string[] } {
   return { stdout, stderr };
 }
 
-function textoDasSaidas(stdout: readonly string[], stderr: readonly string[], extra: unknown = undefined): string {
+function textoDasSaidas(
+  stdout: readonly string[],
+  stderr: readonly string[],
+  extra: unknown = undefined,
+): string {
   return `${stdout.join("\n")}\n${stderr.join("\n")}\n${extra === undefined ? "" : JSON.stringify(extra)}`;
 }
 
@@ -183,7 +189,13 @@ describe("sp13-motor: contra o servidor fictício", () => {
 
   async function rodar(
     extra: readonly string[] = [],
-  ): Promise<{ codigo: number; stdout: string[]; stderr: string[]; relatorio: unknown; arquivo: string | undefined }> {
+  ): Promise<{
+    codigo: number;
+    stdout: string[];
+    stderr: string[];
+    relatorio: unknown;
+    arquivo: string | undefined;
+  }> {
     const { stdout, stderr } = saidas();
     const r = await executar(
       [
@@ -202,7 +214,9 @@ describe("sp13-motor: contra o servidor fictício", () => {
         fetch: fetchComChaveInvalida,
       },
     );
-    const arquivo = r.stdout?.startsWith("arquivo=") ? r.stdout.slice("arquivo=".length) : undefined;
+    const arquivo = r.stdout?.startsWith("arquivo=")
+      ? r.stdout.slice("arquivo=".length)
+      : undefined;
     return { codigo: r.codigo, stdout, stderr, relatorio: r.relatorio, arquivo };
   }
 
@@ -286,7 +300,11 @@ describe("sp13-motor: contra o servidor fictício", () => {
         modeloInexistente: { classe: string; codigo: number | null };
         chaveInvalida: { classe: string; codigo: number | null };
       };
-      embeddings: { dimensao: number; norma: number; usage: { entrada: number | null; total: number | null } };
+      embeddings: {
+        dimensao: number;
+        norma: number;
+        usage: { entrada: number | null; total: number | null };
+      };
     };
     expect(rel.erros.modeloInexistente.classe).toBe("modelo_aposentado");
     expect(rel.erros.modeloInexistente.codigo).toBe(7003);
@@ -358,6 +376,178 @@ describe("sp13-motor: contra o servidor fictício", () => {
     expect(vistas.length).toBeGreaterThan(0);
     for (const a of vistas) {
       expect(a).not.toContain(SENTINELA_CHAVE);
+    }
+  });
+});
+
+// ───────── pós-Codex (04-37b): modo REAL autorizado pelo caminho real, contra o servidor fictício ─────────
+
+const URL_REAL = "https://provedor-real.example.test/v1";
+const MODELO_B = MODELOS_CANDIDATOS[1];
+
+function motoresDoAmbiente(): string {
+  return JSON.stringify([
+    {
+      id: "ambiente",
+      baseUrl: URL_REAL,
+      modelo: MODELOS_CANDIDATOS[2],
+      nomeDaVariavelDaChave: "CLOUDFLARE_API_TOKEN",
+      timeoutMs: 15000,
+    },
+  ]);
+}
+
+describe("sp13-motor: modo real autorizado (token + --confirmo-token-real) usa a configuração validada do provedor", () => {
+  let cf: CloudflareFicticia;
+  let pasta: string;
+  let perguntas: string;
+  let saida: string;
+
+  beforeEach(async () => {
+    cf = await iniciarCloudflareFicticia({ roteiro: roteiroDeEnsaio });
+    pasta = mkdtempSync(path.join(tmpdir(), "sp13r-"));
+    perguntas = path.join(pasta, "perguntas.yaml");
+    saida = path.join(pasta, "contagens");
+    mkdirSync(saida);
+    writeFileSync(
+      perguntas,
+      yamlDe([{ id: "a-01", pergunta: SENTINELA_PERGUNTA, grupo: "aberto" }]),
+    );
+  });
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await cf.parar();
+    rmSync(pasta, { recursive: true, force: true });
+  });
+
+  /** O "provedor real" é o fictício atrás de um fetch que reescreve a base: prova a URL de destino sem rede real. */
+  function fetchDoProvedor(
+    vistos: { url: string; auth: string; modelo: string | null }[],
+  ): typeof fetch {
+    return async (input, init) => {
+      const url = String(input);
+      let modelo: string | null = null;
+      try {
+        modelo = (JSON.parse(String(init?.body)) as { model?: string }).model ?? null;
+      } catch {}
+      vistos.push({ url, auth: new Headers(init?.headers).get("authorization") ?? "", modelo });
+      return fetchOrig(url.replace(URL_REAL, cf.baseUrl), init);
+    };
+  }
+
+  it("mede de ponta a ponta: URL da configuração, chave do ambiente, modelo do --modelo, embeddings na mesma base", async () => {
+    saidas();
+    const vistos: { url: string; auth: string; modelo: string | null }[] = [];
+    const r = await executar(
+      [
+        "--confirmo-token-real",
+        "--modelo",
+        MODELO_B,
+        "--max-perguntas",
+        "1",
+        "--perguntas",
+        perguntas,
+        "--saida",
+        saida,
+      ],
+      {
+        ambiente: {
+          CLOUDFLARE_API_TOKEN: SENTINELA_CHAVE,
+          ASSISTENTE_MOTORES: motoresDoAmbiente(),
+        },
+        fetch: fetchDoProvedor(vistos),
+      },
+    );
+    expect(r.codigo).toBe(0);
+    expect(vistos.length).toBeGreaterThan(0);
+    for (const v of vistos) {
+      expect(v.url.startsWith(URL_REAL)).toBe(true);
+      expect(v.auth).toBe(`Bearer ${SENTINELA_CHAVE}`);
+    }
+    expect(vistos.some((v) => v.url.endsWith("/embeddings"))).toBe(true);
+    expect(
+      vistos.filter((v) => v.url.endsWith("/chat/completions")).every((v) => v.modelo === MODELO_B),
+    ).toBe(true);
+    // modo real não provoca erro de propósito (chave inválida e modelo inexistente são só do fictício)
+    expect(vistos.some((v) => v.modelo === MODELO_INEXISTENTE)).toBe(false);
+    expect(vistos.some((v) => v.auth.includes(CHAVE_INVALIDA_DE_PROVA))).toBe(false);
+    expect(Object.keys(r.relatorio?.modelos ?? {})).toEqual([MODELO_B]);
+    expect(JSON.stringify(r)).not.toContain(SENTINELA_CHAVE);
+  });
+
+  it("sem configuração do provedor sai 2 sem abrir conexão", async () => {
+    const espiao = vi.fn();
+    const r = await executar(
+      ["--confirmo-token-real", "--perguntas", perguntas, "--saida", saida],
+      { ambiente: { CLOUDFLARE_API_TOKEN: SENTINELA_CHAVE }, fetch: espiao as never },
+    );
+    expect(r.codigo).toBe(2);
+    expect(r.stderr).toBe("RECUSADO: configuracao-do-provedor-ausente");
+    expect(espiao).not.toHaveBeenCalled();
+    expect(cf.pedidos()).toBe(0);
+  });
+
+  it("configuração inválida (ou com a chave de outra variável) sai 2 sem eco do valor", async () => {
+    const espiao = vi.fn();
+    const trocada = JSON.stringify([
+      {
+        id: "x",
+        baseUrl: URL_REAL,
+        modelo: MODELO_B,
+        nomeDaVariavelDaChave: "OUTRA_VARIAVEL",
+        timeoutMs: 15000,
+      },
+    ]);
+    for (const ASSISTENTE_MOTORES of ["{nao-json", trocada, "http://127.0.0.1:1/x"]) {
+      const r = await executar(
+        ["--confirmo-token-real", "--perguntas", perguntas, "--saida", saida],
+        {
+          ambiente: { CLOUDFLARE_API_TOKEN: SENTINELA_CHAVE, ASSISTENTE_MOTORES },
+          fetch: espiao as never,
+        },
+      );
+      expect(r.codigo).toBe(2);
+      expect(r.stderr).toBe("RECUSADO: configuracao-do-provedor-invalida");
+    }
+    expect(espiao).not.toHaveBeenCalled();
+  });
+
+  it("fictício com ASSISTENTE_MOTORES no ambiente ignora a URL e a chave do ambiente", async () => {
+    saidas();
+    const vistos: { url: string; auth: string; modelo: string | null }[] = [];
+    const r = await executar(
+      [
+        "--contra-ficticia",
+        cf.baseUrl,
+        "--modelo",
+        MODELO_B,
+        "--max-perguntas",
+        "1",
+        "--perguntas",
+        perguntas,
+        "--saida",
+        saida,
+      ],
+      {
+        ambiente: {
+          CLOUDFLARE_API_TOKEN: SENTINELA_CHAVE,
+          ASSISTENTE_MOTORES: motoresDoAmbiente(),
+        },
+        fetch: async (input, init) => {
+          vistos.push({
+            url: String(input),
+            auth: new Headers(init?.headers).get("authorization") ?? "",
+            modelo: null,
+          });
+          return fetchComChaveInvalida(input, init);
+        },
+      },
+    );
+    expect(r.codigo).toBe(0);
+    for (const v of vistos) {
+      expect(v.url.startsWith(cf.baseUrl)).toBe(true);
+      expect(v.auth).not.toContain(SENTINELA_CHAVE);
     }
   });
 });

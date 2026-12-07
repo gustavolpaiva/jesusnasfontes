@@ -8,14 +8,11 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { criarAdaptadorDeEmbeddings } from "../../src/modules/assistente/adaptador-embeddings";
 import { criarAdaptadorOpenAi } from "../../src/modules/assistente/adaptador-openai";
+import { type ConfiguracaoDoMotor, lerMotores } from "../../src/modules/assistente/motores";
 import { neuronsDe } from "../../src/modules/assistente/neurons";
 import type { ClasseDeErro, PedidoGerar } from "../../src/modules/assistente/porta";
 import { DIMENSAO_DO_BGE_M3 } from "../../src/modules/assistente/porta-embeddings";
-import {
-  carregarPerguntas,
-  RAIZ_DO_PRODUTO,
-  saidaDentroDoProduto,
-} from "./arnes";
+import { carregarPerguntas, RAIZ_DO_PRODUTO, saidaDentroDoProduto } from "./arnes";
 import {
   type Autorizacao,
   exigirAutorizacaoDeSpike,
@@ -46,7 +43,11 @@ const FLAGS_PROPRIAS = ["--perguntas", "--saida"] as const;
 
 export type UsoMedido = { entrada: number | null; saida: number | null; total: number | null };
 
-export type ErroMedido = { classe: ClasseDeErro | "ok"; codigo: number | null; http: number | null };
+export type ErroMedido = {
+  classe: ClasseDeErro | "ok";
+  codigo: number | null;
+  http: number | null;
+};
 
 export type VariacaoThinking = { contentNulo: number; usage: UsoMedido | null };
 
@@ -100,7 +101,10 @@ type Observacao = {
   rota: "chat" | "embeddings" | "outra";
 };
 
-function lerFlag(argumentos: readonly string[], nome: (typeof FLAGS_PROPRIAS)[number]): string | null {
+function lerFlag(
+  argumentos: readonly string[],
+  nome: (typeof FLAGS_PROPRIAS)[number],
+): string | null {
   for (let i = 0; i < argumentos.length; i++) {
     const a = argumentos[i];
     if (typeof a !== "string") continue;
@@ -153,7 +157,8 @@ function lerCorpoDoPedido(init?: RequestInit): {
   } catch {
     return { enableThinking, campoDoTeto, rota: "outra" };
   }
-  if (json === null || typeof json !== "object") return { enableThinking, campoDoTeto, rota: "outra" };
+  if (json === null || typeof json !== "object")
+    return { enableThinking, campoDoTeto, rota: "outra" };
   const o = json as Record<string, unknown>;
   if ("input" in o) return { enableThinking, campoDoTeto, rota: "embeddings" };
   if (!("messages" in o)) return { enableThinking, campoDoTeto, rota: "outra" };
@@ -167,7 +172,13 @@ function lerCorpoDoPedido(init?: RequestInit): {
   return { enableThinking, campoDoTeto, rota: "chat" };
 }
 
-function observacaoDe(fase: Fase, http: number, latenciaMs: number, texto: string, init?: RequestInit): Observacao {
+function observacaoDe(
+  fase: Fase,
+  http: number,
+  latenciaMs: number,
+  texto: string,
+  init?: RequestInit,
+): Observacao {
   const pedido = lerCorpoDoPedido(init);
   let json: unknown = null;
   try {
@@ -175,7 +186,8 @@ function observacaoDe(fase: Fase, http: number, latenciaMs: number, texto: strin
   } catch {
     json = null;
   }
-  const escolha = json !== null && typeof json === "object" ? (json as { choices?: unknown }).choices : undefined;
+  const escolha =
+    json !== null && typeof json === "object" ? (json as { choices?: unknown }).choices : undefined;
   const primeira = Array.isArray(escolha) ? escolha[0] : undefined;
   const conteudo =
     primeira !== null && typeof primeira === "object"
@@ -186,7 +198,11 @@ function observacaoDe(fase: Fase, http: number, latenciaMs: number, texto: strin
       ? (primeira as { finish_reason?: unknown }).finish_reason
       : undefined;
   const finishReason: Observacao["finishReason"] =
-    fimBruto === "stop" || fimBruto === "length" ? fimBruto : typeof fimBruto === "string" ? "outro" : null;
+    fimBruto === "stop" || fimBruto === "length"
+      ? fimBruto
+      : typeof fimBruto === "string"
+        ? "outro"
+        : null;
   return {
     fase,
     http,
@@ -201,7 +217,11 @@ function observacaoDe(fase: Fase, http: number, latenciaMs: number, texto: strin
   };
 }
 
-function envolverFetch(base: typeof fetch, faseDe: () => Fase, destino: Observacao[]): typeof fetch {
+function envolverFetch(
+  base: typeof fetch,
+  faseDe: () => Fase,
+  destino: Observacao[],
+): typeof fetch {
   return (async (input, init) => {
     const inicio = Date.now();
     const resp = await base(input, init);
@@ -259,18 +279,73 @@ function pedidoDe(texto: string): PedidoGerar {
   };
 }
 
-function ambienteDoAdaptador(
+export const TIMEOUT_DA_MEDICAO_MS = 15_000;
+
+export type ConfiguracaoAutorizada =
+  | {
+      ok: true;
+      /** O ÚNICO motor da medição: URL, chave (por nome) e modelo vêm da autorização, nunca soltos do ambiente. */
+      config: ConfiguracaoDoMotor;
+      /** O ambiente que o motor/adaptador recebe: `ASSISTENTE_MOTORES` refeita, chave e marcador de loopback conforme o modo. */
+      ambiente: Record<string, string | undefined>;
+    }
+  | { ok: false; motivo: string };
+
+/**
+ * Monta a configuração do motor A PARTIR da autorização da guarda (pós-Codex 04-37b), a única via de URL, chave e modelo:
+ * - fictício: URL = `urlFicticia`, chave = a do fictício (a do ambiente nunca sai), modelo = `--modelo` ou o primeiro candidato;
+ *   a configuração do ambiente é ignorada por inteiro, e o loopback http só é aberto na cópia do ambiente que o motor recebe;
+ * - real: a configuração VALIDADA do provedor (`ASSISTENTE_MOTORES`, https, chave pela variável do token) fornece a URL; só o primeiro
+ *   motor vale (uma medição = um modelo, sem cadeia de reserva que responda no lugar) e `--modelo` o substitui; ausente ou inválida
+ *   recusa com motivo constante (nunca o valor lido).
+ */
+export function configuracaoDaAutorizacao(
   autorizacao: Extract<Autorizacao, { ok: true }>,
   ambiente: Readonly<Record<string, string | undefined>>,
-): Record<string, string | undefined> {
-  if (autorizacao.modo === "ficticio") {
-    return { ...ambiente, [NOME_DA_VARIAVEL_DO_TOKEN]: CHAVE_DO_FICTICIO };
+): ConfiguracaoAutorizada {
+  const ficticio = autorizacao.modo === "ficticio";
+  let base: ConfiguracaoDoMotor;
+  if (ficticio) {
+    base = {
+      id: "medicao",
+      baseUrl: autorizacao.urlFicticia,
+      modelo: autorizacao.modelo ?? MODELOS_CANDIDATOS[0],
+      nomeDaVariavelDaChave: NOME_DA_VARIAVEL_DO_TOKEN,
+      timeoutMs: TIMEOUT_DA_MEDICAO_MS,
+      embeddings: { modelo: MODELO_DE_EMBEDDINGS, dimensao: DIMENSAO_DO_BGE_M3 },
+    };
+  } else {
+    let lista: ConfiguracaoDoMotor[];
+    try {
+      lista = lerMotores({ ...ambiente }, { aceitarLoopbackHttp: false });
+    } catch {
+      return { ok: false, motivo: "RECUSADO: configuracao-do-provedor-invalida" };
+    }
+    const primeiro = lista[0];
+    if (primeiro === undefined)
+      return { ok: false, motivo: "RECUSADO: configuracao-do-provedor-ausente" };
+    if (primeiro.nomeDaVariavelDaChave !== NOME_DA_VARIAVEL_DO_TOKEN)
+      return { ok: false, motivo: "RECUSADO: configuracao-do-provedor-invalida" };
+    base = autorizacao.modelo === null ? primeiro : { ...primeiro, modelo: autorizacao.modelo };
   }
-  return { ...ambiente };
-}
-
-function baseUrlDe(autorizacao: Extract<Autorizacao, { ok: true }>): string | null {
-  return autorizacao.modo === "ficticio" ? autorizacao.urlFicticia : null;
+  const serializada = JSON.stringify([base]);
+  try {
+    lerMotores({ ASSISTENTE_MOTORES: serializada }, { aceitarLoopbackHttp: ficticio });
+  } catch {
+    return { ok: false, motivo: "RECUSADO: configuracao-do-provedor-invalida" };
+  }
+  const doMotor: Record<string, string | undefined> = {
+    ...ambiente,
+    ASSISTENTE_MOTORES: serializada,
+  };
+  if (ficticio) {
+    doMotor[NOME_DA_VARIAVEL_DO_TOKEN] = CHAVE_DO_FICTICIO;
+    doMotor.JNF_E2E = "1";
+    delete doMotor.VERCEL_ENV;
+  } else {
+    delete doMotor.JNF_E2E;
+  }
+  return { ok: true, config: base, ambiente: doMotor };
 }
 
 function candidatosDe(autorizacao: Extract<Autorizacao, { ok: true }>): string[] {
@@ -330,16 +405,20 @@ export async function executar(
     return { codigo: 2, stderr: "RECUSADO: amostra-vazia" };
   }
 
-  const baseUrl = baseUrlDe(autorizacao);
-  if (baseUrl === null) {
-    console.error("RECUSADO: url do adaptador ausente");
-    return { codigo: 2, stderr: "RECUSADO: url do adaptador ausente" };
+  const configurada = configuracaoDaAutorizacao(autorizacao, ambiente);
+  if (!configurada.ok) {
+    console.error(configurada.motivo);
+    return { codigo: 2, stderr: configurada.motivo };
   }
-
-  const ambienteAdaptador = ambienteDoAdaptador(autorizacao, ambiente);
+  const baseUrl = configurada.config.baseUrl;
+  const ambienteAdaptador = configurada.ambiente;
   const observacoes: Observacao[] = [];
   let fase: Fase = "principal";
-  const fetchObs = envolverFetch(opcoes.fetch ?? globalThis.fetch.bind(globalThis), () => fase, observacoes);
+  const fetchObs = envolverFetch(
+    opcoes.fetch ?? globalThis.fetch.bind(globalThis),
+    () => fase,
+    observacoes,
+  );
   const candidatos = candidatosDe(autorizacao);
   const relatorio: RelatorioSp13 = {
     modelos: {},
