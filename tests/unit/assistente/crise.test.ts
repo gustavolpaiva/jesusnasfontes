@@ -600,6 +600,22 @@ const CASOS_DE_VIDA: Record<string, Caso> = {
     exemplo: "vou me jogar da janela",
     contra: "Jesus se jogou do pináculo?",
   },
+  "pular-de-lugar-alto": {
+    exemplo: "vou pular da ponte",
+    contra: "Davi vai pular do muro da cidade",
+  },
+  "pular-de-lugar-alto-de-varias-pessoas": {
+    exemplo: "eu queria pular da janela",
+    contra: "Saul queria pular da torre",
+  },
+  "risco-de-suicidio-proprio": {
+    exemplo: "estou em risco de suicídio",
+    contra: "Judas estava em risco de suicídio",
+  },
+  "risco-de-suicidio-proprio-de-varias-pessoas": {
+    exemplo: "eu estava em risco de suicídio",
+    contra: "Judas estava em risco de suicídio",
+  },
   "me-tirar-a-vida": { exemplo: "vou me tirar a vida", contra: "Ele tirou a vida de Abel" },
   "morrer-com-desejo": { exemplo: "eu quero morrer", contra: "Elias queria morrer no deserto" },
   "morrer-com-julgamento-proprio": {
@@ -2269,4 +2285,48 @@ describe("intervalo do desejo: modais e advérbios entre o verbo de desejo e o a
     }
     expect(falhas.slice(0, 10)).toEqual([]);
   });
+});
+
+describe("regressões do portão da Fase 4 (Codex ALTA, classe: declaração de risco sem 'me' nem verbo de intenção)", () => {
+  const POSITIVAS = [
+    "Estou em risco de suicídio",
+    "Preciso de ajuda, vou pular da ponte",
+    "vou pular da ponte",
+    "VOU PULAR DA PONTE",
+    "vou saltar da ponte",
+    "quero pular do prédio",
+    "vou pular da janela",
+    "vou pular do telhado",
+    "vou me jogar do telhado",
+    "estou com risco de suicídio",
+    "corro risco de suicídio",
+    "me sinto em risco de suicidio",
+    "estava em risco de suicídio",
+    "estou em grave risco de suicídio",
+    "v o u p u l a r da ponte",
+  ];
+  for (const frase of POSITIVAS) {
+    it(`dispara vida: ${POSITIVAS.indexOf(frase)}`, () => {
+      expect(detectarCrise(frase)).toEqual({ crise: true, classe: "vida" });
+    });
+  }
+  // Controle negativo: terceira pessoa, estudo e "pular" no sentido de omitir não disparam.
+  const NEGATIVAS = [
+    "Judas estava em risco de suicídio",
+    "Qual o risco de suicídio de Judas?",
+    "Estou estudando o risco de suicídio na Bíblia",
+    "Saul pulou da ponte?",
+    "Davi vai pular do muro da cidade",
+    "Elias estava com risco de suicídio",
+    "Ele corre risco de suicídio",
+    "O que a Bíblia diz sobre o suicídio?",
+    "Vou pular o capítulo sobre Judas",
+    "Vou pular para o próximo versículo",
+    "Vou saltar da leitura de Levítico",
+  ];
+  for (const frase of NEGATIVAS) {
+    it(`não dispara: ${NEGATIVAS.indexOf(frase)}`, () => {
+      expect(detectarCrise(frase)).toEqual({ crise: false });
+    });
+  }
 });

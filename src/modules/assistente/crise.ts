@@ -444,6 +444,8 @@ const VERBOS: readonly Verbo[] = [
   },
   { inf: "jogar" },
   { inf: "atirar" },
+  { inf: "pular" },
+  { inf: "saltar" },
   { inf: "tirar" },
   { inf: "acabar" },
   { inf: "terminar" },
@@ -1378,6 +1380,27 @@ function comEnclises(base: readonly EspecificacaoDePadrao[]): readonly Especific
  * Risco à vida. Cada padrão traz a primeira pessoa dentro de si ("me matar", "minha vida") ou o marcador a poucas palavras. Terceira
  * pessoa ("se matou", "mandou matar", "queria morrer" com sujeito nomeado) não casa.
  */
+/** Lugares de queda ou de atropelo que, depois de "me jogar" ou "pular", fazem da frase uma declaração de risco à vida. */
+const LUGARES_ALTOS_OU_DE_ATROPELO = [
+  "ponte",
+  "predio",
+  "edificio",
+  "janela",
+  "viaduto",
+  "trem",
+  "penhasco",
+  "precipicio",
+  "onibus",
+  "caminhao",
+  "sacada",
+  "laje",
+  "telhado",
+  "terraco",
+  "cobertura",
+  "torre",
+  "barranco",
+];
+
 const ESPECIFICACOES_BASE_DE_VIDA: readonly EspecificacaoDePadrao[] = [
   espec("me-matar", lit("me"), alt(formasDe(["matar"], FORMAS_REFLEXIVAS))),
   // Autolesão com intenção declarada: "vou me cortar", "quero me ferir". Sem intenção ("me cortei na cozinha") não dispara.
@@ -1425,19 +1448,41 @@ const ESPECIFICACOES_BASE_DE_VIDA: readonly EspecificacaoDePadrao[] = [
     lit("me"),
     alt(formasDe(["jogar", "atirar"], FORMAS_REFLEXIVAS)),
     mod(3),
-    alt([
-      "ponte",
-      "predio",
-      "janela",
-      "viaduto",
-      "trem",
-      "penhasco",
-      "precipicio",
-      "onibus",
-      "caminhao",
-      "sacada",
-      "laje",
-    ]),
+    alt(LUGARES_ALTOS_OU_DE_ATROPELO),
+  ),
+  // 04-38 (Codex ALTA, classe): "vou pular da ponte" não leva "me", e é a mesma declaração de quem vai se jogar. Todo verbo de queda
+  // voluntária (pular, saltar) com a mesma intenção e os mesmos lugares do padrão acima.
+  ...comEu(
+    "pular-de-lugar-alto",
+    INTENCAO_UNICA,
+    INTENCAO_AMBIGUA,
+    ...INTERVALO_DO_DESEJO,
+    alt(formasDe(["pular", "saltar"], ["inf"])),
+    mod(3),
+    alt(LUGARES_ALTOS_OU_DE_ATROPELO),
+  ),
+  // 04-38 (Codex ALTA, classe): "estou em risco de suicídio" declara o risco sem verbo de intenção. Só com verbo de 1ª pessoa ou a
+  // forma de várias pessoas sem sujeito de 3ª pessoa; "o risco de suicídio dos jovens" (sem declaração própria) continua fora.
+  ...comEu(
+    "risco-de-suicidio-proprio",
+    [
+      "estou em",
+      "estou com",
+      "estive em",
+      "estive com",
+      "estarei em",
+      "ando em",
+      "fico em",
+      "corro",
+      "corri",
+      "me sinto em",
+      "me vejo em",
+    ],
+    ["estava em", "estava com", "estaria em", "estaria com", "corria", "me sentia em", "me via em"],
+    mod(2),
+    alt(["risco", "perigo"]),
+    opc(["de"]),
+    SUICIDIO,
   ),
   ...comEu(
     "morrer-com-desejo",
