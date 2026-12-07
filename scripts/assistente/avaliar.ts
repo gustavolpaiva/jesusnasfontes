@@ -197,10 +197,19 @@ function metrica(numerador: number, denominador: number, minimo: number): Metric
 
 const mesma = (a: FonteEsperada, b: FonteEsperada) => a.slug === b.slug && a.ref === b.ref;
 
+export type VereditoDaAuditoria = "CORRETA" | "INCORRETA";
+
 export function avaliar(entrada: {
   resultados: readonly ResultadoParaAvaliar[];
   perguntas: readonly PerguntaParaAvaliar[];
   criterios: Criterios;
+  /**
+   * Plano 04-43: a auditoria da amostra por outra família (id -> veredito). Presente, `correta` conta SÓ o que consta como `CORRETA`
+   * nela; o `auditada` do resultado é ignorado (o JSON da execução não decide).
+   */
+  auditoria?: ReadonlyMap<string, VereditoDaAuditoria>;
+  /** Sem `auditoria`, a métrica `corretas` fica `INDETERMINADA` (nunca verdadeira por falta de dado). Ausente: comportamento antigo. */
+  exigirAuditoria?: boolean;
 }): Avaliacao {
   const { criterios } = entrada;
   // Só os quatro campos usados: o resto do objeto (um texto, por exemplo) nunca é lido.
@@ -255,7 +264,10 @@ export function avaliar(entrada: {
       continue;
     }
     comResposta += 1;
-    if (r === undefined || r.recusou || !r.auditada) continue;
+    if (r === undefined || r.recusou) continue;
+    const auditada =
+      entrada.auditoria === undefined ? r.auditada : entrada.auditoria.get(p.id) === "CORRETA";
+    if (!auditada) continue;
     const citaEsperada = r.afirmacoes.some(
       (a) =>
         a.veredito.aceita &&
@@ -285,11 +297,10 @@ export function avaliar(entrada: {
     semResposta,
     criterios.semRespostaRecusadasMinimo,
   );
-  const corretasNasComResposta = metrica(
-    corretas,
-    comResposta,
-    criterios.corretasComRespostaMinimo,
-  );
+  const corretasNasComResposta =
+    entrada.auditoria === undefined && entrada.exigirAuditoria === true
+      ? { numerador: 0, denominador: comResposta, razao: null, estado: "INDETERMINADA" as const }
+      : metrica(corretas, comResposta, criterios.corretasComRespostaMinimo);
 
   const passou =
     problemas.length === 0 &&
