@@ -516,6 +516,9 @@ describe.skipIf(emNeon())("modo pessoal contra o banco descartável (plano 04-29
       l("Primeiro, perdoe os pecados dos irmãos"),
       l("Irmão, perdoe os pecados dos irmãos"),
       l("Perdoar é o caminho"),
+      l("O texto diz: por favor perdoe os pecados dos irmãos"),
+      l("O texto diz que o perdão é dom e perdoe os pecados dos irmãos"),
+      l("The text says: please forgive the sins of the brethren"),
       l("O perdão dos pecados dos irmãos é um dever"),
     ];
 

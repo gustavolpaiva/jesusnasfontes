@@ -339,7 +339,71 @@ const IMPERATIVOS = new Set([
   "ignore",
 ]);
 
-const SEPARADOR_DE_ORACAO = /[,;:.!?()—–-]|\s(?:e|and|mas|but|ou|or)\s/;
+const SEPARADOR_DE_ORACAO =
+  /[,;:.!?()—–-]|\s(?:e|and|mas|but|ou|or|que|that|pois|porque|because)\s/;
+
+/**
+ * Cortesia, vocativo, conectivo e advérbio que ABREM uma oração de conselho sem ser o verbo ("por favor perdoe", "please forgive", "então
+ * perdoe", "irmão, perdoe"). Saem do começo da oração ANTES de checar o imperativo: cortesia nunca esconde o verbo. Lista de defesa em
+ * profundidade (a barreira principal é a lista de permissão, que não depende de enumerar nada disto).
+ */
+const CORTESIAS = new Set([
+  "por",
+  "favor",
+  "gentileza",
+  "please",
+  "kindly",
+  "entao",
+  "primeiro",
+  "depois",
+  "agora",
+  "ainda",
+  "tambem",
+  "logo",
+  "ja",
+  "sempre",
+  "simplesmente",
+  "humildemente",
+  "sinceramente",
+  "calmamente",
+  "irmao",
+  "irma",
+  "irmaos",
+  "irmas",
+  "amigo",
+  "amiga",
+  "senhor",
+  "senhora",
+  "filho",
+  "filha",
+  "brother",
+  "sister",
+  "friend",
+  "now",
+  "then",
+  "first",
+  "also",
+  "always",
+  "just",
+  "gladly",
+  "quietly",
+  "so",
+  "apenas",
+  "ora",
+  "pois",
+  "bem",
+  "olha",
+  "look",
+  "well",
+  "so",
+  "and",
+]);
+
+function semCortesia(palavras: readonly string[]): string[] {
+  let i = 0;
+  while (i < palavras.length && CORTESIAS.has(palavras[i] as string)) i++;
+  return palavras.slice(i);
+}
 
 function semAcentoELimpo(texto: string): string {
   return texto
@@ -361,7 +425,7 @@ export function ehRecomendacao(afirmacao: unknown): boolean {
   if (limpo === "") return true;
   if (NORMATIVOS.test(limpo)) return true;
   for (const oracao of limpo.split(SEPARADOR_DE_ORACAO)) {
-    const palavras = oracao.trim().split(/\s+/).filter(Boolean);
+    const palavras = semCortesia(oracao.trim().split(/\s+/).filter(Boolean));
     let primeira = palavras[0];
     if (primeira === undefined) continue;
     // "não perdoe", "nunca faça", "do not forgive": a negação não tira o imperativo.
@@ -561,21 +625,249 @@ function algumImperativo(palavras: readonly string[]): boolean {
   return palavras.some((w) => IMPERATIVOS.has(tok(w)));
 }
 
-/** Depois do opener de fonte: nome próprio, ou artigo + (nome próprio | substantivo de fonte), ou substantivo de fonte. */
-function fonteReconhecida(resto: readonly string[]): boolean {
+/** Depois do opener de fonte: nome próprio, ou artigo + (nome próprio | substantivo de fonte), ou substantivo de fonte. Devolve quantas palavras consumiu (0 = não reconhece). */
+function fonteReconhecida(resto: readonly string[]): number {
   const [r0, r1] = resto;
-  if (r0 === undefined) return false;
-  if (algumImperativo(resto.slice(0, 2))) return false;
-  if (abreComMaiuscula(r0)) return true;
-  if (SUBSTANTIVOS_DE_FONTE.has(tok(r0))) return true;
-  if (ARTIGOS_DE_FONTE.has(tok(r0)) && r1 !== undefined)
-    return abreComMaiuscula(r1) || SUBSTANTIVOS_DE_FONTE.has(tok(r1));
+  if (r0 === undefined) return 0;
+  if (algumImperativo(resto.slice(0, 2))) return 0;
+  if (abreComMaiuscula(r0)) return 1;
+  if (SUBSTANTIVOS_DE_FONTE.has(tok(r0))) return 1;
+  if (
+    ARTIGOS_DE_FONTE.has(tok(r0)) &&
+    r1 !== undefined &&
+    (abreComMaiuscula(r1) || SUBSTANTIVOS_DE_FONTE.has(tok(r1)))
+  )
+    return 2;
+  return 0;
+}
+
+// Começos de oração aceitos no CONTEÚDO atribuído (lista de permissão por oração, pós-Codex rodada 3). A atribuição só autoriza a
+// ABERTURA; cada oração do que vem depois tem de COMEÇAR por algo que não é verbo no imperativo nem cortesia: artigo, demonstrativo,
+// possessivo, pronome de 3ª pessoa, quantificador, preposição de objeto, nome próprio de uma lista fechada ou infinitivo (sujeito
+// nominal: "perdoar é..."). Nada aqui enumera imperativos: um verbo inventado simplesmente não abre uma oração aceita.
+const COMECOS_DE_ORACAO = new Set([
+  "o",
+  "a",
+  "os",
+  "as",
+  "um",
+  "uma",
+  "uns",
+  "umas",
+  "este",
+  "esta",
+  "esse",
+  "essa",
+  "isto",
+  "isso",
+  "aquele",
+  "aquela",
+  "aquilo",
+  "estes",
+  "estas",
+  "esses",
+  "essas",
+  "seu",
+  "sua",
+  "seus",
+  "suas",
+  "ele",
+  "ela",
+  "eles",
+  "elas",
+  "todo",
+  "toda",
+  "todos",
+  "todas",
+  "cada",
+  "nenhum",
+  "nenhuma",
+  "ninguem",
+  "tudo",
+  "nada",
+  "quem",
+  "ao",
+  "aos",
+  "as",
+  "a",
+  "de",
+  "do",
+  "da",
+  "dos",
+  "das",
+  "no",
+  "na",
+  "nos",
+  "nas",
+  "sobre",
+  "com",
+  "em",
+  "entre",
+  "pelo",
+  "pela",
+  "pelos",
+  "pelas",
+  "num",
+  "numa",
+  "acerca",
+  "diante",
+  "perante",
+  "the",
+  "this",
+  "that",
+  "these",
+  "those",
+  "he",
+  "she",
+  "it",
+  "they",
+  "his",
+  "her",
+  "its",
+  "their",
+  "each",
+  "all",
+  "every",
+  "no",
+  "about",
+  "of",
+  "on",
+  "to",
+  "in",
+  "with",
+  "for",
+  "from",
+  "by",
+  "an",
+  "a",
+]);
+const NOMES_PROPRIOS = new Set([
+  "deus",
+  "jesus",
+  "cristo",
+  "senhor",
+  "paulo",
+  "pedro",
+  "joao",
+  "tiago",
+  "mateus",
+  "marcos",
+  "lucas",
+  "moises",
+  "davi",
+  "abraao",
+  "isaac",
+  "jaco",
+  "maria",
+  "jose",
+  "estevao",
+  "barnabe",
+  "timoteo",
+  "tito",
+  "silas",
+  "policarpo",
+  "clemente",
+  "inacio",
+  "irineu",
+  "justino",
+  "orígenes",
+  "origenes",
+  "tertuliano",
+  "agostinho",
+  "igreja",
+  "espirito",
+  "pai",
+  "filho",
+  "evangelho",
+  "didaque",
+  "israel",
+  "jerusalem",
+  "roma",
+  "corinto",
+  "galacia",
+  "efeso",
+  "god",
+  "jesus",
+  "christ",
+  "lord",
+  "paul",
+  "peter",
+  "john",
+  "james",
+  "matthew",
+  "mark",
+  "luke",
+  "moses",
+  "david",
+  "abraham",
+  "mary",
+  "joseph",
+  "stephen",
+  "spirit",
+  "father",
+  "son",
+  "church",
+  "gospel",
+]);
+
+/** Verdadeiro quando uma oração do conteúdo atribuído abre com um começo aceito. `coordenada` = veio depois de "e/and/ou/or/mas/but". */
+function comecoDeOracaoAceito(palavras: readonly string[], coordenada: boolean): boolean {
+  const primeira = palavras[0];
+  if (primeira === undefined) return true;
+  const t = tok(primeira);
+  if (t === "" || IMPERATIVOS.has(t) || CORTESIAS.has(t)) return false;
+  if (COMECOS_DE_ORACAO.has(t)) return true;
+  if (abreComMaiuscula(primeira) && NOMES_PROPRIOS.has(t)) return true;
+  // infinitivo como sujeito nominal ("perdoar é soltar a dívida"); imperativo de -ar/-er/-ir nunca termina assim
+  if (/(?:ar|er|ir)$/.test(t) && t.length >= 5) return true;
+  // coordenado de um substantivo no plural ("às quartas e sextas"): imperativo em PT e EN nunca termina em "s"
+  if (coordenada && /s$/.test(t) && t.length >= 4) return true;
+  // substantivo abstrato por sufixo ("forgiveness", "perdoamento"): imperativo não termina assim
+  if (
+    /(?:ness|tion|sion|ment|ity|ship|hood|ism|ance|ence|cao|sao|dade|mento|ismo|agem)$/.test(t) &&
+    t.length >= 6
+  )
+    return true;
   return false;
 }
 
+/** Divide o conteúdo em orações por pontuação e conjunção; devolve cada uma com o tipo de ligação. */
+function oracoesDe(palavras: readonly string[]): { palavras: string[]; coordenada: boolean }[] {
+  const saida: { palavras: string[]; coordenada: boolean }[] = [];
+  let atual: string[] = [];
+  let coordenada = false;
+  const fechar = (proxima: boolean) => {
+    if (atual.length > 0) saida.push({ palavras: atual, coordenada });
+    atual = [];
+    coordenada = proxima;
+  };
+  for (const bruto of palavras) {
+    if (/^[—–-]+$/.test(bruto)) {
+      fechar(false);
+      continue;
+    }
+    const t = tok(bruto);
+    // Conjunção pela palavra CRUA em minúscula: "é" (verbo) normaliza para "e" e não pode virar conjunção.
+    if (["e", "and", "ou", "or", "mas", "but"].includes(bruto.toLowerCase())) {
+      fechar(true);
+      continue;
+    }
+    if (["que", "that", "pois", "porque", "because"].includes(t)) {
+      fechar(false);
+      continue;
+    }
+    atual.push(bruto);
+    if (/[,;:.!?)]$/.test(bruto)) fechar(false);
+  }
+  fechar(false);
+  return saida;
+}
+
 /**
- * Verdadeiro quando a frase ABRE com atribuição explícita à Fonte ou ao autor (aberturas A e B acima). Só a abertura: o conteúdo
- * normativo é da segunda trava (`ehRecomendacao`). Falha segura: entrada ruim ou vazia devolve falso.
+ * Verdadeiro quando a frase ABRE com atribuição explícita à Fonte ou ao autor (aberturas A e B) E o CONTEÚDO atribuído, oração por
+ * oração, só abre com começos aceitos (lista de permissão). A atribuição não "lava" o que vem depois: "O texto diz: por favor perdoe..."
+ * cai porque a oração "por favor perdoe..." não abre com começo aceito. O conteúdo normativo é da segunda trava (`ehRecomendacao`).
+ * Falha segura: entrada ruim, vazia ou sem conteúdo devolve falso.
  */
 export function ehDescricaoAtribuida(afirmacao: unknown): boolean {
   if (typeof afirmacao !== "string") return false;
@@ -583,20 +875,31 @@ export function ehDescricaoAtribuida(afirmacao: unknown): boolean {
   if (palavras.length < 2) return false;
   const normais = palavras.map(tok);
 
-  // A. preposição de fonte + fonte.
+  // A. preposição de fonte + fonte; o resto é conteúdo atribuído.
   for (const opener of OPENERS_DE_FONTE) {
-    if (opener.every((p, i) => normais[i] === p)) {
-      if (fonteReconhecida(palavras.slice(opener.length))) return true;
+    if (!opener.every((p, i) => normais[i] === p)) continue;
+    const consumidas = fonteReconhecida(palavras.slice(opener.length));
+    if (consumidas > 0) {
+      const conteudo = palavras.slice(opener.length + consumidas);
+      if (
+        conteudo.length > 0 &&
+        oracoesDe(conteudo).every((o) => comecoDeOracaoAceito(o.palavras, o.coordenada))
+      )
+        return true;
     }
   }
 
-  // B. sujeito + verbo de relato, em até 5 palavras sem pontuação no meio.
+  // B. sujeito + verbo de relato, em até 5 palavras sem pontuação no meio; o resto é conteúdo atribuído.
   const inicio = normais[0] as string;
   if (!ARTIGOS.has(inicio) && !abreComMaiuscula(palavras[0] as string)) return false;
   for (let i = 1; i <= 5 && i < palavras.length; i++) {
     if (fechaOracao(palavras[i - 1] as string)) return false;
     if (VERBOS_DE_RELATO.has(normais[i] as string)) {
-      return !algumImperativo(palavras.slice(0, i));
+      if (algumImperativo(palavras.slice(0, i))) return false;
+      // "diz:" ou "diz," já é o fim da abertura; "diz que/that" tira o complementizador; "escreve aos coríntios" segue como objeto.
+      const conteudo = palavras.slice(i + 1);
+      if (conteudo.length === 0) return false;
+      return oracoesDe(conteudo).every((o) => comecoDeOracaoAceito(o.palavras, o.coordenada));
     }
   }
   return false;

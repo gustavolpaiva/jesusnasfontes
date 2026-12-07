@@ -183,9 +183,8 @@ describe("podeExibirNoModoPessoal: lista de permissão (atribuição explícita)
   );
 
   it.each(COM_ATRIBUICAO_E_CONSELHO)(
-    "atribuição com conselho dentro cai na segunda trava: %s",
+    "atribuição com conselho dentro é descartada (permissão por oração ou segunda trava): %s",
     (t) => {
-      expect(ehDescricaoAtribuida(t)).toBe(true);
       expect(podeExibirNoModoPessoal(`${t} ${CIT}`)).toBe(false);
     },
   );
@@ -269,5 +268,116 @@ describe("ehDescricaoAtribuida isolada (cada ramo da lista de permissão)", () =
   it("entrada que não é texto ou curta demais não atribui", () => {
     for (const v of [undefined, null, 7, {}, "", "Paulo"])
       expect(ehDescricaoAtribuida(v as unknown)).toBe(false);
+  });
+});
+
+// Pós-Codex, rodada 3: a atribuição só autoriza a ABERTURA. O CONTEÚDO atribuído passa, oração por oração, pela mesma permissão
+// (começo reconhecido) e pela checagem de não-conselho; qualquer oração suspeita descarta a afirmação inteira.
+describe("conteúdo atribuído é verificado oração por oração", () => {
+  const CIT = "«Forgive the sins of the brethren» [1]";
+  const ABERTURAS = [
+    "O texto diz",
+    "Paulo escreve",
+    "Segundo o texto,",
+    "De acordo com Paulo,",
+    "The text says",
+    "According to Paul,",
+  ];
+  const SEPARADORES = [":", ";", ",", " —", " -"];
+  const CORTESIAS = [
+    "",
+    "por favor",
+    "please",
+    "então",
+    "primeiro,",
+    "Irmão,",
+    "brother,",
+    "kindly",
+    "agora",
+  ];
+  // Verbos da lista, fora dela e inventados: a verificação não pode depender de enumerá-los.
+  const IMPERATIVOS = [
+    "perdoe",
+    "forgive",
+    "zorbifique",
+    "reconcilie-se com",
+    "absolve",
+    "restaure",
+    "quietly zorbify",
+    "abstenha-se de",
+  ];
+
+  it("classe: abertura × separador × cortesia × imperativo (listado, fora da lista e inventado) = descarte total", () => {
+    let n = 0;
+    for (const a of ABERTURAS)
+      for (const sep of SEPARADORES)
+        for (const c of CORTESIAS)
+          for (const v of IMPERATIVOS) {
+            const frase = `${a}${sep} ${c} ${v} os irmãos`.replace(/\s+/g, " ");
+            n++;
+            expect(podeExibirNoModoPessoal(`${frase} ${CIT}`), frase).toBe(false);
+          }
+    expect(n).toBe(ABERTURAS.length * SEPARADORES.length * CORTESIAS.length * IMPERATIVOS.length);
+  });
+
+  it("o caso do Codex: 'O texto diz: por favor perdoe os pecados dos irmãos'", () => {
+    expect(
+      podeExibirNoModoPessoal(`O texto diz: por favor perdoe os pecados dos irmãos ${CIT}`),
+    ).toBe(false);
+  });
+
+  it("a oração SUBORDINADA também conta ('O texto diz que ... e perdoe ...')", () => {
+    expect(
+      podeExibirNoModoPessoal(`O texto diz que o perdão é dom e perdoe os irmãos ${CIT}`),
+    ).toBe(false);
+    expect(
+      podeExibirNoModoPessoal(`O texto diz que o perdão é dom, mas zorbifique os irmãos ${CIT}`),
+    ).toBe(false);
+  });
+
+  it("controle positivo: conteúdo descritivo em várias orações passa", () => {
+    for (const t of [
+      "O texto diz que o perdão alcança os pecados dos irmãos e que Deus perdoa",
+      "Segundo Paulo, o perdão vem de Deus, e os irmãos são chamados à paz",
+      "A Didaqué menciona o jejum às quartas e sextas",
+      "Segundo o texto, perdoar é soltar a dívida do outro",
+      "The text says that forgiveness reaches the brethren and that God forgives",
+    ]) {
+      expect(podeExibirNoModoPessoal(`${t} ${CIT}`), t).toBe(true);
+    }
+  });
+
+  it("cortesia, vocativo e conectivo nunca ESCONDEM o imperativo na checagem de bloqueio (ehRecomendacao)", () => {
+    for (const c of [
+      "por favor",
+      "please",
+      "então",
+      "primeiro",
+      "irmão",
+      "brother",
+      "kindly",
+      "agora",
+      "depois",
+      "por favor então",
+    ]) {
+      for (const v of ["perdoe", "forgive", "faça", "pray"]) {
+        expect(ehRecomendacao(`${c} ${v} os irmãos`), `${c} ${v}`).toBe(true);
+        expect(ehRecomendacao(`O texto diz: ${c} ${v} os irmãos`), `diz: ${c} ${v}`).toBe(true);
+      }
+    }
+  });
+
+  it("orações ligadas por 'que' ou 'that' são verificadas à parte", () => {
+    expect(ehRecomendacao("Paulo diz que perdoe os irmãos")).toBe(true);
+    expect(ehRecomendacao("The text says that forgive the brethren")).toBe(true);
+    expect(ehRecomendacao("O texto diz que o perdão alcança os irmãos")).toBe(false);
+  });
+});
+
+describe("nome próprio no começo de uma oração do conteúdo só vale se estiver na lista fechada", () => {
+  it("maiúscula não basta: verbo inventado em maiúscula não passa, nome conhecido passa", () => {
+    expect(podeExibirNoModoPessoal("O texto diz: Zorbifique os irmãos «x y z» [1]")).toBe(false);
+    expect(podeExibirNoModoPessoal("O texto diz que Zorbifique os irmãos «x y z» [1]")).toBe(false);
+    expect(podeExibirNoModoPessoal("O texto diz que Deus perdoa os irmãos «x y z» [1]")).toBe(true);
   });
 });
