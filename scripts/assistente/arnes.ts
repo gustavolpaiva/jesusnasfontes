@@ -368,6 +368,43 @@ export function fabricarLerRefs(porta: Porta) {
   };
 }
 
+/**
+ * O SNAPSHOT da execução (pós-Codex rodada 2, plano 04-33): UMA conexão do papel do Assistente numa transação READ ONLY em REPEATABLE
+ * READ, aberta ANTES da captura da identidade. A captura, TODA leitura do motor (recuperação e `ref`) e a reconferência final correm nela:
+ * enxergam o MESMO estado, então a identidade prova "mesmo Acervo" para o que foi lido. Hash antes/depois, sozinho, não prova (ABA:
+ * publicar, recuperar e despublicar entre as duas leituras devolve o mesmo hash). A política de linha do papel vale como sempre.
+ * `porta` tem a assinatura da porta do papel, sem abrir transação nova; `fim` devolve a conexão (sem ele o `pool.end` não termina).
+ */
+export async function abrirSnapshotDoAcervo(
+  pool: pg.Pool,
+  conferir: () => Promise<unknown> = async () => undefined,
+  nivel: "REPEATABLE READ" | "READ COMMITTED" = "REPEATABLE READ",
+): Promise<{ porta: Porta; fim: () => Promise<void> }> {
+  await conferir();
+  const { drizzle } = await import("drizzle-orm/node-postgres");
+  const cliente = await pool.connect();
+  try {
+    await cliente.query(`begin isolation level ${nivel} read only`);
+    // o snapshot nasce na PRIMEIRA consulta: fixa-o já, antes de qualquer leitura do motor
+    await cliente.query("select 1");
+  } catch (erro) {
+    cliente.release(true);
+    throw erro;
+  }
+  const db = drizzle(cliente) as unknown as Tx;
+  return {
+    porta: async (fn) => fn(db),
+    fim: async () => {
+      try {
+        await cliente.query("rollback");
+        cliente.release();
+      } catch {
+        cliente.release(true);
+      }
+    },
+  };
+}
+
 type CampoLido = { readonly nome: string; readonly expr: string };
 type TabelaLida = {
   readonly tabela: string;
@@ -988,6 +1025,7 @@ function motorLexicalDoProcesso(
     recuperar: ConfiguracaoLexical["recuperar"];
     lerRefs: ConfiguracaoLexical["lerRefs"];
     lerAcervo: () => Promise<string>;
+    fim: () => Promise<void>;
     pool: pg.Pool;
   };
   let carregado: Promise<Aberto> | null = null;
@@ -995,24 +1033,24 @@ function motorLexicalDoProcesso(
     carregado ??= (async () => {
       // O mesmo caminho do Assistente em produção (papel `jnf_assistente`, ambiente conferido), com o pool NOSSO: assim o comando o
       // fecha ao fim e o processo termina sozinho, sem `process.exit` por cima de uma rejeição ainda não entregue.
-      const [{ drizzle }, { urlDoPapel }, { fabricarComAssistente }, { conferirAmbiente }] =
-        await Promise.all([
-          import("drizzle-orm/node-postgres"),
-          import("../../src/db/url"),
-          import("../../src/db/com-assistente"),
-          import("../../src/db/ambiente"),
-        ]);
+      const [{ urlDoPapel }, { conferirAmbiente }] = await Promise.all([
+        import("../../src/db/url"),
+        import("../../src/db/ambiente"),
+      ]);
       const { fabricarRecuperar } = await import("../../src/modules/assistente/recuperacao");
       const pool = new pg.Pool({
         connectionString: urlDoPapel("assistente", { agrupada: true }),
         max: 2,
       });
       pool.on("error", () => {});
-      const porta = fabricarComAssistente(() => drizzle(pool), conferirAmbiente);
+      // UMA transação de snapshot para a captura da identidade e para toda leitura do motor (ver `abrirSnapshotDoAcervo`)
+      const snapshot = await abrirSnapshotDoAcervo(pool, conferirAmbiente);
+      const porta = snapshot.porta;
       return {
         recuperar: fabricarRecuperar(porta),
         lerRefs: fabricarLerRefs(porta),
         lerAcervo: () => identidadeDoAcervo(porta),
+        fim: snapshot.fim,
         pool,
       };
     })();
@@ -1035,7 +1073,9 @@ function motorLexicalDoProcesso(
     fechar: async () => {
       if (carregado === null) return true;
       try {
-        const a = await esperarAte((await carregado).pool.end(), prazoDeFecharMs);
+        const aberto = await carregado;
+        const solto = await esperarAte(aberto.fim(), prazoDeFecharMs);
+        const a = solto && (await esperarAte(aberto.pool.end(), prazoDeFecharMs));
         const { obterPool } = await import("../../src/db/cliente");
         const b = await esperarAte(obterPool().end(), prazoDeFecharMs);
         return a && b;

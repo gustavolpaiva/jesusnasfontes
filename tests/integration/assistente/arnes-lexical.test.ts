@@ -2,6 +2,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, inject, it, vi } from "vitest";
@@ -10,6 +11,7 @@ import { expandirConsulta } from "@/modules/assistente/expansao";
 import { fabricarRecuperar } from "@/modules/assistente/recuperacao";
 import {
   ACERVO_LIDO,
+  abrirSnapshotDoAcervo,
   criarMotorLexical,
   esquemaExecucao,
   executar,
@@ -914,6 +916,81 @@ perguntas:
         { resumo: ["inefavel"], paragrafos: [["jubiloso"]] },
       ]);
       expect(await ler()).toBe(base);
+    });
+  });
+
+  // ─────────── o snapshot da execução (pós-Codex rodada 2): publicar-e-despublicar no meio (ABA) não passa ───────────
+  describe("snapshot único: captura e leituras do motor no mesmo estado", () => {
+    const TERMO = "ultrajoso";
+    const pedido = { consultaPt: "", consultaEn: TERMO, limite: 20 };
+    const publicar = (v: boolean) =>
+      carga.query("update acervo.fonte set publicada = $1 where slug = 'snap-aba'", [v]);
+
+    /** Roda a sequência do ABA sobre o nível pedido e devolve o que o motor viu e as identidades. */
+    async function aba(nivel?: "READ COMMITTED") {
+      const s = await abrirSnapshotDoAcervo(poolAssistente, async () => undefined, nivel);
+      try {
+        const captura = await identidadeDoAcervo(s.porta);
+        await publicar(true); // OUTRA conexão publica depois da captura
+        const vistos = await fabricarRecuperar(s.porta)(pedido);
+        await publicar(false); // e despublica antes da reconferência
+        const reconferencia = await identidadeDoAcervo(s.porta);
+        return { captura, reconferencia, vistos: vistos.map((t) => t.paragrafoId) };
+      } finally {
+        await publicar(false).catch(() => {});
+        await s.fim();
+      }
+    }
+
+    beforeAll(async () => {
+      await semearIntegral({ carga }, "snap-aba", false, [
+        { resumo: ["xibolete"], paragrafos: [[TERMO]] },
+      ]);
+    }, 60_000);
+
+    it("controle positivo: sem concorrência o snapshot enxerga a Fonte publicada e a identidade bate com a de fora", async () => {
+      const fora = await identidadeDoAcervo(porta(poolAssistente));
+      const s = await abrirSnapshotDoAcervo(poolAssistente);
+      try {
+        expect(await identidadeDoAcervo(s.porta)).toBe(fora);
+        expect(await fabricarRecuperar(s.porta)(pedido)).toEqual([]);
+      } finally {
+        await s.fim();
+      }
+      await publicar(true);
+      try {
+        const s2 = await abrirSnapshotDoAcervo(poolAssistente);
+        try {
+          expect((await fabricarRecuperar(s2.porta)(pedido)).length).toBeGreaterThan(0);
+        } finally {
+          await s2.fim();
+        }
+      } finally {
+        await publicar(false);
+      }
+    });
+
+    it("com o snapshot: a Fonte publicada e despublicada por OUTRA conexão no meio não aparece e a identidade não muda", async () => {
+      const r = await aba();
+      expect(r.vistos).toEqual([]);
+      expect(r.reconferencia).toBe(r.captura);
+    });
+
+    it("sem o snapshot (READ COMMITTED) o ABA passa: o motor vê a Fonte e as duas identidades coincidem (o mutante reprova o teste acima)", async () => {
+      const r = await aba("READ COMMITTED");
+      expect(r.vistos.length).toBeGreaterThan(0);
+      expect(r.reconferencia).toBe(r.captura);
+    });
+
+    it("a transação é somente leitura: escrita pelo snapshot é recusada", async () => {
+      const s = await abrirSnapshotDoAcervo(poolAssistente);
+      try {
+        await expect(
+          s.porta((tx) => tx.execute(sql`update acervo.fonte set titulo = titulo`)),
+        ).rejects.toThrow();
+      } finally {
+        await s.fim();
+      }
     });
   });
 });
