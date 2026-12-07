@@ -11,6 +11,7 @@ import {
   listarPropostasDoAdmin,
   type PaginaDaFila,
 } from "@/modules/propostas-de-fonte/admin-leitura";
+import { AvisoDeDecisao, DecidirDialogo } from "./decidir-dialogo";
 import { ListaDePropostas } from "./lista-de-propostas";
 
 // A fila de Propostas de fonte do Admin (PROP-03; AD5-04, AD5-07; UI-SPEC Tela 3), só leitura. `listarPropostasDoAdmin` confere
@@ -113,7 +114,16 @@ export default async function PaginaDePropostas({
               })}
             </ul>
           </nav>
-          <ListaDePropostas propostas={pagina.itens} filtro={filtro} />
+          <AvisoDeDecisao />
+          <ListaDePropostas
+            propostas={pagina.itens}
+            filtro={filtro}
+            renderAcoes={(p) =>
+              p.situacao === "pendente" ? (
+                <DecidirDialogo propostaId={p.id} titulo={p.titulo} autor={p.autor} />
+              ) : null
+            }
+          />
           {pagina.proximoCursor ? (
             <div>
               <Button asChild variant="secondary">
