@@ -129,7 +129,9 @@ export function DecidirDialogo({ propostaId, titulo, autor }: Props) {
   const problema = lido.ok ? null : lido.campo === "motivo" ? lido.problema : "forma";
   const curto = problema === "vazio";
   const invalido = problema !== null;
-  const pontos = Array.from(lido.ok ? lido.valor.motivo : motivo).length;
+  // Aceito: os pontos do texto JÁ normalizado, o que o servidor contou. Recusado: a normalização de composição (NFC) que `lerDecisao`
+  // aplica antes de contar (letra + acento solto vira uma letra só); o colapso de espaços e quebras não é exposto pelo módulo.
+  const pontos = Array.from(lido.ok ? lido.valor.motivo : motivo.normalize("NFC")).length;
   const erroDoCampo =
     problema === "longo" || problema === "caractere"
       ? mensagemDeCampo("motivo", problema, "decisao")

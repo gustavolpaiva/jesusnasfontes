@@ -110,9 +110,17 @@ const decisoes = (id: string) =>
   ]);
 const tarefas = (id: string) =>
   contar("select count(*) as n from admin.tarefa_de_ficha where proposta_id = $1", [id]);
-const acervo = async () => ({
-  fontes: await contar("select count(*) as n from acervo.fonte"),
-  fichas: await contar("select count(*) as n from acervo.ficha"),
+// O que a aprovação poderia criar no Acervo: Fonte (e ficha) com o título DA Proposta. Só essas linhas, nunca o total das tabelas
+// (outros testes semeiam Fontes e fichas em paralelo).
+const acervoDe = async (id: string) => ({
+  fontes: await contar(
+    "select count(*) as n from acervo.fonte where titulo = (select titulo from privado.proposta_de_fonte where id = $1)",
+    [id],
+  ),
+  fichas: await contar(
+    "select count(*) as n from acervo.ficha f join acervo.fonte o on o.id = f.fonte_id where o.titulo = (select titulo from privado.proposta_de_fonte where id = $1)",
+    [id],
+  ),
 });
 
 /** Registra a tarefa criada pela aprovação na semente do dono para a limpeza (só o que a execução criou, por ID). */
@@ -131,7 +139,7 @@ test("aprovar: a tarefa de ficha nasce em rascunho, o Acervo não muda, e a Prop
 }) => {
   await entrarComoAdmin(page, "admin-decide");
   const id = idDe(1);
-  const antes = await acervo();
+  const antes = await acervoDe(id);
   await page.goto(FILA);
   await abrir(page, titulo(1), "Aprovar");
   const d = dialogo(page);
@@ -154,7 +162,7 @@ test("aprovar: a tarefa de ficha nasce em rascunho, o Acervo não muda, e a Prop
     ),
   ).toBe(1);
   await registrarTarefa(principal, id);
-  expect(await acervo()).toEqual(antes);
+  expect(await acervoDe(id)).toEqual(antes);
 
   await page.goto(`${FILA}?filtro=aprovadas`);
   const la = linhaDe(page, titulo(1));
@@ -170,8 +178,11 @@ test("recusar: decisão com motivo, nenhuma tarefa, e a Proposta vai a Recusadas
 }) => {
   await entrarComoAdmin(page, "admin-decide-rec");
   const id = idDe(2);
-  const antes = await acervo();
-  const tarefasAntes = await contar("select count(*) as n from admin.tarefa_de_ficha");
+  const antes = await acervoDe(id);
+  const doGrupo = `{${principal.pendentes.map((x) => x.id).join(",")}}`;
+  const daConsulta =
+    "select count(*) as n from admin.tarefa_de_ficha where proposta_id = any($1::uuid[])";
+  const tarefasAntes = await contar(daConsulta, [doGrupo]);
   await page.goto(FILA);
   await abrir(page, titulo(2), "Recusar");
   const d = dialogo(page);
@@ -182,8 +193,8 @@ test("recusar: decisão com motivo, nenhuma tarefa, e a Proposta vai a Recusadas
 
   expect(await decisaoNoBanco(id)).toBe("recusada|Já temos uma edição desta obra no Acervo.");
   expect(await tarefas(id)).toBe(0);
-  expect(await contar("select count(*) as n from admin.tarefa_de_ficha")).toBe(tarefasAntes);
-  expect(await acervo()).toEqual(antes);
+  expect(await contar(daConsulta, [doGrupo])).toBe(tarefasAntes);
+  expect(await acervoDe(id)).toEqual(antes);
   await page.goto(`${FILA}?filtro=recusadas`);
   await expect(linhaDe(page, titulo(2))).toHaveCount(1);
 });
@@ -264,6 +275,7 @@ test("duas abas: a primeira decide, a segunda vê o aviso fixo, a decisão da pr
 });
 
 test("segundo fator vencido: mensagem fixa com o caminho de confirmar, motivo mantido, nada gravado; confirmado, a mesma decisão vale", async ({
+  browser,
   page,
 }) => {
   const a = await entrarComoAdmin(page, "admin-decide-mfa");
@@ -275,20 +287,27 @@ test("segundo fator vencido: mensagem fixa com o caminho de confirmar, motivo ma
     .getByLabel("Motivo da decisão")
     .fill("Vale escrever a ficha, mesmo com a sessão vencida.");
   // O segundo fator vence no meio do fluxo (a linha da sessão some do banco). A exclusão é só do Admin sintético desta execução:
-  // antes, conta as linhas dele (controle positivo: há >= 1) e o total; depois, o total cai EXATAMENTE por essas linhas (teto: nenhuma
-  // linha de outra conta some) e ele fica com 0.
+  // antes, conta as linhas dele (controle positivo: há >= 1); depois, ele fica com 0 e as de outra conta seguem intactas.
   const dele = `select count(*) as n from admin.sessao_mfa where session_id in (select s.id from auth.session s join auth."user" u on u.id = s.user_id where u.email = $1)`;
   const email = a.endereco.toLowerCase();
   const dasLinhas = await contar(dele, [email]);
-  const totalAntes = await contar("select count(*) as n from admin.sessao_mfa");
   expect(dasLinhas).toBeGreaterThanOrEqual(1);
   expect(dasLinhas).toBeLessThanOrEqual(5);
+  // INTERFERÊNCIA (outro teste, outro worker): um OUTRO Admin ganha sessão com segundo fator no meio da medição.
+  const contextoDeOutro = await browser.newContext();
+  const paginaDeOutro = await contextoDeOutro.newPage();
+  const outroAdmin = await entrarComoAdmin(paginaDeOutro, "admin-decide-mfa-outro");
+  const dasLinhasDoOutro = await contar(dele, [outroAdmin.endereco.toLowerCase()]);
+  expect(dasLinhasDoOutro).toBeGreaterThanOrEqual(1);
   await escrever(
     'delete from admin.sessao_mfa where session_id in (select s.id from auth.session s join auth."user" u on u.id = s.user_id where u.email = $1)',
     [email],
   );
   expect(await contar(dele, [email])).toBe(0);
-  expect(await contar("select count(*) as n from admin.sessao_mfa")).toBe(totalAntes - dasLinhas);
+  // Só as linhas de cada Admin da execução, nunca o total da tabela (outros testes criam sessão MFA a qualquer momento): as do Admin que
+  // venceu somem; as do OUTRO Admin (criadas no meio) seguem exatamente como estavam.
+  expect(await contar(dele, [outroAdmin.endereco.toLowerCase()])).toBe(dasLinhasDoOutro);
+  await contextoDeOutro.close();
   await d.getByRole("button", { name: "Aprovar", exact: true }).click();
   const erro = dialogo(page)
     .getByRole("alert")
@@ -409,6 +428,17 @@ test("motivo no teto de 1.000 pontos de código: 500 suplementares + 500 BMP val
   const d = dialogo(page);
   const campo = d.getByLabel("Motivo da decisão");
   const confirmar = d.getByRole("button", { name: "Recusar", exact: true });
+
+  // Letra + acento solto ("e" + U+0301): 1.001 delas são 2.002 pontos brutos, mas 1.001 depois da normalização NFC do servidor. O contador
+  // mostra o número da validação (1.001), nunca o bruto (2.002); com 1.000 vale (controle positivo).
+  const decomposto = "e\u0301";
+  await campo.fill(decomposto.repeat(1001));
+  await expect(d.getByText("1.001 de 1.000 caracteres")).toBeVisible();
+  await expect(d.getByText("2.002 de 1.000 caracteres")).toHaveCount(0);
+  await expect(confirmar).toBeDisabled();
+  await campo.fill(decomposto.repeat(1000));
+  await expect(d.getByText("1.000 de 1.000 caracteres")).toBeVisible();
+  await expect(confirmar).toBeEnabled();
 
   // Controle negativo: 1.001 pontos (501 suplementares + 500 BMP; 1.502 unidades) é barrado, com o erro e o contador nos pontos reais.
   const longo = SUPLEMENTARES.repeat(501) + "a".repeat(500);
