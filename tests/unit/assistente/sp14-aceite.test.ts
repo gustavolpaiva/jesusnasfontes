@@ -421,6 +421,35 @@ describe("sp14-aceite: fatia, somar e canário contra o simulado", () => {
     expect(json.ids).toEqual(["a-01", "a-02"]);
   });
 
+  it("--somar recusa a mesma fatia repetida e fatias que se cruzam (nunca conta a mesma pergunta duas vezes) (04-38)", async () => {
+    const a = await rodar(["--fatia", "1-2"]);
+    const cruzada = await rodar(["--fatia", "2-3"]);
+    const b = await rodar(["--fatia", "3-4"]);
+    if (a.arquivo === undefined || cruzada.arquivo === undefined || b.arquivo === undefined)
+      throw new Error("fatia sem arquivo");
+    const somar = (...arquivos: string[]) =>
+      executar(
+        [
+          "--contra-ficticia",
+          FICTICIA,
+          ...arquivos.flatMap((f) => ["--somar", f]),
+          "--saida",
+          saida,
+        ],
+        { ambiente: {}, criarMotor: vi.fn(), executarArnes: vi.fn(), raizDoProduto: produto },
+      );
+    // O mesmo arquivo nove vezes, mais uma fatia equivalente: a soma não anuncia nada.
+    const repetida = await somar(...Array<string>(9).fill(a.arquivo), b.arquivo);
+    expect(repetida.codigo).toBe(2);
+    expect(repetida.stderr).toBe("RECUSADO: fatias-sobrepostas");
+    // Intervalos que se cruzam (1-2 e 2-3 dividem a-02).
+    const cruzam = await somar(a.arquivo, cruzada.arquivo);
+    expect(cruzam.codigo).toBe(2);
+    expect(cruzam.stderr).toBe("RECUSADO: fatias-sobrepostas");
+    // Controle positivo: fatias disjuntas somam.
+    expect((await somar(a.arquivo, b.arquivo)).codigo).toBe(0);
+  });
+
   it("--somar junta contagens e recusa fatias de modelo, versão ou identidade do Acervo diferentes", async () => {
     const a = await rodar(["--fatia", "1-2"]);
     const b = await rodar(["--fatia", "3-4"]);

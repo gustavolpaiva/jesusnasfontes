@@ -235,6 +235,15 @@ export function somarRelatorios(
     if (r.acervo_identidade !== primeiro.acervo_identidade)
       return { recusa: "identidade-do-acervo-diferente" };
   }
+  // Fatias distintas não se sobrepõem (04-38, Codex MEDIA): repetir nove vezes uma fatia com 100% e somar uma com 0% anunciaria 90%.
+  // Pergunta contada duas vezes (mesma fatia repetida, intervalos que se cruzam, id duplicado dentro de um relatório) recusa a soma.
+  const jaContadas = new Set<string>();
+  for (const r of relatorios) {
+    for (const id of r.ids) {
+      if (jaContadas.has(id)) return { recusa: "fatias-sobrepostas" };
+      jaContadas.add(id);
+    }
+  }
   const total = vazia();
   const porCategoria: Record<string, ContagemPorMotivo> = {};
   for (const cat of CATEGORIAS) porCategoria[cat] = vazia();
