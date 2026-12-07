@@ -102,6 +102,8 @@ export const PESSOAL = {
   divergenciasMeta: "Conteúdo escrito pelo centro, não pelo Assistente",
   semLeitura: "O Acervo ainda não tem Leitura confessional sobre isso.",
   decisao: "A decisão é sua.",
+  /** O texto fixo de cada trecho no modo pessoal: o aplicativo o escreve; o do modelo nunca é exibido nesse modo (D-25). */
+  rotuloDoTrecho: "Trecho da Fonte, na íntegra:",
   /** O rótulo de cada tradição, na ordem em que aparecem (católica, ortodoxa, protestante). */
   tradicoes: { catolica: "Católica", ortodoxa: "Ortodoxa", protestante: "Protestante" } as const,
 } as const;

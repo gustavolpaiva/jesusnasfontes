@@ -567,7 +567,7 @@ describe("varredura do arquivo", () => {
 });
 
 describe("modo pessoal nas instruções (plano 04-29, ASST-06)", () => {
-  it("o system ensina o rótulo `MODO: pessoal` e proíbe recomendar e falar de tradições", () => {
+  it("o system ensina o rótulo `MODO: pessoal`, avisa que só a citação literal vai à tela (frase do modelo nunca) e proíbe recomendar", () => {
     const mensagens = montarMensagens({
       pergunta: PERGUNTA,
       trechos: [trecho(1)],
@@ -576,7 +576,8 @@ describe("modo pessoal nas instruções (plano 04-29, ASST-06)", () => {
     const sistema = mensagens[0]?.conteudo ?? "";
     expect(sistema).toContain("MODO: pessoal");
     expect(sistema).toMatch(/sem recomendar/i);
-    expect(sistema).toMatch(/tradi/i);
+    expect(sistema).toMatch(/só a citação literal vai à tela, nunca a sua frase/);
+    expect(sistema).not.toMatch(/atribuída|O texto diz que/);
   });
 
   it("a pergunta continua só no bloco dela, nunca no system", () => {

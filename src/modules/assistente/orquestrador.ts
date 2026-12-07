@@ -1,5 +1,5 @@
 import { analisar } from "./analisador";
-import { afirmacaoExibida } from "./citacao-exibida";
+import { afirmacaoExibida, citacaoDoTrecho, ErroDeCitacaoExibida } from "./citacao-exibida";
 import type {
   AfirmacaoExibida,
   BracoDeRecuperacao,
@@ -22,7 +22,7 @@ import {
 } from "./instrucoes";
 import { LIMIAR_DE_SIMILARIDADE } from "./limiar";
 import type { Configuracao, Janela, Provedor } from "./livro-de-cota";
-import { ehPerguntaPessoal, podeExibirNoModoPessoal } from "./pessoal";
+import { ehPerguntaPessoal } from "./pessoal";
 import type { PortaDeProvedor } from "./porta";
 import {
   type PedidoDeRecuperacao,
@@ -30,6 +30,7 @@ import {
   type TrechoRecuperado,
 } from "./recuperacao";
 import type { PedidoDoRoteador, Resposta } from "./roteador";
+import { PESSOAL } from "./textos";
 import { type Limiar, type Veredito, validarComSemantico } from "./validador-citacao";
 import type { VerificadorSemantico } from "./verificador-semantico";
 
@@ -67,7 +68,8 @@ import type { VerificadorSemantico } from "./verificador-semantico";
 //
 // MODO PESSOAL (plano 04-29, ASST-06): a pergunta pessoal ou de fé é reconhecida por DUAS vias que bastam sozinhas, a heurística
 // (`ehPerguntaPessoal`, decidida só DEPOIS da crise e dos consentimentos) e o rótulo `MODO: pessoal` do modelo (analisador). Reconhecida
-// por qualquer uma, o desfecho é `pessoal` e NUNCA `sem_fonte`: as afirmações que o validador aceitou (zero ou mais), as Divergências
+// por qualquer uma, o desfecho é `pessoal` e NUNCA `sem_fonte`: as Citações LITERAIS do banco dos trechos que o validador aceitou
+// (zero ou mais; o texto do modelo NUNCA é exibido, serve só para escolher o trecho), as Divergências
 // AUTORADAS lidas do conteúdo pelo papel do aplicativo (`lerDivergencias`, nada do modelo) e `semLeituraConfessional` quando não há
 // Divergência que combine; o aviso fixo de que a decisão é da pessoa é texto da tela (`textos.ts`). Vale para a recusa do modelo, para a
 // camada 1 e para a recuperação vazia, sem chamar o provedor onde ele não seria chamado. O que não vira `pessoal`: o bloqueio político
@@ -266,8 +268,6 @@ export type MedicaoDoPedido = {
     tipo: TrechoRecuperado["tipo"];
   }[];
   afirmacoes: { veredito: Veredito }[];
-  /** Afirmações que o modo pessoal descartou ANTES do validador (sem veredito): só a contagem. */
-  descartadasNoModoPessoal: number;
 };
 
 export type SaidaDoOrquestrador = {
@@ -485,9 +485,7 @@ export function fabricarPerguntar(deps: DependenciasDoOrquestrador) {
 
     // A medição (plano 04-36): só ids, vereditos e contagens, acumulados ao longo do pedido e anexados à `meta` de QUALQUER saída.
     const medicao: MedicaoDoPedido | undefined =
-      deps.registrarMedicao === true
-        ? { recuperados: [], afirmacoes: [], descartadasNoModoPessoal: 0 }
-        : undefined;
+      deps.registrarMedicao === true ? { recuperados: [], afirmacoes: [] } : undefined;
     const saida = (...argumentos: Parameters<typeof saidaBase>): SaidaDoOrquestrador => {
       const base = saidaBase(...argumentos);
       return medicao === undefined ? base : { ...base, meta: { ...base.meta, medicao } };
@@ -635,15 +633,11 @@ export function fabricarPerguntar(deps: DependenciasDoOrquestrador) {
       const afirmacoes: AfirmacaoExibida[] = [];
       let descartadas = analise.descartadas;
       const modoPessoal = pessoalPorHeuristica || analise.modo === "pessoal";
+      // Modo pessoal (decisão do dono, 07/12/2026): o texto do modelo NUNCA vai à tela. A afirmação serve só para ESCOLHER quais trechos do
+      // banco exibir, e só vale se o validador aceitou (citação literal presente no trecho e sustentada); o que se mostra é a Citação do
+      // banco, uma por trecho e sem repetir, sob o rótulo fixo do aplicativo.
+      const trechosDoModoPessoal = new Map<number, TrechoRecuperado>();
       for (const afirmacao of analise.afirmacoes) {
-        // Modo pessoal, LISTA DE PERMISSÃO (pós-Codex, rodada 2): só passa a descrição que ABRE com atribuição explícita à Fonte e não traz
-        // sinal normativo; o resto é descartado, mesmo com citação válida e confirmação semântica. Roda ANTES do validador (poupa o
-        // verificador) e falha seguro: na dúvida, descarta.
-        if (modoPessoal && !podeExibirNoModoPessoal(afirmacao.texto)) {
-          descartadas += 1;
-          if (medicao !== undefined) medicao.descartadasNoModoPessoal += 1;
-          continue;
-        }
         const veredito = await validarComSemantico(
           afirmacao,
           paraOValidador,
@@ -651,8 +645,21 @@ export function fabricarPerguntar(deps: DependenciasDoOrquestrador) {
           verificador,
         );
         if (medicao !== undefined) medicao.afirmacoes.push({ veredito });
-        if (veredito.aceita) afirmacoes.push(afirmacaoExibida(afirmacao, veredito, porN));
-        else descartadas += 1;
+        if (!veredito.aceita) {
+          descartadas += 1;
+          continue;
+        }
+        if (modoPessoal) {
+          for (const n of veredito.trechosUsados) {
+            const t = porN.get(n);
+            if (t === undefined) throw new ErroDeCitacaoExibida();
+            trechosDoModoPessoal.set(n, t);
+          }
+        } else afirmacoes.push(afirmacaoExibida(afirmacao, veredito, porN));
+      }
+      if (modoPessoal) {
+        for (const t of trechosDoModoPessoal.values())
+          afirmacoes.push({ texto: PESSOAL.rotuloDoTrecho, citacoes: [citacaoDoTrecho(t)] });
       }
 
       // (9) Pessoal (heurística ou rótulo): nunca `sem_fonte`, mesmo com zero afirmações aceitas.

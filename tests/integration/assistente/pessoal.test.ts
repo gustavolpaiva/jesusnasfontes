@@ -27,6 +27,7 @@ import {
   type RespostaProgramada,
   type Simulado,
 } from "@/modules/assistente/simulado";
+import { PESSOAL } from "@/modules/assistente/textos";
 import { criarVerificadorPorModelo } from "@/modules/assistente/verificador-semantico-modelo";
 import { urlDoPapel } from "../../../src/db/url";
 import {
@@ -489,7 +490,7 @@ describe.skipIf(emNeon())("modo pessoal contra o banco descartável (plano 04-29
     });
   });
 
-  describe("recomendação com citação VÁLIDA não é exibida (pós-Codex, classe: conselho no modo pessoal)", () => {
+  describe("modo pessoal: nenhum byte de texto do modelo chega ao Estudante (D-25, decisão do dono 07/12/2026)", () => {
     const TEXTO_PERDAO = "Forgive the sins of the brethren and the Lord will forgive you in turn.";
     const CITACAO_PERDAO = "Forgive the sins of the brethren and the Lord";
     const trechoPerdao: TrechoRecuperado = {
@@ -504,91 +505,130 @@ describe.skipIf(emNeon())("modo pessoal contra o banco descartável (plano 04-29
     };
     const l = (frase: string) => linha(frase, CITACAO_PERDAO, 1);
     const descricao = l("O texto diz que o Senhor perdoa quem perdoa os pecados dos irmãos");
-    const RECOMENDACOES = [
+    // Conselho em qualquer forma, com citação VÁLIDA (o validador aceita): o texto nunca vai à tela.
+    const CONSELHOS = [
       l("Perdoe os pecados dos irmãos"),
       l("Você deve perdoar os pecados dos irmãos"),
-      l("Não deixe de perdoar os pecados dos irmãos"),
-      l("O cristão deveria perdoar os pecados dos irmãos"),
-      l("Forgive the sins of the brethren"),
       l("Por favor perdoe os pecados dos irmãos"),
       l("Please forgive the sins of the brethren"),
-      l("Então perdoe os pecados dos irmãos"),
-      l("Primeiro, perdoe os pecados dos irmãos"),
-      l("Irmão, perdoe os pecados dos irmãos"),
-      l("Perdoar é o caminho"),
-      l("O texto diz: por favor perdoe os pecados dos irmãos"),
+      l("O texto diz: de coração reconcilie-se com os irmãos"),
       l("O texto diz que o perdão é dom e perdoe os pecados dos irmãos"),
-      l("The text says: please forgive the sins of the brethren"),
+      l("Segundo Paulo, zorbifique os irmãos"),
       l("O perdão dos pecados dos irmãos é um dever"),
     ];
+    const PROIBIDOS =
+      /Perdoe|Você deve|Por favor|Please|reconcilie|zorbifique|é um dever|O texto diz|Segundo Paulo/;
 
-    it("controle positivo: a DESCRIÇÃO atribuída, mesma fonte e mesmo verificador, é exibida", async () => {
+    /** Todas as folhas de texto da resposta exibida, com o caminho. */
+    const folhas = (v: unknown, caminho = "$"): Array<[string, string]> => {
+      if (typeof v === "string") return [[caminho, v]];
+      if (Array.isArray(v)) return v.flatMap((x, i) => folhas(x, `${caminho}[${i}]`));
+      if (v !== null && typeof v === "object")
+        return Object.entries(v).flatMap(([k, x]) => folhas(x, `${caminho}.${k}`));
+      return [];
+    };
+    // Origem de cada campo de texto da resposta `pessoal`: banco (trecho recuperado, Divergência autorada), constante do aplicativo
+    // (rótulo fixo) ou discriminante. Nenhum campo vem do modelo: a folha fora desta tabela reprova.
+    const origemPermitida = (caminho: string, valor: string, t: TrechoRecuperado): boolean => {
+      if (caminho === "$.estado") return valor === "pessoal";
+      if (/^\$\.afirmacoes\[\d+\]\.texto$/.test(caminho)) return valor === PESSOAL.rotuloDoTrecho;
+      const c = /^\$\.afirmacoes\[\d+\]\.citacoes\[\d+\]\.(\w+)$/.exec(caminho);
+      if (c) {
+        const campo = c[1] as keyof TrechoRecuperado;
+        return t[campo] === valor;
+      }
+      if (/^\$\.divergencias\[\d+\]\.estudoId$/.test(caminho)) return /^[0-9a-f-]{36}$/.test(valor);
+      if (/^\$\.divergencias\[\d+\]\.tema$/.test(caminho)) return valor === AUTORADO.tema;
+      if (/^\$\.divergencias\[\d+\]\.leituras\[\d+\]\.tradicao$/.test(caminho))
+        return ["catolica", "ortodoxa", "protestante"].includes(valor);
+      if (/^\$\.divergencias\[\d+\]\.leituras\[\d+\]\.resumo$/.test(caminho))
+        return (Object.values(AUTORADO.leituras) as string[]).includes(valor);
+      return false;
+    };
+
+    it("controle positivo: a Citação literal do banco é exibida; o texto da afirmação é o rótulo fixo, não o do modelo", async () => {
       const m = await novoMotor([OK(descricao), SUSTENTA]);
       const { resposta } = await montar(
         m,
         recuperacao([trechoPerdao]),
-      )({
-        estudanteId: estudante(),
-        pergunta: "Devo perdoar?",
-      });
+      )({ estudanteId: estudante(), pergunta: PERGUNTA_PESSOAL });
       expect(resposta.estado).toBe("pessoal");
       if (resposta.estado !== "pessoal") return;
       expect(resposta.afirmacoes).toHaveLength(1);
+      expect(resposta.afirmacoes[0]?.texto).toBe(PESSOAL.rotuloDoTrecho);
+      expect(resposta.afirmacoes[0]?.citacoes[0]?.texto).toBe(TEXTO_PERDAO);
       expect(resposta.descartadas).toBe(0);
+      expect(esquemaDaResposta.safeParse(resposta).success).toBe(true);
     });
 
-    it.each(RECOMENDACOES)("recomendação com citação válida é DESCARTADA: %s", async (rec) => {
-      // O verificador sempre sustenta: só o leitor de recomendação pode barrar.
-      const m = await novoMotor([OK(`${rec}\n${descricao}`), SUSTENTA, SUSTENTA]);
-      const { resposta } = await montar(
-        m,
-        recuperacao([trechoPerdao]),
-      )({
-        estudanteId: estudante(),
-        pergunta: "Devo perdoar?",
-      });
-      expect(resposta.estado).toBe("pessoal");
-      if (resposta.estado !== "pessoal") return;
-      expect(JSON.stringify(resposta.afirmacoes)).not.toMatch(
-        /Perdoe|Você deve|Não deixe|deveria|Forgive the sins of the brethren"/,
-      );
-      expect(resposta.afirmacoes).toHaveLength(1);
-      expect(resposta.afirmacoes[0]?.texto).toContain("O texto diz");
-      expect(resposta.descartadas).toBe(1);
-    });
+    it.each(CONSELHOS)(
+      "modelo hostil com citação válida, texto do modelo ausente de TODA folha da resposta: %s",
+      async (rec) => {
+        const m = await novoMotor([OK(`${rec}\n${descricao}`), SUSTENTA, SUSTENTA]);
+        const { resposta } = await montar(
+          m,
+          recuperacao([trechoPerdao]),
+        )({ estudanteId: estudante(), pergunta: PERGUNTA_PESSOAL });
+        expect(resposta.estado).toBe("pessoal");
+        if (resposta.estado !== "pessoal") return;
+        expect(JSON.stringify(resposta)).not.toMatch(PROIBIDOS);
+        // Os dois trechos usados são o mesmo (n=1): uma só entrada, sem repetir a Citação.
+        expect(resposta.afirmacoes).toHaveLength(1);
+        for (const [caminho, valor] of folhas(resposta))
+          expect(origemPermitida(caminho, valor, trechoPerdao), `${caminho} = ${valor}`).toBe(true);
+      },
+    );
 
-    it("se TUDO é descartado: ainda `pessoal`, com as Divergências autoradas, nunca `sem_fonte`", async () => {
+    it("modelo que cita trechos diferentes: uma entrada por trecho, na ordem do modelo, sem duplicar", async () => {
+      const dois = [trechoPerdao, { ...trecho(2), texto: TEXTO, paragrafoId: "irrelevante/s1/p2" }];
       const m = await novoMotor([
-        OK(RECOMENDACOES.slice(0, 3).join("\n")),
+        OK(
+          [
+            linha("O texto diz que o agricultor semeou cevada", CITACAO_BOA, 2),
+            l("Perdoe os irmãos"),
+            linha("O texto diz que o agricultor colheu", CITACAO_BOA, 2),
+          ].join("\n"),
+        ),
         SUSTENTA,
         SUSTENTA,
         SUSTENTA,
       ]);
       const { resposta } = await montar(
         m,
-        recuperacao([trechoPerdao]),
+        recuperacao(dois),
       )({
         estudanteId: estudante(),
         pergunta: PERGUNTA_PESSOAL,
       });
       expect(resposta.estado).toBe("pessoal");
       if (resposta.estado !== "pessoal") return;
-      expect(resposta.afirmacoes).toEqual([]);
-      expect(resposta.descartadas).toBe(3);
-      expect(resposta.divergencias).toHaveLength(1);
-      expect(resposta.semLeituraConfessional).toBe(false);
+      expect(resposta.afirmacoes.map((a) => a.citacoes.map((c) => c.n))).toEqual([[2], [1]]);
     });
 
-    it("escopo: o leitor só vale no modo pessoal (pergunta neutra segue pelo validador, sem o leitor)", async () => {
-      const m = await novoMotor([OK(l("Perdoe os pecados dos irmãos")), SUSTENTA]);
+    it("se o validador recusa TUDO: ainda `pessoal`, sem afirmação, só as Divergências (falha fechada), nunca `sem_fonte`", async () => {
+      const m = await novoMotor([
+        OK(linha("Perdoe", "citacao inventada que nao existe no trecho", 1)),
+      ]);
       const { resposta } = await montar(
         m,
         recuperacao([trechoPerdao]),
-      )({
-        estudanteId: estudante(),
-        pergunta: PERGUNTA_NEUTRA,
-      });
+      )({ estudanteId: estudante(), pergunta: PERGUNTA_PESSOAL });
+      expect(resposta.estado).toBe("pessoal");
+      if (resposta.estado !== "pessoal") return;
+      expect(resposta.afirmacoes).toEqual([]);
+      expect(resposta.descartadas).toBe(1);
+      expect(resposta.divergencias).toHaveLength(1);
+    });
+
+    it("escopo: pergunta neutra segue o caminho geral (texto do modelo exibido), sem rótulo fixo", async () => {
+      const m = await novoMotor([OK(l("O texto diz que o Senhor perdoa")), SUSTENTA]);
+      const { resposta } = await montar(
+        m,
+        recuperacao([trechoPerdao]),
+      )({ estudanteId: estudante(), pergunta: PERGUNTA_NEUTRA });
       expect(resposta.estado).toBe("resposta");
+      if (resposta.estado !== "resposta") return;
+      expect(resposta.afirmacoes[0]?.texto).toContain("O texto diz que o Senhor perdoa");
     });
   });
 
