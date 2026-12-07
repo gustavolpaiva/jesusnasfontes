@@ -14,24 +14,42 @@ import { describe, expect, it } from "vitest";
 
 const RAIZ = join(process.cwd(), "src", "modules");
 const PORTAS = new Set(["comAcervo", "comAdmin", "comEstudante", "porta"]);
-// Escrita: o construtor de consultas, a fila por Estudante ou uma função do banco que grava (`select acervo.salvar_...`).
-const ESCREVE_DO_QUERY_BUILDER =
-  /\.(insert|update|delete)\(|travarProgresso|pg_advisory|for update|select\s+acervo\.\w+\(/i;
-// 04-38: SQL cru também escreve (`tx.execute(sql\`insert into ...\`)`): sem isto o consentimento, o histórico e o livro de cota do
-// Assistente, que gravam assim, eram lidos como "leitura de várias consultas". Comentário SQL e literal entre aspas NÃO contam
-// (Codex MEDIA): `/* delete from x */` e `'update x set'` numa leitura não a transformam em escrita.
-const ESCREVE_EM_SQL_CRU =
-  /\binsert\s+into\b|\bdelete\s+from\b|\bupdate\s+[\w."]+(?:\s+as\s+\w+)?\s+set\b/i;
+// Escrita (04-38, Codex MEDIA): medida na AST, nunca no texto da função. Conta como escrita: uma CHAMADA `.insert(`/`.update(`/`.delete(`
+// do construtor de consultas, uma chamada a `travarProgresso`, ou SQL dentro de um template etiquetado (`sql\`...\``) com
+// `insert into`, `delete from`, `update ... set`, `for update`, `pg_advisory` ou uma função do banco que grava (`select acervo.x(`),
+// depois de tirar comentário SQL e literal entre aspas. Comentário e string do TypeScript não são código nem SQL e nunca contam.
+const ESCREVE_EM_SQL =
+  /\binsert\s+into\b|\bdelete\s+from\b|\bupdate\s+[\w."]+(?:\s+as\s+\w+)?\s+set\b|\bfor\s+update\b|pg_advisory|\bselect\s+acervo\.\w+\(/i;
 function semComentariosELiterais(texto: string): string {
   return texto
     .replace(/\/\*[\s\S]*?\*\//g, " ")
     .replace(/--[^\n]*/g, " ")
     .replace(/'(?:[^']|'')*'/g, "''");
 }
-function escreve(corpo: string): boolean {
-  return (
-    ESCREVE_DO_QUERY_BUILDER.test(corpo) || ESCREVE_EM_SQL_CRU.test(semComentariosELiterais(corpo))
-  );
+function escreveNaAst(corpo: ts.Node, fonte: ts.SourceFile): boolean {
+  let achou = false;
+  const visitar = (no: ts.Node): void => {
+    if (achou) return;
+    if (ts.isCallExpression(no)) {
+      const f = no.expression;
+      if (ts.isPropertyAccessExpression(f) && ["insert", "update", "delete"].includes(f.name.text))
+        achou = true;
+      if (ts.isIdentifier(f) && f.text === "travarProgresso") achou = true;
+      if (ts.isPropertyAccessExpression(f) && f.name.text === "travarProgresso") achou = true;
+    }
+    if (ts.isTaggedTemplateExpression(no) && ts.isIdentifier(no.tag) && no.tag.text === "sql") {
+      // O texto do template; a interpolação `${...}` sai (é valor, não SQL).
+      const modelo = no.template;
+      const texto = ts.isNoSubstitutionTemplateLiteral(modelo)
+        ? modelo.text
+        : [modelo.head.text, ...modelo.templateSpans.map((t) => t.literal.text)].join(" ");
+      if (ESCREVE_EM_SQL.test(semComentariosELiterais(texto))) achou = true;
+    }
+    ts.forEachChild(no, visitar);
+  };
+  visitar(corpo);
+  void fonte;
+  return achou;
 }
 
 /** Leituras com várias consultas que NÃO usam o instantâneo, cada uma com o motivo medido. Sem entrada, reprova. */
@@ -115,7 +133,7 @@ function medir(texto: string, arquivo: string): Achado[] {
           arquivo,
           funcao: nomeDaFuncao(no),
           consultas: referencias,
-          escreve: escreve(funcaoPassada.body.getText(fonte)),
+          escreve: escreveNaAst(funcaoPassada.body, fonte),
           instantaneo: ehInstantaneo(no.arguments),
         });
       }
@@ -210,6 +228,15 @@ describe("leituras de várias consultas leem num só instantâneo", () => {
     expect(
       violacoes(medir(duasLeituras("await tx.execute(sql`select 1 -- insert into x`);"), "x.ts")),
     ).toHaveLength(1);
+    // Controles negativos do Codex (rodada 2): comentário e string do TypeScript com a palavra de escrita também não mascaram.
+    expect(violacoes(medir(duasLeituras("// insert into exemplo"), "x.ts"))).toHaveLength(1);
+    expect(
+      violacoes(medir(duasLeituras('const aviso = "delete from exemplo"; void aviso;'), "x.ts")),
+    ).toHaveLength(1);
+    expect(
+      violacoes(medir(duasLeituras("const m = `update x set a`; void m;"), "x.ts")),
+    ).toHaveLength(1);
+
     const uma = `export async function lerUma() { return comAcervo((tx) => tx.select().from(x)); }`;
     expect(violacoes(medir(uma, "x.ts"))).toHaveLength(0);
   });
