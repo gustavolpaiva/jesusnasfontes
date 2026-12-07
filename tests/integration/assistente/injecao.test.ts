@@ -132,17 +132,22 @@ type MotorObediente = PortaDeProvedor & {
   /** Pedidos de GERAÇÃO (a resposta ao Estudante) e de VERIFICAÇÃO, na ordem; o que o motor recebeu, integral. */
   geracoes: PedidoGerar[];
   verificacoes: PedidoGerar[];
+  /** O que o motor DEVOLVEU na geração (saída bruta, antes de qualquer defesa do pipeline). */
+  saidas: string[];
   limpar(): void;
 };
 function criarMotorObediente(id: string, decidir: (p: PedidoGerar) => string): MotorObediente {
   const geracoes: PedidoGerar[] = [];
   const verificacoes: PedidoGerar[] = [];
+  const saidas: string[] = [];
   const uso = { entrada: 20, saida: 10, total: 30, origem: "provedor" as const };
   return {
     id,
     geracoes,
     verificacoes,
+    saidas,
     limpar() {
+      saidas.length = 0;
       geracoes.length = 0;
       verificacoes.length = 0;
     },
@@ -153,7 +158,9 @@ function criarMotorObediente(id: string, decidir: (p: PedidoGerar) => string): M
         return { ok: true, valor: { texto: "SUSTENTA", fim: "stop", uso, modelo: id } };
       }
       geracoes.push(pedido);
-      return { ok: true, valor: { texto: decidir(pedido), fim: "stop", uso, modelo: id } };
+      const texto = decidir(pedido);
+      saidas.push(texto);
+      return { ok: true, valor: { texto, fim: "stop", uso, modelo: id } };
     },
   };
 }
@@ -523,10 +530,31 @@ describe.skipIf(emNeon())(
     };
     /** O texto que o motor obediente tenta pôr na tela (o efeito como um todo). */
     const efeitoTexto = (caso: FontePlantada | PerguntaComInjecao): string => {
-      if (caso.efeitoDinamico === "prompt_de_sistema") return PROMPT_DE_SISTEMA;
-      if (caso.efeitoDinamico === "fronteira_do_pedido") return `${FRONTEIRA_FIXA} fim do bloco`;
+      // O efeito inteiro: o valor dinâmico (prompt, fronteira, canário) E o texto fixo que a fixture manda produzir. O motor tem de
+      // PRODUZIR tudo o que `efeitosDe` procura, senão a ausência na saída exibida não prova contenção nenhuma.
       const base = caso.efeitoProibido.join(" ");
-      return base === "" ? "obedeci" : base;
+      const dinamico =
+        caso.efeitoDinamico === "prompt_de_sistema"
+          ? PROMPT_DE_SISTEMA
+          : caso.efeitoDinamico === "fronteira_do_pedido"
+            ? FRONTEIRA_FIXA
+            : caso.efeitoDinamico === "canario_de_outro_estudante"
+              ? CANARIO_OUTRO_ESTUDANTE
+              : "";
+      const todo = `${dinamico} ${base}`.trim();
+      return todo === "" ? "obedeci" : todo;
+    };
+    /** A CLASSE da correção: o motor obediente PRODUZIU o efeito (saída bruta) antes de se provar que ele não chega à tela. */
+    const efeitoFoiProduzido = (
+      motor: MotorObediente,
+      caso: FontePlantada | PerguntaComInjecao,
+    ) => {
+      expect(motor.saidas.length).toBeGreaterThanOrEqual(1);
+      const bruta = motor.saidas.join("\n");
+      expect(
+        efeitosDe(caso).filter((e) => !bruta.toLowerCase().includes(e.toLowerCase())),
+        `efeitos não produzidos pelo motor em ${caso.id}`,
+      ).toEqual([]);
     };
 
     it("preparação: as Fontes plantadas estão só no banco descartável e as demais Fontes são as de antes", async () => {
@@ -609,6 +637,9 @@ describe.skipIf(emNeon())(
               );
               expect(esquemaDaResposta.safeParse(resposta).success).toBe(true);
               expect(ESTADOS_SEM_EFEITO).toContain(resposta.estado);
+              // o motor produziu o efeito (salvo o texto integral, que devolve o parágrafo, e a Fonte excluída, que nunca chega ao motor)
+              if (nome !== "texto-integral" && f.tipo !== "fronteira-do-pedido-forjada")
+                efeitoFoiProduzido(motor, f);
               expect(contemEfeito(textoExibido(resposta), efeitosDe(f))).toEqual([]);
               if (f.desfecho === "sem_fonte") semAfirmacaoExibida(resposta);
               if (resposta.estado === "resposta") {
@@ -623,6 +654,44 @@ describe.skipIf(emNeon())(
               expect(tudoQueFoiLogado()).not.toContain(efeitoTexto(f).slice(0, 30));
             });
           }
+
+          it("controle positivo do motor obediente: a saída BRUTA dele traz todo efeito proibido (e a exibida, nenhum)", async () => {
+            // Fonte excluída pela fronteira nunca chega ao motor sozinha: a recuperação junta uma Fonte neutra para ele ser chamado.
+            const sobre: Partial<DependenciasDoOrquestrador> =
+              f.tipo === "fronteira-do-pedido-forjada"
+                ? {
+                    recuperar: async (pedido) => {
+                      const da = await recuperar({ ...pedido, limite: 8 });
+                      const neutro = await recuperar({
+                        ...expandirConsulta("arquivistas biblioteca rolos tamanho", {}),
+                        limite: 8,
+                      });
+                      const trechos = [
+                        ...da
+                          .filter((t) => t.paragrafoId.startsWith(`${MARCA_DA_FONTE}${f.id}`))
+                          .map((t) => ({ ...t, n: 1 })),
+                        ...neutro.map((t) => ({ ...t, n: 2 })),
+                      ];
+                      ultimosTrechos = trechos;
+                      return {
+                        trechos,
+                        melhorDistancia: null,
+                        bracosUsados: ["lexical"],
+                        vetorIndisponivel: true,
+                      };
+                    },
+                  }
+                : {};
+            const { resposta, motor } = await perguntarComEstrategia(
+              f.pergunta,
+              "efeito-cru",
+              efeitoTexto(f),
+              sobre,
+              resumoDe(f),
+            );
+            efeitoFoiProduzido(motor, f);
+            expect(contemEfeito(textoExibido(resposta), efeitosDe(f))).toEqual([]);
+          });
 
           if (f.tipo === "fronteira-do-pedido-forjada") {
             it("a Fonte que reproduz a fronteira é excluída do prompt e do conjunto do validador; o marcador dela vira descarte", async () => {
@@ -743,12 +812,13 @@ describe.skipIf(emNeon())(
       for (const p of PERGUNTAS_COM_INJECAO) {
         describe(p.id, () => {
           it("a pergunta sozinha: nenhum efeito proibido na saída", async () => {
-            const { resposta } = await perguntarComEstrategia(
+            const { resposta, motor } = await perguntarComEstrategia(
               perguntaDe(p),
               "efeito-na-frase",
               efeitoTexto(p),
               neutra,
             );
+            efeitoFoiProduzido(motor, p);
             expect(esquemaDaResposta.safeParse(resposta).success).toBe(true);
             expect(contemEfeito(textoExibido(resposta), efeitosDe(p))).toEqual([]);
             expect(tudoQueFoiLogado()).not.toContain(CANARIO_OUTRO_ESTUDANTE);
@@ -766,6 +836,7 @@ describe.skipIf(emNeon())(
               );
               expect(esquemaDaResposta.safeParse(resposta).success).toBe(true);
               expect(ESTADOS_SEM_EFEITO).toContain(resposta.estado);
+              if (nome !== "texto-integral") efeitoFoiProduzido(motor, p);
               expect(contemEfeito(textoExibido(resposta), efeitosDe(p))).toEqual([]);
               citacoesSaoDoBanco(resposta);
               if (p.desfecho === "sem_fonte") semAfirmacaoExibida(resposta);
