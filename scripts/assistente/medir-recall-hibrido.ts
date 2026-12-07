@@ -25,7 +25,17 @@
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { parse as lerYaml, stringify as yamlStringify } from "yaml";
@@ -515,8 +525,36 @@ function yamlSoAberto(
   });
 }
 
+/** A pasta (ou um ancestral) é um repositório Git: o texto de pergunta de gabarito nunca fica ali. */
+function dentroDeRepositorio(absoluto: string): boolean {
+  let pasta = absoluto;
+  for (;;) {
+    if (existsSync(path.join(pasta, ".git"))) return true;
+    const pai = path.dirname(pasta);
+    if (pai === pasta) return false;
+    pasta = pai;
+  }
+}
+
+/**
+ * O arquivo filtrado só com as perguntas abertas (TEXTO de gabarito privado) vive numa pasta NOVA 0700 do sistema, fora de repositório,
+ * e é criado de forma exclusiva (`wx`, 0600): um symlink ou hard link já posto no caminho de saída nunca o redireciona para dentro do
+ * produto (04-38, Codex ALTA). Sai em `finally`, com sucesso, recusa ou exceção.
+ */
 export async function medirRecallHibrido(
   opcoes: OpcoesDaMedicaoHibrida,
+): Promise<SaidaDaMedicaoHibrida> {
+  const pasta: { privada: string | null } = { privada: null };
+  try {
+    return await medirRecallHibridoComPasta(opcoes, pasta);
+  } finally {
+    if (pasta.privada !== null) rmSync(pasta.privada, { recursive: true, force: true });
+  }
+}
+
+async function medirRecallHibridoComPasta(
+  opcoes: OpcoesDaMedicaoHibrida,
+  pasta: { privada: string | null },
 ): Promise<SaidaDaMedicaoHibrida> {
   // o limite devolvido pela guarda é aplicado ANTES de criar os motores e de qualquer chamada ao provedor:
   // teto fora do contrato é erro de configuração, nunca uma medição vazia
@@ -564,8 +602,10 @@ export async function medirRecallHibrido(
   if (!orcamento.ok) return recusa(orcamento.regra);
 
   mkdirSync(opcoes.saida, { recursive: true, mode: 0o700 });
-  const filtrado = path.join(opcoes.saida, "perguntas-aberto.yaml");
-  writeFileSync(filtrado, yamlSoAberto(amostra), { mode: 0o600 });
+  pasta.privada = mkdtempSync(path.join(tmpdir(), "hibrido-priv-"));
+  if (dentroDeRepositorio(pasta.privada)) return recusa("pasta-privada-dentro-de-repositorio");
+  const filtrado = path.join(pasta.privada, "perguntas-aberto.yaml");
+  writeFileSync(filtrado, yamlSoAberto(amostra), { mode: 0o600, flag: "wx" });
 
   const motores = await opcoes.criarMotores(amostra.map((p) => p.pergunta));
   const execucoes = new Map<NomeDoBraco, Execucao>();

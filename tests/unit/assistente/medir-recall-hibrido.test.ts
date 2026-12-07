@@ -19,6 +19,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -639,6 +640,43 @@ describe("calibrarLimiar: quantil com contagem para CIMA (correção pós-Codex 
     );
     expect(r.limiar).toBeCloseTo(0.2, 10);
     expect(r.mantidasComResposta).toBe(9);
+  });
+});
+
+describe("medirRecallHibrido: o arquivo filtrado com texto de gabarito nunca vai a caminho redirecionável (04-38)", () => {
+  const privadasAgora = () =>
+    new Set(readdirSync(tmpdir()).filter((n) => n.startsWith("hibrido-priv-")));
+
+  it("symlink posto em saida/perguntas-aberto.yaml não leva a pergunta ao produto, e a pasta privada sai ao fim", async () => {
+    const p = planejamento();
+    const prod = produtoRepo();
+    const fora = pastaTemporaria("fora");
+    const perguntas = arquivoComAbertas(fora, 3);
+    const saida = path.join(fora, "saida");
+    mkdirSync(saida, { recursive: true });
+    const alvoNoProduto = path.join(prod.dir, "vazou.yaml");
+    symlinkSync(alvoNoProduto, path.join(saida, "perguntas-aberto.yaml"));
+    const antes = privadasAgora();
+    const r = await medirRecallHibrido({
+      perguntas,
+      criterios: p.criterios,
+      decisao: p.decisao,
+      saida,
+      raizDoProduto: prod.dir,
+      maxPerguntas: 10,
+      grupo: "aberto",
+      criarMotores: () => {
+        const m = seteFixos((nome) => motorFixo(nome, () => ({ recuperados: [] })));
+        for (const nome of NOMES_DOS_BRACOS) m[nome] = { ...m[nome], limite: 1 };
+        return m;
+      },
+    });
+    expect(r.regra).toBe("limite-insuficiente");
+    // O texto de pergunta de gabarito não chegou ao produto por elo algum (controle positivo: o elo existia).
+    expect(existsSync(alvoNoProduto)).toBe(false);
+    expect(readdirSync(prod.dir)).not.toContain("vazou.yaml");
+    // A pasta privada nasceu fora do repositório e foi removida.
+    expect([...privadasAgora()].filter((n) => !antes.has(n))).toEqual([]);
   });
 });
 
