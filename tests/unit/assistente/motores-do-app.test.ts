@@ -894,7 +894,9 @@ describe("fabricarRecuperacaoDoApp com o roteador REAL: interruptor, cota, slot 
     const m = montar({ slot: null });
     const r = await m.recuperar(PEDIDO);
     expect(m.chamadas).toHaveLength(0);
-    expect(r.cotaDoEstudanteConsumida).toBe(false);
+    // o roteador cobrou a unidade do Estudante ANTES de recusar por ocupado (o livro não devolve): o chat do mesmo pedido não cobra de novo
+    expect(m.cotaDoEstudante).toHaveBeenCalledTimes(1);
+    expect(r.cotaDoEstudanteConsumida).toBe(true);
     degradaDeclarado(r);
   });
 
@@ -994,9 +996,119 @@ describe("fabricarRecuperacaoDoApp com o roteador REAL: interruptor, cota, slot 
       const r = await m.recuperar(PEDIDO);
       expect(m.chamadas).toHaveLength(1);
       expect(r.trechos).toHaveLength(1);
-      expect(r.cotaDoEstudanteConsumida).toBe(false);
+      // a falha veio DEPOIS de o roteador gastar a unidade do Estudante: o consumo é o do roteador, não o do sucesso dos embeddings
+      expect(m.cotaDoEstudante).toHaveBeenCalledTimes(1);
+      expect(r.cotaDoEstudanteConsumida).toBe(true);
       degradaDeclarado(r);
     }
+  });
+
+  it("a CLASSE: em todo caminho `cotaDoEstudanteConsumida` é exatamente 'o roteador cobrou' (nunca cobrança a mais, nunca a menos)", async () => {
+    const cenarios: Cenario[] = [
+      {},
+      { embeddings: "falha" },
+      { embeddings: "rejeita" },
+      { slot: null },
+      { ligado: false },
+      { cotaDoEstudante: false },
+    ];
+    for (const c of cenarios) {
+      const m = montar(c);
+      const r = await m.recuperar(PEDIDO);
+      const cobradas = (
+        await Promise.all(m.cotaDoEstudante.mock.results.map((x) => x.value))
+      ).filter(Boolean).length;
+      expect(r.cotaDoEstudanteConsumida, JSON.stringify(c)).toBe(cobradas > 0);
+      expect(cobradas, JSON.stringify(c)).toBeLessThanOrEqual(1);
+    }
+  });
+
+  describe("sinal de aborto: o do roteador e o externo chegam à chamada de embeddings", () => {
+    const roteadorFolgado = () =>
+      fabricarRoteador({
+        livro: {
+          lerConfiguracao: async () => ({
+            ligado: true,
+            cotaDiariaEstudante: 50,
+            creditoMensalUnidades: 1e6,
+          }),
+          lerProvedor: async (id: string) => ({
+            id,
+            ativo: true,
+            limiteRpm: 9,
+            limiteRpd: 9,
+            limiteUnidadesDia: 1e6,
+            limiteConcorrencia: 1,
+          }),
+          consumirDoEstudante: async () => true,
+          consumirComJanela: async (p: { janela: string }) => ({
+            inicio: p.janela === "mes" ? INICIO_MES : INICIO_DIA,
+          }),
+          adquirirSlot: async () => 1,
+          liberarSlot: async () => true,
+          ajustarUnidades: async () => undefined,
+        } as never,
+        disjuntor: {
+          podeChamar: async () => ({ passagem: "sim", sonda: null }),
+          registrarFalha: async () => undefined,
+          registrarSucesso: async () => undefined,
+        } as never,
+      }).responder;
+    const portaPenduradaQueGuardaOSinal = () => {
+      const base = criarEmbeddingsSimulado({ id: "motor-b", dimensao: 1024, modelo: MODELO_EMB });
+      const visto: { sinal?: AbortSignal } = {};
+      return {
+        visto,
+        porta: {
+          ...base,
+          embutir: (_t: readonly string[], sinal: AbortSignal) => {
+            visto.sinal = sinal;
+            return new Promise<never>(() => undefined);
+          },
+        },
+      };
+    };
+
+    it("o prazo do roteador aborta o sinal que a porta de embeddings recebe", async () => {
+      vi.useFakeTimers();
+      try {
+        const { porta, visto } = portaPenduradaQueGuardaOSinal();
+        const recuperar = fabricarRecuperacaoDoApp({
+          embeddings: porta,
+          recuperarLexical: async () => [trecho],
+          recuperarVetor: async () => [],
+          porta: (async () => []) as never,
+          responder: roteadorFolgado(),
+        });
+        const pendente = recuperar(PEDIDO);
+        await vi.advanceTimersByTimeAsync(31_000);
+        await pendente;
+        expect(visto.sinal).toBeDefined();
+        expect(visto.sinal?.aborted).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("o sinal externo (o de quem pediu os embeddings) também aborta a chamada, sem esperar o prazo do roteador", async () => {
+      const { porta, visto } = portaPenduradaQueGuardaOSinal();
+      vi.mocked(fabricarRecuperarHibrida).mockClear();
+      fabricarRecuperacaoDoApp({
+        embeddings: porta,
+        recuperarLexical: async () => [trecho],
+        recuperarVetor: async () => [],
+        porta: (async () => []) as never,
+        responder: roteadorFolgado(),
+      })(PEDIDO).catch(() => undefined);
+      const guardada = vi.mocked(fabricarRecuperarHibrida).mock.calls.at(-1)?.[0]?.embutir;
+      expect(guardada).toBeDefined();
+      const externo = new AbortController();
+      void guardada?.embutir(["x"], externo.signal);
+      await vi.waitFor(() => expect(visto.sinal).toBeDefined());
+      expect(visto.sinal?.aborted).toBe(false);
+      externo.abort();
+      expect(visto.sinal?.aborted).toBe(true);
+    });
   });
 
   it("o pedido da guarda não leva a pergunta ao roteador (a mensagem é fixa), nem a registro", async () => {
@@ -1107,6 +1219,15 @@ describe("versaoDeInstrucoesDoApp: a única fonte da versão de instruções", (
       { ...MOTOR, embeddings: { ...EMBEDDINGS, modelo: "@cf/openai/gpt-oss-20b" } },
     ]);
     expect(new Set([sem, com, outro]).size).toBe(3);
+  });
+
+  it("muda quando os embeddings migram para OUTRO motor da cadeia, mesmo com a mesma configuração e o mesmo modelo (o prazo e o provedor contabilizado são do motor)", () => {
+    const a = { ...MOTOR, id: "motor-a", timeoutMs: 10_000 };
+    const b = { ...MOTOR, id: "motor-b", timeoutMs: 20_000 };
+    const noPrimeiro = versao([{ ...a, embeddings: EMBEDDINGS }, b]);
+    const noSegundo = versao([a, { ...b, embeddings: EMBEDDINGS }]);
+    expect(noSegundo).toMatch(HEX64);
+    expect(noSegundo).not.toBe(noPrimeiro);
   });
 
   it("muda quando um segundo motor entra na cadeia (o roteador pode servir por ele)", () => {

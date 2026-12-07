@@ -69,9 +69,7 @@ import { calcularVersaoDeInstrucoes, type ObjetoJson } from "./versao-de-instruc
 export const VERSAO_DE_INSTRUCOES_DO_ASSISTENTE_FECHADO = "assistente-fechado";
 
 /** A configuração de recuperação que entra na versão: braços, tamanhos da fusão, limiar de similaridade e os embeddings. */
-function configuracaoDeRecuperacao(
-  embeddings: { modelo: string; dimensao: number } | null,
-): ObjetoJson {
+function configuracaoDeRecuperacao(embeddings: DescricaoDosMotores["embeddings"]): ObjetoJson {
   return {
     bracos: {
       lexical: BRACOS_PADRAO.lexical,
@@ -129,8 +127,8 @@ const MAX_TOKENS_DO_PEDIDO_DE_EMBEDDINGS = 1;
  * passar pelas mesmas guardas do chat, na mesma ordem: interruptor, cota diária do Estudante, limites do provedor, disjuntor, pedidos e
  * unidades por janela (a reserva é a estimativa pela tabela de neurons do modelo de embeddings, conciliada depois com o uso relatado,
  * convertido em neurons), e o slot de concorrência. Qualquer estado que não seja `ok` degrada o braço vetorial (`ok: false`), sem tocar a
- * porta; a pergunta nunca vai a registro, a erro nem a retorno de falha. `cotaConsumida` diz se a unidade do Estudante já foi gasta
- * (só quando a chamada saiu e serviu), para o chat do MESMO pedido não cobrar de novo.
+ * porta; a pergunta nunca vai a registro, a erro nem a retorno de falha. `cotaConsumida` diz se o ROTEADOR gastou a unidade do Estudante
+ * (informado por ele, em qualquer desfecho: serviu, falhou, rejeitou ou recusou por ocupado), para o chat do MESMO pedido não cobrar de novo.
  */
 function guardarEmbeddings(
   porta: PortaDeEmbeddings,
@@ -156,8 +154,10 @@ function guardarEmbeddings(
         // A "chamada" do roteador é a de embeddings; o resultado verdadeiro fica guardado aqui e o uso vai ao roteador em neurons.
         const adaptada: PortaDeProvedor = {
           id: porta.id,
-          async gerar() {
-            const r = await porta.embutir(textos, sinal);
+          async gerar(pedido) {
+            // O prazo do roteador aborta o sinal DELE; a chamada de embeddings obedece aos dois (o do roteador e o de quem pediu), ou
+            // continuaria depois do prazo e o slot expiraria com o provedor ainda ocupado.
+            const r = await porta.embutir(textos, AbortSignal.any([sinal, pedido.sinal]));
             achado = r;
             if (!r.ok) return { ok: false, erro: r.erro };
             const { uso } = r.valor;
@@ -182,9 +182,12 @@ function guardarEmbeddings(
           portas: { [porta.id]: adaptada },
           unidadesEstimadas,
           maxTokens: MAX_TOKENS_DO_PEDIDO_DE_EMBEDDINGS,
+          // O consumo é o que o ROTEADOR informa (em todo desfecho), não o sucesso da chamada.
+          aoConsumirCotaDoEstudante: () => {
+            consumida = true;
+          },
         });
         if (dado.estado !== "ok" || achado === undefined) return indisponivel;
-        consumida = true;
         return achado;
       },
     },

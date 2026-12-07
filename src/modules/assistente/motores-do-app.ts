@@ -74,7 +74,8 @@ export type DescricaoDosMotores = {
   parametrosDoMotor: ParametrosDoMotor & {
     motoresSeguintes: { motor: string; modelo: string; parametros: ParametrosDoMotor }[];
   };
-  embeddings: { modelo: string; dimensao: number } | null;
+  /** `motor` é QUEM responde pelos embeddings: o prazo e o provedor contabilizado são dele, então entram no hash. */
+  embeddings: { motor: string; modelo: string; dimensao: number } | null;
 };
 
 /** Lê e valida TODA a configuração (tudo ou nada): é o único caminho de leitura da composição e da descrição que alimenta a versão. */
@@ -109,7 +110,8 @@ function descreverConfiguracao(
   configuracoes: readonly [ConfiguracaoDoMotor, ...ConfiguracaoDoMotor[]],
 ): DescricaoDosMotores {
   const [primeiro, ...seguintes] = configuracoes;
-  const comEmbeddings = configuracoes.find((c) => c.embeddings !== undefined)?.embeddings;
+  const dono = configuracoes.find((c) => c.embeddings !== undefined);
+  const embeddings = dono?.embeddings;
   return {
     motor: primeiro.id,
     modelo: primeiro.modelo,
@@ -122,9 +124,9 @@ function descreverConfiguracao(
       })),
     },
     embeddings:
-      comEmbeddings === undefined
+      dono === undefined || embeddings === undefined
         ? null
-        : { modelo: comEmbeddings.modelo, dimensao: comEmbeddings.dimensao },
+        : { motor: dono.id, modelo: embeddings.modelo, dimensao: embeddings.dimensao },
   };
 }
 

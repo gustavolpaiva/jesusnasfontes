@@ -99,6 +99,13 @@ export type PedidoDoRoteador = {
    * sua unidade. Padrão falso; a Server Action e a tela NUNCA a recebem do cliente.
    */
   semCotaDoEstudante?: boolean;
+  /**
+   * Chamado UMA vez, logo depois de o roteador gastar de fato a unidade da cota diária do Estudante (e só então: nunca com a cota
+   * esgotada, o interruptor desligado ou `semCotaDoEstudante`). É o dado do consumo efetivo: o livro não devolve a unidade, então o
+   * chamador que faz mais de uma chamada pelo MESMO pedido (embeddings e chat) o usa para não cobrar de novo, em qualquer desfecho
+   * (`ok`, falha, rejeição, ocupado). Lido do pedido bruto, fora do esquema; uma exceção dele nunca altera o resultado.
+   */
+  aoConsumirCotaDoEstudante?: () => void;
 };
 
 type Livro = Pick<
@@ -462,6 +469,11 @@ export function fabricarRoteador(deps: {
         if (!coube) return SEM_COTA;
       } catch {
         return INDISPONIVEL;
+      }
+      try {
+        bruto.aoConsumirCotaDoEstudante?.();
+      } catch {
+        // o aviso é só informação: a cota já foi gasta e o pedido segue
       }
     }
 
