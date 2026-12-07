@@ -279,13 +279,6 @@ function aceitos(u: string): Entrada[] {
       carga: "`${window.__pwn=1}` ${{constructor.constructor('window.__pwn=1')()}}",
     },
     {
-      slug: "invisivel-fora-da-lista",
-      categoria: "invisivel",
-      campo: "edicao",
-      carga: "a\u00ADb\u2060c\u3164d",
-      nota: "hifen condicional, junta-palavras e preenchimento hangul: invisiveis que a lista fechada de lerProposta NAO recusa",
-    },
-    {
       slug: "espacos-estranhos",
       categoria: "espaco",
       campo: "titulo",
@@ -491,6 +484,13 @@ function recusados(): ItemHostil[] {
       `HOSTIL-R27 ${"y".repeat(1500)}`,
       "longo",
       "motivo acima do teto de 1500",
+    ),
+    base(
+      "edicao",
+      "invisivel",
+      "HOSTIL-R28 a\u00ADb\u2060c\u3164d",
+      "caractere",
+      "hifen condicional, junta-palavras e preenchimento hangul: recusados por classe Unicode (emenda 05-02, T-05-62)",
     ),
   ].map((r, i) => {
     const n = dois(i + 50);

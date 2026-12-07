@@ -43,14 +43,16 @@ export type DecisaoLida = {
 };
 
 /**
- * Lista fechada recusada (não limpa em silêncio): controles C0 (a quebra de linha é tratada à parte, no motivo),
- * DEL e C1, largura zero e marcas direcionais (U+200B a U+200F), separadores de linha e parágrafo (U+2028, U+2029),
- * bidirecionais (U+202A a U+202E e U+2066 a U+2069), BOM (U+FEFF), marcas de etiqueta (U+E0000 a U+E007F) e
- * substituto solto (UTF-16 inválido).
+ * Recusado (não limpa em silêncio) por CLASSE Unicode, não por faixas escritas à mão: uma lista fechada deixa escapar
+ * cada invisível novo (T-05-62, o Admin leria um texto que esconde o que está escrito). Classes: Cc (controles C0, DEL e
+ * C1; a quebra de linha é tratada à parte, no motivo), Cf (formato: hífen condicional, largura zero, marcas
+ * direcionais, bidirecionais, junta-palavras, BOM, marcas de etiqueta), Zl e Zp (separadores de linha e parágrafo), Co
+ * (uso privado), Cn (não atribuído, inclui não-caracteres) e Cs (substituto solto, UTF-16 inválido). Mais os
+ * preenchimentos que são letra ou marca mas não desenham nada: U+034F, U+115F, U+1160, U+17B4, U+17B5, U+180E, U+2800
+ * (braille em branco), U+3164 e U+FFA0. Espaços comuns (Zs) não entram: são colapsados em U+0020 adiante.
  */
 const CARACTERE_PROIBIDO =
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: a lista fechada de controles é o propósito desta expressão
-  /[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u2028\u2029\u202A-\u202E\u2066-\u2069\uFEFF\u{E0000}-\u{E007F}]|\p{Surrogate}/u;
+  /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Co}\p{Cn}\p{Cs}\u115F\u1160\u17B4\u17B5\u180E\u2800\u3164\uFFA0]|\u034F/u;
 
 const recusar = (campo: string, problema: Problema): Recusa => ({ ok: false, campo, problema });
 

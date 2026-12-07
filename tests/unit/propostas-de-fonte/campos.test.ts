@@ -487,3 +487,114 @@ describe("entrada hostil pseudoaleatória (semente fixa)", () => {
     expect(recusadas).toBeGreaterThan(3000);
   });
 });
+
+// Emenda 05-02 (T-05-62): a recusa de invisíveis é por CLASSE Unicode, não por lista de faixas escrita à mão.
+describe("lerProposta: caracteres invisíveis recusados por propriedade Unicode (T-05-62)", () => {
+  const CLASSES: Record<string, RegExp> = {
+    Cc: /^\p{Cc}$/u,
+    Cf: /^\p{Cf}$/u,
+    Zl: /^\p{Zl}$/u,
+    Zp: /^\p{Zp}$/u,
+    Co: /^\p{Co}$/u,
+    Cn: /^\p{Cn}$/u,
+  };
+  const PREENCHIMENTOS = [0x3164, 0x115f, 0x1160, 0xffa0, 0x17b4, 0x17b5, 0x180e, 0x034f, 0x2800];
+  const CAMPOS_DE_UMA_LINHA = ["autor", "titulo", "edicao"] as const;
+  const hex = (cp: number) => `U+${cp.toString(16).toUpperCase()}`;
+
+  // Tabela derivada da propriedade: varre o Unicode inteiro, em vez de digitar os caracteres à mão.
+  const porClasse = new Map<string, number[]>();
+  for (let cp = 0; cp <= 0x10ffff; cp++) {
+    if (cp >= 0xd800 && cp <= 0xdfff) continue;
+    const c = String.fromCodePoint(cp);
+    for (const [nome, re] of Object.entries(CLASSES)) {
+      if (re.test(c)) {
+        const l = porClasse.get(nome) ?? [];
+        l.push(cp);
+        porClasse.set(nome, l);
+      }
+    }
+  }
+
+  it("a varredura achou todas as classes (controle positivo do instrumento)", () => {
+    for (const nome of Object.keys(CLASSES)) {
+      expect((porClasse.get(nome) ?? []).length, nome).toBeGreaterThan(0);
+    }
+  });
+
+  it("os três do achado são recusados em autor, título e edição", () => {
+    for (const cp of [0x00ad, 0x2060, 0x3164]) {
+      for (const campo of CAMPOS_DE_UMA_LINHA) {
+        const r = recusa(lerProposta({ ...valida, [campo]: `a${String.fromCodePoint(cp)}b` }));
+        expect(r.campo).toBe(campo);
+        expect(r.problema).toBe("caractere");
+      }
+    }
+  });
+
+  it("todo caractere de Cc, Cf, Zl, Zp, Co e Cn é recusado, em campo de uma linha e no motivo", () => {
+    const falhas: string[] = [];
+    for (const [nome, cps] of porClasse) {
+      for (const cp of cps) {
+        // LF e CR: o motivo os trata como quebra de linha (decisão anterior).
+        if (cp === 0x0a || cp === 0x0d) continue;
+        const c = String.fromCodePoint(cp);
+        const r1 = lerProposta({ ...valida, autor: `a${c}b` });
+        if (!(r1.ok === false && r1.problema === "caractere"))
+          falhas.push(`${nome} ${hex(cp)} autor`);
+        const r2 = lerProposta({ ...valida, motivo: `a${c}b` });
+        if (!(r2.ok === false && r2.problema === "caractere"))
+          falhas.push(`${nome} ${hex(cp)} motivo`);
+      }
+    }
+    expect(falhas.slice(0, 20)).toEqual([]);
+  });
+
+  it("a recusa tem texto fixo e não repete o valor", () => {
+    const cf = porClasse.get("Cf") as number[];
+    const r = recusa(
+      lerProposta({ ...valida, titulo: `xyz${String.fromCodePoint(cf[0] as number)}` }),
+    );
+    expect(JSON.stringify(r)).not.toContain("xyz");
+    expect(Object.keys(r).sort()).toEqual(["campo", "ok", "problema"]);
+  });
+
+  it("os preenchimentos conhecidos são recusados", () => {
+    for (const cp of PREENCHIMENTOS) {
+      const r = recusa(lerProposta({ ...valida, edicao: `a${String.fromCodePoint(cp)}b` }));
+      expect(r.problema, hex(cp)).toBe("caractere");
+    }
+  });
+
+  it("NFC não cria nem esconde nenhum desses caracteres", () => {
+    const proibido = (c: string) =>
+      Object.values(CLASSES).some((re) => re.test(c)) ||
+      PREENCHIMENTOS.includes(c.codePointAt(0) as number);
+    const falhas: string[] = [];
+    for (let cp = 0; cp <= 0x10ffff; cp++) {
+      if (cp >= 0xd800 && cp <= 0xdfff) continue;
+      const c = String.fromCodePoint(cp);
+      const n = c.normalize("NFC");
+      if (n === c) continue;
+      const antes = Array.from(c).some(proibido);
+      const depois = Array.from(n).some(proibido);
+      if (antes !== depois) falhas.push(hex(cp));
+    }
+    expect(falhas.slice(0, 20)).toEqual([]);
+  });
+
+  it("controle positivo: texto legítimo em português, aspas curvas, travessão, grego e hebraico passam", () => {
+    const legitimos = [
+      "João Guimarães Rosa — “Grande Sertão: Veredas” (1956), nº 3 · 2ª ed.",
+      "D’Alembert, O’Brien; coração, ação, pão, às, ônibus; R$ 15,00 € £ ¢ ½ ¾ ² ©",
+      "Εὐαγγέλιον κατὰ Ἰωάννην — Ἀριστοτέλης",
+      "בראשית ברא אלהים",
+      "Łukasz Kołakowski, Šimon, Čapek, ǆ, ẞ, ñ, ü",
+      "texto com　espaços raros e hífen-comum",
+    ];
+    for (const t of legitimos) {
+      const r = lerProposta({ ...valida, autor: t, titulo: t, edicao: t, motivo: t });
+      expect(r.ok, t).toBe(true);
+    }
+  });
+});
