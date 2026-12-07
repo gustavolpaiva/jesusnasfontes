@@ -602,7 +602,8 @@ async function medirRecallHibridoComPasta(
   if (!orcamento.ok) return recusa(orcamento.regra);
 
   mkdirSync(opcoes.saida, { recursive: true, mode: 0o700 });
-  pasta.privada = mkdtempSync(path.join(tmpdir(), "hibrido-priv-"));
+  // Caminho FÍSICO (`TMPDIR` pode ser um elo para dentro do produto): a conferência de ancestrais e a gravação usam o resolvido.
+  pasta.privada = realpathSync.native(mkdtempSync(path.join(tmpdir(), "hibrido-priv-")));
   if (dentroDeRepositorio(pasta.privada)) return recusa("pasta-privada-dentro-de-repositorio");
   const filtrado = path.join(pasta.privada, "perguntas-aberto.yaml");
   writeFileSync(filtrado, yamlSoAberto(amostra), { mode: 0o600, flag: "wx" });

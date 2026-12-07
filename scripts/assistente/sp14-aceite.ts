@@ -6,7 +6,15 @@
 // conta. JSON de contagens FORA do produto; nenhum texto de pergunta, afirmação ou trecho sai.
 
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -447,8 +455,10 @@ export async function executar(
   let fechar: (() => Promise<boolean>) | undefined;
   let saidaArnes: SaidaDeExecucao;
   try {
-    const pasta = mkdtempSync(path.join(tmpdir(), "sp14-priv-"));
-    pastaPrivada = pasta;
+    // Caminho FÍSICO (`TMPDIR` pode ser um elo para dentro do produto): a conferência de ancestrais e a gravação usam o resolvido.
+    const criada = mkdtempSync(path.join(tmpdir(), "sp14-priv-"));
+    pastaPrivada = criada;
+    const pasta = realpathSync.native(criada);
     if (dentroDeRepositorio(pasta)) return recusa("RECUSADO: pasta-privada-dentro-de-repositorio");
     const arquivoFatia = path.join(pasta, "perguntas-fatia.yaml");
     writeFileSync(

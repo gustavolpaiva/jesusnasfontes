@@ -680,6 +680,37 @@ describe("medirRecallHibrido: o arquivo filtrado com texto de gabarito nunca vai
   });
 });
 
+describe("medirRecallHibrido: TMPDIR que é um elo para dentro do produto (04-38)", () => {
+  it("recusa pelo caminho FÍSICO e não grava a pergunta no repositório", async () => {
+    const p = planejamento();
+    const prod = produtoRepo();
+    const fora = pastaTemporaria("fora");
+    const perguntas = arquivoComAbertas(fora, 3);
+    mkdirSync(path.join(prod.dir, "sub"));
+    const elo = path.join(fora, "atalho");
+    symlinkSync(path.join(prod.dir, "sub"), elo);
+    const antes = process.env.TMPDIR;
+    process.env.TMPDIR = elo;
+    try {
+      const r = await medirRecallHibrido({
+        perguntas,
+        criterios: p.criterios,
+        decisao: p.decisao,
+        saida: path.join(fora, "saida"),
+        raizDoProduto: prod.dir,
+        maxPerguntas: 10,
+        grupo: "aberto",
+        criarMotores: () => seteFixos((nome) => motorFixo(nome, () => ({ recuperados: [] }))),
+      });
+      expect(r.regra).toBe("pasta-privada-dentro-de-repositorio");
+      expect(readdirSync(path.join(prod.dir, "sub"))).toEqual([]);
+    } finally {
+      if (antes === undefined) delete process.env.TMPDIR;
+      else process.env.TMPDIR = antes;
+    }
+  });
+});
+
 describe("medirRecallHibrido: recusas sem tocar o motor", () => {
   it("grupo reservado sai 2 e não chama criarMotores nem o motor", async () => {
     const p = planejamento();

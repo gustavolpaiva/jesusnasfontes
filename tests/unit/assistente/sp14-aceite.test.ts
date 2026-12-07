@@ -10,6 +10,7 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -851,6 +852,32 @@ describe("sp14-aceite: o que a guarda autorizou chega ao motor e ao arnês, nunc
         expect(r.stderr).toBe("RECUSADO: pasta-privada-dentro-de-repositorio");
         expect(arnes).not.toHaveBeenCalled();
         expect(readdirSync(repo).filter((f) => f !== ".git")).toEqual([]);
+      } finally {
+        if (antes === undefined) delete process.env.TMPDIR;
+        else process.env.TMPDIR = antes;
+      }
+    });
+
+    it("TMPDIR que é um ELO para dentro de um repositório git também é recusado (caminho físico, 04-38)", async () => {
+      const repo = path.join(pasta, "repo-do-elo");
+      mkdirSync(path.join(repo, ".git"), { recursive: true });
+      mkdirSync(path.join(repo, "sub"));
+      const elo = path.join(pasta, "atalho");
+      symlinkSync(path.join(repo, "sub"), elo);
+      const antes = process.env.TMPDIR;
+      process.env.TMPDIR = elo;
+      try {
+        const arnes = vi.fn();
+        const r = await rodar(
+          ["--contra-ficticia", cf.baseUrl],
+          { CLOUDFLARE_API_TOKEN: SENTINELA_CHAVE },
+          arnes as never,
+          vi.fn(),
+        );
+        expect(r.codigo).toBe(2);
+        expect(r.stderr).toBe("RECUSADO: pasta-privada-dentro-de-repositorio");
+        expect(arnes).not.toHaveBeenCalled();
+        expect(readdirSync(path.join(repo, "sub"))).toEqual([]);
       } finally {
         if (antes === undefined) delete process.env.TMPDIR;
         else process.env.TMPDIR = antes;

@@ -473,8 +473,10 @@ export async function executar(
     const principal = observacoes.filter((o) => o.fase === "principal" && o.rota === "chat");
     const usos = principal.map((o) => o.usage).filter((u): u is UsoMedido => u !== null);
     // Resposta sem `usage` do provedor (ou observação a menos) também não é medição de uso: nunca vira neurons zero.
-    if (usos.length !== amostra.length) {
-      const motivo = `RECUSADO: medicao-invalida (uso do provedor ausente em ${amostra.length - usos.length} de ${amostra.length} chamadas principais)`;
+    // `usage` incompleto (só `total_tokens`) também não mede custo: entrada e saída ausentes virariam zero neurons.
+    const incompletos = usos.filter((u) => u.entrada === null || u.saida === null).length;
+    if (usos.length !== amostra.length || incompletos > 0) {
+      const motivo = `RECUSADO: medicao-invalida (uso do provedor ausente ou incompleto em ${amostra.length - usos.length + incompletos} de ${amostra.length} chamadas principais)`;
       console.error(motivo);
       return { codigo: 1, stderr: motivo };
     }

@@ -249,6 +249,39 @@ describe("sp13-motor: contra o servidor fictício", () => {
     expect((await rodar(["--max-perguntas", "2"])).codigo).toBe(0);
   });
 
+  it("`usage` só com total_tokens (sem entrada nem saída) invalida a medição em vez de virar zero neurons (04-38)", async () => {
+    const { stderr } = saidas();
+    const fIncompleto: typeof fetch = async () =>
+      new Response(
+        JSON.stringify({
+          model: MODELO,
+          choices: [
+            { index: 0, message: { role: "assistant", content: "x" }, finish_reason: "stop" },
+          ],
+          usage: { total_tokens: 100 },
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    const r = await executar(
+      [
+        "--contra-ficticia",
+        cf.baseUrl,
+        "--modelo",
+        MODELO,
+        "--perguntas",
+        perguntas,
+        "--saida",
+        saida,
+        "--max-perguntas",
+        "2",
+      ],
+      { ambiente: { CLOUDFLARE_API_TOKEN: SENTINELA_CHAVE }, fetch: fIncompleto },
+    );
+    expect(r.codigo).toBe(1);
+    expect(r.relatorio).toBeUndefined();
+    expect(stderr.join("\n")).toContain("medicao-invalida");
+  });
+
   it("o relatório traz por modelo usage, neurons, content nulo, finish_reason, latência e as duas variações", async () => {
     const r = await rodar(["--max-perguntas", "2"]);
     expect(r.codigo).toBe(0);
