@@ -38,10 +38,26 @@ type Aviso = "limite" | "duplicada" | "falha" | null;
 
 // A unidade é a do servidor (`lerProposta`: `Array.from(t).length`, PONTOS DE CÓDIGO) e o teto é o mesmo `LIMITES`. O `maxlength` nativo
 // conta unidades UTF-16 (um caractere suplementar vale 2) e divergiria do contador e do servidor; por isso não é usado: o limite é
-// imposto aqui, cortando por pontos de código (nunca no meio de um par substituto).
+// imposto aqui, em pontos de código, e só sobre o que foi INSERIDO (o texto que já estava no campo nunca é apagado).
 const contar = (s: string) => Array.from(s).length;
-const limitar = (s: string, teto: number) =>
-  contar(s) > teto ? Array.from(s).slice(0, teto).join("") : s;
+/**
+ * Aplica a edição `novo` ao valor `antigo` sem passar do teto e SEM descartar texto que já estava no campo: acha o trecho que mudou
+ * (prefixo e sufixo comuns, em pontos de código) e limita só o trecho INSERIDO ao que cabe; o resto fica intacto. Vale igual para digitar
+ * e colar no começo, no meio e no fim. Nunca parte um par substituto (tudo em pontos de código).
+ */
+function limitar(antigo: string, novo: string, teto: number): string {
+  if (contar(novo) <= teto) return novo;
+  const a = Array.from(antigo);
+  const n = Array.from(novo);
+  const menor = Math.min(a.length, n.length);
+  let p = 0;
+  while (p < menor && a[p] === n[p]) p++;
+  let f = 0;
+  while (f < menor - p && a[a.length - 1 - f] === n[n.length - 1 - f]) f++;
+  const folga = Math.max(0, teto - (p + f));
+  const inserido = n.slice(p, n.length - f).slice(0, folga);
+  return [...n.slice(0, p), ...inserido, ...n.slice(n.length - f)].join("");
+}
 
 function Contador({ id, texto, teto }: { id: string; texto: string; teto: number }) {
   const n = contar(texto);
@@ -87,7 +103,7 @@ export function FormularioProposta({
   }, [enviada]);
 
   function aoDigitar(c: Campo, v: string) {
-    setValores((a) => ({ ...a, [c]: limitar(v, textos.tetos[c]) }));
+    setValores((a) => ({ ...a, [c]: limitar(a[c], v, textos.tetos[c]) }));
     if (erros[c]) setErros((a) => ({ ...a, [c]: undefined }));
   }
 
