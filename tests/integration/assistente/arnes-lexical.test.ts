@@ -13,6 +13,7 @@ import {
   esquemaExecucao,
   executar,
   fabricarLerRefs,
+  identidadeDoAcervo,
   main,
   RAIZ_DO_PRODUTO,
 } from "../../../scripts/assistente/arnes";
@@ -513,5 +514,123 @@ perguntas:
     });
     expect(r.codigo).toBe(2);
     expect(existsSync(a.saida)).toBe(false);
+  });
+
+  // ─────────── a identidade do Acervo (plano 04-33, A-6 da revisão cruzada da Fase 3) ───────────
+
+  it("identidadeDoAcervo: o mesmo banco dá o mesmo valor; publicar, despublicar e mudar um parágrafo mudam o valor", async () => {
+    const ler = () => identidadeDoAcervo(porta(poolAssistente));
+    const antes = await ler();
+    expect(antes).toMatch(/^[0-9a-f]{64}$/);
+    expect(await ler()).toBe(antes);
+    let textoOriginal: string | undefined;
+    let publicada = false;
+    try {
+      await semearIntegral({ carga }, "integral-identidade-a", false, [
+        { resumo: ["flibbertigibbet"], paragrafos: [["gobbledygook"]] },
+      ]);
+      // NÃO publicada: o papel do Assistente não a lê, a identidade não muda
+      expect(await ler()).toBe(antes);
+      await carga.query("update acervo.fonte set publicada = true where slug = $1", [
+        "integral-identidade-a",
+      ]);
+      publicada = true;
+      const publicadaValor = await ler();
+      expect(publicadaValor).not.toBe(antes);
+      const original = await carga.query<{ texto: string }>(
+        "select texto from acervo.fonte_paragrafo where id = $1",
+        ["integral-identidade-a/s1/p1"],
+      );
+      textoOriginal = original.rows[0]?.texto;
+      await carga.query(
+        "update acervo.fonte_paragrafo set texto = texto || ' mais um trecho' where id = $1",
+        ["integral-identidade-a/s1/p1"],
+      );
+      expect(await ler()).not.toBe(publicadaValor);
+      await carga.query("update acervo.fonte set publicada = false where slug = $1", [
+        "integral-identidade-a",
+      ]);
+      publicada = false;
+      expect(await ler()).not.toBe(publicadaValor);
+      // o texto de volta: a identidade volta ao valor de antes (a restauração fica provada)
+      await carga.query("update acervo.fonte_paragrafo set texto = $1 where id = $2", [
+        textoOriginal,
+        "integral-identidade-a/s1/p1",
+      ]);
+      expect(await ler()).toBe(antes);
+    } finally {
+      if (publicada)
+        await carga
+          .query("update acervo.fonte set publicada = false where slug = $1", [
+            "integral-identidade-a",
+          ])
+          .catch(() => {});
+      if (textoOriginal !== undefined)
+        await carga
+          .query("update acervo.fonte_paragrafo set texto = $1 where id = $2", [
+            textoOriginal,
+            "integral-identidade-a/s1/p1",
+          ])
+          .catch(() => {});
+    }
+  });
+
+  it("a execução lexical grava `acervo_identidade`, o sha256 do Acervo que o papel do Assistente lê", async () => {
+    const a = ambiente();
+    const esperada = await identidadeDoAcervo(porta(poolAssistente));
+    const r = await executar(motorReal("desligada"), {
+      perguntas: a.perguntas,
+      criterios: a.criterios,
+      saida: a.saida,
+      raizDoProduto: a.produto,
+      acervoIdentidade: () => identidadeDoAcervo(porta(poolAssistente)),
+    });
+    expect(r.codigo).toBe(0);
+    const e = lerJson(r.arquivo);
+    expect(e.acervo_identidade).toBe(esperada);
+    expect(r.linhas.join("\n")).toContain("acervo_identidade=");
+  });
+
+  it("publicar uma Fonte ENTRE duas execuções: `medirRecall` recusa com acervo-diferente; despublicada, mede de novo", async () => {
+    const a = ambiente();
+    const base = {
+      perguntas: a.perguntas,
+      criterios: a.criterios,
+      saida: a.saida,
+      raizDoProduto: a.produto,
+      acervoIdentidade: () => identidadeDoAcervo(porta(poolAssistente)),
+    };
+    const desligada = lerJson((await executar(motorReal("desligada"), base)).arquivo);
+    let publicada = false;
+    try {
+      await semearIntegral({ carga }, "integral-entre-execucoes", true, [
+        { resumo: ["catastrivento"], paragrafos: [["empirenho"]] },
+      ]);
+      publicada = true;
+      const ligada = lerJson(
+        (await executar(motorReal("ligada"), { ...base, glossarioSha256: "9".repeat(64) })).arquivo,
+      );
+      expect(ligada.acervo_identidade).not.toBe(desligada.acervo_identidade);
+      const m = medirRecall(desligada, ligada);
+      expect(m.codigo).toBe(1);
+      expect(m.linhas[0]).toContain("acervo-diferente");
+      expect(m.tabela).toEqual([]);
+      // despublicada de volta, o Acervo é o mesmo de antes: a comparação segue
+      await carga.query("update acervo.fonte set publicada = false where slug = $1", [
+        "integral-entre-execucoes",
+      ]);
+      publicada = false;
+      const ligadaDeVolta = lerJson(
+        (await executar(motorReal("ligada"), { ...base, glossarioSha256: "9".repeat(64) })).arquivo,
+      );
+      expect(medirRecall(desligada, ligadaDeVolta).codigo).toBe(0);
+    } finally {
+      if (publicada)
+        await carga
+          .query("update acervo.fonte set publicada = false where slug = $1", [
+            "integral-entre-execucoes",
+          ])
+          .catch(() => {});
+    }
   });
 });

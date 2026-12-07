@@ -237,5 +237,53 @@ describe("lerExecucao", () => {
     expect(lerExecucao(JSON.stringify({ ...e, campo_a_mais: 1 }))).toBeNull();
     expect(lerExecucao(JSON.stringify({ ...e, git_sha: "curto" }))).toBeNull();
     expect(lerExecucao(JSON.stringify({ ...e, resultados: [] }))).toBeNull();
+    // `acervo_identidade` fora do formato (não é sha256) reprova a leitura
+    expect(lerExecucao(JSON.stringify({ ...e, acervo_identidade: "curto" }))).toBeNull();
+  });
+});
+
+// A identidade do Acervo nas duas execuções (plano 04-33, A-6 da revisão cruzada da Fase 3): `medirRecall` só compara o que
+// leu o MESMO Acervo — um Acervo publicado entre as duas fabrica ganho ou perda. Diferente recusa (`acervo-diferente`);
+// numa só, recusa (`acervo-ausente`); em NENHUMA (execuções lexicais anteriores ao campo), comparáveis ENTRE SI com o aviso
+// declarado, nunca como se a conferência tivesse sido feita.
+describe("medirRecall: a identidade do Acervo (A-6)", () => {
+  const ACERVO = "e".repeat(64);
+  const comIdentidade = (e: Execucao, identidade: string = ACERVO): Execucao => ({
+    ...e,
+    acervo_identidade: identidade,
+  });
+  const desligada = execucao("desligada", BASE({ f1: [1], e2: [3] }));
+  const ligada = execucao("ligada", BASE({ f1: [1], e2: [3] }));
+
+  it("as duas com a MESMA identidade: mede, sem aviso de Acervo", () => {
+    const r = medirRecall(comIdentidade(desligada), comIdentidade(ligada));
+    expect(r.codigo).toBe(0);
+    expect(linhaDe(r, "todas")?.desligada[5].acertos).toBe(2);
+    expect(r.linhas.join("\n")).not.toContain("AVISO");
+  });
+
+  it("identidades diferentes (um Acervo publicado entre as duas): recusa com acervo-diferente", () => {
+    const r = medirRecall(comIdentidade(desligada), comIdentidade(ligada, "f".repeat(64)));
+    expect(r.codigo).toBe(1);
+    expect(r.linhas[0]).toContain("acervo-diferente");
+    expect(r.tabela).toEqual([]);
+  });
+
+  it("identidade presente numa só: recusa com acervo-ausente (antiga e nova não se comparam)", () => {
+    const soDesligada = medirRecall(comIdentidade(desligada), ligada);
+    expect(soDesligada.codigo).toBe(1);
+    expect(soDesligada.linhas[0]).toContain("acervo-ausente");
+    const soLigada = medirRecall(desligada, comIdentidade(ligada));
+    expect(soLigada.codigo).toBe(1);
+    expect(soLigada.linhas[0]).toContain("acervo-ausente");
+  });
+
+  it("ausente nas duas (execuções lexicais antigas): comparáveis entre si, com o AVISO declarado", () => {
+    const r = medirRecall(desligada, ligada);
+    expect(r.codigo).toBe(0);
+    expect(linhaDe(r, "todas")?.n).toBe(9);
+    expect(r.linhas.join("\n")).toContain("AVISO acervo-ausente");
+    // o aviso declara que NADA foi conferido, não que as identidades são iguais
+    expect(r.linhas.join("\n")).not.toContain("acervo_igual");
   });
 });

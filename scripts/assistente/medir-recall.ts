@@ -93,6 +93,22 @@ export function medirRecall(desligada: Execucao, ligada: Execucao): ResultadoDaM
     return reprovado(
       "git-diferente: as duas execuções não rodaram sobre o mesmo commit do produto",
     );
+  // O MESMO Acervo nas duas execuções (plano 04-33, A-6 da revisão cruzada da Fase 3): um Acervo publicado entre as duas fabrica
+  // ganho ou perda. Registrada nas duas e diferente, recusa (`acervo-diferente`); numa só, recusa (`acervo-ausente`); em NENHUMA
+  // (as duas execuções lexicais anteriores ao campo), comparáveis ENTRE SI com o aviso declarado — nunca como se tivessem
+  // identidade igual, que é o que a comparação não conferiu.
+  const identidadeDesligada = desligada.acervo_identidade;
+  const identidadeLigada = ligada.acervo_identidade;
+  if (identidadeDesligada !== undefined && identidadeLigada !== undefined) {
+    if (identidadeDesligada !== identidadeLigada)
+      return reprovado(
+        "acervo-diferente: as duas execuções leram Acervos diferentes (a identidade do Acervo não é a mesma)",
+      );
+  } else if (identidadeDesligada !== undefined || identidadeLigada !== undefined) {
+    return reprovado(
+      "acervo-ausente: uma das execuções não registra a identidade do Acervo (execução nova com execução antiga)",
+    );
+  }
   const idsDe = (e: Execucao) => e.resultados.map((r) => r.id).sort();
   const a = idsDe(desligada);
   const b = idsDe(ligada);
@@ -129,6 +145,11 @@ export function medirRecall(desligada: Execucao, ligada: Execucao): ResultadoDaM
   const linhas = [
     `RECALL de base (sem modelo) · limite ${Math.min(desligada.limite, ligada.limite)} · só perguntas com resposta`,
     `criterios_commit=${desligada.criterios_commit.slice(0, 12)} git_sha_igual=${desligada.git_sha === ligada.git_sha}`,
+    ...(identidadeDesligada === undefined && identidadeLigada === undefined
+      ? [
+          "AVISO acervo-ausente: nenhuma das duas execuções registra a identidade do Acervo; a comparação NÃO confere se leram o mesmo Acervo",
+        ]
+      : []),
   ];
   for (const t of tabela)
     linhas.push(

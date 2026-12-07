@@ -1380,3 +1380,66 @@ describe("o comando (processo de verdade)", () => {
     expect(saidaToda(r)).not.toContain(SENTINELA);
   });
 });
+
+// A identidade do Acervo em cada execução (plano 04-33, A-6 da revisão cruzada da Fase 3): capturada ANTES de o motor rodar,
+// gravada como `acervo_identidade` e reconferida antes de gravar — mudou no meio, sai 2 sem gravar. Sem leitor (execuções de
+// teste sem banco), o campo não é gravado e o esquema segue aceitando a execução (recusar execução nova sem o campo é do
+// `atestar`, plano 04-36, não daqui).
+describe("executar: a identidade do Acervo (A-6)", () => {
+  const ACERVO = "e".repeat(64);
+
+  it("com o leitor: grava `acervo_identidade`, lida duas vezes (captura e reconferência)", async () => {
+    const a = ambiente();
+    let leituras = 0;
+    const r = await executar(motorLexicalFalso(), {
+      ...opcoes(a),
+      acervoIdentidade: () => {
+        leituras += 1;
+        return Promise.resolve(ACERVO);
+      },
+    });
+    expect(r.codigo).toBe(0);
+    expect(leituras).toBe(2);
+    const json = JSON.parse(readFileSync(r.arquivo as string, "utf8"));
+    expect(json.acervo_identidade).toBe(ACERVO);
+    expect(esquemaExecucao.safeParse(json).success).toBe(true);
+    expect(r.linhas.join("\n")).toContain(`acervo_identidade=${ACERVO.slice(0, 12)}`);
+  });
+
+  it("o Acervo muda DURANTE a execução (uma Fonte publicada no meio): sai 2 e não grava nada", async () => {
+    const a = ambiente();
+    let leituras = 0;
+    const r = await executar(motorLexicalFalso(), {
+      ...opcoes(a),
+      acervoIdentidade: () => {
+        leituras += 1;
+        return Promise.resolve(leituras === 1 ? ACERVO : "f".repeat(64));
+      },
+    });
+    expect(r.codigo).toBe(2);
+    expect(r.linhas.join("\n")).toContain("o Acervo mudou durante a execução");
+    expect(arquivosGravados(a)).toEqual([]);
+  });
+
+  it("o leitor falha: sai 1 com texto fixo, sem o detalhe do erro, e não grava", async () => {
+    const a = ambiente();
+    const r = await executar(motorLexicalFalso(), {
+      ...opcoes(a),
+      acervoIdentidade: () => Promise.reject(new Error(`falha do banco: ${SENTINELA}`)),
+    });
+    expect(r).toEqual({
+      codigo: 1,
+      linhas: ["FALHA: a identidade do Acervo não pôde ser lida (detalhe omitido de propósito)"],
+    });
+    expect(arquivosGravados(a)).toEqual([]);
+  });
+
+  it("sem o leitor: o campo não é gravado e a execução segue válida (execuções antigas)", async () => {
+    const a = ambiente();
+    const r = await executar(motorLexicalFalso(), opcoes(a));
+    expect(r.codigo).toBe(0);
+    const json = JSON.parse(readFileSync(r.arquivo as string, "utf8"));
+    expect(json.acervo_identidade).toBeUndefined();
+    expect(esquemaExecucao.safeParse(json).success).toBe(true);
+  });
+});

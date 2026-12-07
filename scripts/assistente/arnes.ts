@@ -16,6 +16,9 @@
 //      descartado: só o id da pergunta e uma regra fixa saem.
 //   3. SAÍDA FORA DO PRODUTO: a pasta de saída é recusada se estiver dentro do repositório do produto (público); as execuções
 //      carregam referências de perguntas reservadas.
+//   4. O ACERVO LIDO (plano 04-33, A-6 da revisão cruzada da Fase 3): cada execução grava `acervo_identidade`, o sha256 canônico
+//      das Fontes integrais publicadas e dos parágrafos que o papel do Assistente lê (nunca o texto: só hashes, calculados no
+//      banco); capturada antes de o motor rodar e reconferida antes de gravar — mudou no meio, sai 2 sem gravar.
 //
 // A execução LEXICAL não produz resposta e NÃO afirma aprovação: registra, por pergunta, os ids recuperados, a posição de cada fonte
 // esperada, `recuperou_esperado` e `retorno_vazio`. As quatro métricas de aprovação só existem para um motor que responde (`avaliar`).
@@ -361,6 +364,51 @@ export function fabricarLerRefs(porta: Porta) {
   };
 }
 
+/**
+ * A IDENTIDADE DO ACERVO que o papel do Assistente lê (plano 04-33, A-6 da revisão cruzada da Fase 3): sha256 da lista canônica
+ * das Fontes integrais publicadas (slug, revisão/sha256 da entrada — o derivado mais o YAML normalizado — quando existirem,
+ * contagem de parágrafos) e dos parágrafos que o papel lê (id e sha256 do texto, calculado NO BANCO: nenhum texto de parágrafo sai da consulta, entra só o hash). Ordenada por slug
+ * e por id: o mesmo banco dá o mesmo valor em duas leituras; publicar ou despublicar uma Fonte, ou mudar um parágrafo, muda o
+ * valor. A política de linha vale nas duas consultas (a mesma visibilidade do motor).
+ */
+export async function identidadeDoAcervo(porta: Porta): Promise<string> {
+  return porta(async (tx) => {
+    const fontes = await tx.execute<{
+      slug: string;
+      revisao: number | null;
+      entrada: string | null;
+      paragrafos: number;
+    }>(sql`
+      select f.slug as slug, f.entrada_revisao as revisao, f.entrada_sha256 as entrada,
+             count(p.id)::int as paragrafos
+        from acervo.fonte f
+        left join acervo.fonte_secao s on s.fonte_id = f.id
+        left join acervo.fonte_paragrafo p on p.secao_id = s.id
+       where f.tipo_texto = 'integral' and f.publicada
+       group by f.slug, f.entrada_revisao, f.entrada_sha256
+       order by f.slug`);
+    const paragrafos = await tx.execute<{ id: string; hash: string }>(sql`
+      select p.id as id, encode(sha256(convert_to(p.texto, 'UTF8')), 'hex') as hash
+        from acervo.fonte_paragrafo p
+        join acervo.fonte_secao s on s.id = p.secao_id
+        join acervo.fonte f on f.id = s.fonte_id
+       where f.tipo_texto = 'integral' and f.publicada
+       order by p.id`);
+    // forma canônica: lista de listas em JSON (escapada por construção, sem separador ambíguo)
+    const lista = [
+      ...fontes.rows.map((f) => [
+        "F",
+        f.slug,
+        f.revisao === null ? "" : String(f.revisao),
+        f.entrada ?? "",
+        String(f.paragrafos),
+      ]),
+      ...paragrafos.rows.map((p) => ["P", p.id, p.hash]),
+    ];
+    return sha256(JSON.stringify(lista));
+  });
+}
+
 export type ConfiguracaoLexical = {
   recuperar: (pedido: PedidoDeRecuperacao) => Promise<TrechoRecuperado[]>;
   lerRefs: (ids: readonly string[]) => Promise<ReadonlyMap<string, string>>;
@@ -444,6 +492,12 @@ export const esquemaExecucao = z.strictObject({
   git_sha: z.string().regex(/^[0-9a-f]{40,64}$/),
   /** O produto tinha alteração não commitada: o `git_sha` sozinho não reproduz a execução. */
   produto_sujo: z.boolean(),
+  /** sha256 canônico do Acervo lido pelo papel do Assistente (plano 04-33, A-6). Ausente nas execuções anteriores ao campo:
+   *  o `medirRecall` recusa compará-las com execuções novas e as aceita só entre si, com aviso declarado. */
+  acervo_identidade: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .optional(),
   criterios_commit: z.string().regex(/^[0-9a-f]{40,64}$/),
   criterios_sha256: z.string().regex(/^[0-9a-f]{64}$/),
   /** Caminho do arquivo de critérios no repositório de planejamento: o commit sozinho não diz QUAL arquivo foi fixado. */
@@ -535,6 +589,12 @@ export type OpcoesDeExecucao = {
   agora?: () => Date;
   /** sha256 do glossário, quando a expansão está ligada. */
   glossarioSha256?: string | null;
+  /**
+   * Lê a identidade do Acervo como o papel do Assistente (plano 04-33, A-6): capturada no início, gravada como
+   * `acervo_identidade` e reconferida antes de gravar. Ausente só nas execuções sem banco (testes): o campo não é gravado e o
+   * esquema segue aceitando; recusar execução nova sem o campo é do `atestar` (plano 04-36), não daqui.
+   */
+  acervoIdentidade?: () => Promise<string>;
 };
 
 export type SaidaDeExecucao = { codigo: 0 | 1 | 2; linhas: string[]; arquivo?: string };
@@ -594,6 +654,19 @@ export async function executar(motor: Motor, opcoes: OpcoesDeExecucao): Promise<
   const sha = identidade.sha;
   const sujo = identidade.sujo ? "sujo" : "";
 
+  // 5b. a identidade do Acervo (A-6): capturada ANTES de o motor ler o banco — é o Acervo desta execução
+  let acervo: string | undefined;
+  if (opcoes.acervoIdentidade !== undefined) {
+    try {
+      acervo = await opcoes.acervoIdentidade();
+    } catch {
+      return {
+        codigo: 1,
+        linhas: ["FALHA: a identidade do Acervo não pôde ser lida (detalhe omitido de propósito)"],
+      };
+    }
+  }
+
   // 6. a execução. O erro do motor é DESCARTADO: ele pode carregar a pergunta (um erro de banco repete o texto da consulta).
   const resultados: ResultadoRegistrado[] = [];
   const paraAvaliar: ResultadoParaAvaliar[] = [];
@@ -641,6 +714,25 @@ export async function executar(motor: Motor, opcoes: OpcoesDeExecucao): Promise<
       ],
     };
 
+  // 6c. o ACERVO não pode ter mudado enquanto a execução corria (A-6, revisão cruzada da Fase 3): um Acervo publicado no meio
+  // fabricaria ganho ou perda que a comparação de recall atribuiria à expansão. A identidade relida tem de ser a capturada.
+  if (opcoes.acervoIdentidade !== undefined) {
+    let relida: string;
+    try {
+      relida = await opcoes.acervoIdentidade();
+    } catch {
+      return {
+        codigo: 1,
+        linhas: ["FALHA: a identidade do Acervo não pôde ser lida (detalhe omitido de propósito)"],
+      };
+    }
+    if (relida !== acervo)
+      return {
+        codigo: 2,
+        linhas: ["RECUSADO: o Acervo mudou durante a execução; nada foi gravado"],
+      };
+  }
+
   // 7. o critério não pode ter mudado enquanto a execução corria (T-03-98): confere de novo, igual, antes de gravar
   const depois = verificarCriterios(opcoes.criterios);
   if (!depois.ok || depois.fixados.commit !== antes.fixados.commit)
@@ -667,6 +759,7 @@ export async function executar(motor: Motor, opcoes: OpcoesDeExecucao): Promise<
     quando,
     git_sha: sha,
     produto_sujo: sujo !== "",
+    ...(acervo !== undefined ? { acervo_identidade: acervo } : {}),
     criterios_commit: antes.fixados.commit,
     criterios_sha256: antes.fixados.sha256,
     criterios_arquivo: antes.fixados.arquivo,
@@ -701,7 +794,9 @@ export async function executar(motor: Motor, opcoes: OpcoesDeExecucao): Promise<
   const semResposta = resultados.filter((r) => !r.tem_resposta);
   const linhas = [
     `EXECUCAO ${execucaoId}: motor=${motor.tipo} expansao=${motor.expansao} limite=${limite} perguntas=${perguntas.length}`,
-    `criterios_commit=${curto(antes.fixados.commit)} git_sha=${curto(sha)} produto_sujo=${sujo !== ""}`,
+    `criterios_commit=${curto(antes.fixados.commit)} git_sha=${curto(sha)} produto_sujo=${sujo !== ""}${
+      acervo === undefined ? "" : ` acervo_identidade=${curto(acervo)}`
+    }`,
     `arquivo=${arquivo}`,
     `recuperou_esperado=${comResposta.filter((r) => r.recuperou_esperado).length}/${comResposta.length} (com resposta)`,
     `retorno_vazio=${semResposta.filter((r) => r.retorno_vazio).length}/${semResposta.length} (sem resposta)`,
@@ -801,10 +896,11 @@ function motorLexicalDoProcesso(
   glossario: Glossario | null,
   limite: number,
   prazoDeFecharMs: number,
-): { motor: Motor; fechar: () => Promise<boolean> } {
+): { motor: Motor; acervoIdentidade: () => Promise<string>; fechar: () => Promise<boolean> } {
   type Aberto = {
     recuperar: ConfiguracaoLexical["recuperar"];
     lerRefs: ConfiguracaoLexical["lerRefs"];
+    lerAcervo: () => Promise<string>;
     pool: pg.Pool;
   };
   let carregado: Promise<Aberto> | null = null;
@@ -826,7 +922,12 @@ function motorLexicalDoProcesso(
       });
       pool.on("error", () => {});
       const porta = fabricarComAssistente(() => drizzle(pool), conferirAmbiente);
-      return { recuperar: fabricarRecuperar(porta), lerRefs: fabricarLerRefs(porta), pool };
+      return {
+        recuperar: fabricarRecuperar(porta),
+        lerRefs: fabricarLerRefs(porta),
+        lerAcervo: () => identidadeDoAcervo(porta),
+        pool,
+      };
     })();
     return carregado;
   };
@@ -838,6 +939,8 @@ function motorLexicalDoProcesso(
       recuperar: async (pedido) => (await carregar()).recuperar(pedido),
       lerRefs: async (ids) => (await carregar()).lerRefs(ids),
     }),
+    // a identidade do Acervo (A-6) pelo MESMO papel e pool do motor: capturada no início da execução e reconferida antes de gravar
+    acervoIdentidade: async () => (await carregar()).lerAcervo(),
     /**
      * Fecha o que o comando abriu (o pool do Assistente e o do conferidor de ambiente), COM prazo: um `end` que não resolve não segura
      * `main`. Devolve `false` se qualquer fechamento passou do prazo ou falhou: quem chama NÃO pode contar isso como sucesso (rodada 5).
@@ -879,7 +982,7 @@ export async function main(
       return 1;
     }
   }
-  const { motor, fechar } = motorLexicalDoProcesso(
+  const { motor, acervoIdentidade, fechar } = motorLexicalDoProcesso(
     a.expansao,
     glossario,
     a.limite,
@@ -893,6 +996,7 @@ export async function main(
       criterios: a.criterios,
       saida: a.saida,
       glossarioSha256: glossarioSha,
+      acervoIdentidade,
     });
   } finally {
     fechou = await fechar();
