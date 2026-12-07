@@ -21,6 +21,7 @@ import {
   realpathSync,
   renameSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -148,7 +149,84 @@ export function conferirDestino(destino: string, raizDoProduto: string): Resulta
   }
 }
 
+/**
+ * Todo caminho de ENTRADA que `arnes.ts` lê (`lerArgumentos` + `main`/`executar`): as perguntas, o arquivo de critérios e o glossário.
+ * O arnês os resolve com `path.resolve` contra o cwd DELE, que no snapshot é a cópia: por isso o lançador os resolve ANTES, contra o cwd
+ * e o produto ORIGINAIS, e repassa sempre absolutos e reais. (`--saida` é do lançador, `conferirDestino`.) Nenhum default do filho
+ * pode depender de onde a cópia está.
+ */
+export const CAMINHOS_DE_ENTRADA = ["--perguntas", "--criterios", "--glossario"] as const;
+
+/** O que o arnês usaria rodando no lugar, a partir do produto ORIGINAL (o planejamento privado é o irmão `.planning` do produto). */
+export function criteriosPadraoDe(raizDoProduto: string): string {
+  return path.join(
+    path.resolve(raizDoProduto, ".."),
+    ".planning",
+    "phases",
+    "03-mapa",
+    "avaliacao",
+    "criterios.yaml",
+  );
+}
+const GLOSSARIO_NO_PRODUTO = path.join("data", "mapa-ia", "glossario-pt-en.yaml");
+
+export type EntradasResolvidas =
+  | { ok: true; argumentos: string[]; glossarioPadrao: boolean }
+  | { ok: false; linhas: string[] };
+
+/**
+ * Resolve cada caminho de entrada contra `cwd` (original) e o devolve real, existente e arquivo. Ausente (ou ilegível) recusa citando
+ * só o NOME da flag. `--perguntas` é obrigatório; `--criterios` ausente usa o padrão do produto original. `--glossario` ausente fica
+ * ausente aqui (o lançador o põe depois, apontando a cópia, só se a expansão estiver ligada).
+ */
+export function resolverEntradas(
+  argumentos: readonly string[],
+  cwd: string,
+  raizDoProduto: string,
+): EntradasResolvidas {
+  const resto: string[] = [];
+  const dadas = new Map<string, string>();
+  for (let i = 0; i < argumentos.length; i += 2) {
+    const flag = argumentos[i];
+    const valor = argumentos[i + 1];
+    if (
+      flag === undefined ||
+      valor === undefined ||
+      !flag.startsWith("--") ||
+      flag === "--saida" ||
+      flag === "--portao"
+    )
+      return { ok: false, linhas: ["RECUSADO: argumentos do arnês inválidos"] };
+    if ((CAMINHOS_DE_ENTRADA as readonly string[]).includes(flag)) {
+      if (dadas.has(flag)) return { ok: false, linhas: [`RECUSADO: ${flag} repetido`] };
+      dadas.set(flag, valor);
+    } else resto.push(flag, valor);
+  }
+  if (!dadas.has("--perguntas")) return { ok: false, linhas: ["RECUSADO: --perguntas ausente"] };
+  const saida: string[] = [...resto];
+  for (const flag of CAMINHOS_DE_ENTRADA) {
+    const dado = dadas.get(flag);
+    const bruto = dado ?? (flag === "--criterios" ? criteriosPadraoDe(raizDoProduto) : undefined);
+    if (bruto === undefined) continue;
+    try {
+      const real = realpathSync.native(path.resolve(cwd, bruto));
+      if (!statSync(real).isFile()) throw new Error("nao-arquivo");
+      saida.push(flag, real);
+    } catch {
+      return {
+        ok: false,
+        linhas: [
+          `RECUSADO: caminho de entrada ausente ou ilegível (${flag}${dado === undefined ? ", padrão" : ""})`,
+        ],
+      };
+    }
+  }
+  return { ok: true, argumentos: saida, glossarioPadrao: !dadas.has("--glossario") };
+}
+
 export type OpcoesDoLancador = {
+  /** Diretório contra o qual os caminhos relativos de entrada são resolvidos (padrão: o cwd do lançador). */
+  cwd?: string;
   raizDoProduto?: string;
   destino: string;
   /** Argumentos do arnês SEM `--saida` (o lançador a põe) e sem `--portao`. */
@@ -197,6 +275,12 @@ export async function lancar(opcoes: OpcoesDoLancador): Promise<SaidaDoLancador>
   } catch {
     return recusa("produto ilegível");
   }
+  // 2b. os caminhos de entrada, contra o cwd e o produto ORIGINAIS, antes de qualquer cópia
+  const entradas = resolverEntradas(opcoes.argumentosDoArnes, opcoes.cwd ?? process.cwd(), raiz);
+  if (!entradas.ok) return { codigo: 2, linhas: entradas.linhas };
+  const expansaoLigada = entradas.argumentos.some(
+    (x, i, v) => x === "--expansao" && v[i + 1] === "ligada",
+  );
   const topo = git(raiz, ["rev-parse", "--show-toplevel"]);
   if (topo === null || realpathSync.native(topo.trim()) !== raiz)
     return recusa("o produto não é a raiz de um repositório git");
@@ -247,6 +331,13 @@ export async function lancar(opcoes: OpcoesDoLancador): Promise<SaidaDoLancador>
         symlinkSync(origem, path.join(copia, dep));
       }
     }
+    // glossário sem caminho dado: o do COMMIT (o arquivo da cópia), passado absoluto; só importa com a expansão ligada
+    const argumentosDoFilho = [...entradas.argumentos];
+    if (entradas.glossarioPadrao && expansaoLigada) {
+      const g = path.join(copia, GLOSSARIO_NO_PRODUTO);
+      if (!existsSync(g)) return recusa("glossário padrão ausente no commit");
+      argumentosDoFilho.push("--glossario", g);
+    }
     writeFileSync(path.join(copia, NOME_DO_MARCADOR), `${sha}\n`, { mode: 0o600 });
 
     // 6. o filho
@@ -258,7 +349,7 @@ export async function lancar(opcoes: OpcoesDoLancador): Promise<SaidaDoLancador>
         };
     const r = spawnSync(
       f.programa,
-      [...f.argumentos, "--portao", ...opcoes.argumentosDoArnes, "--saida", destino],
+      [...f.argumentos, "--portao", ...argumentosDoFilho, "--saida", destino],
       {
         cwd: copia,
         env: montagem.env as NodeJS.ProcessEnv,

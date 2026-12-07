@@ -176,6 +176,32 @@ process.exit(r.status === null ? 1 : r.status);
     expect(r.linhas.join("\n")).not.toContain(env.JNF_ASSISTENTE_PASSWORD as string);
   }, 120_000);
 
+  it("caminhos RELATIVOS (contra o cwd original) chegam ao arnês da cópia como absolutos e a execução é válida", async () => {
+    const p = produtoTemporario();
+    const r = await lancar({
+      raizDoProduto: p.dir,
+      destino: p.destino,
+      cwd: p.plan,
+      argumentosDoArnes: [
+        "--perguntas",
+        path.relative(p.plan, FIXTURE),
+        "--criterios",
+        "./criterios.yaml",
+      ],
+      ambiente: ambiente(),
+      pastaTemporaria: pasta("base"),
+    });
+    expect(r.codigo, r.linhas.join("\n")).toBe(0);
+    const json = JSON.parse(
+      readFileSync(path.join(p.destino, gravadas(p.destino)[0] as string), "utf8"),
+    );
+    expect(json).toMatchObject({
+      snapshot: true,
+      git_sha: p.sha,
+      criterios_arquivo: "criterios.yaml",
+    });
+  }, 120_000);
+
   it("editar um arquivo de scripts/ na árvore viva DURANTE a execução não muda o que rodou: a execução termina válida", async () => {
     const p = produtoTemporario();
     const alvo = path.join(p.dir, "scripts", "assistente", "interruptor.ts");

@@ -25,8 +25,10 @@ import {
   AMBIENTE_BASICO,
   AMBIENTE_OBRIGATORIO,
   AMBIENTE_OPCIONAL,
+  CAMINHOS_DE_ENTRADA,
   conferirArvore,
   conferirDestino,
+  criteriosPadraoDe,
   lancar,
   montarAmbienteDoFilho,
 } from "../../../scripts/assistente/rodar-arnes";
@@ -67,7 +69,10 @@ const gravar = (dir: string, rel: string, conteudo: string) => {
 
 /** Produto temporário: um commit com `src/a.ts`, `scripts/assistente/arnes.ts` (conteúdo "DO-COMMIT"), `.gitignore` e `docs/x.md`. */
 function produto() {
-  const dir = pasta("produto");
+  // o produto mora numa pasta-pai própria: o planejamento privado é o irmão `.planning` dele (como no repositório real)
+  const pai = pasta("pai");
+  const dir = path.join(pai, "produto");
+  mkdirSync(dir);
   git(dir, "init", "-q", "-b", "main");
   gravar(dir, ".gitignore", "node_modules/\nsrc/ignorado.ts\n");
   gravar(dir, "src/a.ts", "export const a = 1;\n");
@@ -77,7 +82,20 @@ function produto() {
   writeFileSync(path.join(dir, "node_modules", "pacote", "i.js"), "1");
   git(dir, "add", "-A");
   git(dir, "commit", "-q", "-m", "inicial");
-  return { dir, sha: git(dir, "rev-parse", "HEAD") };
+  return { dir, pai, sha: git(dir, "rev-parse", "HEAD") };
+}
+
+/** Arquivos de entrada válidos (perguntas e critérios) numa pasta própria; devolve os argumentos com caminhos absolutos. */
+function entradas() {
+  const d = pasta("entradas");
+  writeFileSync(path.join(d, "perguntas.yaml"), "p\n");
+  writeFileSync(path.join(d, "criterios.yaml"), "c\n");
+  return [
+    "--perguntas",
+    path.join(d, "perguntas.yaml"),
+    "--criterios",
+    path.join(d, "criterios.yaml"),
+  ];
 }
 
 const AMBIENTE_COMPLETO = {
@@ -148,7 +166,7 @@ function cenario(comportamento: Record<string, unknown> = {}) {
     opcoes: {
       raizDoProduto: p.dir,
       destino,
-      argumentosDoArnes: ["--perguntas", "/x/perguntas.yaml"],
+      argumentosDoArnes: entradas(),
       ambiente: { ...AMBIENTE_COMPLETO },
       pastaTemporaria: base,
       filho: filhoFicticio(comportamento),
@@ -187,7 +205,7 @@ describe("lançador: o filho roda de uma cópia do COMMIT, com ambiente fechado"
     const r = await lancar({
       raizDoProduto: p.dir,
       destino,
-      argumentosDoArnes: [],
+      argumentosDoArnes: entradas(),
       ambiente: { ...AMBIENTE_COMPLETO },
       pastaTemporaria: base,
       filho: filhoFicticio({ editar: alvo }),
@@ -341,7 +359,7 @@ describe("lançador: a identidade do código é do commit — classe, não inst�
     const r = await lancar({
       raizDoProduto: vazio,
       destino,
-      argumentosDoArnes: [],
+      argumentosDoArnes: entradas(),
       ambiente: { ...AMBIENTE_COMPLETO },
       pastaTemporaria: base,
       filho: filhoFicticio(),
@@ -357,7 +375,7 @@ describe("lançador: a identidade do código é do commit — classe, não inst�
     const r = await lancar({
       raizDoProduto: p.dir,
       destino,
-      argumentosDoArnes: [],
+      argumentosDoArnes: entradas(),
       ambiente: { ...AMBIENTE_COMPLETO },
       pastaTemporaria: base,
       filho: filhoFicticio({ novoCommit: p.dir }),
@@ -582,5 +600,149 @@ describe("arnês: snapshot e destino fixado", () => {
         regra: "copia-e-repositorio",
       });
     });
+  });
+});
+
+// ───────────────────────── os caminhos de entrada são do lançador, não da cópia (pós-Codex, P2) ─────────────────────────
+
+describe("lançador: caminhos de entrada resolvidos contra o cwd e o produto ORIGINAIS", () => {
+  const argDe = (v: string[], flag: string): string => v[v.indexOf(flag) + 1] as string;
+
+  function comPlanejamento() {
+    const c = cenario();
+    const padrao = criteriosPadraoDe(c.dir);
+    mkdirSync(path.dirname(padrao), { recursive: true });
+    writeFileSync(padrao, "padrao\n");
+    const cwd = pasta("cwd");
+    writeFileSync(path.join(cwd, "p.yaml"), "p\n");
+    writeFileSync(path.join(cwd, "c.yaml"), "c\n");
+    return { c, padrao: realpathSync.native(padrao), cwd: realpathSync.native(cwd) };
+  }
+
+  it("a lista de caminhos de entrada é a do arnês", () => {
+    expect([...CAMINHOS_DE_ENTRADA]).toEqual(["--perguntas", "--criterios", "--glossario"]);
+  });
+
+  it("critérios OMITIDO: o filho recebe o padrão do produto ORIGINAL, absoluto, nunca algo dentro da cópia", async () => {
+    const { c, padrao, cwd } = comPlanejamento();
+    const r = await lancar({ ...c.opcoes, cwd, argumentosDoArnes: ["--perguntas", "p.yaml"] });
+    expect(r.codigo, r.linhas.join("\n")).toBe(0);
+    const v = visto(c.destino);
+    expect(argDe(v.argv, "--criterios")).toBe(padrao);
+    expect(argDe(v.argv, "--perguntas")).toBe(path.join(cwd, "p.yaml"));
+    expect(argDe(v.argv, "--criterios").startsWith(v.cwd)).toBe(false);
+  });
+
+  it("caminho RELATIVO explícito resolve contra o cwd do lançador; ABSOLUTO passa igual (real)", async () => {
+    const { c, cwd } = comPlanejamento();
+    const rel = await lancar({
+      ...c.opcoes,
+      cwd,
+      argumentosDoArnes: ["--perguntas", "./p.yaml", "--criterios", "c.yaml"],
+    });
+    expect(rel.codigo, rel.linhas.join("\n")).toBe(0);
+    let v = visto(c.destino);
+    expect(argDe(v.argv, "--perguntas")).toBe(path.join(cwd, "p.yaml"));
+    expect(argDe(v.argv, "--criterios")).toBe(path.join(cwd, "c.yaml"));
+    const abs = await lancar({
+      ...c.opcoes,
+      cwd: "/",
+      argumentosDoArnes: [
+        "--perguntas",
+        path.join(cwd, "p.yaml"),
+        "--criterios",
+        path.join(cwd, "c.yaml"),
+      ],
+    });
+    expect(abs.codigo, abs.linhas.join("\n")).toBe(0);
+    v = visto(c.destino);
+    expect(argDe(v.argv, "--perguntas")).toBe(path.join(cwd, "p.yaml"));
+  });
+
+  it("elo simbólico na entrada é resolvido para o caminho real", async () => {
+    const { c, cwd } = comPlanejamento();
+    symlinkSync(path.join(cwd, "p.yaml"), path.join(cwd, "elo.yaml"));
+    const r = await lancar({
+      ...c.opcoes,
+      cwd,
+      argumentosDoArnes: ["--perguntas", "elo.yaml", "--criterios", "c.yaml"],
+    });
+    expect(r.codigo, r.linhas.join("\n")).toBe(0);
+    expect(argDe(visto(c.destino).argv, "--perguntas")).toBe(path.join(cwd, "p.yaml"));
+  });
+
+  it("glossário: explícito vai absoluto; omitido com expansão ligada aponta o do COMMIT (absoluto, na cópia); desligada não passa", async () => {
+    const { c, cwd } = comPlanejamento();
+    writeFileSync(path.join(cwd, "g.yaml"), "g\n");
+    const base = ["--perguntas", "p.yaml", "--criterios", "c.yaml"];
+    const exp = await lancar({
+      ...c.opcoes,
+      cwd,
+      argumentosDoArnes: [...base, "--glossario", "g.yaml"],
+    });
+    expect(exp.codigo, exp.linhas.join("\n")).toBe(0);
+    expect(argDe(visto(c.destino).argv, "--glossario")).toBe(path.join(cwd, "g.yaml"));
+    // omitido, ligada, e o commit sem o arquivo: recusa 2
+    const sem = await lancar({
+      ...c.opcoes,
+      cwd,
+      argumentosDoArnes: [...base, "--expansao", "ligada"],
+    });
+    expect(sem.codigo).toBe(2);
+    expect(readdirSync(c.base)).toEqual([]);
+    // omitido, desligada: não passa --glossario
+    const des = await lancar({ ...c.opcoes, cwd, argumentosDoArnes: base });
+    expect(des.codigo, des.linhas.join("\n")).toBe(0);
+    expect(visto(c.destino).argv).not.toContain("--glossario");
+  });
+
+  it("glossário padrão do commit existente: passa absoluto dentro da cópia", async () => {
+    const p = produto();
+    gravar(p.dir, "data/mapa-ia/glossario-pt-en.yaml", "g\n");
+    git(p.dir, "add", "-A");
+    git(p.dir, "commit", "-q", "-m", "glossario");
+    const destino = path.join(pasta("saida"), "g");
+    const cwd = pasta("cwd");
+    writeFileSync(path.join(cwd, "p.yaml"), "p\n");
+    writeFileSync(path.join(cwd, "c.yaml"), "c\n");
+    const r = await lancar({
+      raizDoProduto: p.dir,
+      destino,
+      cwd,
+      argumentosDoArnes: ["--perguntas", "p.yaml", "--criterios", "c.yaml", "--expansao", "ligada"],
+      ambiente: { ...AMBIENTE_COMPLETO },
+      pastaTemporaria: pasta("base"),
+      filho: filhoFicticio(),
+    });
+    expect(r.codigo, r.linhas.join("\n")).toBe(0);
+    const v = visto(destino);
+    expect(argDe(v.argv, "--glossario")).toBe(
+      path.join(v.cwd, "data/mapa-ia/glossario-pt-en.yaml"),
+    );
+  });
+
+  it("controle negativo: entrada inexistente, diretório ou ausente recusa 2 sem criar cópia nem destino, citando só o NOME da flag", async () => {
+    const { c, cwd } = comPlanejamento();
+    const casos: string[][] = [
+      ["--perguntas", "nao-existe.yaml", "--criterios", "c.yaml"],
+      ["--perguntas", "p.yaml", "--criterios", "nao-existe.yaml"],
+      ["--perguntas", cwd, "--criterios", "c.yaml"],
+      ["--criterios", "c.yaml"],
+      ["--perguntas", "p.yaml", "--criterios", "c.yaml", "--glossario", "nao-existe.yaml"],
+    ];
+    for (const argumentosDoArnes of casos) {
+      const r = await lancar({ ...c.opcoes, cwd, argumentosDoArnes });
+      expect(r.codigo, argumentosDoArnes.join(" ")).toBe(2);
+      expect(r.linhas.join("\n")).not.toContain("nao-existe");
+    }
+    // padrão do critério ausente (sem planejamento irmão)
+    const outro = cenario();
+    const r = await lancar({ ...outro.opcoes, cwd, argumentosDoArnes: ["--perguntas", "p.yaml"] });
+    expect(r.codigo).toBe(2);
+    expect(r.linhas.join("\n")).toContain("--criterios");
+    for (const x of [c, outro]) {
+      expect(readdirSync(x.base)).toEqual([]);
+      expect(existsSync(x.destino)).toBe(false);
+    }
   });
 });
