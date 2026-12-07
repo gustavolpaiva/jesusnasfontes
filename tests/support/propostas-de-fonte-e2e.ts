@@ -1,4 +1,6 @@
+import { execFileSync } from "node:child_process";
 import pg from "pg";
+import { PORTA_BANCO_LOCAL } from "./banco-local";
 import { criarSessaoDeTeste } from "./sessao-admin-banco";
 
 // Semente de e2e das Propostas de fonte (plano 05-14; PROP-03, PROP-05): o estado de partida (pendente, aprovada, recusada) das
@@ -11,12 +13,34 @@ import { criarSessaoDeTeste } from "./sessao-admin-banco";
 // compartilhado, então outro banco dele (inclusive o `postgres`) também é recusado. Nunca Neon, nunca produção.
 
 const ERRO_BANCO =
-  "Recusado: a semente de Propostas só roda no banco descartável da execução (loopback, nome teste_<pid>_<hex>).";
+  "Recusado: a semente de Propostas só roda no banco descartável DESTA execução (loopback, porta do contêiner local, nome teste_<pid>_<hex> com o pid deste processo ou de um ancestral).";
 const HOSTS_LOCAIS = new Set(["127.0.0.1", "localhost", "[::1]", "::1"]);
-const BANCO_DA_EXECUCAO = /^\/teste_\d+_[0-9a-f]{8}$/;
+const BANCO_DA_EXECUCAO = /^\/teste_(\d+)_[0-9a-f]{8}$/;
 const PREFIXO_VALIDO = /^[\p{L}\p{N}][\p{L}\p{N} -]{1,78}[\p{L}\p{N}]$/u;
 
-/** Lança um erro de texto fixo (sem repetir o endereço) se `url` não é o banco descartável local da execução. */
+/** Este processo e os ancestrais dele (quem sobe o banco do e2e é o processo-pai do que roda o teste). */
+function pidsDestaExecucao(): Set<number> {
+  const pids = new Set<number>([process.pid]);
+  let atual = process.ppid;
+  for (let i = 0; i < 8 && atual > 1 && !pids.has(atual); i++) {
+    pids.add(atual);
+    try {
+      atual = Number(
+        execFileSync("ps", ["-o", "ppid=", "-p", String(atual)], { encoding: "utf8" }).trim(),
+      );
+    } catch {
+      break;
+    }
+    if (!Number.isInteger(atual)) break;
+  }
+  return pids;
+}
+
+/**
+ * Lança um erro de texto fixo (sem repetir o endereço) se `url` não é o banco descartável da execução. O formato do nome NÃO prova a
+ * posse (o contêiner é compartilhado e guarda bancos de outras execuções): vale só quem leva o pid deste processo ou de um ancestral,
+ * e a porta tem de ser a do contêiner local. Depois de conectar, `conectarNoDescartavel` confere a porta efetiva do driver e o `current_database()` do servidor.
+ */
 export function conferirBancoDescartavel(url: string | undefined): void {
   if (!url || /[?#]/.test(url)) throw new Error(ERRO_BANCO);
   let u: URL;
@@ -27,7 +51,28 @@ export function conferirBancoDescartavel(url: string | undefined): void {
   }
   if (u.protocol !== "postgres:" && u.protocol !== "postgresql:") throw new Error(ERRO_BANCO);
   if (!HOSTS_LOCAIS.has(u.hostname)) throw new Error(ERRO_BANCO);
-  if (!BANCO_DA_EXECUCAO.test(u.pathname)) throw new Error(ERRO_BANCO);
+  if (u.port !== String(PORTA_BANCO_LOCAL)) throw new Error(ERRO_BANCO);
+  const nome = BANCO_DA_EXECUCAO.exec(u.pathname);
+  if (!nome) throw new Error(ERRO_BANCO);
+  if (!pidsDestaExecucao().has(Number(nome[1]))) throw new Error(ERRO_BANCO);
+}
+
+/** Confere a URL, conecta e confirma, pelo servidor, o banco e a porta efetivos antes de devolver o cliente. */
+async function conectarNoDescartavel(url: string | undefined): Promise<pg.Client> {
+  conferirBancoDescartavel(url);
+  const cliente = new pg.Client({ connectionString: url });
+  await cliente.connect();
+  try {
+    const r = await cliente.query<{ banco: string }>("select current_database() as banco");
+    const esperado = decodeURIComponent(new URL(url as string).pathname.slice(1));
+    if (r.rows[0]?.banco !== esperado || cliente.port !== PORTA_BANCO_LOCAL) {
+      throw new Error(ERRO_BANCO);
+    }
+  } catch (erro) {
+    await cliente.end().catch(() => {});
+    throw erro;
+  }
+  return cliente;
 }
 
 function prefixoOuErro(prefixo: string): string {
@@ -89,8 +134,7 @@ export async function semearPropostas(opcoes: OpcoesDaSemente): Promise<Semeadas
     if (!contagemValida(v)) throw new Error("Recusado: contagem de Propostas fora de 0 a 50.");
   }
 
-  const cliente = new pg.Client({ connectionString: url });
-  await cliente.connect();
+  const cliente = await conectarNoDescartavel(url);
   try {
     await cliente.query("begin");
     try {
@@ -115,6 +159,12 @@ export async function semearPropostas(opcoes: OpcoesDaSemente): Promise<Semeadas
       }
 
       const precisaDecidir = opcoes.aprovadas + opcoes.recusadas > 0;
+      // As decididas entram pendentes e só depois são decididas: o gatilho do banco precisa de UMA vaga livre para inserir cada uma.
+      if (precisaDecidir && existentes >= limite) {
+        throw new Error(
+          `Recusado: sem vaga temporária para inserir as Propostas a decidir (já há ${existentes} pendentes, limite ${limite}).`,
+        );
+      }
       let sessaoAdmin: string | null = opcoes.sessaoAdmin ?? null;
       let adminUsuarioId: string | null = null;
       if (sessaoAdmin === null && precisaDecidir) {
@@ -178,27 +228,62 @@ export async function semearPropostas(opcoes: OpcoesDaSemente): Promise<Semeadas
   }
 }
 
+/** Teto de alvos de uma limpeza: o máximo que uma semente cria (3 situações x 50), acima disso o registro não é de uma semente. */
+const TETO_DE_ALVOS = 150;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
 /**
- * Apaga as Propostas (e, por cascata, as decisões) e as tarefas de ficha cujo título COMEÇA pelo prefixo, e só elas. A comparação é
- * literal (`starts_with`, sem curinga) e o prefixo é validado; um prefixo que é começo de outro apaga os dois: use prefixos distintos.
- * O Admin de teste criado pela semente não é apagado (não leva o prefixo; o e-mail é de domínio reservado e o banco é descartável).
+ * Apaga só o que a semente REGISTROU, por ID (nunca por texto): as Propostas listadas em `semeadas` (as decisões vão por cascata) e as
+ * tarefas de ficha que a aprovação criou (`tarefaId`). Antes de escrever, lê os alvos e aborta sem escrever se o registro passa do teto,
+ * tem ID malformado ou aponta para linha cujo título não leva o prefixo. Uma tarefa ou Proposta com o mesmo prefixo, mas fora do
+ * registro, nunca é tocada. O Admin de teste criado não é apagado (e-mail de domínio reservado; o banco é descartável).
  */
-export async function limparPropostasPorPrefixo(
+export async function limparPropostasSemeadas(
   prefixo: string,
+  semeadas: Semeadas,
   urlDoDono?: string,
 ): Promise<void> {
   const url = urlDoDono ?? process.env.DATABASE_URL_OWNER;
   conferirBancoDescartavel(url);
   const p = prefixoOuErro(prefixo);
-  const cliente = new pg.Client({ connectionString: url });
-  await cliente.connect();
+  const decididas = [...semeadas.aprovadas, ...semeadas.recusadas];
+  const propostas = [...semeadas.pendentes, ...decididas].map((x) => x.id);
+  const tarefas = semeadas.aprovadas.flatMap((x) => (x.tarefaId ? [x.tarefaId] : []));
+  if (propostas.length + tarefas.length > TETO_DE_ALVOS) {
+    throw new Error(
+      `Recusado: o registro passa do teto de ${TETO_DE_ALVOS} alvos; nada foi apagado.`,
+    );
+  }
+  if ([...propostas, ...tarefas].some((id) => !UUID.test(id))) {
+    throw new Error("Recusado: o registro tem ID malformado; nada foi apagado.");
+  }
+  if (propostas.length + tarefas.length === 0) return;
+
+  const cliente = await conectarNoDescartavel(url);
   try {
     await cliente.query("begin");
     try {
-      // A tarefa sobrevive à Proposta (vínculo vira nulo), então sai primeiro e pelo próprio título.
-      await cliente.query("delete from admin.tarefa_de_ficha where starts_with(titulo, $1)", [p]);
-      await cliente.query("delete from privado.proposta_de_fonte where starts_with(titulo, $1)", [
-        p,
+      const lidas = await cliente.query<{ titulo: string }>(
+        "select titulo from privado.proposta_de_fonte where id = any($1::uuid[])",
+        [propostas],
+      );
+      const lidasT = await cliente.query<{ titulo: string }>(
+        "select titulo from admin.tarefa_de_ficha where id = any($1::uuid[])",
+        [tarefas],
+      );
+      const foraDoPrefixo = [...lidas.rows, ...lidasT.rows].some((r) => !r.titulo.startsWith(p));
+      if (
+        lidas.rows.length > propostas.length ||
+        lidasT.rows.length > tarefas.length ||
+        foraDoPrefixo
+      ) {
+        throw new Error("Recusado: o registro não bate com o prefixo; nada foi apagado.");
+      }
+      await cliente.query("delete from admin.tarefa_de_ficha where id = any($1::uuid[])", [
+        tarefas,
+      ]);
+      await cliente.query("delete from privado.proposta_de_fonte where id = any($1::uuid[])", [
+        propostas,
       ]);
       await cliente.query("commit");
     } catch (erro) {

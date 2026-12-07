@@ -8,7 +8,7 @@ import {
 } from "../../support/banco-local";
 import {
   conferirBancoDescartavel,
-  limparPropostasPorPrefixo,
+  limparPropostasSemeadas,
   semearPropostas,
 } from "../../support/propostas-de-fonte-e2e";
 
@@ -19,12 +19,23 @@ import {
 const emNeon = () => inject("alvoBanco") === "neon";
 
 describe("conferirBancoDescartavel (sem banco)", () => {
+  const eu = process.pid;
   const ok = [
-    "postgres://postgres@127.0.0.1:54331/teste_123_0a1b2c3d",
-    "postgres://postgres@localhost:54331/teste_9_ffffffff",
-    "postgres://postgres@[::1]:54331/teste_42_00000000",
+    `postgres://postgres@127.0.0.1:54331/teste_${eu}_0a1b2c3d`,
+    `postgres://postgres@localhost:54331/teste_${eu}_ffffffff`,
+    `postgres://postgres@[::1]:54331/teste_${process.ppid}_00000000`,
   ];
   const recusados = [
+    [
+      "banco de outra execução (pid alheio)",
+      "postgres://postgres@127.0.0.1:54331/teste_1_0a1b2c3d",
+    ],
+    ["pid que não existe", "postgres://postgres@127.0.0.1:54331/teste_999999999_0a1b2c3d"],
+    [
+      "outra porta, nome válido e pid meu",
+      `postgres://postgres@127.0.0.1:5432/teste_${eu}_0a1b2c3d`,
+    ],
+    ["porta ausente", `postgres://postgres@127.0.0.1/teste_${eu}_0a1b2c3d`],
     ["banco postgres do contêiner", "postgres://postgres@127.0.0.1:54331/postgres"],
     ["nome fora do padrão", "postgres://postgres@127.0.0.1:54331/teste_123"],
     ["nome com sufixo maiúsculo", "postgres://postgres@127.0.0.1:54331/teste_1_0A1B2C3D"],
@@ -68,7 +79,7 @@ describe("conferirBancoDescartavel (sem banco)", () => {
     },
   );
 
-  it("semearPropostas e limparPropostasPorPrefixo recusam ANTES de qualquer conexão", async () => {
+  it("semearPropostas e limparPropostasSemeadas recusam ANTES de qualquer conexão", async () => {
     const remoto = "postgres://u:s@db.exemplo.invalid:5432/neondb";
     await expect(
       semearPropostas({
@@ -80,7 +91,16 @@ describe("conferirBancoDescartavel (sem banco)", () => {
         recusadas: 0,
       }),
     ).rejects.toThrow(/banco descartável/);
-    await expect(limparPropostasPorPrefixo("Semente", remoto)).rejects.toThrow(/banco descartável/);
+    const vazio = {
+      pendentes: [],
+      aprovadas: [],
+      recusadas: [],
+      sessaoAdmin: null,
+      adminUsuarioId: null,
+    };
+    await expect(limparPropostasSemeadas("Semente", vazio, remoto)).rejects.toThrow(
+      /banco descartável/,
+    );
   });
 });
 
@@ -247,6 +267,29 @@ describe.skipIf(emNeon())("Semente de Propostas de fonte (plano 05-14)", () => {
       expect(await situacoes(estudante)).toEqual({ pendente: 3 });
     });
 
+    it("Estudante com 5 pendentes não recebe decidida: falta a vaga temporária para inserir antes de decidir, e nada é escrito", async () => {
+      const estudante = await novoEstudante();
+      await semearPropostas({
+        urlDoDono: banco?.url,
+        estudanteId: estudante,
+        prefixo: "Semente V1",
+        pendentes: 5,
+        aprovadas: 0,
+        recusadas: 0,
+      });
+      await expect(
+        semearPropostas({
+          urlDoDono: banco?.url,
+          estudanteId: estudante,
+          prefixo: "Semente V2",
+          pendentes: 0,
+          aprovadas: 1,
+          recusadas: 0,
+        }),
+      ).rejects.toThrow(/vaga/);
+      expect(await situacoes(estudante)).toEqual({ pendente: 5 });
+    });
+
     it("controle positivo: exatamente 5 pendentes passam; e as decididas não contam para o teto", async () => {
       const estudante = await novoEstudante();
       await semearPropostas({
@@ -286,67 +329,133 @@ describe.skipIf(emNeon())("Semente de Propostas de fonte (plano 05-14)", () => {
     });
   });
 
-  describe("limparPropostasPorPrefixo", () => {
-    it("apaga só o que o prefixo semeou (Propostas, decisões e tarefas) e deixa o resto", async () => {
+  describe("limparPropostasSemeadas (por ID registrado, nunca por texto)", () => {
+    const semear = (estudanteId: string, prefixo: string) =>
+      semearPropostas({
+        urlDoDono: banco?.url,
+        estudanteId,
+        prefixo,
+        pendentes: 1,
+        aprovadas: 1,
+        recusadas: 1,
+      });
+    const tarefas = () => n("select count(*)::int as n from admin.tarefa_de_ficha");
+
+    it("apaga só o que a semente registrou e deixa o resto, inclusive tarefa independente com o mesmo prefixo", async () => {
       const estudante = await novoEstudante();
       const outro = await novoEstudante();
-      await semearPropostas({
-        urlDoDono: banco?.url,
-        estudanteId: estudante,
-        prefixo: "Limpa H",
-        pendentes: 1,
-        aprovadas: 1,
-        recusadas: 1,
-      });
-      await semearPropostas({
-        urlDoDono: banco?.url,
-        estudanteId: outro,
-        prefixo: "Fica H",
-        pendentes: 1,
-        aprovadas: 1,
-        recusadas: 1,
-      });
-      const tarefasAntes = await n("select count(*)::int as n from admin.tarefa_de_ficha");
-      await limparPropostasPorPrefixo("Limpa H", banco?.url);
+      const meus = await semear(estudante, "Limpa H");
+      await semear(outro, "Fica H");
+      // Tarefa independente cujo título COMEÇA pelo prefixo: não é da semente e tem de sobreviver.
+      await dono.query(
+        `insert into admin.tarefa_de_ficha (autor, titulo, edicao) values ('Autor de teste', 'Limpa H manual', 'Edição de teste')`,
+      );
+      const antes = await tarefas();
+      await limparPropostasSemeadas("Limpa H", meus, banco?.url);
       expect(await situacoes(estudante)).toEqual({});
       expect(await situacoes(outro)).toEqual({ pendente: 1, aprovada: 1, recusada: 1 });
-      expect(await n("select count(*)::int as n from admin.tarefa_de_ficha")).toBe(
-        tarefasAntes - 1,
-      );
+      expect(await tarefas()).toBe(antes - 1);
       expect(
         await n(
-          `select count(*)::int as n from admin.tarefa_de_ficha where titulo like 'Limpa H%'`,
+          `select count(*)::int as n from admin.tarefa_de_ficha where titulo = 'Limpa H manual'`,
         ),
-      ).toBe(0);
+      ).toBe(1);
       expect(
         await n(
           `select count(*)::int as n from admin.decisao_de_proposta_de_fonte d
-            join privado.proposta_de_fonte p on p.id = d.proposta_id where p.titulo like 'Limpa H%'`,
+            join privado.proposta_de_fonte p on p.id = d.proposta_id where p.titulo like 'Limpa H %'`,
         ),
       ).toBe(0);
     });
 
-    it("prefixo que também é prefixo de outro NÃO é tratado como curinga (percentual e sublinhado são literais)", async () => {
+    it("Proposta com o mesmo prefixo que NÃO foi registrada sobrevive", async () => {
       const estudante = await novoEstudante();
-      await semearPropostas({
-        urlDoDono: banco?.url,
-        estudanteId: estudante,
-        prefixo: "Literal I",
-        pendentes: 1,
-        aprovadas: 0,
-        recusadas: 0,
-      });
-      await expect(limparPropostasPorPrefixo("Li%", banco?.url)).rejects.toThrow(/prefixo/);
+      const meus = await semear(estudante, "Registrada J");
+      const alheia = await dono.query<{ id: string }>(
+        `insert into privado.proposta_de_fonte (estudante_id, autor, titulo, edicao, motivo)
+         values ($1, 'Autor de teste', 'Registrada J alheia', 'Edição de teste', 'Motivo de teste.') returning id`,
+        [estudante],
+      );
+      await limparPropostasSemeadas("Registrada J", meus, banco?.url);
       expect(await situacoes(estudante)).toEqual({ pendente: 1 });
+      expect(
+        (
+          await dono.query("select 1 from privado.proposta_de_fonte where id = $1", [
+            alheia.rows[0]?.id,
+          ])
+        ).rowCount,
+      ).toBe(1);
     });
 
-    it.each(["", "   ", "ab", "x".repeat(81)])(
-      "recusa prefixo vazio, curto ou longo demais (%j), sem apagar nada",
+    it("ID registrado cujo título não leva o prefixo aborta SEM escrever", async () => {
+      const estudante = await novoEstudante();
+      const meus = await semear(estudante, "Prefixo K");
+      await expect(limparPropostasSemeadas("Outro prefixo K", meus, banco?.url)).rejects.toThrow(
+        /registro/,
+      );
+      expect(await situacoes(estudante)).toEqual({ pendente: 1, aprovada: 1, recusada: 1 });
+    });
+
+    it("teto de alvos: registro maior que o teto aborta sem escrever", async () => {
+      const estudante = await novoEstudante();
+      const meus = await semear(estudante, "Teto L");
+      const enorme = { ...meus, pendentes: Array.from({ length: 300 }, () => meus.pendentes[0]) };
+      await expect(
+        limparPropostasSemeadas("Teto L", enorme as typeof meus, banco?.url),
+      ).rejects.toThrow(/teto/);
+      expect(await situacoes(estudante)).toEqual({ pendente: 1, aprovada: 1, recusada: 1 });
+    });
+
+    it("registro vazio não apaga nada", async () => {
+      const estudante = await novoEstudante();
+      await semear(estudante, "Vazio M");
+      const vazio = {
+        pendentes: [],
+        aprovadas: [],
+        recusadas: [],
+        sessaoAdmin: null,
+        adminUsuarioId: null,
+      };
+      await limparPropostasSemeadas("Vazio M", vazio, banco?.url);
+      expect(await situacoes(estudante)).toEqual({ pendente: 1, aprovada: 1, recusada: 1 });
+    });
+
+    it.each(["", "   ", "ab", "Li%", "x".repeat(81)])(
+      "recusa prefixo inválido (%j), sem apagar nada",
       async (prefixo) => {
-        const antes = await n("select count(*)::int as n from privado.proposta_de_fonte");
-        await expect(limparPropostasPorPrefixo(prefixo, banco?.url)).rejects.toThrow(/prefixo/);
-        expect(await n("select count(*)::int as n from privado.proposta_de_fonte")).toBe(antes);
+        const vazio = {
+          pendentes: [],
+          aprovadas: [],
+          recusadas: [],
+          sessaoAdmin: null,
+          adminUsuarioId: null,
+        };
+        await expect(limparPropostasSemeadas(prefixo, vazio, banco?.url)).rejects.toThrow(
+          /prefixo/,
+        );
       },
     );
+  });
+
+  describe("posse do banco", () => {
+    it("banco de nome válido de OUTRA execução, no mesmo contêiner, é recusado e nada é escrito nele", async () => {
+      const alheio = "teste_1_deadbeef";
+      await dono.query(`create database "${alheio}"`);
+      try {
+        const url = (banco?.url ?? "").replace(/\/[^/]+$/, `/${alheio}`);
+        await expect(
+          semearPropostas({
+            urlDoDono: url,
+            estudanteId: randomUUID(),
+            prefixo: "Alheio N",
+            pendentes: 1,
+            aprovadas: 0,
+            recusadas: 0,
+          }),
+        ).rejects.toThrow(/banco descartável/);
+      } finally {
+        await dono.query(`drop database if exists "${alheio}"`);
+      }
+    });
   });
 });
