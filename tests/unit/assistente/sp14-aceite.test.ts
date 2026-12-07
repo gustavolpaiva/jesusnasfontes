@@ -526,6 +526,33 @@ describe("sp14-aceite: fatia, somar e canário contra o simulado", () => {
     );
     expect(recusaAcervo.codigo).toBe(2);
     expect(recusaAcervo.stderr).toBe("RECUSADO: identidade-do-acervo-diferente");
+
+    // 04-38 (Codex MEDIA r3): glossários diferentes entre fatias não se somam.
+    const comGlossarioA = path.join(saida, "glossario-a.json");
+    const comGlossarioB = path.join(saida, "glossario-b.json");
+    writeFileSync(
+      comGlossarioA,
+      JSON.stringify({ ...base, ids: ["x1"], glossario_sha256: "e".repeat(64) }),
+    );
+    writeFileSync(
+      comGlossarioB,
+      JSON.stringify({ ...base, ids: ["x2"], glossario_sha256: "f".repeat(64) }),
+    );
+    const recusaGlossario = await executar(
+      [
+        "--contra-ficticia",
+        FICTICIA,
+        "--somar",
+        comGlossarioA,
+        "--somar",
+        comGlossarioB,
+        "--saida",
+        saida,
+      ],
+      { ambiente: {}, criarMotor: vi.fn(), executarArnes: vi.fn(), raizDoProduto: produto },
+    );
+    expect(recusaGlossario.codigo).toBe(2);
+    expect(recusaGlossario.stderr).toBe("RECUSADO: glossario-diferente");
   });
 });
 

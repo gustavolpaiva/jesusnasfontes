@@ -75,6 +75,8 @@ export type RelatorioSp14 = {
   modelo: string | null;
   versao_instrucoes: string | null;
   acervo_identidade: string | null;
+  /** Hash do glossário da expansão (04-38): fatias com glossários diferentes não se somam. */
+  glossario_sha256?: string | null;
   fatia: { inicio: number; fim: number } | null;
   ids: string[];
   total: ContagemPorMotivo;
@@ -94,6 +96,7 @@ export type IdentidadeDaFatia = {
   modelo: string | null;
   versao_instrucoes: string | null;
   acervo_identidade: string | null;
+  glossario_sha256?: string | null;
   fatia: { inicio: number; fim: number } | null;
   ids: readonly string[];
 };
@@ -198,6 +201,7 @@ function fecharRelatorio(
     modelo: id.modelo,
     versao_instrucoes: id.versao_instrucoes,
     acervo_identidade: id.acervo_identidade,
+    glossario_sha256: id.glossario_sha256 ?? null,
     fatia: id.fatia,
     ids: [...id.ids],
     total,
@@ -242,6 +246,8 @@ export function somarRelatorios(
       return { recusa: "versao-de-instrucoes-diferente" };
     if (r.acervo_identidade !== primeiro.acervo_identidade)
       return { recusa: "identidade-do-acervo-diferente" };
+    if ((r.glossario_sha256 ?? null) !== (primeiro.glossario_sha256 ?? null))
+      return { recusa: "glossario-diferente" };
   }
   // Fatias distintas não se sobrepõem (04-38, Codex MEDIA): repetir nove vezes uma fatia com 100% e somar uma com 0% anunciaria 90%.
   // Pergunta contada duas vezes (mesma fatia repetida, intervalos que se cruzam, id duplicado dentro de um relatório) recusa a soma.
@@ -269,6 +275,7 @@ export function somarRelatorios(
     modelo: primeiro.modelo,
     versao_instrucoes: primeiro.versao_instrucoes,
     acervo_identidade: primeiro.acervo_identidade,
+    glossario_sha256: primeiro.glossario_sha256 ?? null,
     fatia: null,
     ids,
   });
@@ -321,6 +328,7 @@ function lerResultadosDeExecucao(caminho: string): {
   modelo: string | null;
   versao_instrucoes: string | null;
   acervo_identidade: string | null;
+  glossario_sha256: string | null;
   resultados: ResultadoParaContar[];
 } | null {
   let bruto: unknown;
@@ -355,6 +363,7 @@ function lerResultadosDeExecucao(caminho: string): {
     modelo: typeof o.modelo === "string" ? o.modelo : null,
     versao_instrucoes: typeof o.versao_instrucoes === "string" ? o.versao_instrucoes : null,
     acervo_identidade: typeof o.acervo_identidade === "string" ? o.acervo_identidade : null,
+    glossario_sha256: typeof o.glossario_sha256 === "string" ? o.glossario_sha256 : null,
     resultados,
   };
 }
@@ -531,6 +540,7 @@ export async function executar(
     modelo: lido.modelo,
     versao_instrucoes: lido.versao_instrucoes,
     acervo_identidade: lido.acervo_identidade,
+    glossario_sha256: lido.glossario_sha256,
     fatia,
     ids: amostra.map((p) => p.id),
   });
