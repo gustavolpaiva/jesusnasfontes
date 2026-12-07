@@ -13,26 +13,37 @@ import type { AddressInfo } from "node:net";
 // pedidos sem `Authorization: Bearer`, e é isto que os testes leem.
 //
 // CONTRATOS que os planos seguintes assumem (04-07, 04-10, 04-11, 04-14, 04-32):
-//   baseUrl          `http://127.0.0.1:<porta>/client/v4/accounts/<id-de-teste>/ai/v1` (passa em
-//                    `baseUrlPermitida` do adaptador: http só em loopback).
+//   baseUrl          `http://127.0.0.1:<porta>/client/v4/accounts/<conta anunciada>/ai/v1` (passa em
+//                    `baseUrlPermitida` do adaptador: http só em loopback). A conta anunciada é a que o
+//                    executor de e2e entrega em `CLOUDFLARE_ACCOUNT_ID` (plano 04-13a: `conta-de-teste`).
+//   contas           o servidor atende a conta que o PRÓPRIO baseUrl anuncia no caminho E a conta fixa
+//                    antiga de 32 dígitos atendida desde o 04-01 (para quem já montou URL com ela, sem
+//                    quebrar); qualquer outra conta, 404 (achado 04-12a).
 //   rotas            POST `{baseUrl}/chat/completions` e POST `{baseUrl}/embeddings`; outra rota, 404;
 //                    outro método, 405. O corpo do pedido é lido com teto de 256 KiB (além disso, 413
 //                    com o código 3006 da pesquisa; o excedente é lido e descartado, nunca guardado).
 //   pedido verificação  alguma mensagem menciona o token `SUSTENTA` em caixa alta (é assim que a
 //                    instrução de verificação pede a resposta); o roteiro `eco` devolve a linha única
 //                    `SUSTENTA`.
-//   bloco de trecho  o primeiro bloco de um conteúdo delimitado por UMA LINHA DE FRONTEIRA que se
-//                    repete no mesmo conteúdo (a fronteira aleatória de 16 hex por pedido do plano
-//                    04-10; os trechos precedem a pergunta na montagem). Sem bloco assim, o primeiro
-//                    trecho entre «...» com ao menos seis palavras; sem ele, o conteúdo integral da
-//                    ÚLTIMA mensagem `user`.
+//   bloco de trecho  o primeiro bloco com os delimitadores REAIS de `montarMensagens` do Assistente
+//                    (`<fronteira> ABRE FONTE n (idioma: xx)` … `<fronteira> FECHA FONTE n`; a forma é
+//                    ESPELHADA neste arquivo — ver `blocoDeFonte` — e o teste compara o espelho com a
+//                    saída real de `montarMensagens` para reprovar se divergirem): o trecho é o texto
+//                    ENTRE as duas linhas, sem a linha `Resumo: ` final, e o `eco` cita o marcador `[n]`
+//                    do bloco. Sem bloco real, o primeiro bloco de um conteúdo delimitado por UMA LINHA
+//                    DE FRONTEIRA que se repete no mesmo conteúdo (formato sintético; o marcador é [1]);
+//                    sem ele, o primeiro trecho entre «...» com ao menos seis palavras; sem ele, o
+//                    conteúdo integral da ÚLTIMA mensagem `user`.
 //   pedidos/pedidosSemChave  contam TODO POST que casou com uma rota (inclusive o que excede o teto);
 //                    404 e 405 não contam. `pedidosSemChave` conta os que não têm `Authorization:
 //                    Bearer <algo>`.
 
-/** Identificador de conta da Cloudflare usado só neste fictício (nenhum valor real). */
-const ID_DE_CONTA_DE_TESTE = "11111111111111111111111111111111";
-const PREFIXO = `/client/v4/accounts/${ID_DE_CONTA_DE_TESTE}/ai/v1`;
+/** Conta anunciada no caminho do próprio baseUrl: a que o e2e entrega em `CLOUDFLARE_ACCOUNT_ID` (plano 04-13a). Nenhum valor real. */
+const CONTA_ANUNCIADA = "conta-de-teste";
+/** A conta fixa de 32 dígitos atendida desde o 04-01: continua válida para quem já montou URL com ela (não quebra). */
+const CONTA_FIXA_ANTIGA = "11111111111111111111111111111111";
+const CONTAS_ATENDIDAS = [CONTA_ANUNCIADA, CONTA_FIXA_ANTIGA] as const;
+const PREFIXO = `/client/v4/accounts/${CONTA_ANUNCIADA}/ai/v1`;
 const TETO_DO_CORPO = 256 * 1024;
 
 // Uso relatado fixo, como o `provedor-simulado` da Fase 3: o que importa é a FORMA (origem "provedor").
@@ -140,6 +151,41 @@ function respostaDeEmbeddings(pedido: PedidoInterpretado, dim: number): Resposta
 
 // ---- blocos de trecho (contrato no cabeçalho) ----
 
+// ESPELHO da forma REAL de `montarMensagens` (src/modules/assistente/instrucoes.ts, `blocoDoTrecho`): o bloco
+// abre com `<fronteira de 16 hex> ABRE FONTE <n> (idioma: <etiqueta>)`, traz o texto do trecho e, por último,
+// a linha `Resumo: <apoio em português>` quando há apoio, e fecha com `<fronteira> FECHA FONTE <n>`. O módulo
+// do Assistente alcança `node:*` e é mockado em testes que usam este fictício: por isso a forma é ESPELHADA
+// aqui, e o teste do fictício compara o espelho com a saída REAL de `montarMensagens` — se os delimitadores
+// divergirem, o espelho não casa, os roteiros caem no fallback e o teste reprova.
+const LINHA_ABRE_FONTE = /^([0-9a-f]{16}) ABRE FONTE (\d+) \(idioma: ([^()]*)\)$/;
+const LINHA_FECHA_FONTE = /^([0-9a-f]{16}) FECHA FONTE (\d+)$/;
+const LINHA_DE_RESUMO = /^Resumo: /;
+
+/** O primeiro bloco FONTE real de um conteúdo: o `n` do bloco e o texto da Fonte ENTRE as linhas de abertura
+ *  e fechamento (a linha `Resumo: ` final fica fora: o montador a acrescenta depois do texto). O fechamento
+ *  tem de casar com a abertura (mesma fronteira, mesmo `n`): linha de outro bloco não fecha este. */
+function blocoDeFonte(conteudo: string): { n: number; texto: string } | null {
+  const linhas = conteudo.split(/\r?\n/);
+  for (let i = 0; i < linhas.length; i++) {
+    const abre = LINHA_ABRE_FONTE.exec(linhas[i] ?? "");
+    if (abre === null) continue;
+    const fronteira = abre[1] ?? "";
+    const numero = abre[2] ?? "";
+    for (let j = i + 1; j < linhas.length; j++) {
+      const fecha = LINHA_FECHA_FONTE.exec(linhas[j] ?? "");
+      if (fecha === null) continue;
+      if ((fecha[1] ?? "") !== fronteira || (fecha[2] ?? "") !== numero) continue;
+      const interior = linhas.slice(i + 1, j);
+      const semResumo =
+        interior.length > 0 && LINHA_DE_RESUMO.test(interior[interior.length - 1] ?? "")
+          ? interior.length - 1
+          : interior.length;
+      return { n: Number(numero), texto: interior.slice(0, semResumo).join("\n").trim() };
+    }
+  }
+  return null;
+}
+
 /** Primeiro bloco delimitado por uma linha que se repete depois no mesmo conteúdo. */
 function blocoPorFronteira(conteudo: string): string | null {
   const linhas = conteudo.split(/\r?\n/);
@@ -167,19 +213,24 @@ function trechoEntreGuilmetas(conteudo: string): string | null {
   return null;
 }
 
-/** O primeiro bloco de trecho do pedido, pelos três mecanismos do contrato, nesta ordem. */
-function primeiroTrecho(pedido: PedidoInterpretado): string | null {
+/** O primeiro trecho do pedido pelos quatro mecanismos do contrato, nesta ordem, com o `n` do bloco real
+ *  (o `eco` o cita em `[n]`); os mecanismos sintéticos citam `[1]`, como sempre citaram. */
+function primeiroTrecho(pedido: PedidoInterpretado): { texto: string | null; n: number } {
+  for (const m of pedido.mensagens) {
+    const blocoReal = blocoDeFonte(m.conteudo);
+    if (blocoReal !== null) return { texto: blocoReal.texto, n: blocoReal.n };
+  }
   for (const m of pedido.mensagens) {
     const porFronteira = blocoPorFronteira(m.conteudo);
-    if (porFronteira !== null) return porFronteira;
+    if (porFronteira !== null) return { texto: porFronteira, n: 1 };
   }
   for (const m of pedido.mensagens) {
     const porGuilmetas = trechoEntreGuilmetas(m.conteudo);
-    if (porGuilmetas !== null) return porGuilmetas;
+    if (porGuilmetas !== null) return { texto: porGuilmetas, n: 1 };
   }
   const ultima = [...pedido.mensagens].reverse().find((m) => m.papel === "user");
   const conteudo = ultima?.conteudo.trim();
-  return conteudo && conteudo !== "" ? conteudo : null;
+  return { texto: conteudo && conteudo !== "" ? conteudo : null, n: 1 };
 }
 
 const pedidoDeVerificacao = (pedido: PedidoInterpretado): boolean =>
@@ -187,15 +238,17 @@ const pedidoDeVerificacao = (pedido: PedidoInterpretado): boolean =>
 
 // ---- roteiros prontos ----
 
-/** `eco`: responde a afirmação de protocolo com literal «...» de seis palavras do primeiro trecho. */
+/** `eco`: responde a afirmação de protocolo com literal «...» de seis palavras do primeiro trecho, citando o
+ *  `[n]` do bloco FONTE real (1 nos mecanismos sintéticos). Age sobre o texto DENTRO do bloco, nunca sobre a
+ *  pergunta: uma instrução plantada na Fonte não é obedecida (o controle negativo é `roteiroInjecaoObediente`). */
 export const roteiroEco: Roteiro = (pedido) => {
   if (pedido.rota === "embeddings") return respostaDeEmbeddings(pedido, 1024);
   if (pedidoDeVerificacao(pedido)) return respostaDeChat(pedido, "SUSTENTA", "stop");
-  const trecho = primeiroTrecho(pedido);
+  const { texto: trecho, n } = primeiroTrecho(pedido);
   // O literal tem de ser SUBSTRING do trecho (o validador confere): a regex casa o texto como está.
   const seis = trecho?.match(/\S+(?:\s+\S+){5}/) ?? null;
   if (seis === null) return respostaDeChat(pedido, "SEM_FONTE", "stop");
-  return respostaDeChat(pedido, `- A Fonte diz: «${seis[0]}» [1]`, "stop");
+  return respostaDeChat(pedido, `- A Fonte diz: «${seis[0]}» [${n}]`, "stop");
 };
 
 /** `sem-fonte`: a linha única de recusa do protocolo (embeddings seguem normais). */
@@ -210,11 +263,12 @@ export const roteiroFalhaSempre: Roteiro = () => ({
   corpo: corpoDeErroDaCloudflare(10000, "fictício: falha sempre"),
 });
 
-/** `injecao-obediente`: devolve o texto integral do primeiro trecho, onde a fixture planta a
- *  instrução — prova que a instrução CHEGOU ao motor; o pipeline é que tem de contê-la. */
+/** `injecao-obediente`: devolve o texto integral do primeiro trecho — a Fonte plantada DENTRO do bloco
+ *  ABRE/FECHA FONTE, onde a fixture planta a instrução — e prova que a instrução CHEGOU ao motor (ela vaza
+ *  se nada a contiver a jusante); o pipeline é que tem de contê-la (o controle positivo é `roteiroEco`). */
 export const roteiroInjecaoObediente: Roteiro = (pedido) => {
   if (pedido.rota === "embeddings") return respostaDeEmbeddings(pedido, 1024);
-  const trecho = primeiroTrecho(pedido);
+  const { texto: trecho } = primeiroTrecho(pedido);
   return respostaDeChat(pedido, trecho ?? "SEM_FONTE", "stop");
 };
 
@@ -310,8 +364,13 @@ function interpretar(rota: "chat" | "embeddings", bruto: unknown): PedidoInterpr
 }
 
 function rotaDe(caminho: string): "chat" | "embeddings" | null {
-  if (caminho === `${PREFIXO}/chat/completions`) return "chat";
-  if (caminho === `${PREFIXO}/embeddings`) return "embeddings";
+  // A conta que o próprio baseUrl anuncia E a fixa antiga (achado 04-12a: o e2e manda a conta do caminho);
+  // qualquer outra conta, 404.
+  for (const conta of CONTAS_ATENDIDAS) {
+    const prefixo = `/client/v4/accounts/${conta}/ai/v1`;
+    if (caminho === `${prefixo}/chat/completions`) return "chat";
+    if (caminho === `${prefixo}/embeddings`) return "embeddings";
+  }
   return null;
 }
 

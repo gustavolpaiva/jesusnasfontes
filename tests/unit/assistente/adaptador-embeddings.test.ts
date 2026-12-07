@@ -586,8 +586,9 @@ describe("a chave e o endereço: as mesmas regras do chat, sem chamada de rede q
   });
 
   it("marcador `_ID` é resolvido do ambiente por nome; valor forjado ou igual à chave é recusado", async () => {
-    // resolvido: a URL certa vai ao servidor fictício (o caminho real dele tem a conta de teste)
-    const conta = "11111111111111111111111111111111";
+    // resolvido: a URL certa vai ao servidor fictício (o caminho real dele tem a conta de teste, a anunciada
+    // pelo próprio baseUrl desde o conserto do fictício; o ajuste é mecânico, deriva a conta em vez de fixá-la)
+    const conta = /\/accounts\/([^/]+)\//.exec(ficticia.baseUrl)?.[1] ?? "";
     const base = ficticia.baseUrl.replace(conta, "{CLOUDFLARE_ACCOUNT_ID}");
     const ok = await criarAdaptadorDeEmbeddings(config({ baseUrl: base }), {
       ambiente: { ...AMB, CLOUDFLARE_ACCOUNT_ID: conta },
