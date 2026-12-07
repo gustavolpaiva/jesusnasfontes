@@ -23,7 +23,11 @@ import {
   type SaidaDeExecucao,
 } from "../../../scripts/assistente/arnes";
 import { MOTIVOS_DE_RECUSA } from "../../../scripts/assistente/guarda-do-token";
-import { CHAVE_DO_FICTICIO } from "../../../scripts/assistente/sp13-motor";
+import {
+  CHAVE_DO_FICTICIO,
+  executar as executarSp13,
+  MODELO_INEXISTENTE,
+} from "../../../scripts/assistente/sp13-motor";
 import {
   contarAceite,
   executar,
@@ -823,5 +827,207 @@ describe("sp14-aceite: o que a guarda autorizou chega ao motor e ao arnês, nunc
         else process.env.TMPDIR = antes;
       }
     });
+  });
+});
+
+describe("SP-13 e SP-14 medem o MESMO modelo, derivado da mesma fonte autorizada, em cada combinação", () => {
+  let pasta: string;
+  let perguntas: string;
+  let saida: string;
+  let cf: CloudflareFicticia;
+  let modelosDoServidor: (string | null)[];
+
+  beforeEach(async () => {
+    modelosDoServidor = [];
+    cf = await iniciarCloudflareFicticia({
+      roteiro: (p) => {
+        if (p.rota === "chat" && p.modelo !== MODELO_INEXISTENTE) modelosDoServidor.push(p.modelo);
+        return roteiroEco(p);
+      },
+    });
+    pasta = mkdtempSync(path.join(tmpdir(), "sp14m-"));
+    perguntas = path.join(pasta, "perguntas.yaml");
+    saida = path.join(pasta, "contagens");
+    mkdirSync(saida);
+    writeFileSync(
+      perguntas,
+      yamlDe([{ id: "a-01", pergunta: SENTINELA_PERGUNTA, grupo: "aberto", categoria: "factual" }]),
+    );
+    const real = globalThis.fetch.bind(globalThis);
+    vi.stubGlobal("fetch", ((input: unknown, init?: RequestInit) =>
+      real(String(input).replace(URL_REAL, cf.baseUrl), init)) as typeof fetch);
+  });
+
+  afterEach(async () => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    await cf.parar();
+    rmSync(pasta, { recursive: true, force: true });
+  });
+
+  const ENV_GEMMA = JSON.stringify([
+    {
+      id: "ambiente",
+      baseUrl: URL_REAL,
+      modelo: MODELO_B,
+      nomeDaVariavelDaChave: "CLOUDFLARE_API_TOKEN",
+      timeoutMs: 15000,
+      embeddings: { modelo: "@cf/baai/bge-m3", dimensao: 1024 },
+    },
+  ]);
+
+  const combinacoes: {
+    nome: string;
+    args: () => string[];
+    env: Record<string, string>;
+    esperado: string;
+  }[] = [
+    {
+      nome: "fictício sem --modelo",
+      args: () => ["--contra-ficticia", cf.baseUrl],
+      env: {},
+      esperado: MODELO,
+    },
+    {
+      nome: "fictício com --modelo",
+      args: () => ["--contra-ficticia", cf.baseUrl, "--modelo", MODELO_B],
+      env: {},
+      esperado: MODELO_B,
+    },
+    {
+      nome: "fictício com --modelo e ASSISTENTE_MOTORES do ambiente",
+      args: () => ["--contra-ficticia", cf.baseUrl, "--modelo", MODELO],
+      env: { ASSISTENTE_MOTORES: ENV_GEMMA },
+      esperado: MODELO,
+    },
+    {
+      nome: "fictício sem --modelo e ASSISTENTE_MOTORES do ambiente",
+      args: () => ["--contra-ficticia", cf.baseUrl],
+      env: { ASSISTENTE_MOTORES: ENV_GEMMA },
+      esperado: MODELO,
+    },
+    {
+      nome: "real sem --modelo (modelo da configuração)",
+      args: () => ["--confirmo-token-real"],
+      env: { ASSISTENTE_MOTORES: ENV_GEMMA },
+      esperado: MODELO_B,
+    },
+    {
+      nome: "real com --modelo",
+      args: () => ["--confirmo-token-real", "--modelo", MODELO],
+      env: { ASSISTENTE_MOTORES: ENV_GEMMA },
+      esperado: MODELO,
+    },
+  ];
+
+  for (const c of combinacoes) {
+    it(c.nome, async () => {
+      const ambiente = { CLOUDFLARE_API_TOKEN: SENTINELA_CHAVE, ...c.env };
+      saidas();
+      const r13 = await executarSp13(
+        [...c.args(), "--max-perguntas", "1", "--perguntas", perguntas, "--saida", saida],
+        { ambiente },
+      );
+      expect(r13.codigo).toBe(0);
+      const medidoPeloSp13 = Object.keys(r13.relatorio?.modelos ?? {});
+      const vistosSp13 = [...new Set(modelosDoServidor)];
+      modelosDoServidor.length = 0;
+
+      let configDoSp14: { modelo: string }[] = [];
+      const r14 = await executar(
+        [
+          ...c.args(),
+          "--grupo",
+          "aberto",
+          "--fatia",
+          "1-1",
+          "--perguntas",
+          perguntas,
+          "--saida",
+          saida,
+        ],
+        {
+          ambiente,
+          raizDoProduto: path.join(pasta, "produto"),
+          criarMotor: ((o: { ambiente?: Record<string, string | undefined> }) => {
+            configDoSp14 = JSON.parse(o.ambiente?.ASSISTENTE_MOTORES ?? "[]");
+            const portas = montarPortasDoApp(o.ambiente ?? {});
+            const motor: Motor = {
+              ...motorMudo(),
+              async rodar() {
+                const id = portas.motores[0] ?? "";
+                await portas.portas[id]?.gerar({
+                  mensagens: [{ papel: "user", conteudo: "x" }],
+                  maxTokens: 16,
+                  temperatura: 0,
+                  sinal: AbortSignal.timeout(10_000),
+                });
+                return {
+                  recuperados: [],
+                  resposta: { recusou: true, auditada: false, afirmacoes: [] },
+                };
+              },
+            };
+            return { motor, acervoIdentidade: async () => ACERVO, fechar: async () => true };
+          }) as never,
+          executarArnes: async (motor, opcoes) => {
+            await motor.rodar({ id: "a-01", texto: "x" });
+            const arq = path.join(opcoes.saida, "exec.json");
+            writeFileSync(
+              arq,
+              JSON.stringify({
+                modelo: c.esperado,
+                versao_instrucoes: VERSAO,
+                acervo_identidade: ACERVO,
+                resultados: [],
+              }),
+            );
+            return { codigo: 0, linhas: [], arquivo: arq };
+          },
+        },
+      );
+      expect(r14.codigo).toBe(0);
+      const vistosSp14 = [...new Set(modelosDoServidor)];
+      expect(medidoPeloSp13).toEqual([c.esperado]);
+      expect(vistosSp13).toEqual([c.esperado]);
+      expect(configDoSp14.map((m) => m.modelo)).toEqual([c.esperado]);
+      expect(vistosSp14).toEqual([c.esperado]);
+    });
+  }
+
+  it("config ausente ou inválida no modo real: nenhum dos dois mede modelo algum", async () => {
+    for (const ASSISTENTE_MOTORES of [undefined, "{nao-json"]) {
+      const ambiente = { CLOUDFLARE_API_TOKEN: SENTINELA_CHAVE, ASSISTENTE_MOTORES };
+      saidas();
+      const r13 = await executarSp13(
+        ["--confirmo-token-real", "--perguntas", perguntas, "--saida", saida],
+        { ambiente },
+      );
+      const criar = vi.fn();
+      const r14 = await executar(
+        [
+          "--confirmo-token-real",
+          "--grupo",
+          "aberto",
+          "--fatia",
+          "1-1",
+          "--perguntas",
+          perguntas,
+          "--saida",
+          saida,
+        ],
+        {
+          ambiente,
+          criarMotor: criar as never,
+          executarArnes: vi.fn() as never,
+          raizDoProduto: path.join(pasta, "produto"),
+        },
+      );
+      expect(r13.codigo).toBe(2);
+      expect(r14.codigo).toBe(2);
+      expect(r13.stderr).toBe(r14.stderr);
+      expect(criar).not.toHaveBeenCalled();
+    }
+    expect(modelosDoServidor).toEqual([]);
   });
 });

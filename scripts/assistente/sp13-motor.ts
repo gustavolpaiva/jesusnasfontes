@@ -348,12 +348,6 @@ export function configuracaoDaAutorizacao(
   return { ok: true, config: base, ambiente: doMotor };
 }
 
-function candidatosDe(autorizacao: Extract<Autorizacao, { ok: true }>): string[] {
-  if (autorizacao.modelo !== null) return [autorizacao.modelo];
-  const primeiro = MODELOS_CANDIDATOS[0];
-  return primeiro === undefined ? [] : [primeiro];
-}
-
 function normaDe(vetor: readonly number[]): number {
   return Math.sqrt(vetor.reduce((s, x) => s + x * x, 0));
 }
@@ -419,7 +413,8 @@ export async function executar(
     () => fase,
     observacoes,
   );
-  const candidatos = candidatosDe(autorizacao);
+  // O modelo medido vem da MESMA fonte que o do SP-14: a configuração autorizada (guarda + --modelo); nunca de lista fixa.
+  const candidatos = [configurada.config.modelo];
   const relatorio: RelatorioSp13 = {
     modelos: {},
     erros: {
