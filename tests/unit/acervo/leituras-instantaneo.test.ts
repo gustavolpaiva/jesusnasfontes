@@ -15,8 +15,10 @@ import { describe, expect, it } from "vitest";
 const RAIZ = join(process.cwd(), "src", "modules");
 const PORTAS = new Set(["comAcervo", "comAdmin", "comEstudante", "porta"]);
 // Escrita: o construtor de consultas, a fila por Estudante ou uma função do banco que grava (`select acervo.salvar_...`).
+// 04-38: SQL cru também escreve (`tx.execute(sql\`insert into ...\`)`): sem isto o consentimento, o histórico e o livro de cota
+// do Assistente, que gravam assim, eram lidos como "leitura de várias consultas".
 const ESCREVE =
-  /\.(insert|update|delete)\(|travarProgresso|pg_advisory|for update|select\s+acervo\.\w+\(/i;
+  /\.(insert|update|delete)\(|travarProgresso|pg_advisory|for update|select\s+acervo\.\w+\(|\binsert\s+into\b|\bdelete\s+from\b|\bupdate\s+[\w."]+(?:\s+as\s+\w+)?\s+set\b/i;
 
 /** Leituras com várias consultas que NÃO usam o instantâneo, cada uma com o motivo medido. Sem entrada, reprova. */
 const PERMITIDAS: Record<string, string> = {
@@ -158,6 +160,23 @@ describe("leituras de várias consultas leem num só instantâneo", () => {
     expect(violacoes(medir(base(", { instantaneo: true }"), "x.ts"))).toHaveLength(0);
     expect(violacoes(medir(base(", { instantaneo: false }"), "x.ts"))).toHaveLength(1);
     expect(violacoes(medir(base("", "await tx.insert(z).values({});"), "x.ts"))).toHaveLength(0);
+    // 04-38: escrita por SQL cru (insert into, update ... set, delete from) também fica fora; a leitura que só cita a palavra, não.
+    const cru = (sqlTexto: string) => `
+      export async function gravar() {
+        return comEstudante(id, async (tx) => {
+          await exigirConta(tx, id);
+          await tx.execute(sql\`${sqlTexto}\`);
+        });
+      }`;
+    for (const escrita of [
+      "insert into privado.x (a) values (1)",
+      "update privado.x as j set a = 1",
+      "delete from privado.x where a = 1",
+    ])
+      expect(violacoes(medir(cru(escrita), "x.ts")), escrita).toHaveLength(0);
+    expect(
+      violacoes(medir(cru("select a from privado.x where b = 'update'"), "x.ts")),
+    ).toHaveLength(1);
     const uma = `export async function lerUma() { return comAcervo((tx) => tx.select().from(x)); }`;
     expect(violacoes(medir(uma, "x.ts"))).toHaveLength(0);
   });

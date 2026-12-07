@@ -473,6 +473,8 @@ describe("validar-gabarito: limites do comando", () => {
       "scripts/acervo/validar-gabarito.ts",
       "tests/fixtures/acervo/gabarito-marcador.yaml",
       "tests/fixtures/acervo/gabarito-teste.yaml",
+      // 04-38: o teste do portão do gabarito no banco (04-23a) usa só dado sintético; o nome cita o portão, não carrega gabarito.
+      "tests/integration/assistente/portao-gabarito.test.ts",
       "tests/unit/acervo/validar-gabarito.test.ts",
     ]);
   });

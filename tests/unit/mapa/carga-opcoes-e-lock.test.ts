@@ -320,10 +320,13 @@ describe("registro de passos e ordem no build", () => {
     ]);
   });
 
-  it("o Mapa vem depois do Acervo e das fichas por IA e antes do Admin inicial", () => {
+  it("o Mapa vem depois do Acervo e das fichas por IA, e antes dos passos do Assistente e do Admin inicial", () => {
     const nomes = PASSOS.map((p) => p.nome);
     expect(nomes.indexOf("Mapa")).toBe(nomes.indexOf("Fichas e Graus revisados por IA") + 1);
-    expect(nomes.indexOf("Admin inicial")).toBe(nomes.indexOf("Mapa") + 1);
+    // 04-38: depois do Mapa vêm os dois passos do Assistente (vetores do Acervo, 04-25, e aprovação, 04-23b) e só então o Admin inicial.
+    expect(nomes.indexOf("Vetores do Acervo")).toBe(nomes.indexOf("Mapa") + 1);
+    expect(nomes.indexOf("Aprovação do Assistente")).toBe(nomes.indexOf("Mapa") + 2);
+    expect(nomes.indexOf("Admin inicial")).toBe(nomes.indexOf("Mapa") + 3);
     expect(PASSO_DO_MAPA.script).toBe("scripts/mapa/carregar.ts");
     expect(PASSOS.filter((p) => p === PASSO_DO_MAPA)).toHaveLength(1);
   });

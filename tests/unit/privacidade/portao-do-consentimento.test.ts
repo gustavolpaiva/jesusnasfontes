@@ -14,6 +14,12 @@ const FUROS = new Map<string, number>([
   ["app/(estudante)/conta/exportar/route.ts", 1],
   ["modules/privacidade/acoes-consentimento.ts", 2],
   ["modules/privacidade/apagar.ts", 2],
+  // 04-38 (decisão do 04-22, registrada por escrito): a crise vem ANTES do consentimento em todo ponto de entrada do Assistente, então a
+  // pergunta não pode parar no portão da plataforma; o orquestrador confere o consentimento da plataforma e o do Assistente por conta
+  // própria (`consentimentoDaPlataforma`, `consentimentoVigente`) e sem eles não chama o provedor. O apagar do histórico é direito do
+  // Estudante que ainda não aceitou a versão atual (mesma razão de `apagar.ts`).
+  ["modules/assistente/acao-perguntar.ts", 1],
+  ["modules/assistente/acoes-consentimento-historico.ts", 1],
 ]);
 
 const CHAMADA_SEM_PORTAO = /exigirSessao\(\s*\{[^}]*exigirConsentimento:\s*false/g;
