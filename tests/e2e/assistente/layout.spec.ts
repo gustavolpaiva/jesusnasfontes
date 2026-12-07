@@ -7,16 +7,16 @@ import {
   HASH_DO_CONSENTIMENTO,
   VERSAO_DO_CONSENTIMENTO,
 } from "../../../src/modules/assistente/texto-de-consentimento";
-import { desligarAssistenteDeTeste, ligarAssistenteDeTeste } from "../../support/assistente-ligado";
+import {
+  desligarAssistenteDeTeste,
+  escreverNoDescartavel,
+  ligarAssistenteDeTeste,
+  soltarOEstadoDoAssistente,
+  tomarOEstadoDoAssistente,
+} from "../../support/assistente-ligado";
 import { aprovarPelaFuncao } from "../../support/citacao-e2e";
 import { esperarHidratado } from "../../support/hidratacao";
-import {
-  contar,
-  convidarParaTeste,
-  emailDeTeste,
-  entrarPorLink,
-  escrever,
-} from "../../support/login-e2e";
+import { contar, convidarParaTeste, emailDeTeste, entrarPorLink } from "../../support/login-e2e";
 
 // O layout da conversa por largura (plano 04-24b; ASST-05, D-21, D-22; UI-SPEC "Layout de /assistente"; T-04-129). O Estudante pergunta UMA vez
 // e a mesma página respondida é medida em seis larguras (1280, 1024, 1023, 768, 390 e 360 px, por `setViewportSize`): de 1024 px em diante a
@@ -100,7 +100,7 @@ async function entrar(page: Page): Promise<void> {
   await convidarParaTeste(email);
   // O aceite do aviso do próprio Assistente da versão e do hash atuais (plano 04-22: sem ele a pergunta devolve o estado `consentimento`, sem
   // resposta e sem Mapa). Direto no banco da execução, como `consentirParaTeste` faz com o aviso da plataforma.
-  await escrever(
+  await escreverNoDescartavel(
     `insert into privado.assistente_consentimento (estudante_id, versao, texto_hash)
      select id, $2, $3 from auth."user" where email = $1
      on conflict do nothing`,
@@ -187,12 +187,19 @@ test.describe("assistente layout por largura", () => {
   );
 
   test.beforeAll(async () => {
-    await semearAFonte();
+    // A vez do interruptor global (os arquivos do Assistente o ligam e desligam; os workers rodam em paralelo) e a conferência do banco, antes de semear.
+    test.setTimeout(1_500_000);
+    await tomarOEstadoDoAssistente();
     await ligarAssistenteDeTeste();
+    await semearAFonte();
   });
   test.afterAll(async () => {
     // Também quando um teste falha: o banco da execução volta ao estado de fábrica.
-    await desligarAssistenteDeTeste();
+    try {
+      await desligarAssistenteDeTeste();
+    } finally {
+      await soltarOEstadoDoAssistente();
+    }
   });
 
   test("lado a lado a partir de 1024 px e pilha com o Mapa fechado abaixo, em seis larguras, sem rolagem horizontal", async ({

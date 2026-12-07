@@ -7,7 +7,12 @@ import { expandirConsulta } from "../../../src/modules/assistente/expansao";
 import { glossarioDoApp } from "../../../src/modules/assistente/glossario-do-app";
 import { recuperar } from "../../../src/modules/assistente/recuperacao";
 import { semearAceiteDoAssistente } from "../../support/assistente-e2e";
-import { desligarAssistenteDeTeste, ligarAssistenteDeTeste } from "../../support/assistente-ligado";
+import {
+  desligarAssistenteDeTeste,
+  ligarAssistenteDeTeste,
+  soltarOEstadoDoAssistente,
+  tomarOEstadoDoAssistente,
+} from "../../support/assistente-ligado";
 import { aprovarPelaFuncao } from "../../support/citacao-e2e";
 import { esperarHidratado } from "../../support/hidratacao";
 import {
@@ -135,12 +140,19 @@ test.describe("assistente tracer", () => {
   );
 
   test.beforeAll(async () => {
-    await semearAFonte();
+    // A vez do interruptor global (os arquivos do Assistente o ligam e desligam; os workers rodam em paralelo) e a conferência do banco, antes de semear.
+    test.setTimeout(1_500_000);
+    await tomarOEstadoDoAssistente();
     await ligarAssistenteDeTeste();
+    await semearAFonte();
   });
   test.afterAll(async () => {
     // Também quando um teste falha: o banco da execução volta ao estado de fábrica.
-    await desligarAssistenteDeTeste();
+    try {
+      await desligarAssistenteDeTeste();
+    } finally {
+      await soltarOEstadoDoAssistente();
+    }
   });
 
   test("a recuperação acha a Fonte semeada para a pergunta (precondição do percurso)", async () => {

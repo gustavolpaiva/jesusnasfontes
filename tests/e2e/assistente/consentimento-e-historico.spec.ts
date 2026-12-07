@@ -16,7 +16,12 @@ import {
   semearAFonteDoAssistente,
   semearNoHistorico,
 } from "../../support/assistente-e2e";
-import { desligarAssistenteDeTeste, ligarAssistenteDeTeste } from "../../support/assistente-ligado";
+import {
+  desligarAssistenteDeTeste,
+  ligarAssistenteDeTeste,
+  soltarOEstadoDoAssistente,
+  tomarOEstadoDoAssistente,
+} from "../../support/assistente-ligado";
 import { esperarHidratado } from "../../support/hidratacao";
 import {
   convidarParaTeste,
@@ -75,12 +80,19 @@ test.describe("consentimento e histórico do Assistente", () => {
   );
 
   test.beforeAll(async () => {
-    await semearAFonteDoAssistente();
+    // A vez do interruptor global (os arquivos do Assistente o ligam e desligam; os workers rodam em paralelo) e a conferência do banco, antes de semear.
+    test.setTimeout(1_500_000);
+    await tomarOEstadoDoAssistente();
     await ligarAssistenteDeTeste();
+    await semearAFonteDoAssistente();
   });
   test.afterAll(async () => {
     // Também quando um teste falha: o banco da execução volta ao estado de fábrica.
-    await desligarAssistenteDeTeste();
+    try {
+      await desligarAssistenteDeTeste();
+    } finally {
+      await soltarOEstadoDoAssistente();
+    }
   });
 
   test("sem aceite: só o aviso, sem campo de pergunta; aceitar grava versão e hash e abre o campo", async ({

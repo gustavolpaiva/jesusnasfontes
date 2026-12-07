@@ -3,7 +3,12 @@ import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { semearAceiteDoAssistente, semearNoHistorico } from "../../support/assistente-e2e";
-import { desligarAssistenteDeTeste, ligarAssistenteDeTeste } from "../../support/assistente-ligado";
+import {
+  desligarAssistenteDeTeste,
+  ligarAssistenteDeTeste,
+  soltarOEstadoDoAssistente,
+  tomarOEstadoDoAssistente,
+} from "../../support/assistente-ligado";
 import { esperarHidratado } from "../../support/hidratacao";
 import { entrarComoAdmin } from "../../support/login-admin-e2e";
 import {
@@ -47,10 +52,17 @@ test.describe("painel do Admin do Assistente", () => {
   );
 
   test.beforeAll(async () => {
+    // A vez do interruptor global (os arquivos do Assistente o ligam e desligam; os workers rodam em paralelo) e a conferência do banco, antes de semear.
+    test.setTimeout(1_500_000);
+    await tomarOEstadoDoAssistente();
     await ligarAssistenteDeTeste();
   });
   test.afterAll(async () => {
-    await desligarAssistenteDeTeste();
+    try {
+      await desligarAssistenteDeTeste();
+    } finally {
+      await soltarOEstadoDoAssistente();
+    }
   });
 
   test("Estudante comum recebe a resposta de rota inexistente em /admin/assistente", async ({
@@ -76,7 +88,7 @@ test.describe("painel do Admin do Assistente", () => {
     await page.setViewportSize({ width: 1280, height: 900 });
     const admin = await entrarComoAdmin(page, "assistente-admin");
     const adminId = await idDoUsuario(admin.endereco);
-    await semearNoHistorico(adminId, { prefixo: SENTINELA, diasAtras: 1, quantas: 2 });
+    await semearNoHistorico(adminId, { prefixo: SENTINELA, diasAtras: 0, quantas: 2 });
 
     // A entrada da administração tem a área e o estado.
     await page.goto("/admin");
@@ -135,12 +147,16 @@ test.describe("painel do Admin do Assistente", () => {
     ).toBe(1);
 
     // A leitura: as duas perguntas semeadas, só com o identificador curto e sem e-mail.
-    const lista = page.locator('[data-slot="item-da-leitura-do-admin"]');
+    // A leitura do Admin é GLOBAL: perguntas semeadas por outros arquivos do Assistente (mesmo banco da execução) aparecem também. Por isso a
+    // contagem é só a das nossas (pela sentinela) e as nossas nascem com idade 0, para caberem na primeira página da leitura.
+    const lista = page
+      .locator('[data-slot="item-da-leitura-do-admin"]')
+      .filter({ hasText: SENTINELA });
     await expect(lista).toHaveCount(2);
-    await expect(page.locator('[data-slot="pergunta-da-leitura"]').first()).toContainText(
+    await expect(lista.first().locator('[data-slot="pergunta-da-leitura"]')).toContainText(
       SENTINELA,
     );
-    await expect(page.locator('[data-slot="estudante-curto"]').first()).toHaveText(
+    await expect(lista.first().locator('[data-slot="estudante-curto"]')).toHaveText(
       `Estudante ${adminId.slice(0, 8)}`,
     );
     await expect(page.locator("body")).not.toContainText(admin.endereco);

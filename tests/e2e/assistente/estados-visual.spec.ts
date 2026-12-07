@@ -12,8 +12,12 @@ import {
 } from "../../support/assistente-e2e";
 import {
   desligarAssistenteDeTeste,
+  escreverNoDescartavel,
   ID_DO_PROVEDOR_DE_TESTE,
   ligarAssistenteDeTeste,
+  restaurarOLivroDeTeste,
+  soltarOEstadoDoAssistente,
+  tomarOEstadoDoAssistente,
 } from "../../support/assistente-ligado";
 import { esperarHidratado } from "../../support/hidratacao";
 import { entrarComoAdmin } from "../../support/login-admin-e2e";
@@ -21,7 +25,6 @@ import {
   convidarParaTeste,
   emailDeTeste,
   entrarPorLink,
-  escrever,
   idDoUsuario,
 } from "../../support/login-e2e";
 
@@ -50,7 +53,7 @@ const DIVERGENCIA_ID = "c0000435-0000-4000-8000-000000000435";
 
 async function semearDivergencia(): Promise<void> {
   // Divergência autorada de teste: o tema divide a palavra "zangarilho" com a pergunta pessoal (a correspondência é por palavra de conteúdo).
-  await escrever(
+  await escreverNoDescartavel(
     `insert into conteudo.divergencia (id, estudo_id, ordem, tema)
        values ('${DIVERGENCIA_ID}', '${ESTUDO_ID}', 9, 'O zangarilho do percurso nas tradições')
        on conflict do nothing;
@@ -62,11 +65,12 @@ async function semearDivergencia(): Promise<void> {
   );
 }
 
-/** Devolve o banco da execução ao estado "ligado e limpo" que os estados esperam: sem cota gasta, sem vaga ocupada, disjuntor fechado. */
+// Os estudantes sintéticos que ESTA execução criou: o único alvo do que a restauração apaga (cota gasta), nunca a tabela inteira.
+const estudantesSinteticos: string[] = [];
+
+/** Devolve o banco da execução ao estado "ligado e limpo" que os estados esperam: sem cota gasta (dos estudantes desta spec), sem vaga ocupada, disjuntor fechado. */
 async function restaurarOLivro(): Promise<void> {
-  await escrever(`delete from acervo.assistente_uso_estudante_dia`);
-  await escrever(`update acervo.assistente_slot set ocupado_ate = null, por = null`);
-  await escrever(`delete from acervo.assistente_provedor_estado`);
+  await restaurarOLivroDeTeste(estudantesSinteticos);
   await ligarAssistenteDeTeste();
 }
 
@@ -75,6 +79,7 @@ async function entrar(page: Page, prefixo: string, comAceite: boolean): Promise<
   await convidarParaTeste(email);
   if (comAceite) await semearAceiteDoAssistente(email);
   await entrarPorLink(page, email);
+  estudantesSinteticos.push(await idDoUsuario(email));
   return email;
 }
 
@@ -151,19 +156,24 @@ test.describe("conferência visual do Assistente, estado por estado", () => {
   );
 
   test.beforeAll(async () => {
+    // A trava do interruptor global e a conferência do banco vêm ANTES de qualquer semente: banco que não é o descartável recusa aqui, sem escrita.
+    test.setTimeout(1_500_000);
+    await tomarOEstadoDoAssistente();
+    await ligarAssistenteDeTeste();
     await semearAFonteDoAssistente();
     await semearDivergencia();
-    await ligarAssistenteDeTeste();
   });
   test.afterEach(async () => {
     await restaurarOLivro();
   });
   test.afterAll(async () => {
     // Também quando um teste falha: o banco da execução volta ao estado de fábrica (Assistente desligado, livro limpo).
-    await escrever(`delete from acervo.assistente_uso_estudante_dia`);
-    await escrever(`update acervo.assistente_slot set ocupado_ate = null, por = null`);
-    await escrever(`delete from acervo.assistente_provedor_estado`);
-    await desligarAssistenteDeTeste();
+    try {
+      await restaurarOLivroDeTeste(estudantesSinteticos);
+      await desligarAssistenteDeTeste();
+    } finally {
+      await soltarOEstadoDoAssistente();
+    }
   });
 
   test("vazio e resposta: Citação em inglês, rótulo de IA e o Mapa por largura", async ({
@@ -313,7 +323,7 @@ test.describe("conferência visual do Assistente, estado por estado", () => {
     await esperarHidratado(campo);
     // O Assistente DESLIGADO e o provedor com o disjuntor aberto: a crise tem de aparecer mesmo assim (ASST-07).
     await desligarAssistenteDeTeste();
-    await escrever(
+    await escreverNoDescartavel(
       `insert into acervo.assistente_provedor_estado (provedor, estado, falhas_seguidas, aberto_ate, motivo)
        values ($1, 'aberto', 3, now() + interval '1 hour', 'servidor')`,
       [ID_DO_PROVEDOR_DE_TESTE],
@@ -370,8 +380,10 @@ test.describe("conferência visual do Assistente, estado por estado", () => {
   }) => {
     const email = await entrar(page, "visual-cota", true);
     const id = await idDoUsuario(email);
-    await escrever(`update acervo.assistente_configuracao set cota_diaria_estudante = 1`);
-    await escrever(
+    await escreverNoDescartavel(
+      `update acervo.assistente_configuracao set cota_diaria_estudante = 1`,
+    );
+    await escreverNoDescartavel(
       `insert into acervo.assistente_uso_estudante_dia (estudante_id, dia, usado)
        values ($1::uuid, (now() at time zone 'America/Sao_Paulo')::date, 1)`,
       [id],
@@ -405,7 +417,7 @@ test.describe("conferência visual do Assistente, estado por estado", () => {
 
   test("ocupado: aviso, Tentar de novo e o texto digitado mantido", async ({ page }) => {
     await entrar(page, "visual-ocupado", true);
-    await escrever(
+    await escreverNoDescartavel(
       `update acervo.assistente_slot set ocupado_ate = now() + interval '10 minutes',
               por = '00000000-0000-4000-8000-000000000435'::uuid where provedor = $1`,
       [ID_DO_PROVEDOR_DE_TESTE],
@@ -450,7 +462,7 @@ test.describe("conferência visual do Assistente, estado por estado", () => {
   }) => {
     await entrar(page, "visual-indisponivel", true);
     // Com hora: o disjuntor aberto até as próximas 00:00 UTC (o limite do dia do provedor), que são 21:00 em Brasília.
-    await escrever(
+    await escreverNoDescartavel(
       `insert into acervo.assistente_provedor_estado (provedor, estado, falhas_seguidas, aberto_ate, motivo)
        values ($1, 'aberto', 3, date_trunc('day', now() at time zone 'UTC') at time zone 'UTC' + interval '1 day', 'limite_de_taxa')`,
       [ID_DO_PROVEDOR_DE_TESTE],
@@ -466,8 +478,11 @@ test.describe("conferência visual do Assistente, estado por estado", () => {
     await porLargura(page, "indisponivel-com-hora");
 
     // Sem hora: uma sonda em curso (meio aberto) nunca promete hora.
-    await escrever(`delete from acervo.assistente_provedor_estado`);
-    await escrever(
+    await escreverNoDescartavel(
+      `delete from acervo.assistente_provedor_estado where provedor = $1`,
+      [ID_DO_PROVEDOR_DE_TESTE],
+    );
+    await escreverNoDescartavel(
       `insert into acervo.assistente_provedor_estado (provedor, estado, falhas_seguidas, aberto_ate, motivo)
        values ($1, 'meio_aberto', 3, now() + interval '10 minutes', 'servidor')`,
       [ID_DO_PROVEDOR_DE_TESTE],

@@ -70,7 +70,12 @@ export type ClienteDeTeste = {
   query(texto: string, valores?: unknown[]): Promise<{ rows: Record<string, unknown>[] }>;
   end(): Promise<unknown>;
 };
-export type OpcoesDoAjudante = { abrirCliente?: (url: string) => ClienteDeTeste };
+export type OpcoesDoAjudante = {
+  abrirCliente?: (url: string) => ClienteDeTeste;
+  /** Só `tomarOEstadoDoAssistente`: pausa entre as tentativas da trava e prazo total (os padrões servem ao e2e). */
+  esperaEntreTentativasMs?: number;
+  prazoMs?: number;
+};
 
 const abrirClienteReal = (url: string): ClienteDeTeste =>
   new pg.Client({ connectionString: url }) as unknown as ClienteDeTeste;
@@ -93,30 +98,136 @@ function bancoDoDescartavel(url: string | undefined): string {
 }
 
 /**
- * Abre o cliente do DONO do banco da execução. Duas barreiras, nesta ordem: (1) a URL tem de ser a forma exata do descartável (nenhum cliente é
- * aberto antes); (2) já conectado, o PRÓPRIO banco confirma o nome (`current_database()`) e o marcador de ambiente (`acervo.ambiente` = `dev`)
- * ANTES de qualquer escrita; falha ao conferir é recusa. Limite conhecido: o conjunto de bancos criados é do processo do executor, que o spec
- * não enxerga; por isso a identidade é a forma do nome, a porta exclusiva do harness e a conferência no banco, não um registro em memória.
+ * Abre o cliente do DONO do banco da execução, já conferido. Duas barreiras, nesta ordem: (1) a URL tem de ser a forma exata do descartável
+ * (nenhum cliente é aberto antes); (2) já conectado, o PRÓPRIO banco confirma o nome (`current_database()`) e o marcador de ambiente
+ * (`acervo.ambiente` = `dev`) ANTES de qualquer escrita; falha ao conferir é recusa (e o cliente é fechado). Limite conhecido: o conjunto de
+ * bancos criados é do processo do executor, que o spec não enxerga; por isso a identidade é a forma do nome, a porta exclusiva do harness e a
+ * conferência no banco, não um registro em memória. Quem abre fecha (`end`).
  */
+async function abrirConferido(env: FonteDeEnv, opcoes: OpcoesDoAjudante): Promise<ClienteDeTeste> {
+  const nome = bancoDoDescartavel(env.DATABASE_URL_OWNER);
+  const cliente = (opcoes.abrirCliente ?? abrirClienteReal)(env.DATABASE_URL_OWNER as string);
+  await cliente.connect();
+  let confere = false;
+  try {
+    const banco = await cliente.query("select current_database() as banco");
+    const ambiente = await cliente.query("select nome from acervo.ambiente");
+    confere = banco.rows[0]?.banco === nome && ambiente.rows[0]?.nome === "dev";
+  } catch {
+    confere = false;
+  }
+  if (!confere) {
+    await cliente.end().catch(() => {});
+    throw new Error(RECUSA);
+  }
+  return cliente;
+}
+
 async function comDono<T>(
   env: FonteDeEnv,
   opcoes: OpcoesDoAjudante,
   fn: (c: ClienteDeTeste) => Promise<T>,
 ): Promise<T> {
-  const nome = bancoDoDescartavel(env.DATABASE_URL_OWNER);
-  const cliente = (opcoes.abrirCliente ?? abrirClienteReal)(env.DATABASE_URL_OWNER as string);
-  await cliente.connect();
+  const cliente = await abrirConferido(env, opcoes);
   try {
-    let confere = false;
-    try {
-      const banco = await cliente.query("select current_database() as banco");
-      const ambiente = await cliente.query("select nome from acervo.ambiente");
-      confere = banco.rows[0]?.banco === nome && ambiente.rows[0]?.nome === "dev";
-    } catch {
-      confere = false;
-    }
-    if (!confere) throw new Error(RECUSA);
     return await fn(cliente);
+  } finally {
+    await cliente.end().catch(() => {});
+  }
+}
+
+/**
+ * ÚNICO caminho de escrita (INSERT, UPDATE, DELETE) da spec visual do Assistente no banco da execução (plano 04-35c; `provedor-sem-sandbox`):
+ * valida a URL, o nome do banco e o marcador `dev` ANTES de qualquer escrita. O alvo da consulta é de quem chama (filtro por id da execução).
+ */
+export async function escreverNoDescartavel(
+  consulta: string,
+  parametros: unknown[] = [],
+  env: FonteDeEnv = process.env,
+  opcoes: OpcoesDoAjudante = {},
+): Promise<void> {
+  await comDono(env, opcoes, async (c) => {
+    await c.query(consulta, parametros);
+  });
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Mais estudantes sintéticos que isto numa execução é sinal de erro: recusa sem escrever. */
+const TETO_DE_ESTUDANTES_SINTETICOS = 50;
+
+/**
+ * Devolve o livro do Assistente ao "limpo": sem cota gasta DOS ESTUDANTES SINTÉTICOS informados, sem vaga ocupada e sem disjuntor DO PROVEDOR
+ * DE TESTE. Nunca apaga a tabela inteira; sem ids, não apaga cota alguma.
+ */
+export async function restaurarOLivroDeTeste(
+  estudanteIds: string[],
+  env: FonteDeEnv = process.env,
+  opcoes: OpcoesDoAjudante = {},
+): Promise<void> {
+  if (
+    estudanteIds.length > TETO_DE_ESTUDANTES_SINTETICOS ||
+    !estudanteIds.every((i) => UUID.test(i))
+  ) {
+    throw new Error("Recusado: ids de estudantes sintéticos inválidos ou acima do teto.");
+  }
+  await comDono(env, opcoes, async (c) => {
+    if (estudanteIds.length > 0) {
+      await c.query(
+        "delete from acervo.assistente_uso_estudante_dia where estudante_id = any($1::uuid[])",
+        [estudanteIds],
+      );
+    }
+    await c.query(
+      "update acervo.assistente_slot set ocupado_ate = null, por = null where provedor = $1",
+      [ID_DO_PROVEDOR_DE_TESTE],
+    );
+    await c.query("delete from acervo.assistente_provedor_estado where provedor = $1", [
+      ID_DO_PROVEDOR_DE_TESTE,
+    ]);
+  });
+}
+
+// O interruptor do Assistente é GLOBAL no banco: dois arquivos e2e que o ligam e desligam em paralelo (workers do config) se atropelam.
+// A trava é advisory de SESSÃO numa conexão própria e conferida (mesmo descartável), mantida do `beforeAll` ao `afterAll`; se o processo
+// morre, o Postgres a solta com a conexão. Ordem de tomada: esta ANTES da trava de semente (190342), nunca o contrário.
+const CHAVE_DA_TRAVA_DO_ESTADO = 190435;
+const PRAZO_DA_TRAVA_MS = 20 * 60_000;
+let travaTomada: ClienteDeTeste | undefined;
+
+/** Espera a vez de usar o interruptor global e a segura até `soltarOEstadoDoAssistente`. Prazo estourado = falha (nunca segue sem a trava). */
+export async function tomarOEstadoDoAssistente(
+  env: FonteDeEnv = process.env,
+  opcoes: OpcoesDoAjudante = {},
+): Promise<void> {
+  if (travaTomada !== undefined) return;
+  const cliente = await abrirConferido(env, opcoes);
+  const espera = opcoes.esperaEntreTentativasMs ?? 500;
+  const limite = Date.now() + (opcoes.prazoMs ?? PRAZO_DA_TRAVA_MS);
+  try {
+    for (;;) {
+      const r = await cliente.query("select pg_try_advisory_lock($1) as ok", [
+        CHAVE_DA_TRAVA_DO_ESTADO,
+      ]);
+      if (r.rows[0]?.ok === true) break;
+      if (Date.now() >= limite) {
+        throw new Error("Prazo esgotado esperando a trava do interruptor do Assistente.");
+      }
+      await new Promise((resolve) => setTimeout(resolve, espera));
+    }
+  } catch (erro) {
+    await cliente.end().catch(() => {});
+    throw erro;
+  }
+  travaTomada = cliente;
+}
+
+/** Solta a trava e fecha a conexão; idempotente (o `afterAll` roda também quando o `beforeAll` falhou). */
+export async function soltarOEstadoDoAssistente(): Promise<void> {
+  const cliente = travaTomada;
+  travaTomada = undefined;
+  if (cliente === undefined) return;
+  try {
+    await cliente.query("select pg_advisory_unlock($1)", [CHAVE_DA_TRAVA_DO_ESTADO]);
   } finally {
     await cliente.end().catch(() => {});
   }
