@@ -3,16 +3,19 @@ import { registrarErro } from "@/lib/registro";
 import { temConsentimentoAtual } from "@/modules/privacidade/consentimento";
 import { consentimentoVigente } from "./consentimento-assistente";
 import { detectarCrise } from "./crise";
+import { estadoDoDisjuntor } from "./disjuntor";
 import { lerDivergenciasDaPergunta } from "./divergencias";
 import { expandirConsulta } from "./expansao";
 import { glossarioDoApp } from "./glossario-do-app";
 import { gerarFronteira } from "./instrucoes";
 import { LIMIAR_DE_SIMILARIDADE, LIMIAR_INICIAL } from "./limiar";
+import { lerConfiguracao, lerProvedor, lerUsoDaJanela, lerUsoDoEstudante } from "./livro-de-cota";
 import { type DescricaoDosMotores, montarPortasDoApp, type PortasDoApp } from "./motores-do-app";
 import { estimarUnidades, neuronsDe } from "./neurons";
 import {
   type DependenciasDoOrquestrador,
   fabricarPerguntar,
+  type LeituraDeUso,
   type PedidoDePergunta,
   type SaidaDoOrquestrador,
 } from "./orquestrador";
@@ -263,6 +266,18 @@ const CONSENTIMENTOS = {
 } as const;
 
 /**
+ * A leitura do uso para a cota com hora de volta e a parada perto do fim do crédito (plano 04-30): só as funções de LEITURA do livro e o
+ * estado do disjuntor, pelo papel do Assistente. Sem escrita nova.
+ */
+const LEITURA_DE_USO: LeituraDeUso = {
+  lerConfiguracao,
+  lerProvedor,
+  lerUsoDoEstudante,
+  lerUsoDaJanela,
+  estadoDoDisjuntor,
+};
+
+/**
  * O Assistente fechado: o mesmo orquestrador, sem recuperação e com roteador que só diz `desligado`. Crise sai como crise; pergunta
  * vazia ou longa demais continua sendo `PerguntaInvalidaError`; todo o resto vira `desligado`.
  */
@@ -338,6 +353,7 @@ export function montarPerguntarDoApp(ambiente: Ambiente = process.env): Pergunta
     estimar,
     gerarFronteira: () => gerarFronteira(),
     versaoInstrucoes,
+    leituraDeUso: LEITURA_DE_USO,
     ...CONSENTIMENTOS,
   });
 }

@@ -8,16 +8,20 @@ import type {
   RespostaDoAssistente,
 } from "./contrato";
 import { exaustivo } from "./contrato";
+import { decidirCredito } from "./credito";
 import type { ResultadoDeCrise } from "./crise";
+import type { EstadoDoDisjuntor } from "./disjuntor";
 import type { ConsultaExpandida } from "./expansao";
 import {
   gerarFronteira as gerarFronteiraPadrao,
   MAX_CARACTERES_DA_PERGUNTA,
+  MAX_CARACTERES_NO_PEDIDO_DO_PROMPT,
   MAX_TRECHOS,
   montarMensagens,
   trechosSemFronteira,
 } from "./instrucoes";
 import { LIMIAR_DE_SIMILARIDADE } from "./limiar";
+import type { Configuracao, Janela, Provedor } from "./livro-de-cota";
 import { ehPerguntaPessoal, podeExibirNoModoPessoal } from "./pessoal";
 import type { PortaDeProvedor } from "./porta";
 import {
@@ -75,9 +79,20 @@ import type { VerificadorSemantico } from "./verificador-semantico";
 // escreve em saída alguma, não registra a pergunta e não lê o ambiente nem importa nada de `src/app`; os erros são de texto fixo e sem
 // `cause`. A composição real (motores, portas, livro, glossário, embeddings) é dos planos 04-12a e 04-12b: aqui tudo entra por `deps`.
 //
-// ADIADO: os campos de uso e de hora dos estados `cota_do_estudante` e `indisponivel` (usadas, limite, voltaEm do provedor).
-// RAZÃO:  3 dependência — o livro devolve só "coube ou não"; a leitura do uso e a hora do provedor são do plano 04-30.
-// ONDE:   plano 04-30 (valores neutros aqui: usadas 0, limite 0; `voltaEm` do provedor nulo).
+// COTA E CRÉDITO (plano 04-30, ASST-09, ASST-10, AD-11): com `leituraDeUso`, entre os consentimentos e a recuperação, o orquestrador lê
+// (SÓ LEITURA, nunca escreve) e decide antes de gastar qualquer coisa: interruptor desligado; cota do dia do Estudante esgotada (com
+// `usadas`, `limite` e a volta à meia-noite de São Paulo); disjuntor aberto (`cota_do_provedor` quando ele reabre às 00:00 UTC, que são 21:00
+// em Brasília; `motor` nos outros casos); e o crédito perto do fim (`credito_perto_do_fim`, `decidirCredito`: neurons do dia, ou do mês, mais a
+// estimativa chegando a 90%). Tudo isso ANTES da recuperação (que também sai para o provedor) e do roteador: um aviso nunca gasta a cota do
+// Estudante. O roteador continua sendo o portão ATÔMICO (a leitura não é trava): se a leitura deixou passar e ele recusa, o estado dele é
+// preenchido com a leitura do livro (`usadas`, `limite`) e do disjuntor. FALHA DE LEITURA É `indisponivel` (nunca passa, nunca vira um
+// número inventado), sem a pergunta em erro nem em log. Sem `leituraDeUso` (só testes antigos) os estados voltam com os campos neutros;
+// a composição do app sempre a fornece.
+//
+// ADIADO: devolver a cota do Estudante e o consumo do provedor quando o pedido termina sem resposta (`ocupado`, `indisponivel` depois de o
+//         roteador gastar a unidade); crédito mensal automático por provedor.
+// RAZÃO:  3 dependência — o livro não tem operação de devolução (criá-la muda o contrato dele; roteador.ts, ADIADO, plano 03-72).
+// ONDE:   CONTEXT.md (deferred) e plano 03-72; o erro é para o lado conservador (gasta, nunca deixa passar).
 
 /** Tamanho de saída pedido ao modelo; é o teto de `maxTokens` do pedido e o que a estimativa de unidades reserva (SP-13 mede o real). */
 export const MAX_TOKENS_DA_RESPOSTA = 1_024;
@@ -86,6 +101,7 @@ export const LIMITE_DE_TRECHOS_RECUPERADOS = MAX_TRECHOS;
 
 const DESLOCAMENTO_DE_SAO_PAULO_MS = 3 * 60 * 60 * 1_000;
 const DIA_MS = 24 * 60 * 60 * 1_000;
+const UM_MINUTO_MS = 60 * 1_000;
 
 /** Pergunta vazia ou fora de 1 a 2.000 caracteres. Texto fixo: nunca ecoa a pergunta nem o tamanho que ela tinha. */
 export class PerguntaInvalidaError extends Error {
@@ -170,6 +186,23 @@ export type RecuperacaoDoOrquestrador = {
   bloqueio?: "desligado" | "cota_do_estudante";
 };
 
+/**
+ * O que o orquestrador LÊ do livro e do disjuntor para decidir cota e crédito (plano 04-30). Só leituras: o tipo não tem escrita, e o
+ * papel do Assistente não ganhou privilégio algum. A composição do app a monta com as funções do livro e do disjuntor.
+ */
+export type LeituraDeUso = {
+  lerConfiguracao: () => Promise<Configuracao>;
+  lerProvedor: (id: string) => Promise<Pick<Provedor, "limiteUnidadesDia"> | null>;
+  /** Do id da SESSÃO (parâmetro do orquestrador, nunca do formulário): cada leitura vê só a linha daquele Estudante (T-04-86). */
+  lerUsoDoEstudante: (estudanteId: string) => Promise<number>;
+  lerUsoDaJanela: (pedido: {
+    provedor: string;
+    dimensao: "unidades";
+    janela: Extract<Janela, "dia" | "mes">;
+  }) => Promise<number>;
+  estadoDoDisjuntor: (provedor: string) => Promise<Pick<EstadoDoDisjuntor, "estado" | "abertoAte">>;
+};
+
 export type DependenciasDoOrquestrador = {
   /** `detectarCrise` de `crise.ts` (síncrona, sem E/S). */
   detectarCrise: (pergunta: unknown) => ResultadoDeCrise;
@@ -207,6 +240,11 @@ export type DependenciasDoOrquestrador = {
    * silêncio. A composição do app sempre a fornece.
    */
   lerDivergencias?: (pergunta: string) => Promise<DivergenciaExibida[]>;
+  /**
+   * A leitura do uso para a cota com hora de volta e a parada perto do fim do crédito (plano 04-30). Ausente só nos testes antigos: os
+   * estados voltam com os campos neutros. A composição do app sempre a fornece.
+   */
+  leituraDeUso?: LeituraDeUso;
 };
 
 export type PedidoDePergunta = { estudanteId: string; pergunta: string };
@@ -243,24 +281,167 @@ export function fabricarPerguntar(deps: DependenciasDoOrquestrador) {
     },
   });
 
-  /** Os quatro estados do roteador que não são `ok`, no vocabulário do contrato (campos neutros que o plano 04-30 preenche). */
-  function estadoSemTexto(estado: Exclude<Resposta["estado"], "ok">): RespostaDoAssistente {
+  const INDISPONIVEL_SEM_HORA: RespostaDoAssistente = {
+    estado: "indisponivel",
+    motivo: "motor",
+    voltaEm: null,
+  };
+  const leitura = deps.leituraDeUso;
+
+  /** `cota_do_estudante` com o que o livro leu. Número ilegível lança (vira `indisponivel`): nunca um contador inventado. */
+  const cotaEsgotada = (limite: number, usadas: number): RespostaDoAssistente => {
+    if (!Number.isSafeInteger(limite) || limite < 0 || !Number.isSafeInteger(usadas) || usadas < 0)
+      throw new Error("uso ou limite da cota ilegível");
+    return {
+      estado: "cota_do_estudante",
+      usadas,
+      limite,
+      voltaEm: proximoDiaDeSaoPaulo(agora()).toISOString(),
+    };
+  };
+
+  /**
+   * O disjuntor que segura o provedor AGORA, ou `null`. Aberto até as 00:00 UTC (a Cloudflare com a cota diária esgotada, 3036; a
+   * tolerância é de um minuto) é `cota_do_provedor`, com a volta nesse instante (21:00 em Brasília); aberto por outra causa é `motor`, com
+   * a volta do `aberto_ate`. Meio aberto (uma sonda em curso) é `motor` sem hora. Prazo vencido não segura: a sonda pode passar.
+   */
+  const respostaDoDisjuntor = (
+    d: Pick<EstadoDoDisjuntor, "estado" | "abertoAte">,
+    agoraMs: number,
+  ): RespostaDoAssistente | null => {
+    if (d.estado === "fechado") return null;
+    const ate = d.abertoAte === null ? Number.NaN : Date.parse(d.abertoAte);
+    if (!(ate > agoraMs)) return null;
+    if (d.estado === "meio_aberto") return INDISPONIVEL_SEM_HORA;
+    const distanciaDaMeiaNoite = Math.abs(ate - Math.round(ate / DIA_MS) * DIA_MS);
+    return {
+      estado: "indisponivel",
+      motivo: distanciaDaMeiaNoite <= UM_MINUTO_MS ? "cota_do_provedor" : "motor",
+      voltaEm: d.abertoAte,
+    };
+  };
+
+  /**
+   * Os quatro estados do roteador que não são `ok`, no vocabulário do contrato. Com `leituraDeUso`, `cota_do_estudante` traz o uso e o
+   * limite lidos do livro e `indisponivel` consulta o disjuntor para o motivo e a hora de volta; falha de leitura é `indisponivel`.
+   */
+  async function estadoSemTexto(
+    estado: Exclude<Resposta["estado"], "ok">,
+    estudanteId: string,
+  ): Promise<RespostaDoAssistente> {
     switch (estado) {
       case "desligado":
         return { estado: "desligado" };
       case "ocupado":
         return { estado: "ocupado" };
       case "cota_do_estudante":
-        return {
-          estado: "cota_do_estudante",
-          usadas: 0,
-          limite: 0,
-          voltaEm: proximoDiaDeSaoPaulo(agora()).toISOString(),
-        };
+        if (leitura === undefined) {
+          return {
+            estado: "cota_do_estudante",
+            usadas: 0,
+            limite: 0,
+            voltaEm: proximoDiaDeSaoPaulo(agora()).toISOString(),
+          };
+        }
+        try {
+          const config = await leitura.lerConfiguracao();
+          return cotaEsgotada(
+            config.cotaDiariaEstudante,
+            await leitura.lerUsoDoEstudante(estudanteId),
+          );
+        } catch {
+          return INDISPONIVEL_SEM_HORA;
+        }
       case "indisponivel":
-        return { estado: "indisponivel", motivo: "motor", voltaEm: null };
+        if (leitura === undefined) return INDISPONIVEL_SEM_HORA;
+        try {
+          for (const id of deps.motores) {
+            const segura = respostaDoDisjuntor(
+              await leitura.estadoDoDisjuntor(id),
+              agora().getTime(),
+            );
+            if (segura !== null) return segura;
+          }
+        } catch {
+          // Sem ler o disjuntor, o motivo é o genérico: já é `indisponivel`, nunca sucesso.
+        }
+        return INDISPONIVEL_SEM_HORA;
       default:
         return exaustivo(estado);
+    }
+  }
+
+  /**
+   * ANTES de recuperar e de gastar qualquer coisa (plano 04-30): interruptor, cota do dia do Estudante, disjuntor e crédito perto do fim,
+   * só por leitura. `null` = pode seguir (o roteador ainda decide, atomicamente). Com mais de um motor, só barra se NENHUM serve. Falha de
+   * leitura de qualquer coisa barra com `indisponivel`: na dúvida, nega (D-26).
+   */
+  async function barrarAntesDeGastar(estudanteId: string): Promise<RespostaDoAssistente | null> {
+    if (leitura === undefined) return null;
+    try {
+      const config = await leitura.lerConfiguracao();
+      if (config.ligado !== true) return { estado: "desligado" };
+      const usadas = await leitura.lerUsoDoEstudante(estudanteId);
+      const cota = config.cotaDiariaEstudante;
+      if (
+        !Number.isSafeInteger(cota) ||
+        cota <= 0 ||
+        !Number.isSafeInteger(usadas) ||
+        usadas >= cota
+      )
+        return cotaEsgotada(cota, usadas);
+      const instante = agora();
+      // A estimativa é a de um pedido cheio (entrada no teto do prompt): o aviso é para o lado do custo. Estimador que lança é erro de
+      // configuração e falha ALTO (o mesmo `ErroDoAssistente` de antes), nunca vira `indisponivel` em silêncio.
+      let estimativa: number;
+      try {
+        estimativa = deps.estimar({
+          caracteresDeEntrada: MAX_CARACTERES_NO_PEDIDO_DO_PROMPT,
+          maxTokens: MAX_TOKENS_DA_RESPOSTA,
+        });
+      } catch {
+        throw new ErroDoAssistente("mensagens");
+      }
+      let primeiro: RespostaDoAssistente | null = null;
+      for (const id of deps.motores) {
+        const doDisjuntor = respostaDoDisjuntor(
+          await leitura.estadoDoDisjuntor(id),
+          instante.getTime(),
+        );
+        let barra: RespostaDoAssistente | null = doDisjuntor;
+        if (barra === null) {
+          const provedor = await leitura.lerProvedor(id);
+          const decisao = decidirCredito({
+            usadoDia: await leitura.lerUsoDaJanela({
+              provedor: id,
+              dimensao: "unidades",
+              janela: "dia",
+            }),
+            limiteDia: provedor === null ? null : provedor.limiteUnidadesDia,
+            usadoMes: await leitura.lerUsoDaJanela({
+              provedor: id,
+              dimensao: "unidades",
+              janela: "mes",
+            }),
+            creditoMes: config.creditoMensalUnidades,
+            estimativa,
+            agora: instante,
+          });
+          if (decisao.estado === "perto_do_fim") {
+            barra = {
+              estado: "indisponivel",
+              motivo: "credito_perto_do_fim",
+              voltaEm: decisao.voltaEm === null ? null : decisao.voltaEm.toISOString(),
+            };
+          }
+        }
+        if (barra === null) return null;
+        primeiro ??= barra;
+      }
+      return primeiro;
+    } catch (erro) {
+      if (erro instanceof ErroDoAssistente) throw erro;
+      return INDISPONIVEL_SEM_HORA;
     }
   }
 
@@ -291,6 +472,10 @@ export function fabricarPerguntar(deps: DependenciasDoOrquestrador) {
     if (!doAssistente) {
       return saida({ estado: "consentimento", versao: deps.versaoDoConsentimento }, null);
     }
+
+    // (3b) Cota, disjuntor e crédito, só por leitura, ANTES de a recuperação e o roteador gastarem qualquer coisa (plano 04-30).
+    const barrado = await barrarAntesDeGastar(estudanteId);
+    if (barrado !== null) return saida(barrado, null);
 
     let etapa: EtapaDoErro = "recuperacao";
     const pessoalPorHeuristica = ehPerguntaPessoal(pergunta);
@@ -328,7 +513,7 @@ export function fabricarPerguntar(deps: DependenciasDoOrquestrador) {
       });
       const { trechos: recuperados } = recuperacao;
       if (recuperados.length === 0 && recuperacao.bloqueio !== undefined) {
-        return saida(estadoSemTexto(recuperacao.bloqueio), null, recuperacao);
+        return saida(await estadoSemTexto(recuperacao.bloqueio, estudanteId), null, recuperacao);
       }
       if (recuperados.length === 0) {
         if (pessoalPorHeuristica) return await desfechoPessoal([], 0, null, recuperacao);
@@ -371,7 +556,7 @@ export function fabricarPerguntar(deps: DependenciasDoOrquestrador) {
         semCotaDoEstudante: recuperacao.cotaDoEstudanteConsumida === true,
       });
       if (dadoPeloRoteador.estado !== "ok")
-        return saida(estadoSemTexto(dadoPeloRoteador.estado), null, recuperacao);
+        return saida(await estadoSemTexto(dadoPeloRoteador.estado, estudanteId), null, recuperacao);
       const { motor, texto, uso } = dadoPeloRoteador;
 
       // (7) Analisador estrito. O roteador não expõe o motivo de parada: `uso.saida` no teto de `maxTokens` é o sinal de corte, e a

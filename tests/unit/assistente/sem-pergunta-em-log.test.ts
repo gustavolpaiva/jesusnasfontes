@@ -86,6 +86,21 @@ vi.mock("@/modules/assistente/recuperacao", async (original) => {
   return { ...real, recuperar: vi.fn() };
 });
 vi.mock("@/modules/assistente/roteador", () => ({ responder: vi.fn() }));
+// Plano 04-30: a composição lê o livro de cota e o disjuntor ANTES do roteador (cota, crédito, hora de volta). Aqui o banco não existe: o
+// livro e o disjuntor são dublês de leitura com folga (ligado, cota 50, crédito e unidades largos, uso zero, disjuntor fechado).
+vi.mock("@/modules/assistente/livro-de-cota", () => ({
+  lerConfiguracao: vi.fn(async () => ({
+    ligado: true,
+    cotaDiariaEstudante: 50,
+    creditoMensalUnidades: 1_000_000,
+  })),
+  lerProvedor: vi.fn(async () => ({ limiteUnidadesDia: 1_000_000 })),
+  lerUsoDoEstudante: vi.fn(async () => 0),
+  lerUsoDaJanela: vi.fn(async () => 0),
+}));
+vi.mock("@/modules/assistente/disjuntor", () => ({
+  estadoDoDisjuntor: vi.fn(async () => ({ estado: "fechado", abertoAte: null })),
+}));
 vi.mock("@/modules/assistente/verificador-semantico-modelo", async (original) => {
   const real = await original<typeof import("@/modules/assistente/verificador-semantico-modelo")>();
   return { ...real, criarVerificadorPorModelo: vi.fn(real.criarVerificadorPorModelo) };
