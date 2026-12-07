@@ -780,6 +780,15 @@ describe.skipIf(emNeon())(
         adminB: await criarSessaoDeTeste(c, "admin-com-segundo-fator"),
         aluno: await criarSessaoDeTeste(c, "estudante"),
       }));
+      // Precondição própria: o outro Admin precisa de convite aceito para contar como "outro Admin" (senão `unico-admin`, e o teste
+      // dependeria de um Admin deixado por outro teste).
+      await comoDono(t.env, (c) =>
+        c.query(
+          `insert into admin.convite (email_norm, estado, aceito_em)
+         select email, 'aceito', now() from auth."user" where id = $1`,
+          [adminB.usuarioId],
+        ),
+      );
       const conta = { id: aluno.usuarioId, marcador: `MARCADOR-admin-${aluno.usuarioId}` };
       const decidida = await comoDono(t.env, (c) =>
         semearProposta(c, conta, "decidida", { sessao: adminA.sessaoId, valor: "aprovada" }),
