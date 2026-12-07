@@ -19,6 +19,9 @@
 //   4. O ACERVO LIDO (plano 04-33, A-6 da revisão cruzada da Fase 3): cada execução grava `acervo_identidade`, o sha256 canônico
 //      das Fontes integrais publicadas e dos parágrafos que o papel do Assistente lê (nunca o texto: só hashes, calculados no
 //      banco); capturada antes de o motor rodar e reconferida antes de gravar — mudou no meio, sai 2 sem gravar.
+//   5. O CÓDIGO É O DO COMMIT (plano 04-34, A-7): `--portao` só roda dentro da cópia do commit que o lançador `rodar-arnes` exporta
+//      (marcador + `JNF_ARNES_SNAPSHOT_SHA`), grava só no destino fixado por ele e registra `snapshot: true` e `snapshot_sha` (= `git_sha`).
+//      A execução do portão (plano 04-42) só é aceita pelo `atestar` se `snapshot` for verdadeiro; execução comum grava `snapshot: false`.
 //
 // A execução LEXICAL não produz resposta e NÃO afirma aprovação: registra, por pergunta, os ids recuperados, a posição de cada fonte
 // esperada, `recuperou_esperado` e `retorno_vazio`. As quatro métricas de aprovação só existem para um motor que responde (`avaliar`).
@@ -27,7 +30,14 @@
 
 import { execFileSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { sql } from "drizzle-orm";
@@ -601,6 +611,13 @@ export const esquemaExecucao = z.strictObject({
     .string()
     .regex(/^[0-9a-f]{64}$/)
     .optional(),
+  /** A execução veio do lançador `rodar-arnes` (plano 04-34, A-7): o código executado é a cópia do commit `snapshot_sha`, igual ao
+   *  `git_sha`. Ausente nas execuções anteriores; o `atestar` (plano 04-36) só aceita para o portão `snapshot: true`. */
+  snapshot: z.boolean().optional(),
+  snapshot_sha: z
+    .string()
+    .regex(/^[0-9a-f]{40,64}$/)
+    .optional(),
   criterios_commit: z.string().regex(/^[0-9a-f]{40,64}$/),
   criterios_sha256: z.string().regex(/^[0-9a-f]{64}$/),
   /** Caminho do arquivo de critérios no repositório de planejamento: o commit sozinho não diz QUAL arquivo foi fixado. */
@@ -709,6 +726,10 @@ export type OpcoesDeExecucao = {
    * esquema segue aceitando; recusar execução nova sem o campo é do `atestar` (plano 04-36), não daqui.
    */
   acervoIdentidade?: () => Promise<string>;
+  /** Execução de snapshot (lançador `rodar-arnes`): o sha do commit exportado. O `git_sha` passa a ser ele (a cópia não é repositório). */
+  snapshotSha?: string;
+  /** Destino fixado pelo lançador (caminho real): gravar noutro lugar é recusado. */
+  destinoFixado?: string;
 };
 
 export type SaidaDeExecucao = { codigo: 0 | 1 | 2; linhas: string[]; arquivo?: string };
@@ -730,6 +751,10 @@ export async function executar(motor: Motor, opcoes: OpcoesDeExecucao): Promise<
       codigo: 2,
       linhas: ["RECUSADO: o caminho de saída está dentro do repositório do produto (público)"],
     };
+
+  // 2b. o destino fixado pelo lançador: o arnês não grava em outro lugar
+  if (opcoes.destinoFixado !== undefined && caminhoReal(opcoes.saida) !== opcoes.destinoFixado)
+    return { codigo: 2, linhas: ["RECUSADO: o caminho de saída difere do destino fixado"] };
 
   // 3. o motor tem de ser coerente com o tipo que diz ser
   const limite = motor.limite;
@@ -760,7 +785,10 @@ export async function executar(motor: Motor, opcoes: OpcoesDeExecucao): Promise<
   const perguntas = lidas.perguntas;
 
   // 5. a identidade do produto: sem o git_sha a execução não é reproduzível
-  const identidade = identidadeDoProduto(raiz);
+  const identidade =
+    opcoes.snapshotSha !== undefined
+      ? ({ sha: opcoes.snapshotSha, status: "", flags: "", sujo: false } as const)
+      : identidadeDoProduto(raiz);
   if (identidade === "sha-indeterminado")
     return { codigo: 2, linhas: ["RECUSADO: git_sha do produto indeterminado"] };
   if (identidade === "estado-indeterminado")
@@ -822,7 +850,8 @@ export async function executar(motor: Motor, opcoes: OpcoesDeExecucao): Promise<
 
   // 6b. o PRODUTO não pode ter mudado enquanto a execução corria (rodada 4 da revisão cruzada da Fase 3): o motor carrega o código do recuperador de forma
   // tardia, então uma alteração depois da captura rodaria código diferente e gravaria o SHA antigo com árvore limpa. Mesmo commit, mesmo estado, ou nada se grava.
-  const fim = identidadeDoProduto(raiz);
+  // No snapshot (plano 04-34) a cópia é imutável por construção e não é repositório: quem reconfere o HEAD é o lançador.
+  const fim = opcoes.snapshotSha !== undefined ? identidade : identidadeDoProduto(raiz);
   if (
     typeof fim === "string" ||
     fim.sha !== identidade.sha ||
@@ -883,6 +912,8 @@ export async function executar(motor: Motor, opcoes: OpcoesDeExecucao): Promise<
     quando,
     git_sha: sha,
     produto_sujo: sujo !== "",
+    snapshot: opcoes.snapshotSha !== undefined,
+    ...(opcoes.snapshotSha !== undefined ? { snapshot_sha: opcoes.snapshotSha } : {}),
     ...(acervo !== undefined ? { acervo_identidade: acervo } : {}),
     criterios_commit: antes.fixados.commit,
     criterios_sha256: antes.fixados.sha256,
@@ -905,6 +936,8 @@ export async function executar(motor: Motor, opcoes: OpcoesDeExecucao): Promise<
 
   // 8. a gravação: pasta e arquivo só do dono, e nunca por cima de outra execução
   const arquivo = path.join(opcoes.saida, `execucao-${execucaoId}.json`);
+  if (opcoes.destinoFixado !== undefined && caminhoReal(opcoes.saida) !== opcoes.destinoFixado)
+    return { codigo: 2, linhas: ["RECUSADO: o destino fixado mudou durante a execução"] };
   try {
     mkdirSync(opcoes.saida, { recursive: true, mode: 0o700 });
     writeFileSync(arquivo, `${JSON.stringify(registro, null, 2)}\n`, { flag: "wx", mode: 0o600 });
@@ -1086,14 +1119,53 @@ function motorLexicalDoProcesso(
   };
 }
 
+/**
+ * A prova de que o processo roda DENTRO do snapshot do lançador: `JNF_ARNES_SNAPSHOT_SHA` igual ao marcador gravado na cópia, a raiz
+ * do produto sem repositório próprio (a cópia não é a árvore viva), e o destino recebido (`JNF_ARNES_DESTINO`) igual ao `--saida`.
+ * Confia no lançador (não é defesa contra falsificação deliberada). Devolve só a regra, nunca valor.
+ */
+export function provarSnapshot(
+  ambiente: Record<string, string | undefined>,
+  saida: string,
+  raiz: string = RAIZ_DO_PRODUTO,
+): { ok: true; sha: string; destino: string } | { ok: false; regra: string } {
+  const sha = ambiente.JNF_ARNES_SNAPSHOT_SHA;
+  if (!sha || !/^[0-9a-f]{40,64}$/.test(sha)) return { ok: false, regra: "sha-ausente" };
+  let marcador: string;
+  try {
+    marcador = readFileSync(path.join(raiz, ".jnf-snapshot-sha"), "utf8").trim();
+  } catch {
+    return { ok: false, regra: "marcador-ausente" };
+  }
+  if (marcador !== sha) return { ok: false, regra: "marcador-diferente" };
+  if (existsSync(path.join(raiz, ".git"))) return { ok: false, regra: "copia-e-repositorio" };
+  const destino = ambiente.JNF_ARNES_DESTINO;
+  if (!destino || !path.isAbsolute(destino)) return { ok: false, regra: "destino-ausente" };
+  if (caminhoReal(saida) !== destino) return { ok: false, regra: "destino-diferente" };
+  return { ok: true, sha, destino };
+}
+
 export async function main(
   argumentos: readonly string[],
   opcoes: { prazoDeFecharMs?: number } = {},
 ): Promise<number> {
-  const a = lerArgumentos(argumentos);
+  const portao = argumentos.includes("--portao");
+  const a = lerArgumentos(argumentos.filter((x) => x !== "--portao"));
   if (a === null) {
     console.error(USO);
     return 2;
+  }
+  // `--portao`: só dentro do snapshot do lançador. Qualquer falta de prova é recusa 2, antes de tocar o banco.
+  let snapshotSha: string | undefined;
+  let destinoFixado: string | undefined;
+  if (portao) {
+    const prova = provarSnapshot(process.env, a.saida);
+    if (!prova.ok) {
+      console.error(`RECUSADO: --portao fora do snapshot (regra: ${prova.regra})`);
+      return 2;
+    }
+    snapshotSha = prova.sha;
+    destinoFixado = prova.destino;
   }
   let glossario: Glossario | null = null;
   let glossarioSha: string | null = null;
@@ -1124,6 +1196,8 @@ export async function main(
       saida: a.saida,
       glossarioSha256: glossarioSha,
       acervoIdentidade,
+      ...(snapshotSha !== undefined ? { snapshotSha } : {}),
+      ...(destinoFixado !== undefined ? { destinoFixado } : {}),
     });
   } finally {
     fechou = await fechar();
