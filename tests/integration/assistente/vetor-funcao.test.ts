@@ -24,6 +24,8 @@ const emNeon = () => inject("alvoBanco") === "neon";
 const PASTA_DO_PRODUTO = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const PASTA_DE_MIGRACOES = path.join(PASTA_DO_PRODUTO, "db", "migrations");
 const MIGRACAO = path.join(PASTA_DE_MIGRACOES, "0047_acervo_assistente_vetor.sql");
+// A 0047 é imutável (migração aplicada nunca se edita); o filtro do vetor obsoleto vive na 0054, que redefine a função.
+const MIGRACAO_FILTRO = path.join(PASTA_DE_MIGRACOES, "0054_acervo_assistente_vetor_obsoleto.sql");
 const FUNCAO = "acervo.recuperar_vetor(public.halfvec,text,integer)";
 const TABELA = "acervo.assistente_vetor";
 const MENSAGEM_SEM_EXTENSAO = "extensão vector ausente: rode o bootstrap do dono";
@@ -61,6 +63,7 @@ let assistente: pg.Client;
 let app: pg.Client;
 let ids = {} as IdsSemeados;
 let textoDaMigracao = "";
+let textoDoFiltro = "";
 // Parágrafos semeados, pelo cenário.
 const A = "integral-publicada-a/s1/p1"; // distância 0 em E0
 const B = "integral-publicada-a/s1/p2"; // diagonal
@@ -95,7 +98,8 @@ async function buscar(
 
 const ids_ = (linhas: Linha[]) => linhas.map((l) => l.paragrafo_id);
 
-const shaDoTexto = (texto: string): string => createHash("sha256").update(texto, "utf8").digest("hex");
+const shaDoTexto = (texto: string): string =>
+  createHash("sha256").update(texto, "utf8").digest("hex");
 
 async function shaDoTextoAtual(cliente: pg.Client, paragrafo: string): Promise<string> {
   const r = await cliente.query<{ texto: string }>(
@@ -152,6 +156,7 @@ function blocoDeAutoverificacao(texto: string): string {
 beforeAll(async () => {
   if (emNeon()) return;
   textoDaMigracao = readFileSync(MIGRACAO, "utf8");
+  textoDoFiltro = readFileSync(MIGRACAO_FILTRO, "utf8");
   const preparado = await criarBancoPreparado(); // PREPARO
   banco = preparado.banco;
   Object.assign(process.env, preparado.env);
@@ -680,12 +685,17 @@ describe.skipIf(emNeon())(
       // A própria 0047, comentários inclusos, não traz as duas expressões (a prova do plano vale pelo texto inteiro).
       expect(textoDaMigracao).not.toMatch(/create\s+extension/i);
       expect(textoDaMigracao).not.toMatch(/create\s+schema/i);
+      expect(textoDoFiltro).not.toMatch(/create\s+extension/i);
+      expect(textoDoFiltro).not.toMatch(/create\s+schema/i);
     });
 
     it("reaplicar a migração é inofensivo: sem erro, sem perder vetor, com os mesmos privilégios", async () => {
       const antes = await migra.query<{ n: number }>(`select count(*)::int as n from ${TABELA}`);
-      await migra.query(textoDaMigracao);
-      await migra.query(textoDaMigracao);
+      // Na ordem do executor: a 0047 recria a função SEM filtro e a 0054 a redefine com ele; duas vezes, sem erro.
+      for (let i = 0; i < 2; i++) {
+        await migra.query(textoDaMigracao);
+        await migra.query(textoDoFiltro);
+      }
       const depois = await migra.query<{ n: number }>(`select count(*)::int as n from ${TABELA}`);
       expect(depois.rows[0]?.n).toBe(antes.rows[0]?.n);
       expect(ids_(await buscar(assistente, E0, M, 20))).toEqual([A, B, C]);
@@ -705,6 +715,13 @@ describe.skipIf(emNeon())(
         );
         expect(erro?.code).toBe("55000");
         expect(erro?.message).toBe(MENSAGEM_SEM_EXTENSAO);
+        // A 0054 também: antes de tocar em qualquer objeto, com o mesmo código e o mesmo texto.
+        const erroDoFiltro = await c1.query(textoDoFiltro).then(
+          () => undefined,
+          (e: unknown) => e as { code?: string; message?: string },
+        );
+        expect(erroDoFiltro?.code).toBe("55000");
+        expect(erroDoFiltro?.message).toBe(MENSAGEM_SEM_EXTENSAO);
         // Nada foi criado: nem o esquema, que nem existe nesse banco cru.
         const nada = await c1.query("select to_regclass('acervo.assistente_vetor') as t");
         expect(nada.rows[0]?.t).toBeNull();
@@ -724,6 +741,12 @@ describe.skipIf(emNeon())(
         );
         expect(erro?.code).toBe("55000");
         expect(erro?.message).toBe(MENSAGEM_EXTENSAO_FORA);
+        const erroDoFiltro = await c2.query(textoDoFiltro).then(
+          () => undefined,
+          (e: unknown) => e as { code?: string; message?: string },
+        );
+        expect(erroDoFiltro?.code).toBe("55000");
+        expect(erroDoFiltro?.message).toBe(MENSAGEM_EXTENSAO_FORA);
       } finally {
         await c2.end();
       }
@@ -819,6 +842,76 @@ describe.skipIf(emNeon())(
         }
         await admin.query(bloco);
       }
+    });
+
+    it("a autoverificação da 0054 passa no estado limpo, reprova a função fora da matriz e reprova a definição ANTIGA da 0047 (sem o filtro de sha)", async () => {
+      const bloco = blocoDeAutoverificacao(textoDoFiltro);
+      const F = FUNCAO;
+      await admin.query(bloco);
+      const casos: { nome: string; quebra: string; restaura: string; codigo: string }[] = [
+        {
+          nome: "aplicativo executa a função",
+          quebra: `grant execute on function ${F} to jnf_app`,
+          restaura: `revoke execute on function ${F} from jnf_app`,
+          codigo: "42501",
+        },
+        {
+          nome: "PUBLIC executa a função",
+          quebra: `grant execute on function ${F} to public`,
+          restaura: `revoke execute on function ${F} from public`,
+          codigo: "42501",
+        },
+        {
+          nome: "Assistente SEM execute",
+          quebra: `revoke execute on function ${F} from jnf_assistente`,
+          restaura: `grant execute on function ${F} to jnf_assistente`,
+          codigo: "42501",
+        },
+        {
+          nome: "função security invoker",
+          quebra: `alter function ${F} security invoker`,
+          restaura: `alter function ${F} security definer`,
+          codigo: "42501",
+        },
+        {
+          nome: "search_path aberto",
+          quebra: `alter function ${F} set search_path = public, pg_catalog`,
+          restaura: `alter function ${F} set search_path = pg_catalog`,
+          codigo: "42501",
+        },
+        {
+          nome: "carga membro de papel de leitura geral",
+          quebra: "grant pg_read_all_data to jnf_carga",
+          restaura: "revoke pg_read_all_data from jnf_carga",
+          codigo: "42501",
+        },
+      ];
+      for (const caso of casos) {
+        await admin.query(caso.quebra);
+        try {
+          const erro = await admin.query(bloco).then(
+            () => undefined,
+            (e: unknown) => e as { code?: string; message?: string },
+          );
+          expect(erro?.code, caso.nome).toBe(caso.codigo);
+        } finally {
+          await admin.query(caso.restaura);
+        }
+        await admin.query(bloco);
+      }
+      // A 0047 recria a função na definição antiga (sem o filtro): a autoverificação da 0054 acusa, com código e texto próprios.
+      await admin.query(textoDaMigracao);
+      try {
+        const erro = await admin.query(bloco).then(
+          () => undefined,
+          (e: unknown) => e as { code?: string; message?: string },
+        );
+        expect(erro?.code).toBe("55000");
+        expect(erro?.message).toMatch(/sem o filtro de vetor obsoleto/);
+      } finally {
+        await admin.query(textoDoFiltro);
+      }
+      await admin.query(bloco);
     });
   },
 );
