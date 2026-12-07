@@ -138,7 +138,9 @@ if (cfg.novoCommit) {
 }
 const depois = fs.readFileSync("scripts/assistente/arnes.ts", "utf8");
 visto.arnes_depois = depois;
-fs.writeFileSync(path.join(destino, "execucao-fake.json"), JSON.stringify(visto));
+const id = process.env.JNF_ARNES_EXECUCAO_ID || "sem-id";
+visto.execucao_id = cfg.idNoConteudo || id;
+if (!cfg.semArquivo) fs.writeFileSync(path.join(destino, "execucao-" + id + ".json"), JSON.stringify(visto));
 process.exit(cfg.codigo ?? 0);
 `;
 
@@ -152,8 +154,19 @@ function filhoFicticio(comportamento: Record<string, unknown> = {}) {
   });
 }
 
-const visto = (destino: string) =>
-  JSON.parse(readFileSync(path.join(destino, "execucao-fake.json"), "utf8"));
+// o arquivo que o filho fictício gravou (o único com `cwd`): só leitura, nunca decide escrita
+const visto = (destino: string) => {
+  // o mais recente com `cwd` (só leitura; nunca decide escrita)
+  let melhor: { t: number; j: Record<string, unknown> } | undefined;
+  for (const n of readdirSync(destino)) {
+    if (!/^execucao-.*\.json$/.test(n)) continue;
+    const j = JSON.parse(readFileSync(path.join(destino, n), "utf8"));
+    const t = statSync(path.join(destino, n)).mtimeMs;
+    if (j.cwd !== undefined && (melhor === undefined || t >= melhor.t)) melhor = { t, j };
+  }
+  if (!melhor) throw new Error("o filho fictício não gravou");
+  return melhor.j as ReturnType<typeof JSON.parse>;
+};
 
 function cenario(comportamento: Record<string, unknown> = {}) {
   const p = produto();
@@ -501,6 +514,7 @@ function ambienteDoArnes() {
   };
 }
 const SHA_X = "c".repeat(40);
+const ID_X = "20261207120000-0123456789abcdef";
 
 describe("arnês: snapshot e destino fixado", () => {
   it("execução de snapshot grava snapshot=true e snapshot_sha = git_sha, sem consultar o git da cópia", async () => {
@@ -567,7 +581,15 @@ describe("arnês: snapshot e destino fixado", () => {
       const raiz = pasta("raiz-snap");
       const destino = pasta("dest");
       writeFileSync(path.join(raiz, ".jnf-snapshot-sha"), `${SHA_X}\n`);
-      return { raiz, destino, env: { JNF_ARNES_SNAPSHOT_SHA: SHA_X, JNF_ARNES_DESTINO: destino } };
+      return {
+        raiz,
+        destino,
+        env: {
+          JNF_ARNES_SNAPSHOT_SHA: SHA_X,
+          JNF_ARNES_DESTINO: destino,
+          JNF_ARNES_EXECUCAO_ID: ID_X,
+        },
+      };
     };
     it("com tudo certo, prova; cada falta recusa com a regra nomeada", () => {
       const m = monta();
@@ -575,6 +597,7 @@ describe("arnês: snapshot e destino fixado", () => {
         ok: true,
         sha: SHA_X,
         destino: m.destino,
+        execucaoId: ID_X,
       });
       expect(
         provarSnapshot({ ...m.env, JNF_ARNES_SNAPSHOT_SHA: undefined }, m.destino, m.raiz),
@@ -744,5 +767,108 @@ describe("lançador: caminhos de entrada resolvidos contra o cwd e o produto ORI
       expect(readdirSync(x.base)).toEqual([]);
       expect(existsSync(x.destino)).toBe(false);
     }
+  });
+});
+
+// ───────────────── invalidação só do alvo da PRÓPRIA execução, nunca por listagem (pós-Codex rodada 2, MÉDIA) ─────────────────
+
+describe("lançador: a invalidação atua só no arquivo que a própria execução criou", () => {
+  const ID_PROPRIO = "20261207130000-aaaaaaaaaaaaaaaa";
+  const mudaHead = (p: { dir: string }, extra: Record<string, unknown> = {}) =>
+    filhoFicticio({ novoCommit: p.dir, ...extra });
+
+  function emPastaCompartilhada() {
+    const p = produto();
+    const destino = path.join(pasta("saida"), "e");
+    mkdirSync(destino);
+    const outro = path.join(destino, "execucao-20261207125959-bbbbbbbbbbbbbbbb.json");
+    writeFileSync(outro, '{"execucao_id":"20261207125959-bbbbbbbbbbbbbbbb","de":"outra execucao"}');
+    const antiga = path.join(destino, "execucao-20261201000000-cccccccccccccccc.json.invalidada");
+    writeFileSync(antiga, "antiga-invalidada");
+    return { p, destino, outro, antiga };
+  }
+  const opcoesDe = (
+    p: { dir: string },
+    destino: string,
+    filho: ReturnType<typeof filhoFicticio>,
+  ) => ({
+    raizDoProduto: p.dir,
+    destino,
+    argumentosDoArnes: entradas(),
+    ambiente: { ...AMBIENTE_COMPLETO },
+    pastaTemporaria: pasta("base"),
+    idDaExecucao: ID_PROPRIO,
+    filho,
+  });
+
+  it("o filho recebe o id da execução por NOME e o grava no arquivo; o lançador o conhece sem listar", async () => {
+    const c = cenario();
+    const r = await lancar({ ...c.opcoes, idDaExecucao: ID_PROPRIO });
+    expect(r.codigo, r.linhas.join("\n")).toBe(0);
+    expect(visto(c.destino).env.JNF_ARNES_EXECUCAO_ID).toBe(ID_PROPRIO);
+    expect(readdirSync(c.destino)).toContain(`execucao-${ID_PROPRIO}.json`);
+    // sem id injetado, o lançador gera um (data-hora + 16 hex) e ele chega ao filho
+    const gerado = await lancar({ ...c.opcoes });
+    expect(gerado.codigo).toBe(0);
+    expect(visto(c.destino).env.JNF_ARNES_EXECUCAO_ID ?? "").toMatch(/^\d{14}-[0-9a-f]{16}$/);
+  });
+
+  it("controle positivo: execução única com HEAD mudado invalida o ARQUIVO DELA, com nome único", async () => {
+    const p = produto();
+    const destino = path.join(pasta("saida"), "e");
+    const r = await lancar(opcoesDe(p, destino, mudaHead(p)));
+    expect(r.codigo, r.linhas.join("\n")).toBe(2);
+    expect(readdirSync(destino).sort()).toEqual([`execucao-${ID_PROPRIO}.json.invalidada`]);
+  });
+
+  it("duas execuções na MESMA saída, HEAD mudou só numa: o arquivo da outra e a `.invalidada` antiga ficam intocados", async () => {
+    const { p, destino, outro, antiga } = emPastaCompartilhada();
+    const antesOutro = readFileSync(outro, "utf8");
+    const r = await lancar(opcoesDe(p, destino, mudaHead(p)));
+    expect(r.codigo, r.linhas.join("\n")).toBe(2);
+    expect(readFileSync(outro, "utf8")).toBe(antesOutro);
+    expect(readFileSync(antiga, "utf8")).toBe("antiga-invalidada");
+    expect(readdirSync(destino).sort()).toEqual(
+      [
+        path.basename(outro),
+        path.basename(antiga),
+        `execucao-${ID_PROPRIO}.json.invalidada`,
+      ].sort(),
+    );
+  });
+
+  it("um destino de invalidação PREEXISTENTE nunca é sobrescrito: aborta sem escrever, sai 2 e diz", async () => {
+    const p = produto();
+    const destino = path.join(pasta("saida"), "e");
+    mkdirSync(destino);
+    const ocupado = path.join(destino, `execucao-${ID_PROPRIO}.json.invalidada`);
+    writeFileSync(ocupado, "de-outra-pessoa");
+    const r = await lancar(opcoesDe(p, destino, mudaHead(p)));
+    expect(r.codigo).toBe(2);
+    expect(readFileSync(ocupado, "utf8")).toBe("de-outra-pessoa");
+    expect(r.linhas.join("\n")).toContain("invalidação");
+  });
+
+  it("alvo sem a marca da execução (conteúdo com outro id) não é tocado: aborta sem escrever", async () => {
+    const p = produto();
+    const destino = path.join(pasta("saida"), "e");
+    const r = await lancar(
+      opcoesDe(p, destino, mudaHead(p, { idNoConteudo: "20990101000000-dddddddddddddddd" })),
+    );
+    expect(r.codigo).toBe(2);
+    expect(readdirSync(destino)).toEqual([`execucao-${ID_PROPRIO}.json`]);
+    expect(r.linhas.join("\n")).toContain("invalidação");
+  });
+
+  it("alvo que não existe (o filho não gravou) não é criado nem procurado em outro lugar", async () => {
+    const p = produto();
+    const destino = path.join(pasta("saida"), "e");
+    mkdirSync(destino);
+    const outro = path.join(destino, "execucao-20261207125959-bbbbbbbbbbbbbbbb.json");
+    writeFileSync(outro, "{}");
+    const r = await lancar(opcoesDe(p, destino, mudaHead(p, { semArquivo: true })));
+    expect(r.codigo).toBe(2);
+    expect(readFileSync(outro, "utf8")).toBe("{}");
+    expect(readdirSync(destino)).toEqual([path.basename(outro)]);
   });
 });

@@ -12,17 +12,19 @@
 // confia no lançador (variável de ambiente e marcador): isto barra o uso acidental fora do snapshot, não uma falsificação deliberada.
 
 import { execFileSync, spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import {
   existsSync,
+  linkSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
-  readdirSync,
+  readFileSync,
   realpathSync,
-  renameSync,
   rmSync,
   statSync,
   symlinkSync,
+  unlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -85,6 +87,7 @@ export function montarAmbienteDoFilho(
   fonte: Fonte,
   sha: string,
   destino: string,
+  execucaoId?: string,
 ): MontagemDoAmbiente {
   const faltando = AMBIENTE_OBRIGATORIO.filter((n) => !fonte[n]);
   if (faltando.length > 0) return { ok: false, faltando: [...faltando] };
@@ -95,6 +98,7 @@ export function montarAmbienteDoFilho(
   }
   env.JNF_ARNES_SNAPSHOT_SHA = sha;
   env.JNF_ARNES_DESTINO = destino;
+  if (execucaoId !== undefined) env.JNF_ARNES_EXECUCAO_ID = execucaoId;
   return { ok: true, env };
 }
 
@@ -225,6 +229,8 @@ export function resolverEntradas(
 }
 
 export type OpcoesDoLancador = {
+  /** Id da execução (`AAAAMMDDHHMMSS-16hex`); o lançador gera um se faltar. Existe para teste. */
+  idDaExecucao?: string;
   /** Diretório contra o qual os caminhos relativos de entrada são resolvidos (padrão: o cwd do lançador). */
   cwd?: string;
   raizDoProduto?: string;
@@ -245,11 +251,35 @@ const recusa = (regra: string): SaidaDoLancador => ({
   linhas: [`RECUSADO: ${regra}`],
 });
 
-function arquivosJson(destino: string): Set<string> {
+const ID_DA_EXECUCAO = /^\d{14}-[0-9a-f]{16}$/;
+
+/**
+ * Invalida a execução gravada, e SÓ ela: o alvo é o caminho exato `execucao-<id>.json` que o filho criou com o id desta execução (o
+ * arnês o cria com `wx`); nada é descoberto por listagem de pasta (a pasta é compartilhada). Confere a marca (o JSON traz o mesmo
+ * `execucao_id`), é um arquivo comum (não elo) e NUNCA sobrescreve: `link` falha se o destino existe, e só então o original sai.
+ * Devolve `nada` se o alvo não existe (o filho não gravou), `invalidada` ou a regra que abortou sem escrever.
+ */
+export function invalidarExecucao(
+  destino: string,
+  id: string,
+): { estado: "invalidada" | "nada" } | { estado: "abortou"; regra: string } {
+  const alvo = path.join(destino, `execucao-${id}.json`);
+  const invalida = `${alvo}.invalidada`;
+  let st: ReturnType<typeof lstatSync>;
   try {
-    return new Set(readdirSync(destino).filter((n) => /^execucao-.*\.json$/.test(n)));
+    st = lstatSync(alvo);
   } catch {
-    return new Set();
+    return { estado: "nada" };
+  }
+  try {
+    if (!st.isFile()) return { estado: "abortou", regra: "alvo-nao-e-arquivo-comum" };
+    const marca = (JSON.parse(readFileSync(alvo, "utf8")) as { execucao_id?: unknown }).execucao_id;
+    if (marca !== id) return { estado: "abortou", regra: "alvo-sem-a-marca-da-execucao" };
+    linkSync(alvo, invalida); // EEXIST se já existe: nunca sobrescreve
+    unlinkSync(alvo);
+    return { estado: "invalidada" };
+  } catch {
+    return { estado: "abortou", regra: "destino-da-invalidacao-existente-ou-ilegivel" };
   }
 }
 
@@ -293,9 +323,12 @@ export async function lancar(opcoes: OpcoesDoLancador): Promise<SaidaDoLancador>
   const d = conferirDestino(opcoes.destino, raiz);
   if (!d.ok) return recusa(`destino inválido (regra: ${d.regra})`);
   const destino = d.destino;
-  const montagem = montarAmbienteDoFilho(fonte, sha, destino);
+  const id =
+    opcoes.idDaExecucao ??
+    `${new Date().toISOString().replace(/\D/g, "").slice(0, 14)}-${randomBytes(8).toString("hex")}`;
+  if (!ID_DA_EXECUCAO.test(id)) return recusa("id da execução inválido");
+  const montagem = montarAmbienteDoFilho(fonte, sha, destino, id);
   if (!montagem.ok) return recusa("configuração ausente no ambiente");
-  const antes = arquivosJson(destino);
 
   // 5. a cópia: pasta nova, 0700, fora do produto e de qualquer pasta que o contenha
   let pai: string | null = null;
@@ -367,8 +400,11 @@ export async function lancar(opcoes: OpcoesDoLancador): Promise<SaidaDoLancador>
     // 7. o HEAD não pode ter mudado: se mudou, o que correu não é mais "o commit atual" e a execução gravada é invalidada
     const depois = (git(raiz, ["rev-parse", "HEAD"]) ?? "").trim();
     if (depois !== sha) {
-      for (const n of arquivosJson(destino))
-        if (!antes.has(n)) renameSync(path.join(destino, n), path.join(destino, `${n}.invalidada`));
+      const inv = invalidarExecucao(destino, id);
+      if (inv.estado === "abortou")
+        linhas.push(
+          `FALHA: invalidação da execução não gravada (regra: ${inv.regra}); a execução ${id} NÃO vale`,
+        );
       return {
         codigo: 2,
         linhas: [

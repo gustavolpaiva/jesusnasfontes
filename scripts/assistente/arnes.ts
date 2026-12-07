@@ -728,6 +728,8 @@ export type OpcoesDeExecucao = {
   acervoIdentidade?: () => Promise<string>;
   /** Execução de snapshot (lançador `rodar-arnes`): o sha do commit exportado. O `git_sha` passa a ser ele (a cópia não é repositório). */
   snapshotSha?: string;
+  /** Id da execução dado pelo lançador (`AAAAMMDDHHMMSS-16hex`): o arquivo gravado é `execucao-<id>.json`, nome que o lançador conhece sem listar. */
+  execucaoId?: string;
   /** Destino fixado pelo lançador (caminho real): gravar noutro lugar é recusado. */
   destinoFixado?: string;
 };
@@ -890,7 +892,9 @@ export async function executar(motor: Motor, opcoes: OpcoesDeExecucao): Promise<
     return { codigo: 2, linhas: [`${MSG_CRITERIOS} (mudaram durante a execução)`] };
 
   const quando = (opcoes.agora ?? (() => new Date()))().toISOString();
-  const execucaoId = `${quando.replace(/\D/g, "").slice(0, 14)}-${randomBytes(4).toString("hex")}`;
+  const execucaoId =
+    opcoes.execucaoId ??
+    `${quando.replace(/\D/g, "").slice(0, 14)}-${randomBytes(4).toString("hex")}`;
   const avaliacao: Avaliacao | undefined =
     motor.tipo === "simulado"
       ? avaliar({
@@ -1128,7 +1132,7 @@ export function provarSnapshot(
   ambiente: Record<string, string | undefined>,
   saida: string,
   raiz: string = RAIZ_DO_PRODUTO,
-): { ok: true; sha: string; destino: string } | { ok: false; regra: string } {
+): { ok: true; sha: string; destino: string; execucaoId: string } | { ok: false; regra: string } {
   const sha = ambiente.JNF_ARNES_SNAPSHOT_SHA;
   if (!sha || !/^[0-9a-f]{40,64}$/.test(sha)) return { ok: false, regra: "sha-ausente" };
   let marcador: string;
@@ -1142,7 +1146,10 @@ export function provarSnapshot(
   const destino = ambiente.JNF_ARNES_DESTINO;
   if (!destino || !path.isAbsolute(destino)) return { ok: false, regra: "destino-ausente" };
   if (caminhoReal(saida) !== destino) return { ok: false, regra: "destino-diferente" };
-  return { ok: true, sha, destino };
+  const execucaoId = ambiente.JNF_ARNES_EXECUCAO_ID;
+  if (!execucaoId || !/^\d{14}-[0-9a-f]{16}$/.test(execucaoId))
+    return { ok: false, regra: "execucao-id-ausente" };
+  return { ok: true, sha, destino, execucaoId };
 }
 
 export async function main(
@@ -1158,6 +1165,7 @@ export async function main(
   // `--portao`: só dentro do snapshot do lançador. Qualquer falta de prova é recusa 2, antes de tocar o banco.
   let snapshotSha: string | undefined;
   let destinoFixado: string | undefined;
+  let execucaoId: string | undefined;
   if (portao) {
     const prova = provarSnapshot(process.env, a.saida);
     if (!prova.ok) {
@@ -1166,6 +1174,7 @@ export async function main(
     }
     snapshotSha = prova.sha;
     destinoFixado = prova.destino;
+    execucaoId = prova.execucaoId;
   }
   let glossario: Glossario | null = null;
   let glossarioSha: string | null = null;
@@ -1198,6 +1207,7 @@ export async function main(
       acervoIdentidade,
       ...(snapshotSha !== undefined ? { snapshotSha } : {}),
       ...(destinoFixado !== undefined ? { destinoFixado } : {}),
+      ...(execucaoId !== undefined ? { execucaoId } : {}),
     });
   } finally {
     fechou = await fechar();
