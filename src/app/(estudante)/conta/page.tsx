@@ -8,6 +8,7 @@ import {
 } from "@/modules/privacidade/blocos-exportar-e-apagar";
 import { ultimoAceite } from "@/modules/privacidade/consentimento";
 import { dataLonga } from "@/modules/privacidade/sessao-recente";
+import { ENTRADAS } from "@/modules/propostas-de-fonte/textos";
 
 // Conta: dados, exportar, apagar e sair (PRIV-03, ANOT-05). Depende da sessão: nunca gerada no build.
 export const dynamic = "force-dynamic";
@@ -39,6 +40,19 @@ export default async function PaginaConta() {
           ) : null}
           <Link href="/privacidade" className="text-ui inline-flex min-h-11 items-center underline">
             Ler o aviso
+          </Link>
+        </section>
+        {/* Entrada da Fase 5 (plano 05-27; PROP-05; AD5-09): link no molde das outras seções, sem item de
+            navegação. O nome da seção vem do UI-SPEC da fase; o texto do link, das constantes de ENTRADAS. */}
+        <section aria-labelledby="conta-propostas" className={bloco}>
+          <h2 id="conta-propostas" className={titulo}>
+            Propostas de fonte
+          </h2>
+          <Link
+            href="/acervo/propostas"
+            className="text-ui inline-flex min-h-11 items-center underline"
+          >
+            {ENTRADAS.minhasPropostas}
           </Link>
         </section>
         <BlocosExportarEApagar

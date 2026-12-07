@@ -18,6 +18,7 @@ import {
   NOME_DO_NIVEL,
 } from "@/modules/acervo/niveis";
 import { exigirSessao } from "@/modules/identidade/sessao";
+import { ENTRADAS } from "@/modules/propostas-de-fonte/textos";
 
 // Lista do Acervo (ACER-01, D-13): as Fontes publicadas, agrupadas por Nível na ordem fixa, com filtro por
 // Nível na URL. O parâmetro passa pela lista fechada de Níveis; valor desconhecido ou Nível sem Fonte mostra
@@ -65,6 +66,7 @@ export default async function PaginaDoAcervo({
             </Button>
           }
         />
+        <EntradasDeProposta />
       </div>
     );
   }
@@ -134,6 +136,41 @@ export default async function PaginaDoAcervo({
           </Link>
         </p>
       ) : null}
+      <EntradasDeProposta />
     </div>
+  );
+}
+
+// Entradas da Fase 5 (plano 05-27; PROP-01, PROP-05; AD5-09): a seção "Falta uma Fonte?" no fim da página,
+// nos DOIS estados dela. Link de texto fixo das constantes de ENTRADAS, sem parâmetro do Estudante.
+function EntradasDeProposta() {
+  return (
+    <section
+      data-slot="entradas-de-propostas"
+      aria-labelledby="acervo-entradas"
+      className="border-t border-rule pt-4"
+    >
+      <h2 id="acervo-entradas" className="text-label mb-2">
+        {ENTRADAS.frase}
+      </h2>
+      <ul className="flex flex-col gap-1">
+        <li>
+          <Link
+            href="/acervo/propor"
+            className="text-ui inline-flex min-h-11 items-center underline"
+          >
+            {ENTRADAS.proporUmaFonte}
+          </Link>
+        </li>
+        <li>
+          <Link
+            href="/acervo/propostas"
+            className="text-ui inline-flex min-h-11 items-center underline"
+          >
+            {ENTRADAS.minhasPropostas}
+          </Link>
+        </li>
+      </ul>
+    </section>
   );
 }
