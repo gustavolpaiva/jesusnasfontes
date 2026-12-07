@@ -208,7 +208,7 @@ export function fabricarEstadoDoPainel(deps: DependenciasDoEstado): () => Promis
 }
 
 /** A composição real: os ids e o modelo dos motores e a versão de instruções, ambos da MESMA leitura do ambiente. */
-function lerComposicaoDoApp(): ComposicaoLida | null {
+export function lerComposicaoDoApp(): ComposicaoLida | null {
   const { motores, modelos, descricao } = montarPortasDoApp(process.env);
   if (descricao === undefined || motores.length === 0) return null;
   return {

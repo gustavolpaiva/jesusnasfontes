@@ -59,8 +59,23 @@ describe("retornoSeguro", () => {
 });
 
 describe("rotas exatas (plano 02-21)", () => {
-  it("a lista de graus propostos e a fila de revisão do Mapa são aceitas, e só elas", () => {
-    expect(ROTAS_DE_RETORNO).toEqual(["/admin/acervo/graus", "/admin/mapa/revisao"]);
+  it("a lista de graus propostos, a fila de revisão do Mapa e o painel do Assistente são aceitos, e só eles", () => {
+    expect(ROTAS_DE_RETORNO).toEqual([
+      "/admin/acervo/graus",
+      "/admin/mapa/revisao",
+      "/admin/assistente",
+    ]);
+    expect(retornoSeguro("/admin/assistente")).toBe("/admin/assistente");
+    for (const v of [
+      "/admin/assistente/",
+      "/admin/assistente/a",
+      "/admin/assistente?ate=1",
+      "/admin/assistente#x",
+      "/admin/assistentex",
+      "https://externo.invalid/admin/assistente",
+      "//admin/assistente",
+    ])
+      expect(retornoSeguro(v)).toBeNull();
     expect(retornoSeguro("/admin/acervo/graus")).toBe("/admin/acervo/graus");
     expect(retornoSeguro("/admin/mapa/revisao")).toBe("/admin/mapa/revisao");
   });

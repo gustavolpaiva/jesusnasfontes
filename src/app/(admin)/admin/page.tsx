@@ -6,6 +6,7 @@ import {
   pendentesDaFila,
 } from "@/modules/acervo/consultas-admin";
 import { contarPropostasPendentes } from "@/modules/acervo/consultas-graus";
+import { estadoDoPainel } from "@/modules/assistente/admin-estado";
 import { listarConvites } from "@/modules/convites/consultas";
 import { exigirAdmin } from "@/modules/identidade/sessao";
 import { contagensDaFila } from "@/modules/mapa/consultas-revisao";
@@ -31,7 +32,7 @@ async function contar<T>(
 
 export default async function PaginaAdministracao() {
   const sessao = await exigirAdmin();
-  const [convites, fontes, fichas, graus, mapa] = await Promise.all([
+  const [convites, fontes, fichas, graus, mapa, assistente] = await Promise.all([
     contar(listarConvites, (l) => {
       const n = l.filter((c) => c.estado === "pendente").length;
       return n === 0 ? "Nenhuma pendência" : plural(n, "convite pendente", "convites pendentes");
@@ -63,6 +64,14 @@ export default async function PaginaAdministracao() {
           ? NAVEGACAO.semPendencia
           : NAVEGACAO.ligacoesARevisar(c.resumo.pendentes),
     ),
+    // O estado do painel do Assistente: leitura que falha deixa a linha sem meta (nunca "Desligado" por engano).
+    contar(estadoDoPainel, (e) =>
+      e.ligado
+        ? "Ligado"
+        : e.pendencias.length === 0
+          ? "Desligado"
+          : `Desligado · ${plural(e.pendencias.length, "item falta", "itens faltam")}`,
+    ),
   ]);
   const areas = [
     { href: "/admin/convites", rotulo: "Convites", meta: convites },
@@ -70,13 +79,14 @@ export default async function PaginaAdministracao() {
     { href: "/admin/acervo/fichas", rotulo: "Fichas a verificar", meta: fichas },
     { href: "/admin/acervo/graus", rotulo: "Graus propostos", meta: graus },
     { href: "/admin/mapa/revisao", rotulo: NAVEGACAO.destinoDeAdmin, meta: mapa },
+    { href: "/admin/assistente", rotulo: "Assistente", meta: assistente },
   ];
   return (
     <div className="coluna-leitura flex flex-col gap-6">
       <h1 className="text-display">Administração</h1>
       <p className="text-leitura">
         Convide e acompanhe as pessoas do grupo, cuide das Fontes do Acervo, verifique as fichas e
-        aprove os Graus de certeza.
+        aprove os Graus de certeza e ligue ou desligue o Assistente.
       </p>
       <ul className="flex flex-col border-y border-rule" data-slot="areas-de-administracao">
         {areas.map((a) => (
