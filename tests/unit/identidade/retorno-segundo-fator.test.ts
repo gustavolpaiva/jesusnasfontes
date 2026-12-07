@@ -64,8 +64,20 @@ describe("rotas exatas (plano 02-21)", () => {
       "/admin/acervo/graus",
       "/admin/mapa/revisao",
       "/admin/assistente",
+      "/admin/acervo/propostas",
     ]);
     expect(retornoSeguro("/admin/assistente")).toBe("/admin/assistente");
+    expect(retornoSeguro("/admin/acervo/propostas")).toBe("/admin/acervo/propostas");
+    for (const v of [
+      "/admin/acervo/propostas/",
+      "/admin/acervo/propostas/a",
+      "/admin/acervo/propostas?filtro=aprovadas",
+      "/admin/acervo/propostas#x",
+      "/admin/acervo/propostasx",
+      "https://externo.invalid/admin/acervo/propostas",
+      "//admin/acervo/propostas",
+    ])
+      expect(retornoSeguro(v)).toBeNull();
     for (const v of [
       "/admin/assistente/",
       "/admin/assistente/a",
