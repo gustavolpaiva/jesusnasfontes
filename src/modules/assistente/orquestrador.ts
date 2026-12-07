@@ -145,6 +145,13 @@ export type RecuperacaoDoOrquestrador = {
    * do MESMO pedido não cobra de novo (`semCotaDoEstudante`). Ausente vale falso: na dúvida o chat cobra (erro para o lado do custo).
    */
   cotaDoEstudanteConsumida?: boolean;
+  /**
+   * Bloqueio POLÍTICO que o roteador deu à saída da recuperação (interruptor desligado, cota do Estudante esgotada). Com recuperação
+   * lexical vazia o orquestrador devolve ESTE estado, o mesmo que o chat devolveria, e não `sem_fonte`: "sem fonte" seria dizer que o
+   * acervo não tem resposta quando quem barrou foi a política. Indisponibilidade técnica (falha, ocupado, disjuntor) não entra aqui:
+   * ela só degrada o vetor. Ausente vale nenhum.
+   */
+  bloqueio?: "desligado" | "cota_do_estudante";
 };
 
 export type DependenciasDoOrquestrador = {
@@ -258,6 +265,9 @@ export function fabricarPerguntar(deps: DependenciasDoOrquestrador) {
         limite: LIMITE_DE_TRECHOS_RECUPERADOS,
       });
       const { trechos: recuperados } = recuperacao;
+      if (recuperados.length === 0 && recuperacao.bloqueio !== undefined) {
+        return saida(estadoSemTexto(recuperacao.bloqueio), null, recuperacao);
+      }
       if (recuperados.length === 0) {
         return saida({ estado: "sem_fonte", descartadas: 0 }, null, recuperacao);
       }

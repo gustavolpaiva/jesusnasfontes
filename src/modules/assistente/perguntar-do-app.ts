@@ -134,10 +134,16 @@ function guardarEmbeddings(
   porta: PortaDeEmbeddings,
   estudanteId: string,
   responder: DependenciasDoOrquestrador["responder"],
-): { porta: PortaDeEmbeddings; cotaConsumida: () => boolean } {
+): {
+  porta: PortaDeEmbeddings;
+  cotaConsumida: () => boolean;
+  bloqueio: () => "desligado" | "cota_do_estudante" | undefined;
+} {
   let consumida = false;
+  let bloqueado: "desligado" | "cota_do_estudante" | undefined;
   return {
     cotaConsumida: () => consumida,
+    bloqueio: () => bloqueado,
     porta: {
       id: porta.id,
       modelo: porta.modelo,
@@ -187,6 +193,9 @@ function guardarEmbeddings(
             consumida = true;
           },
         });
+        // O bloqueio político (interruptor, cota do Estudante) é guardado para o orquestrador devolvê-lo; o resto só degrada o vetor.
+        if (dado.estado === "desligado" || dado.estado === "cota_do_estudante")
+          bloqueado = dado.estado;
         if (dado.estado !== "ok" || achado === undefined) return indisponivel;
         return achado;
       },
@@ -238,6 +247,7 @@ export function fabricarRecuperacaoDoApp(deps: {
       bracosUsados: r.bracosUsados,
       vetorIndisponivel: r.vetorIndisponivel,
       cotaDoEstudanteConsumida: guardada.cotaConsumida(),
+      ...(guardada.bloqueio() === undefined ? {} : { bloqueio: guardada.bloqueio() }),
     };
   };
 }

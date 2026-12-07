@@ -773,6 +773,7 @@ describe("fabricarRecuperacaoDoApp com o roteador REAL: interruptor, cota, slot 
     cotaDoEstudante?: boolean;
     slot?: number | null;
     embeddings?: "ok" | "falha" | "rejeita";
+    lexicalVazio?: boolean;
   };
   function montar(c: Cenario = {}) {
     const chamadas: string[] = [];
@@ -829,7 +830,7 @@ describe("fabricarRecuperacaoDoApp com o roteador REAL: interruptor, cota, slot 
       livro: livro as never,
       disjuntor: disjuntor as never,
     });
-    const lexical = vi.fn(async (_: PedidoDeRecuperacao) => [trecho]);
+    const lexical = vi.fn(async (_: PedidoDeRecuperacao) => (c.lexicalVazio ? [] : [trecho]));
     const vetor = vi.fn(
       async (_v: readonly number[], _m: string, _l: number): Promise<CandidatoVetorial[]> => [
         {
@@ -853,7 +854,7 @@ describe("fabricarRecuperacaoDoApp com o roteador REAL: interruptor, cota, slot 
       }) as never,
       responder,
     });
-    return { recuperar, chamadas, cotaDoEstudante, consumos, ajustes, lexical, vetor };
+    return { recuperar, responder, chamadas, cotaDoEstudante, consumos, ajustes, lexical, vetor };
   }
 
   const degradaDeclarado = (r: { vetorIndisponivel: boolean; bracosUsados: string[] }) => {
@@ -1108,6 +1109,61 @@ describe("fabricarRecuperacaoDoApp com o roteador REAL: interruptor, cota, slot 
       expect(visto.sinal?.aborted).toBe(false);
       externo.abort();
       expect(visto.sinal?.aborted).toBe(true);
+    });
+  });
+
+  describe("bloqueio político x indisponibilidade técnica, com lexical vazio (pergunta que só o vetor responderia)", () => {
+    const perguntarCom = async (c: Cenario) => {
+      const { fabricarPerguntar } = await import("@/modules/assistente/orquestrador");
+      const { detectarCrise } = await import("@/modules/assistente/crise");
+      const { LIMIAR_INICIAL } = await import("@/modules/assistente/limiar");
+      const m = montar({ ...c, lexicalVazio: true });
+      const perguntar = fabricarPerguntar({
+        detectarCrise,
+        expandir: (x) => ({ consultaPt: x, consultaEn: "" }),
+        recuperar: m.recuperar,
+        responder: m.responder,
+        motores: ["motor-b"],
+        portas: {},
+        criarVerificador: () => ({ sustenta: async () => "incerto" }),
+        limiar: LIMIAR_INICIAL,
+        estimar: () => 1,
+        versaoInstrucoes: "v",
+        consentimentoDaPlataforma: async () => true,
+        consentimentoVigente: async () => true,
+        versaoDoConsentimento: "c",
+      });
+      return perguntar({ estudanteId: ESTUDANTE, pergunta: "Quem governou a Judeia?" });
+    };
+
+    it("interruptor DESLIGADO: devolve `desligado` (o do chat), não `sem_fonte`", async () => {
+      const { resposta } = await perguntarCom({ ligado: false });
+      expect(resposta.estado).toBe("desligado");
+    });
+
+    it("cota do Estudante ESGOTADA: devolve `cota_do_estudante` (o do chat), não `sem_fonte`", async () => {
+      const { resposta } = await perguntarCom({ cotaDoEstudante: false });
+      expect(resposta.estado).toBe("cota_do_estudante");
+    });
+
+    it("controle: falha técnica (erro, rejeição, ocupado) com lexical vazio continua `sem_fonte`", async () => {
+      for (const c of [
+        { embeddings: "falha" },
+        { embeddings: "rejeita" },
+        { slot: null },
+      ] as const) {
+        const { resposta } = await perguntarCom(c);
+        expect(resposta.estado, JSON.stringify(c)).toBe("sem_fonte");
+      }
+    });
+
+    it("o bloqueio sai da recuperação só quando é político (a recuperação o declara, o orquestrador o devolve)", async () => {
+      expect((await montar({ ligado: false }).recuperar(PEDIDO)).bloqueio).toBe("desligado");
+      expect((await montar({ cotaDoEstudante: false }).recuperar(PEDIDO)).bloqueio).toBe(
+        "cota_do_estudante",
+      );
+      for (const c of [{}, { embeddings: "falha" }, { slot: null }] as const)
+        expect((await montar(c).recuperar(PEDIDO)).bloqueio, JSON.stringify(c)).toBeUndefined();
     });
   });
 
