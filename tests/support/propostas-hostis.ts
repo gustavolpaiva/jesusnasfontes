@@ -741,3 +741,14 @@ export function avaliarInstantaneo(inst: Instantaneo, criterio: Criterio): strin
   });
   return [...v].sort();
 }
+
+/**
+ * Os pedaços do texto hostil que NÃO podem reaparecer numa região de mensagem de erro: o valor inteiro, o valor sem o marcador
+ * (`HOSTIL-NN `) e o marcador. Devolve os que a região repete (lista vazia = a mensagem não repete o texto recusado).
+ * Pedaços com menos de 3 caracteres são ignorados (coincidiriam com palavras comuns).
+ */
+export function fragmentosRepetidos(regiao: string, valor: string, marcador: string): string[] {
+  const semMarcador = valor.startsWith(marcador) ? valor.slice(marcador.length).trim() : valor;
+  const candidatos = new Set([valor, semMarcador, marcador]);
+  return [...candidatos].filter((f) => f.length >= 3 && regiao.includes(f));
+}

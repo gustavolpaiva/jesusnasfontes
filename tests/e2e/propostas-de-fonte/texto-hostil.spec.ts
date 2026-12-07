@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { expect as esperar, type Locator, type Page, test } from "@playwright/test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { mensagemDeCampo } from "../../../src/modules/propostas-de-fonte/textos";
 import { procurarNoLog } from "../../support/captura-logs";
 import { esperarHidratado } from "../../support/hidratacao";
 import { entrarComoAdmin } from "../../support/login-admin-e2e";
@@ -22,8 +23,10 @@ import {
   avaliarInstantaneo,
   type Criterio,
   coletarInstantaneo,
+  fragmentosRepetidos,
   gerarHostis,
   type ItemHostil,
+  type Problema,
   propostaDoItem,
 } from "../../support/propostas-hostis";
 import { iniciarServidorDeControle } from "../../support/servidor-de-controle";
@@ -77,59 +80,109 @@ test.beforeAll(async ({ browser }) => {
 });
 
 /**
- * REGISTRO do que ESTA execução criou: só estes IDs podem ser apagados (nunca por dono, prefixo ou título). A limpeza lê os alvos antes,
- * confere que são exatamente os registrados (teto EXATO = quantos a execução criou) e que levam o marcador, e aborta sem escrever se
- * algo não bate. Uma linha do mesmo dono fora do registro sobrevive (controle negativo no último teste).
+ * REGISTRO do que ESTA execução criou: só estes IDs podem ser apagados (nunca por dono, prefixo ou título). Cada entrada leva a
+ * IDENTIDADE esperada da linha (título e dono; na tarefa, a Proposta e o título), conferida quando se registra (exatamente 1 linha) e de novo
+ * antes de apagar: um ID trocado por outro da mesma quantidade (outro título ou outro dono) aborta sem escrever, o que a contagem sozinha não vê.
  */
-type Registro = { propostas: string[]; tarefas: string[] };
+type PropostaRegistrada = { id: string; titulo: string; dono: string };
+type TarefaRegistrada = { id: string; propostaId: string; titulo: string };
+type Registro = { propostas: PropostaRegistrada[]; tarefas: TarefaRegistrada[] };
 const registro: Registro = { propostas: [], tarefas: [] };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-async function lerColuna(consulta: string, parametros: string[]): Promise<string[]> {
+async function linhasDoBanco<T>(consulta: string, parametros: unknown[]): Promise<T[]> {
   conferirBancoDescartavel(process.env.DATABASE_URL_OWNER);
   const { default: pg } = await import("pg");
   const c = new pg.Client({ connectionString: process.env.DATABASE_URL_OWNER });
   await c.connect();
   try {
-    return (await c.query<{ t: string }>(consulta, parametros)).rows.map((r) => r.t);
+    return (await c.query(consulta, parametros)).rows as T[];
   } finally {
     await c.end();
   }
 }
-
-/** A tarefa de ficha que a aprovação criou para as Propostas dadas (lida pelos IDs registrados, nunca por texto). */
-async function registrarTarefasDe(propostas: string[]): Promise<void> {
-  const ids = await lerColuna(
-    "select id::text as t from admin.tarefa_de_ficha where proposta_id = any($1::uuid[])",
-    [`{${propostas.join(",")}}`],
+const listaDeUuid = (ids: string[]) => `{${ids.join(",")}}`;
+type LinhaP = { id: string; titulo: string; dono: string };
+const lerPropostas = (ids: string[]) =>
+  linhasDoBanco<LinhaP>(
+    "select id::text as id, titulo, estudante_id::text as dono from privado.proposta_de_fonte where id = any($1::uuid[])",
+    [listaDeUuid(ids)],
   );
-  for (const id of ids) if (!registro.tarefas.includes(id)) registro.tarefas.push(id);
+type LinhaT = { id: string; propostaId: string; titulo: string };
+const lerTarefas = (ids: string[]) =>
+  linhasDoBanco<LinhaT>(
+    'select id::text as id, proposta_id::text as "propostaId", titulo from admin.tarefa_de_ficha where id = any($1::uuid[])',
+    [listaDeUuid(ids)],
+  );
+
+/** Registra a Proposta que a tela criou: exatamente 1 linha com o título esperado e o dono da execução; senão aborta sem registrar. */
+async function registrarProposta(dono: string, titulo: string): Promise<string> {
+  const linhas = await linhasDoBanco<LinhaP>(
+    "select id::text as id, titulo, estudante_id::text as dono from privado.proposta_de_fonte where estudante_id = $1::uuid and titulo = $2",
+    [dono, titulo],
+  );
+  const l = linhas[0];
+  if (linhas.length !== 1 || !l || !UUID.test(l.id) || l.titulo !== titulo || l.dono !== dono) {
+    throw new Error(`Registro abortado: ${linhas.length} linha(s) para o título esperado.`);
+  }
+  registro.propostas.push({ id: l.id, titulo, dono });
+  return l.id;
+}
+
+/** A tarefa de ficha que a aprovação criou: lida pelo ID da Proposta registrada; o título tem de ser o da Proposta e a contagem, a esperada. */
+async function registrarTarefasDe(
+  propostas: PropostaRegistrada[],
+  esperadas: number,
+): Promise<void> {
+  const linhas = await linhasDoBanco<LinhaT>(
+    'select id::text as id, proposta_id::text as "propostaId", titulo from admin.tarefa_de_ficha where proposta_id = any($1::uuid[])',
+    [listaDeUuid(propostas.map((p) => p.id))],
+  );
+  const dasPropostas = new Map(propostas.map((p) => [p.id, p.titulo]));
+  if (linhas.length !== esperadas) {
+    throw new Error(`Registro abortado: ${linhas.length} tarefa(s), esperadas ${esperadas}.`);
+  }
+  for (const t of linhas) {
+    if (!UUID.test(t.id) || dasPropostas.get(t.propostaId) !== t.titulo) {
+      throw new Error("Registro abortado: a tarefa lida não é a da Proposta registrada.");
+    }
+    registro.tarefas.push({ id: t.id, propostaId: t.propostaId, titulo: t.titulo });
+  }
 }
 
 async function limpar(reg: Registro): Promise<void> {
   conferirBancoDescartavel(process.env.DATABASE_URL_OWNER);
-  const todos = [...reg.propostas, ...reg.tarefas];
-  if (todos.some((id) => !UUID.test(id)))
+  const ids = [...reg.propostas.map((p) => p.id), ...reg.tarefas.map((t) => t.id)];
+  if (ids.some((id) => !UUID.test(id))) {
     throw new Error("Registro com ID malformado: nada foi apagado.");
+  }
   conferirTetosDaSemente(reg.propostas.length, reg.tarefas.length);
-  if (todos.length === 0) return;
-  const lp = await lerColuna(
-    "select id::text as t from privado.proposta_de_fonte where id = any($1::uuid[]) and position('HOSTIL-' in titulo) > 0",
-    [`{${reg.propostas.join(",")}}`],
-  );
-  const lt = await lerColuna(
-    "select id::text as t from admin.tarefa_de_ficha where id = any($1::uuid[]) and position('HOSTIL-' in titulo) > 0",
-    [`{${reg.tarefas.join(",")}}`],
-  );
-  // Teto exato: nunca mais alvos do que o registro (a leitura é por ID, então só pode haver menos, se algo já saiu).
+  if (ids.length === 0) return;
+  const lp = await lerPropostas(reg.propostas.map((p) => p.id));
+  const lt = await lerTarefas(reg.tarefas.map((t) => t.id));
+  // Teto exato e IDENTIDADE: cada linha lida tem de ser a registrada (mesmo título e mesmo dono); basta uma divergir para abortar sem escrever.
+  const porId = new Map(reg.propostas.map((p) => [p.id, p]));
+  const tarefaPorId = new Map(reg.tarefas.map((t) => [t.id, t]));
   if (lp.length > reg.propostas.length || lt.length > reg.tarefas.length) {
     throw new Error("Os alvos passam do registro: nada foi apagado.");
   }
+  for (const l of lp) {
+    const r = porId.get(l.id);
+    if (!r || r.titulo !== l.titulo || r.dono !== l.dono) {
+      throw new Error("Uma Proposta lida não é a registrada (título ou dono): nada foi apagado.");
+    }
+  }
+  for (const l of lt) {
+    const r = tarefaPorId.get(l.id);
+    if (!r || r.titulo !== l.titulo || r.propostaId !== l.propostaId) {
+      throw new Error("Uma tarefa lida não é a registrada (título ou Proposta): nada foi apagado.");
+    }
+  }
   await escrever("delete from admin.tarefa_de_ficha where id = any($1::uuid[])", [
-    `{${lt.join(",")}}`,
+    listaDeUuid(lt.map((l) => l.id)),
   ]);
   await escrever("delete from privado.proposta_de_fonte where id = any($1::uuid[])", [
-    `{${lp.join(",")}}`,
+    listaDeUuid(lp.map((l) => l.id)),
   ]);
 }
 
@@ -376,6 +429,7 @@ for (let n = 0; n < LOTES; n++) {
     try {
       const { aceitos } = gerarHostis({ urlDeControle: controle.url() });
       const itens = aceitos.slice(n * POR_LOTE, (n + 1) * POR_LOTE);
+      expect(itens.length, "o lote tem itens").toBeGreaterThan(0);
       const marcadores = itens.map((i) => i.marcador);
       await page.setViewportSize({ width: LARGURA, height: 900 });
 
@@ -399,12 +453,10 @@ for (let n = 0; n < LOTES; n++) {
           [dono, item.marcador],
         );
         expect(gravado, `${item.id}: o banco guarda o literal`).toBe(item.literal);
-        const id = await lerTexto(
-          "select id::text as t from privado.proposta_de_fonte where estudante_id = $1 and position($2 in titulo) > 0",
-          [dono, item.marcador],
-        );
+        const tituloEsperado =
+          item.campo === "titulo" ? (item.literal as string) : `${item.marcador} titulo neutro`;
+        const id = await registrarProposta(dono, tituloEsperado);
         ids.set(item.id, id);
-        registro.propostas.push(id);
       }
 
       // 2) MINHAS (pendentes) e FILA (pendentes).
@@ -420,8 +472,12 @@ for (let n = 0; n < LOTES; n++) {
         await decidirPeloDialogo(item, ids.get(item.id) as string, aprova ? "Aprovar" : "Recusar");
         decididas.set(item.id, aprova ? "Aprovada" : "Recusada");
       }
-      expect(await paginaLimpa(admin, marcadores)).toBeTruthy();
-      await registrarTarefasDe([...ids.values()]);
+      await paginaLimpa(admin, marcadores);
+      const doLote = new Set(ids.values());
+      await registrarTarefasDe(
+        registro.propostas.filter((p) => doLote.has(p.id)),
+        [...decididas.values()].filter((d) => d === "Aprovada").length,
+      );
 
       // 4) FILA (decididas) e MINHAS (decididas, com o motivo da decisão hostil).
       await conferirFila(
@@ -452,6 +508,11 @@ for (let n = 0; n < LOTES; n++) {
         conexoes: 0,
         requisicoes: 0,
       });
+      expect(titulos.length, "controle: os títulos foram coletados").toBeGreaterThanOrEqual(5);
+      expect(
+        urlsDoAdmin.length - urlsAntes,
+        "controle positivo: houve tráfego do Admin",
+      ).toBeGreaterThan(5);
       for (const m of marcadores) {
         const naUrl = [...vigia.urls, ...urlsDoAdmin.slice(urlsAntes)].some((u) =>
           decodeURIComponent(u).includes(m),
@@ -518,8 +579,22 @@ test("os textos recusados pela validação não chegam ao banco e o erro não re
       await expect(page.getByRole("heading", { level: 2, name: "Proposta enviada" })).toHaveCount(
         0,
       );
-      const corpo = (await page.locator("main").textContent()) ?? "";
-      expect(corpo.includes(item.marcador.replace(/\d+$/, "")) && false).toBe(false);
+      // A REGIÃO da mensagem de erro (o que o campo aponta por aria-describedby e o resumo), não o `main` inteiro: o campo guarda o que foi digitado.
+      const regiao = await campo.evaluate((el) => {
+        const ids = (el.getAttribute("aria-describedby") ?? "").split(/\s+/).filter(Boolean);
+        const resumo = document.querySelector('[data-slot="resumo-de-erros"]')?.textContent ?? "";
+        return [...ids.map((i) => document.getElementById(i)?.textContent ?? ""), resumo].join(
+          "\n",
+        );
+      });
+      // Controle positivo: a região existe e traz a mensagem de erro esperada (senão "não repete" seria vazio de medição).
+      expect(regiao, `${item.id}: a região traz a mensagem do erro`).toContain(
+        mensagemDeCampo(item.campo, item.problema as Problema),
+      );
+      expect(
+        fragmentosRepetidos(regiao, item.valor, item.marcador),
+        `${item.id}: a mensagem de erro não repete o texto recusado`,
+      ).toEqual([]);
       exercidos += 1;
     }
     test.info().annotations.push({
@@ -649,41 +724,55 @@ test("controle do log: um marcador em URL aparece no log do servidor", async ({ 
   await expect.poll(() => procurarNoLog(m)).toBe(true);
 });
 
-test("controle da limpeza: só apaga o que está no registro; a linha do mesmo dono fora dele sobrevive", async () => {
+test("controle da limpeza: só apaga o que está no registro; a linha do mesmo dono fora dele sobrevive; ID trocado por outro aborta", async () => {
   const email = emailDeTeste("hostil-limpeza");
   await convidarParaTeste(email);
   const dono = await idDoUsuario(email);
-  const inserir = async (rotulo: string) => {
+  const inserir = async (rotulo: string): Promise<PropostaRegistrada> => {
+    const titulo = `HOSTIL-LIMPEZA ${rotulo} ${randomBytes(4).toString("hex")}`;
     await escrever(
       `insert into privado.proposta_de_fonte (estudante_id, autor, titulo, edicao, motivo)
        values ($1, 'Autor de teste', $2, 'Edicao de teste', 'Motivo de teste.')`,
-      [dono, `HOSTIL-LIMPEZA ${rotulo} ${randomBytes(4).toString("hex")}`],
+      [dono, titulo],
     );
-    return (
-      await lerColuna(
-        "select id::text as t from privado.proposta_de_fonte where estudante_id = $1 and position($2 in titulo) > 0",
-        [dono, `HOSTIL-LIMPEZA ${rotulo}`],
-      )
-    )[0] as string;
+    const linhas = await linhasDoBanco<LinhaP>(
+      "select id::text as id, titulo, estudante_id::text as dono from privado.proposta_de_fonte where estudante_id = $1::uuid and titulo = $2",
+      [dono, titulo],
+    );
+    expect(linhas.length, "a inserção do controle gerou 1 linha").toBe(1);
+    return { id: (linhas[0] as LinhaP).id, titulo, dono };
   };
   const registrada = await inserir("registrada");
   const orfa = await inserir("orfa");
-  const existe = async (id: string) =>
-    (
-      await lerColuna("select id::text as t from privado.proposta_de_fonte where id = $1::uuid", [
-        id,
-      ])
-    ).length;
+  const existe = async (r: PropostaRegistrada) => (await lerPropostas([r.id])).length;
   expect(await existe(registrada)).toBe(1);
   expect(await existe(orfa)).toBe(1);
   await limpar({ propostas: [registrada], tarefas: [] });
   expect(await existe(registrada), "a registrada saiu").toBe(0);
   expect(await existe(orfa), "a do mesmo dono, fora do registro, sobreviveu").toBe(1);
-  // ID malformado e teto estourado abortam sem escrever.
-  await expect(limpar({ propostas: [orfa, "nao-e-uuid"], tarefas: [] })).rejects.toThrow();
+  // ID malformado aborta sem escrever.
+  await expect(
+    limpar({ propostas: [orfa, { ...orfa, id: "nao-e-uuid" }], tarefas: [] }),
+  ).rejects.toThrow();
   expect(await existe(orfa), "o aborto não escreveu").toBe(1);
+  // SUBSTITUIÇÃO com a MESMA quantidade: o ID da órfã registrado com o título (ou o dono) de outra linha não pode apagar nada.
+  await expect(
+    limpar({ propostas: [{ ...orfa, titulo: registrada.titulo }], tarefas: [] }),
+    "título trocado",
+  ).rejects.toThrow(/título ou dono/);
+  await expect(
+    limpar({ propostas: [{ ...orfa, dono: "00000000-0000-4000-8000-000000000000" }], tarefas: [] }),
+    "dono trocado",
+  ).rejects.toThrow(/título ou dono/);
+  expect(await existe(orfa), "a substituição abortou sem escrever").toBe(1);
   await limpar({ propostas: [orfa], tarefas: [] });
   expect(await existe(orfa)).toBe(0);
+  // Registro: título diferente do esperado (ou 0 linha) aborta e não registra nada.
+  const antes = registro.propostas.length;
+  await expect(registrarProposta(dono, "HOSTIL-LIMPEZA inexistente")).rejects.toThrow(
+    /Registro abortado/,
+  );
+  expect(registro.propostas.length).toBe(antes);
 });
 
 test("controle na tela real: a mesma linha de Minhas, limpa, passa; mutilada no navegador (innerHTML = texto), é acusada", async ({
@@ -702,12 +791,7 @@ test("controle na tela real: a mesma linha de Minhas, limpa, passa; mutilada no 
        values ($1, 'Autor de teste', $2, 'Edicao de teste', 'Motivo de teste.')`,
       [dono, item.literal as string],
     );
-    registro.propostas.push(
-      await lerTexto(
-        "select id::text as t from privado.proposta_de_fonte where estudante_id = $1 and position($2 in titulo) > 0",
-        [dono, item.marcador],
-      ),
-    );
+    await registrarProposta(dono, item.literal as string);
     await page.goto(MINHAS);
     const linha = minha(page, item);
     await expect(linha).toHaveCount(1);

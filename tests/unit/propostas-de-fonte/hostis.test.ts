@@ -6,6 +6,7 @@ import {
   avaliarInstantaneo,
   type Criterio,
   escaparComoSerializacao,
+  fragmentosRepetidos,
   gerarHostis,
   type Instantaneo,
   type ItemHostil,
@@ -92,26 +93,41 @@ describe("corpus hostil: forma e determinismo", () => {
       (o >= 0xff00 && o <= 0xffef) ||
       (o >= 0xd800 && o <= 0xdfff) ||
       o >= 0xe0000;
-    const achadas = fonte
-      .split("\n")
-      .flatMap((l, n) =>
-        [...l].some((c) => ehProibido(c.codePointAt(0) as number)) ? [n + 1] : [],
-      );
+    const varrer = (texto: string) =>
+      texto
+        .split("\n")
+        .flatMap((l, n) =>
+          [...l].some((c) => ehProibido(c.codePointAt(0) as number)) ? [n + 1] : [],
+        );
+    // Controle POSITIVO da varredura: cada classe, escrita por código, é acusada; o ASCII e o acento comum, não.
+    for (const o of [0x07, 0x7f, 0xad, 0x202e, 0x200b, 0x2060, 0x3164, 0xfeff, 0xd800, 0xe0001]) {
+      expect(varrer(`a\nb${String.fromCodePoint(o)}c`), `U+${o.toString(16)}`).toEqual([2]);
+    }
+    expect(varrer("ação café\ttab")).toEqual([]);
+    expect(fonte.length, "o arquivo lido não está vazio").toBeGreaterThan(5000);
+    const achadas = varrer(fonte);
     expect(achadas).toEqual([]);
   });
 
   it("nenhum valor traz dado real: só exemplo.invalid, o servidor de controle e e-mail de domínio reservado", () => {
+    let enderecos = 0;
+    let emails = 0;
     for (const i of corpus.todos) {
       for (const h of i.valor.matchAll(/https?:\/\/([^/\s?#"'<>]+)/gi)) {
         expect(
           ["exemplo.invalid", "127.0.0.1:45678", "usuario:senha@exemplo.invalid"],
           i.id,
         ).toContain(h[1]);
+        enderecos += 1;
       }
       for (const e of i.valor.matchAll(/[\w.+-]+@([\w.-]+)/g)) {
         expect(["exemplo.invalid"], i.id).toContain(e[1]?.replace(/\/.*$/, ""));
+        emails += 1;
       }
     }
+    // Controle: o laço mediu algo (sem isso, "só domínios reservados" passaria com a lista vazia).
+    expect(enderecos).toBeGreaterThan(5);
+    expect(emails).toBeGreaterThan(0);
   });
 });
 
@@ -156,9 +172,11 @@ describe("corpus hostil contra a validação real", () => {
 
   it("os recusados de caractere também são recusados no motivo da decisão (controle: o mesmo texto limpo passa)", () => {
     const id = "3f2b8c1e-6a4d-4e7b-9c1d-2a5f8e0b7c13";
-    for (const i of corpus.recusados.filter(
+    const exercitados = corpus.recusados.filter(
       (x) => x.problema === "caractere" && x.campo !== "motivo" && !x.valor.includes("\n"),
-    )) {
+    );
+    expect(exercitados.length, "controle: há recusados de caractere a conferir").toBeGreaterThan(8);
+    for (const i of exercitados) {
       const r = lerDecisao({ propostaId: id, decisao: "aprovada", motivo: i.valor });
       expect(r.ok, i.id).toBe(false);
     }
@@ -305,6 +323,22 @@ describe("detector: superfícies de formulário e diálogo", () => {
     const k = linhaEscapada();
     k.nos.push(no("a", [["href", "/acervo/propostas"]]));
     expect(avaliarInstantaneo(k, criterio)).toContain("ligacao:href");
+  });
+});
+
+describe("fragmentosRepetidos (a mensagem de erro não repete o texto recusado)", () => {
+  it("acusa o valor, o valor sem marcador e o marcador; não acusa uma mensagem sem eles", () => {
+    const valor = "HOSTIL-50 ver\u202Eodnuf";
+    const marcador = "HOSTIL-50";
+    const mensagem = "Use só letras e números neste campo.";
+    expect(fragmentosRepetidos(mensagem, valor, marcador)).toEqual([]);
+    expect(fragmentosRepetidos(`Erro: ${valor}`, valor, marcador)).toContain(valor);
+    expect(fragmentosRepetidos("Erro: ver\u202Eodnuf", valor, marcador)).toEqual([
+      "ver\u202Eodnuf",
+    ]);
+    expect(fragmentosRepetidos("Erro em HOSTIL-50", valor, marcador)).toEqual([marcador]);
+    // pedaço curto demais é ignorado (coincidiria com palavra comum)
+    expect(fragmentosRepetidos("a b", "HOSTIL-51 a", "HOSTIL-51")).toEqual([]);
   });
 });
 
