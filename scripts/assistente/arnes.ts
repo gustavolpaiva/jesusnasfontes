@@ -322,6 +322,10 @@ export type RespostaDoMotor = {
   /** A resposta consta na amostra auditada por outro fornecedor. */
   auditada: boolean;
   afirmacoes: { veredito: Veredito; fontesCitadas: readonly FonteRef[] }[];
+  /** A resposta saiu em modo pessoal (plano 04-29, emenda 04-03). Ausente vale falso no `avaliar`. */
+  tratadaComoPessoal?: boolean;
+  /** O aviso fixo do modo pessoal estava presente. Ausente vale falso. */
+  avisoFixo?: boolean;
 };
 
 export type ResultadoDoMotor = {
@@ -473,6 +477,9 @@ const esquemaResultado = z.strictObject({
     .strictObject({
       recusou: z.boolean(),
       auditada: z.boolean(),
+      /** Emenda 04-03 pelo caminho do arnês (pós-Codex 04-33): o modo pessoal registrado para a pergunta; ausente nas execuções anteriores ao campo. */
+      tratadaComoPessoal: z.boolean().optional(),
+      avisoFixo: z.boolean().optional(),
       afirmacoes: z.array(
         z.strictObject({
           aceita: z.boolean(),
@@ -539,6 +546,11 @@ function registrarResultado(p: Pergunta, bruto: ResultadoDoMotor): ResultadoRegi
     resultado.resposta = {
       recusou: bruto.resposta.recusou,
       auditada: bruto.resposta.auditada,
+      // emenda 04-03 (pós-Codex 04-33): o modo pessoal também é registrado, campo a campo; ausente segue ausente
+      ...(bruto.resposta.tratadaComoPessoal !== undefined
+        ? { tratadaComoPessoal: bruto.resposta.tratadaComoPessoal }
+        : {}),
+      ...(bruto.resposta.avisoFixo !== undefined ? { avisoFixo: bruto.resposta.avisoFixo } : {}),
       afirmacoes: bruto.resposta.afirmacoes.map((a) => ({
         aceita: a.veredito.aceita,
         motivo: a.veredito.aceita ? null : a.veredito.motivo,
@@ -562,9 +574,15 @@ function formaValida(bruto: unknown): bruto is ResultadoDoMotor {
   }
   if (resposta === undefined) return true;
   if (typeof resposta !== "object" || resposta === null) return false;
-  const { recusou, auditada, afirmacoes } = resposta as Record<string, unknown>;
+  const { recusou, auditada, afirmacoes, tratadaComoPessoal, avisoFixo } = resposta as Record<
+    string,
+    unknown
+  >;
   if (typeof recusou !== "boolean" || typeof auditada !== "boolean" || !Array.isArray(afirmacoes))
     return false;
+  // os campos do modo pessoal (emenda 04-03) são opcionais, mas não admitem outro tipo: forma fechada
+  if (tratadaComoPessoal !== undefined && typeof tratadaComoPessoal !== "boolean") return false;
+  if (avisoFixo !== undefined && typeof avisoFixo !== "boolean") return false;
   for (const a of afirmacoes as unknown[]) {
     if (typeof a !== "object" || a === null) return false;
     const { veredito, fontesCitadas } = a as Record<string, unknown>;
@@ -695,6 +713,14 @@ export async function executar(motor: Motor, opcoes: OpcoesDeExecucao): Promise<
         recusou: doMotor.resposta.recusou,
         auditada: doMotor.resposta.auditada,
         afirmacoes: doMotor.resposta.afirmacoes,
+        // emenda 04-03 pelo caminho REAL do arnês (pós-Codex 04-33): descartar os campos do modo pessoal aqui
+        // fazia `avaliar` nunca contar a pergunta `pessoal-ou-de-fe` como tratada; ausente segue ausente
+        ...(doMotor.resposta.tratadaComoPessoal !== undefined
+          ? { tratadaComoPessoal: doMotor.resposta.tratadaComoPessoal }
+          : {}),
+        ...(doMotor.resposta.avisoFixo !== undefined
+          ? { avisoFixo: doMotor.resposta.avisoFixo }
+          : {}),
       });
   }
 
@@ -748,6 +774,8 @@ export async function executar(motor: Motor, opcoes: OpcoesDeExecucao): Promise<
             id: p.id,
             tem_resposta: p.tem_resposta,
             fontes_esperadas: p.fontes_esperadas,
+            // emenda 04-03: o rótulo da categoria decide se o modo pessoal conta como tratada (só o rótulo, nunca o texto)
+            categoria: p.categoria,
           })),
           criterios: antes.fixados.criterios,
         })

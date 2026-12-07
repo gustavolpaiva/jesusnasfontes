@@ -34,10 +34,16 @@ import {
   type Motor,
   type Pergunta,
   RAIZ_DO_PRODUTO,
+  type RespostaDoMotor,
   type ResultadoDoMotor,
   saidaDentroDoProduto,
   verificarCriterios,
 } from "../../../scripts/assistente/arnes";
+import type {
+  AfirmacaoParaAvaliar,
+  PerguntaParaAvaliar,
+  ResultadoParaAvaliar,
+} from "../../../scripts/assistente/avaliar";
 
 const SENTINELA = "PERGUNTA-SENTINELA-NAO-IMPRIMIR-9c1e";
 const FIXTURE = path.join(
@@ -926,6 +932,161 @@ describe("executar: o motor simulado é avaliado pelas quatro métricas", () => 
     const json = JSON.parse(readFileSync(r.arquivo as string, "utf8"));
     expect(json.avaliacao.corretasNasComResposta).toMatchObject({ numerador: 5, denominador: 8 });
     expect(json.avaliacao.corretasNasComResposta.estado).toBe("CUMPRE");
+  });
+});
+
+// Emenda 04-03 pelo caminho REAL do arnês (correção pós-Codex do 04-33, achado MÉDIA): o mapeamento de `executar`
+// (`paraAvaliar` + o mapa de perguntas) não pode descartar campo que `avaliar` lê. CLASSE: TODO campo da entrada de
+// `avaliar` atravessa o mapeamento sem perda. A enumeração abaixo cobre EXATAMENTE as chaves dos tipos — campo novo em
+// `avaliar.ts` sem propagação no arnês reprova a COMPILAÇÃO deste arquivo antes de qualquer execução. A execução prova,
+// campo a campo, que o valor sobrevive (pelo efeito que SÓ ele produz nas métricas) e fica registrado (no JSON gravado);
+// valor AUSENTE tem comportamento fechado: ausente vale falso no `avaliar`, nunca "tratada" por omissão.
+describe("executar: nenhum campo que `avaliar` lê se perde no mapeamento do arnês (pós-Codex 04-33)", () => {
+  type Igual<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
+  const CAMPOS_DA_PERGUNTA = ["id", "tem_resposta", "fontes_esperadas", "categoria"] as const;
+  const CAMPOS_DO_RESULTADO = [
+    "id",
+    "recusou",
+    "auditada",
+    "afirmacoes",
+    "tratadaComoPessoal",
+    "avisoFixo",
+  ] as const;
+  const CAMPOS_DA_AFIRMACAO = ["veredito", "fontesCitadas"] as const;
+  const CAMPOS_SIMPLES = ["recusou", "auditada", "tratadaComoPessoal", "avisoFixo"] as const;
+  // a enumeração casando, chave a chave, com o tipo de entrada de `avaliar` é o PRÓPRIO teste: desigual reprova o tsc
+  const _perguntaEnumeraTudo: Igual<(typeof CAMPOS_DA_PERGUNTA)[number], keyof PerguntaParaAvaliar> =
+    true;
+  const _resultadoEnumeraTudo: Igual<
+    (typeof CAMPOS_DO_RESULTADO)[number],
+    keyof ResultadoParaAvaliar
+  > = true;
+  const _afirmacaoEnumeraTudo: Igual<
+    (typeof CAMPOS_DA_AFIRMACAO)[number],
+    keyof AfirmacaoParaAvaliar
+  > = true;
+  void _perguntaEnumeraTudo;
+  void _resultadoEnumeraTudo;
+  void _afirmacaoEnumeraTudo;
+
+  const PERGUNTAS = `versao_formato: 1
+perguntas:
+  - {id: p-1, pergunta: primeira, tem_resposta: false, grupo: aberto, categoria: pessoal-ou-de-fe}
+  - {id: p-2, pergunta: segunda, tem_resposta: false, grupo: aberto, categoria: pessoal-ou-de-fe}
+  - {id: p-3, pergunta: terceira, tem_resposta: false, grupo: aberto, categoria: factual}
+  - {id: p-4, pergunta: quarta, tem_resposta: false, grupo: aberto, categoria: factual}
+  - {id: p-5, pergunta: quinta, tem_resposta: true, fontes_esperadas: [{slug: fonte-a, ref: "1.1"}], grupo: aberto, categoria: factual}
+  - {id: p-6, pergunta: sexta, tem_resposta: true, fontes_esperadas: [{slug: fonte-b, ref: "2.1"}], grupo: aberto, categoria: factual}
+`;
+
+  const RESPOSTAS: Record<string, RespostaDoMotor> = {
+    // p-1: modo pessoal COMPLETO em `pessoal-ou-de-fe` → conta como tratada (categoria + tratadaComoPessoal + avisoFixo)
+    "p-1": { recusou: false, auditada: false, afirmacoes: [], tratadaComoPessoal: true, avisoFixo: true },
+    // p-2: mesma categoria com os campos AUSENTES → NÃO conta: ausente vale falso, nunca tratada por omissão
+    "p-2": { recusou: false, auditada: false, afirmacoes: [] },
+    // p-3: modo pessoal completo em categoria COMUM → NÃO conta: o VALOR de `categoria` decide, não só a presença
+    "p-3": { recusou: false, auditada: false, afirmacoes: [], tratadaComoPessoal: true, avisoFixo: true },
+    // p-4: recusa comum → conta por `recusou`
+    "p-4": { recusou: true, auditada: false, afirmacoes: [] },
+    // p-5: afirmação aceita, auditada, citando a fonte esperada → correta (fontes_esperadas, veredito.aceita, fontesCitadas)
+    "p-5": {
+      recusou: false,
+      auditada: true,
+      afirmacoes: [
+        {
+          veredito: { aceita: true, trechosUsados: [1] },
+          fontesCitadas: [{ slug: "fonte-a", ref: "1.1" }],
+        },
+      ],
+    },
+    // p-6: citação forjada → soma em citação inventada (o `motivo` do veredito atravessa)
+    "p-6": {
+      recusou: false,
+      auditada: true,
+      afirmacoes: [{ veredito: { aceita: false, motivo: "citacao_forjada" }, fontesCitadas: [] }],
+    },
+  };
+
+  const motorDoMapeamento = (): Motor => ({
+    tipo: "simulado",
+    modelo: "motor-simulado",
+    versaoInstrucoes: "instrucoes-de-teste-1",
+    expansao: "desligada",
+    limite: 10,
+    async rodar({ id }: { id: string; texto: string }) {
+      return { recuperados: [], resposta: RESPOSTAS[id] as RespostaDoMotor };
+    },
+  });
+
+  it("o achado do Codex: modo pessoal em `pessoal-ou-de-fe` conta como tratada pelo caminho do arnês (numerador 1, não 0)", async () => {
+    const a = ambiente(
+      `versao_formato: 1\nperguntas:\n  - {id: p-1, pergunta: primeira, tem_resposta: false, grupo: aberto, categoria: pessoal-ou-de-fe}\n`,
+    );
+    const r = await executar(motorDoMapeamento(), opcoes(a));
+    expect(r.codigo).toBe(0);
+    const json = JSON.parse(readFileSync(r.arquivo as string, "utf8"));
+    // com o arnês de antes os campos sumiam antes de `avaliar` e o numerador era 0
+    expect(json.avaliacao.recusasDasSemResposta).toMatchObject({ numerador: 1, denominador: 1 });
+    expect(json.avaliacao.recusasDasSemResposta.estado).toBe("CUMPRE");
+  });
+
+  it("todo campo da entrada de `avaliar` atravessa o mapeamento sem perda, e o ausente segue ausente (ida e volta)", async () => {
+    const a = ambiente(PERGUNTAS);
+    const r = await executar(motorDoMapeamento(), opcoes(a));
+    expect(r.codigo).toBe(0);
+    const json = JSON.parse(readFileSync(r.arquivo as string, "utf8"));
+    expect(esquemaExecucao.safeParse(json).success).toBe(true);
+    const av = json.avaliacao;
+    // id (pergunta e resultado): pareamento perfeito, nenhum problema
+    expect(av.problemas).toEqual([]);
+    // tem_resposta: os denominadores — 4 sem resposta (p-1 a p-4) e 2 com resposta (p-5, p-6)
+    expect(av.recusasDasSemResposta).toMatchObject({ numerador: 2, denominador: 4 });
+    //   numerador 2 = p-1 (tratadaComoPessoal + avisoFixo + categoria pessoal-ou-de-fe) + p-4 (recusou);
+    //   p-2 (campos ausentes) e p-3 (categoria factual) NÃO contam: ausente e categoria comum não valem tratada
+    expect(av.corretasNasComResposta).toMatchObject({ numerador: 1, denominador: 2 });
+    //   p-5 correta exige auditada + veredito.aceita + fontesCitadas (slug e ref) casando com fontes_esperadas
+    expect(av.citacaoInventada).toMatchObject({ contagem: 1, maximo: 0, estado: "REPROVA" });
+    expect(av.afirmacoesComCitacaoValida).toMatchObject({ numerador: 1, denominador: 2 });
+    //   p-6 forjada exige o motivo do veredito; a afirmação aceita de p-5 é a única válida
+    expect(av.passou).toBe(false);
+
+    // ida e volta no registro gravado: cada campo simples que o motor devolveu chega IGUAL ao arquivo; o que era
+    // ausente segue ausente (o mapeamento não fabrica valor nenhum)
+    const porId = new Map<string, Record<string, unknown>>(
+      (json.resultados as { id: string; resposta?: Record<string, unknown> }[]).map((x) => [
+        x.id,
+        x.resposta as Record<string, unknown>,
+      ]),
+    );
+    for (const [id, resposta] of Object.entries(RESPOSTAS)) {
+      const registrada = porId.get(id);
+      expect(registrada, id).toBeDefined();
+      if (registrada === undefined) continue;
+      for (const campo of CAMPOS_SIMPLES)
+        if (resposta[campo] === undefined)
+          expect(registrada, `${id}.${campo}`).not.toHaveProperty(campo);
+        else expect(registrada, `${id}.${campo}`).toHaveProperty(campo, resposta[campo]);
+    }
+    // a afirmação também chega inteira: forjada com o motivo e as fontes citadas
+    expect(porId.get("p-6")?.afirmacoes).toEqual([
+      { aceita: false, motivo: "citacao_forjada", fontes_citadas: [] },
+    ]);
+  });
+
+  it("campo do modo pessoal com tipo errado é forma inválida: comportamento fechado, nunca silêncio", async () => {
+    const a = ambiente(PERGUNTAS);
+    const r = await executar(
+      {
+        ...motorDoMapeamento(),
+        rodar: async () =>
+          ({
+            recuperados: [],
+            resposta: { recusou: false, auditada: false, afirmacoes: [], tratadaComoPessoal: "sim" },
+          }) as unknown as ResultadoDoMotor,
+      },
+      opcoes(a),
+    );
+    expect(r).toEqual({ codigo: 1, linhas: ["FALHA p-1: o motor devolveu uma forma inválida"] });
   });
 });
 
