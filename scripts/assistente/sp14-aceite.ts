@@ -77,6 +77,10 @@ export type RelatorioSp14 = {
   acervo_identidade: string | null;
   /** Hash do glossário da expansão (04-38): fatias com glossários diferentes não se somam. */
   glossario_sha256?: string | null;
+  /** Identidade do código e dos critérios da execução (04-38): fatias de versões diferentes não se somam. */
+  git_sha?: string | null;
+  produto_sujo?: boolean | null;
+  criterios_sha256?: string | null;
   fatia: { inicio: number; fim: number } | null;
   ids: string[];
   total: ContagemPorMotivo;
@@ -97,6 +101,9 @@ export type IdentidadeDaFatia = {
   versao_instrucoes: string | null;
   acervo_identidade: string | null;
   glossario_sha256?: string | null;
+  git_sha?: string | null;
+  produto_sujo?: boolean | null;
+  criterios_sha256?: string | null;
   fatia: { inicio: number; fim: number } | null;
   ids: readonly string[];
 };
@@ -202,6 +209,9 @@ function fecharRelatorio(
     versao_instrucoes: id.versao_instrucoes,
     acervo_identidade: id.acervo_identidade,
     glossario_sha256: id.glossario_sha256 ?? null,
+    git_sha: id.git_sha ?? null,
+    produto_sujo: id.produto_sujo ?? null,
+    criterios_sha256: id.criterios_sha256 ?? null,
     fatia: id.fatia,
     ids: [...id.ids],
     total,
@@ -248,9 +258,13 @@ export function somarRelatorios(
       return { recusa: "identidade-do-acervo-diferente" };
     if ((r.glossario_sha256 ?? null) !== (primeiro.glossario_sha256 ?? null))
       return { recusa: "glossario-diferente" };
+    if ((r.git_sha ?? null) !== (primeiro.git_sha ?? null)) return { recusa: "git-diferente" };
+    if ((r.criterios_sha256 ?? null) !== (primeiro.criterios_sha256 ?? null))
+      return { recusa: "criterios-diferentes" };
   }
   // Fatias distintas não se sobrepõem (04-38, Codex MEDIA): repetir nove vezes uma fatia com 100% e somar uma com 0% anunciaria 90%.
   // Pergunta contada duas vezes (mesma fatia repetida, intervalos que se cruzam, id duplicado dentro de um relatório) recusa a soma.
+  if (relatorios.some((r) => r.produto_sujo === true)) return { recusa: "produto-sujo" };
   const jaContadas = new Set<string>();
   for (const r of relatorios) {
     for (const id of r.ids) {
@@ -276,6 +290,9 @@ export function somarRelatorios(
     versao_instrucoes: primeiro.versao_instrucoes,
     acervo_identidade: primeiro.acervo_identidade,
     glossario_sha256: primeiro.glossario_sha256 ?? null,
+    git_sha: primeiro.git_sha ?? null,
+    produto_sujo: false,
+    criterios_sha256: primeiro.criterios_sha256 ?? null,
     fatia: null,
     ids,
   });
@@ -329,6 +346,9 @@ function lerResultadosDeExecucao(caminho: string): {
   versao_instrucoes: string | null;
   acervo_identidade: string | null;
   glossario_sha256: string | null;
+  git_sha: string | null;
+  produto_sujo: boolean | null;
+  criterios_sha256: string | null;
   resultados: ResultadoParaContar[];
 } | null {
   let bruto: unknown;
@@ -364,6 +384,9 @@ function lerResultadosDeExecucao(caminho: string): {
     versao_instrucoes: typeof o.versao_instrucoes === "string" ? o.versao_instrucoes : null,
     acervo_identidade: typeof o.acervo_identidade === "string" ? o.acervo_identidade : null,
     glossario_sha256: typeof o.glossario_sha256 === "string" ? o.glossario_sha256 : null,
+    git_sha: typeof o.git_sha === "string" ? o.git_sha : null,
+    produto_sujo: typeof o.produto_sujo === "boolean" ? o.produto_sujo : null,
+    criterios_sha256: typeof o.criterios_sha256 === "string" ? o.criterios_sha256 : null,
     resultados,
   };
 }
@@ -541,6 +564,9 @@ export async function executar(
     versao_instrucoes: lido.versao_instrucoes,
     acervo_identidade: lido.acervo_identidade,
     glossario_sha256: lido.glossario_sha256,
+    git_sha: lido.git_sha,
+    produto_sujo: lido.produto_sujo,
+    criterios_sha256: lido.criterios_sha256,
     fatia,
     ids: amostra.map((p) => p.id),
   });

@@ -553,6 +553,33 @@ describe("sp14-aceite: fatia, somar e canário contra o simulado", () => {
     );
     expect(recusaGlossario.codigo).toBe(2);
     expect(recusaGlossario.stderr).toBe("RECUSADO: glossario-diferente");
+
+    // 04-38 (Codex MEDIA r4): código e critérios também são fatores de confusão.
+    for (const [nome, extra, esperado] of [
+      ["git", { git_sha: "1".repeat(40) }, "git-diferente"],
+      ["criterios", { criterios_sha256: "2".repeat(64) }, "criterios-diferentes"],
+    ] as const) {
+      const x = path.join(saida, `${nome}-a.json`);
+      const y = path.join(saida, `${nome}-b.json`);
+      writeFileSync(x, JSON.stringify({ ...base, ids: ["y1"] }));
+      writeFileSync(y, JSON.stringify({ ...base, ids: ["y2"], ...extra }));
+      const r = await executar(
+        ["--contra-ficticia", FICTICIA, "--somar", x, "--somar", y, "--saida", saida],
+        { ambiente: {}, criarMotor: vi.fn(), executarArnes: vi.fn(), raizDoProduto: produto },
+      );
+      expect(r.codigo).toBe(2);
+      expect(r.stderr).toBe(`RECUSADO: ${esperado}`);
+    }
+    const sujoA = path.join(saida, "sujo-a.json");
+    const sujoB = path.join(saida, "sujo-b.json");
+    writeFileSync(sujoA, JSON.stringify({ ...base, ids: ["z1"], produto_sujo: true }));
+    writeFileSync(sujoB, JSON.stringify({ ...base, ids: ["z2"], produto_sujo: false }));
+    const recusaSujo = await executar(
+      ["--contra-ficticia", FICTICIA, "--somar", sujoA, "--somar", sujoB, "--saida", saida],
+      { ambiente: {}, criarMotor: vi.fn(), executarArnes: vi.fn(), raizDoProduto: produto },
+    );
+    expect(recusaSujo.codigo).toBe(2);
+    expect(recusaSujo.stderr).toBe("RECUSADO: produto-sujo");
   });
 });
 
