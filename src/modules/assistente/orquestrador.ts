@@ -30,7 +30,7 @@ import {
   type TrechoRecuperado,
 } from "./recuperacao";
 import type { PedidoDoRoteador, Resposta } from "./roteador";
-import { type Limiar, validarComSemantico } from "./validador-citacao";
+import { type Limiar, type Veredito, validarComSemantico } from "./validador-citacao";
 import type { VerificadorSemantico } from "./verificador-semantico";
 
 // Orquestrador do Assistente (plano 04-11, TRACER 1 de 3; ASST-01, ASST-02, ASST-03, ASST-07; D-25): a pergunta do Estudante percorre,
@@ -245,11 +245,35 @@ export type DependenciasDoOrquestrador = {
    * estados voltam com os campos neutros. A composição do app sempre a fornece.
    */
   leituraDeUso?: LeituraDeUso;
+  /**
+   * MEDIÇÃO (plano 04-36, ASST-13): só o arnês liga. Padrão falso: com ela ligada a `meta` traz `medicao` (ids, vereditos e contagens).
+   * A composição de produção (`perguntar-do-app.ts`) NUNCA a liga; um teste varre `src` e prova que só `perguntar-de-medicao.ts` a passa.
+   */
+  registrarMedicao?: boolean;
 };
 
 export type PedidoDePergunta = { estudanteId: string; pergunta: string };
 
-export type SaidaDoOrquestrador = { resposta: RespostaDoAssistente; meta: MetaDoPedido };
+/**
+ * O que a MEDIÇÃO (arnês, plano 04-36) lê do pedido, só por ids e números: os trechos recuperados e o veredito de cada afirmação que
+ * chegou ao validador. Nunca texto de pergunta, de afirmação nem de trecho. Só existe quando `registrarMedicao` está ligada.
+ */
+export type MedicaoDoPedido = {
+  recuperados: {
+    n: number;
+    paragrafoId: string;
+    fonteSlug: string;
+    tipo: TrechoRecuperado["tipo"];
+  }[];
+  afirmacoes: { veredito: Veredito }[];
+  /** Afirmações que o modo pessoal descartou ANTES do validador (sem veredito): só a contagem. */
+  descartadasNoModoPessoal: number;
+};
+
+export type SaidaDoOrquestrador = {
+  resposta: RespostaDoAssistente;
+  meta: MetaDoPedido & { medicao?: MedicaoDoPedido };
+};
 
 export function fabricarPerguntar(deps: DependenciasDoOrquestrador) {
   const gerarFronteira = deps.gerarFronteira ?? (() => gerarFronteiraPadrao());
@@ -267,7 +291,7 @@ export function fabricarPerguntar(deps: DependenciasDoOrquestrador) {
   }
 
   // Antes da recuperação (crise, consentimento) nenhum braço rodou: a meta leva os campos neutros. Depois dela, o que ela declarou.
-  const saida = (
+  const saidaBase = (
     resposta: RespostaDoAssistente,
     motor: string | null,
     recuperacao?: Pick<RecuperacaoDoOrquestrador, "bracosUsados" | "vetorIndisponivel">,
@@ -459,6 +483,16 @@ export function fabricarPerguntar(deps: DependenciasDoOrquestrador) {
     const pergunta = typeof pedido?.pergunta === "string" ? pedido.pergunta.trim() : "";
     if (pergunta === "") throw new PerguntaInvalidaError();
 
+    // A medição (plano 04-36): só ids, vereditos e contagens, acumulados ao longo do pedido e anexados à `meta` de QUALQUER saída.
+    const medicao: MedicaoDoPedido | undefined =
+      deps.registrarMedicao === true
+        ? { recuperados: [], afirmacoes: [], descartadasNoModoPessoal: 0 }
+        : undefined;
+    const saida = (...argumentos: Parameters<typeof saidaBase>): SaidaDoOrquestrador => {
+      const base = saidaBase(...argumentos);
+      return medicao === undefined ? base : { ...base, meta: { ...base.meta, medicao } };
+    };
+
     // (1) A crise vem ANTES de tudo, inclusive do limite de tamanho: nada abaixo roda se ela acusar.
     const crise = deps.detectarCrise(pergunta);
     if (crise.crise) return saida({ estado: "crise", classe: crise.classe }, null);
@@ -522,6 +556,13 @@ export function fabricarPerguntar(deps: DependenciasDoOrquestrador) {
         limite: LIMITE_DE_TRECHOS_RECUPERADOS,
       });
       const { trechos: recuperados } = recuperacao;
+      if (medicao !== undefined)
+        medicao.recuperados = recuperados.map((t) => ({
+          n: t.n,
+          paragrafoId: t.paragrafoId,
+          fonteSlug: t.fonteSlug,
+          tipo: t.tipo,
+        }));
       if (recuperados.length === 0 && recuperacao.bloqueio !== undefined) {
         return saida(await estadoSemTexto(recuperacao.bloqueio, estudanteId), null, recuperacao);
       }
@@ -600,6 +641,7 @@ export function fabricarPerguntar(deps: DependenciasDoOrquestrador) {
         // verificador) e falha seguro: na dúvida, descarta.
         if (modoPessoal && !podeExibirNoModoPessoal(afirmacao.texto)) {
           descartadas += 1;
+          if (medicao !== undefined) medicao.descartadasNoModoPessoal += 1;
           continue;
         }
         const veredito = await validarComSemantico(
@@ -608,6 +650,7 @@ export function fabricarPerguntar(deps: DependenciasDoOrquestrador) {
           deps.limiar,
           verificador,
         );
+        if (medicao !== undefined) medicao.afirmacoes.push({ veredito });
         if (veredito.aceita) afirmacoes.push(afirmacaoExibida(afirmacao, veredito, porN));
         else descartadas += 1;
       }

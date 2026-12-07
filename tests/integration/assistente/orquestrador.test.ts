@@ -669,6 +669,9 @@ describe("orquestrador: partes que não dependem do banco", () => {
     it("quem monta `perguntarDoApp` (a única porta de entrada com pergunta) é só a ação, e ela autentica SEM exigir consentimento", () => {
       const importadores = arquivosDe(RAIZ_SRC).filter((arquivo) => {
         if (arquivo.endsWith(`${path.sep}perguntar-do-app.ts`)) return false;
+        // A composição de MEDIÇÃO (plano 04-36) monta o orquestrador para o arnês, não é ponto de entrada: nenhum arquivo de src a importa
+        // (provado em `motor-do-assistente.test.ts`), então nenhuma ação, rota ou componente a alcança.
+        if (arquivo.endsWith(`${path.sep}perguntar-de-medicao.ts`)) return false;
         // O painel do Admin (plano 04-31a) importa SÓ `versaoDeInstrucoesDoApp` (o triplete da aprovação): não recebe pergunta nem monta o pipeline.
         if (
           arquivo.endsWith(`${path.sep}admin-estado.ts`) &&

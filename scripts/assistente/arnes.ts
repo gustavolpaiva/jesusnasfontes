@@ -60,6 +60,7 @@ import {
   type ResultadoParaAvaliar,
 } from "./avaliar";
 import { interpretarGlossarioYaml } from "./glossario-esquema";
+import type { RegistradorDeRespostas } from "./motor-do-assistente";
 
 export const RAIZ_DO_PRODUTO = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const AVALIACAO_PRIVADA = path.resolve(
@@ -344,8 +345,21 @@ export type ResultadoDoMotor = {
   resposta?: RespostaDoMotor;
 };
 
+/**
+ * O motor do Assistente (plano 04-36) devolveu um estado que não mede nada (crise, desligado, cota, ocupado, indisponível, consentimento):
+ * a execução PARA com a regra `estado-nao-mensuravel`. Nunca vira recusa nem resposta vazia. `estado` é do conjunto fechado do contrato.
+ */
+export class EstadoNaoMensuravelError extends Error {
+  readonly estado: string;
+  constructor(estado: string) {
+    super("estado nao mensuravel");
+    this.name = "EstadoNaoMensuravelError";
+    this.estado = estado;
+  }
+}
+
 export type Motor = {
-  tipo: "lexical" | "simulado";
+  tipo: "lexical" | "simulado" | "assistente";
   /** `null` no lexical. */
   modelo: string | null;
   /** `null` no lexical. */
@@ -618,13 +632,18 @@ export const esquemaExecucao = z.strictObject({
     .string()
     .regex(/^[0-9a-f]{40,64}$/)
     .optional(),
+  /** sha256 do arquivo PRIVADO de respostas (plano 04-36), só o hash; ausente quando `--guardar-respostas` não foi pedido. */
+  respostas_sha256: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .optional(),
   criterios_commit: z.string().regex(/^[0-9a-f]{40,64}$/),
   criterios_sha256: z.string().regex(/^[0-9a-f]{64}$/),
   /** Caminho do arquivo de critérios no repositório de planejamento: o commit sozinho não diz QUAL arquivo foi fixado. */
   criterios_arquivo: z.string().min(1),
   perguntas_sha256: z.string().regex(/^[0-9a-f]{64}$/),
   n_perguntas: z.number().int().min(1),
-  motor: z.enum(["lexical", "simulado"]),
+  motor: z.enum(["lexical", "simulado", "assistente"]),
   modelo: z.string().nullable(),
   versao_instrucoes: z.string().nullable(),
   expansao: z.enum(["desligada", "ligada"]),
@@ -639,6 +658,27 @@ export const esquemaExecucao = z.strictObject({
 
 export type Execucao = z.infer<typeof esquemaExecucao>;
 export type ResultadoRegistrado = z.infer<typeof esquemaResultado>;
+
+/**
+ * O que o `atestar` (planos 04-42/04-43) exige de uma execução para valer como atestado do portão (ponto aberto do 04-34): do motor do
+ * Assistente, rodada no snapshot do commit (`snapshot: true` e `snapshot_sha` = `git_sha`), produto limpo, identidade do Acervo
+ * registrada e versão de instruções real (64 hexadecimais; a do Assistente fechado não é hash). Devolve só a regra, nunca valor.
+ */
+export function execucaoAtestavel(e: Execucao): { ok: true } | { ok: false; regra: string } {
+  if (e.motor !== "assistente") return { ok: false, regra: "motor-nao-e-o-assistente" };
+  if (e.snapshot !== true) return { ok: false, regra: "sem-snapshot" };
+  if (e.snapshot_sha === undefined || e.snapshot_sha !== e.git_sha)
+    return { ok: false, regra: "snapshot-diferente-do-commit" };
+  if (e.produto_sujo) return { ok: false, regra: "produto-sujo" };
+  if (e.acervo_identidade === undefined) return { ok: false, regra: "sem-identidade-do-acervo" };
+  if (
+    e.modelo === null ||
+    e.versao_instrucoes === null ||
+    !/^[0-9a-f]{64}$/.test(e.versao_instrucoes)
+  )
+    return { ok: false, regra: "versao-de-instrucoes-invalida" };
+  return { ok: true };
+}
 
 function registrarResultado(p: Pergunta, bruto: ResultadoDoMotor): ResultadoRegistrado {
   const posicoes = p.fontes_esperadas.map((e) => {
@@ -732,7 +772,12 @@ export type OpcoesDeExecucao = {
   execucaoId?: string;
   /** Destino fixado pelo lançador (caminho real): gravar noutro lugar é recusado. */
   destinoFixado?: string;
+  /** O arquivo privado de respostas (plano 04-36): `selar` fecha o conteúdo e devolve o sha256; `publicar` o põe no destino; `descartar` o apaga. */
+  respostas?: RespostasPrivadas;
 };
+
+/** O ciclo do arquivo privado de respostas: o texto nunca passa por aqui, só o hash. */
+export type RespostasPrivadas = { selar(): string; publicar(): void; descartar(): void };
 
 export type SaidaDeExecucao = { codigo: 0 | 1 | 2; linhas: string[]; arquivo?: string };
 
@@ -771,6 +816,11 @@ export async function executar(motor: Motor, opcoes: OpcoesDeExecucao): Promise<
     return {
       codigo: 2,
       linhas: ["RECUSADO: motor simulado precisa declarar modelo e versão de instruções"],
+    };
+  if (motor.tipo === "assistente" && (!motor.modelo || !motor.versaoInstrucoes))
+    return {
+      codigo: 2,
+      linhas: ["RECUSADO: motor do assistente precisa declarar modelo e versão de instruções"],
     };
   if (motor.expansao === "ligada" && !opcoes.glossarioSha256)
     return { codigo: 2, linhas: ["RECUSADO: expansão ligada sem o sha256 do glossário"] };
@@ -818,7 +868,14 @@ export async function executar(motor: Motor, opcoes: OpcoesDeExecucao): Promise<
     let doMotor: unknown;
     try {
       doMotor = await motor.rodar({ id: p.id, texto: p.pergunta });
-    } catch {
+    } catch (erro) {
+      if (erro instanceof EstadoNaoMensuravelError)
+        return {
+          codigo: 1,
+          linhas: [
+            `FALHA ${p.id}: estado-nao-mensuravel (regra: estado-nao-mensuravel; estado: ${erro.estado})`,
+          ],
+        };
       return {
         codigo: 1,
         linhas: [`FALHA ${p.id}: o motor falhou (detalhe omitido de propósito)`],
@@ -830,8 +887,11 @@ export async function executar(motor: Motor, opcoes: OpcoesDeExecucao): Promise<
       return { codigo: 1, linhas: [`FALHA ${p.id}: o motor passou do limite declarado`] };
     if (motor.tipo === "lexical" && doMotor.resposta !== undefined)
       return { codigo: 1, linhas: [`FALHA ${p.id}: o motor lexical não produz resposta`] };
-    if (motor.tipo === "simulado" && doMotor.resposta === undefined)
-      return { codigo: 1, linhas: [`FALHA ${p.id}: o motor simulado não devolveu resposta`] };
+    if (motor.tipo !== "lexical" && doMotor.resposta === undefined)
+      return {
+        codigo: 1,
+        linhas: [`FALHA ${p.id}: o motor ${motor.tipo} não devolveu resposta`],
+      };
     resultados.push(registrarResultado(p, doMotor));
     if (doMotor.resposta !== undefined)
       paraAvaliar.push({
@@ -895,8 +955,20 @@ export async function executar(motor: Motor, opcoes: OpcoesDeExecucao): Promise<
   const execucaoId =
     opcoes.execucaoId ??
     `${quando.replace(/\D/g, "").slice(0, 14)}-${randomBytes(4).toString("hex")}`;
+  // o arquivo privado de respostas (plano 04-36): fechado ANTES de o registro nascer, para o registro levar só o hash
+  let respostasSha: string | undefined;
+  if (opcoes.respostas !== undefined) {
+    try {
+      respostasSha = opcoes.respostas.selar();
+    } catch {
+      return {
+        codigo: 1,
+        linhas: ["FALHA: o arquivo privado de respostas não pôde ser fechado (detalhe omitido)"],
+      };
+    }
+  }
   const avaliacao: Avaliacao | undefined =
-    motor.tipo === "simulado"
+    motor.tipo !== "lexical"
       ? avaliar({
           resultados: paraAvaliar,
           perguntas: perguntas.map((p) => ({
@@ -919,6 +991,7 @@ export async function executar(motor: Motor, opcoes: OpcoesDeExecucao): Promise<
     snapshot: opcoes.snapshotSha !== undefined,
     ...(opcoes.snapshotSha !== undefined ? { snapshot_sha: opcoes.snapshotSha } : {}),
     ...(acervo !== undefined ? { acervo_identidade: acervo } : {}),
+    ...(respostasSha !== undefined ? { respostas_sha256: respostasSha } : {}),
     criterios_commit: antes.fixados.commit,
     criterios_sha256: antes.fixados.sha256,
     criterios_arquivo: antes.fixados.arquivo,
@@ -948,6 +1021,18 @@ export async function executar(motor: Motor, opcoes: OpcoesDeExecucao): Promise<
     if (statSync(arquivo).size === 0) throw new Error("vazio");
   } catch {
     return { codigo: 1, linhas: ["FALHA: o registro da execução não pôde ser gravado"] };
+  }
+  if (opcoes.respostas !== undefined) {
+    try {
+      opcoes.respostas.publicar();
+    } catch {
+      return {
+        codigo: 1,
+        linhas: [
+          "FALHA: a execução foi gravada, mas o arquivo privado de respostas não (detalhe omitido)",
+        ],
+      };
+    }
   }
 
   // 9. o que se imprime: ids, contagens e rótulos
@@ -981,7 +1066,7 @@ export async function executar(motor: Motor, opcoes: OpcoesDeExecucao): Promise<
 // ───────────────────────────────────────── linha de comando ─────────────────────────────────────────
 
 export const USO =
-  "uso: arnes --perguntas <arquivo> [--expansao desligada|ligada] [--limite N] [--criterios <arquivo>] [--saida <pasta>] [--glossario <arquivo>]";
+  "uso: arnes --perguntas <arquivo> [--expansao desligada|ligada] [--limite N] [--criterios <arquivo>] [--saida <pasta>] [--glossario <arquivo>] [--motor lexical|assistente] [--guardar-respostas <arquivo absoluto>]";
 
 export type ArgumentosDoArnes = {
   perguntas: string;
@@ -990,6 +1075,10 @@ export type ArgumentosDoArnes = {
   expansao: "desligada" | "ligada";
   glossario: string;
   limite: number;
+  /** `lexical` (padrão) ou `assistente` (plano 04-36: o pipeline real). */
+  motor: "lexical" | "assistente";
+  /** Caminho ABSOLUTO do arquivo privado de respostas (só com `--motor assistente`); `null` = nada é guardado. */
+  guardarRespostas: string | null;
 };
 
 /** `null` quando o uso está errado (flag desconhecida, valor ausente ou fora do permitido). Nunca devolve o argumento ao chamador. */
@@ -1009,6 +1098,8 @@ export function lerArgumentos(argumentos: readonly string[]): ArgumentosDoArnes 
     "--expansao",
     "--glossario",
     "--limite",
+    "--motor",
+    "--guardar-respostas",
   ]);
   for (const flag of valores.keys()) if (!conhecidas.has(flag)) return null;
   const perguntas = valores.get("--perguntas");
@@ -1017,7 +1108,14 @@ export function lerArgumentos(argumentos: readonly string[]): ArgumentosDoArnes 
   if (expansao !== "desligada" && expansao !== "ligada") return null;
   const limite = Number(valores.get("--limite") ?? LIMITE_PADRAO);
   if (!Number.isInteger(limite) || limite < 1 || limite > LIMITE_MAXIMO) return null;
+  const motor = valores.get("--motor") ?? "lexical";
+  if (motor !== "lexical" && motor !== "assistente") return null;
+  // O caminho das respostas NÃO é resolvido: relativo é recusa (o motor o confere), nunca "relativo ao cwd da cópia".
+  const guardarRespostas = valores.get("--guardar-respostas") ?? null;
+  if (guardarRespostas !== null && motor !== "assistente") return null;
   return {
+    motor,
+    guardarRespostas,
     perguntas: path.resolve(perguntas),
     criterios: path.resolve(valores.get("--criterios") ?? CRITERIOS_PADRAO),
     saida: path.resolve(valores.get("--saida") ?? SAIDA_PADRAO),
@@ -1190,16 +1288,51 @@ export async function main(
       return 1;
     }
   }
-  const { motor, acervoIdentidade, fechar } = motorLexicalDoProcesso(
-    a.expansao,
-    glossario,
-    a.limite,
-    opcoes.prazoDeFecharMs ?? PRAZO_DE_FECHAR_MS,
-  );
+  // `--motor assistente` (plano 04-36): só no snapshot do portão OU com o ambiente declarado como de medição, e sempre com a expansão
+  // ligada (o produto sempre a usa). O pipeline real nunca roda "por acidente" a partir de uma árvore viva sem declaração.
+  let respostas: RegistradorDeRespostas | undefined;
+  let aberto: ReturnType<typeof motorLexicalDoProcesso>;
+  if (a.motor === "assistente") {
+    if (!portao && process.env.JNF_ARNES_MEDICAO !== "1") {
+      console.error(
+        "RECUSADO: --motor assistente exige --portao ou o ambiente de medição declarado",
+      );
+      return 2;
+    }
+    if (a.expansao !== "ligada" || glossario === null) {
+      console.error("RECUSADO: --motor assistente exige --expansao ligada");
+      return 2;
+    }
+    const { abrirRegistradorDeRespostas, criarMotorDoAssistenteDoProcesso } = await import(
+      "./motor-do-assistente"
+    );
+    if (a.guardarRespostas !== null) {
+      const registrador = abrirRegistradorDeRespostas(a.guardarRespostas);
+      if (!registrador.ok) {
+        console.error(`RECUSADO: --guardar-respostas (regra: ${registrador.regra})`);
+        return 2;
+      }
+      respostas = registrador.registrador;
+    }
+    aberto = criarMotorDoAssistenteDoProcesso({
+      glossario,
+      prazoDeFecharMs: opcoes.prazoDeFecharMs ?? PRAZO_DE_FECHAR_MS,
+      ...(respostas === undefined ? {} : { registrador: respostas }),
+    });
+  } else {
+    aberto = motorLexicalDoProcesso(
+      a.expansao,
+      glossario,
+      a.limite,
+      opcoes.prazoDeFecharMs ?? PRAZO_DE_FECHAR_MS,
+    );
+  }
+  const { motor, acervoIdentidade, fechar } = aberto;
   let r: SaidaDeExecucao;
   let fechou = false;
   try {
     r = await executar(motor, {
+      ...(respostas === undefined ? {} : { respostas }),
       perguntas: a.perguntas,
       criterios: a.criterios,
       saida: a.saida,
@@ -1212,6 +1345,7 @@ export async function main(
   } finally {
     fechou = await fechar();
   }
+  if (respostas !== undefined && r.codigo !== 0) respostas.descartar();
   for (const l of r.linhas) (r.codigo === 0 ? console.log : console.error)(l);
   // Conexão que não fechou no prazo é trabalho que não terminou: o comando não sai 0 por cima dela (a execução, se gravada, está lá).
   if (!fechou && r.codigo === 0) {
