@@ -364,6 +364,20 @@ describe.skipIf(emNeon())("Proposta de fonte: armazenamento, RLS e privilégios 
       expect(r?.restricao).toBe("proposta_de_fonte_duplicada");
     });
 
+    it("obras DISTINTAS cujo autor e título, juntos por um delimitador, dariam o mesmo texto são aceitas (sem colisão por concatenação)", async () => {
+      await gravar(a, { autor: "A|B", titulo: "C" });
+      expect(await erroAoGravar(a, { autor: "A", titulo: "B|C" })).toBeNull();
+      await gravar(a, { autor: "A", titulo: "B|C" });
+      // A mesma obra de cada uma continua recusada.
+      const r1 = await erroAoGravar(a, { autor: " a|b ", titulo: "c" });
+      const r2 = await erroAoGravar(a, { autor: "a", titulo: "b|C" });
+      expect([r1?.codigo, r2?.codigo]).toEqual(["23505", "23505"]);
+      expect([r1?.restricao, r2?.restricao]).toEqual([
+        "proposta_de_fonte_duplicada",
+        "proposta_de_fonte_duplicada",
+      ]);
+    });
+
     it("outro Estudante pode propor a mesma obra", async () => {
       expect(await erroAoGravar(b, { autor: "Autor Dup", titulo: "Obra Duplicada" })).toBeNull();
     });
