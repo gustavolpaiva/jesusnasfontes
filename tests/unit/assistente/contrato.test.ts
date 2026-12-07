@@ -377,23 +377,56 @@ describe("contrato: a Citação só tem campo do banco", () => {
 });
 
 describe("contrato: MetaDoPedido", () => {
+  const RECUPERACAO = { bracosUsados: ["lexical", "vetor"], vetorIndisponivel: false };
   it("motor pode ser nulo ou o nome do motor; campo extra e campo faltando reprova", () => {
     expect(
       esquemaDaMetaDoPedido.safeParse({
         motor: "@cf/zai-org/glm-4.7-flash",
         versaoInstrucoes: "abc123",
+        ...RECUPERACAO,
       }).success,
     ).toBe(true);
     expect(
-      esquemaDaMetaDoPedido.safeParse({ motor: null, versaoInstrucoes: "abc123" }).success,
+      esquemaDaMetaDoPedido.safeParse({
+        motor: null,
+        versaoInstrucoes: "abc123",
+        ...RECUPERACAO,
+      }).success,
     ).toBe(true);
     expect(
-      esquemaDaMetaDoPedido.safeParse({ motor: "m", versaoInstrucoes: "abc123", extra: 1 }).success,
+      esquemaDaMetaDoPedido.safeParse({
+        motor: "m",
+        versaoInstrucoes: "abc123",
+        ...RECUPERACAO,
+        extra: 1,
+      }).success,
     ).toBe(false);
     expect(esquemaDaMetaDoPedido.safeParse({ motor: "m" }).success).toBe(false);
-    expect(esquemaDaMetaDoPedido.safeParse({ motor: 1, versaoInstrucoes: "abc123" }).success).toBe(
+    expect(
+      esquemaDaMetaDoPedido.safeParse({ motor: 1, versaoInstrucoes: "abc123", ...RECUPERACAO })
+        .success,
+    ).toBe(false);
+  });
+
+  it("os campos da recuperação (plano 04-26a) são obrigatórios e fechados: braço fora da lista, vetor não booleano e ausência reprovam", () => {
+    const base = { motor: null, versaoInstrucoes: "abc123" };
+    expect(esquemaDaMetaDoPedido.safeParse({ ...base, ...RECUPERACAO }).success).toBe(true);
+    expect(
+      esquemaDaMetaDoPedido.safeParse({ ...base, bracosUsados: [], vetorIndisponivel: true })
+        .success,
+    ).toBe(true);
+    expect(esquemaDaMetaDoPedido.safeParse(base).success).toBe(false);
+    expect(esquemaDaMetaDoPedido.safeParse({ ...base, vetorIndisponivel: false }).success).toBe(
       false,
     );
+    expect(esquemaDaMetaDoPedido.safeParse({ ...base, bracosUsados: [] }).success).toBe(false);
+    expect(
+      esquemaDaMetaDoPedido.safeParse({ ...base, ...RECUPERACAO, bracosUsados: ["texto"] }).success,
+    ).toBe(false);
+    expect(
+      esquemaDaMetaDoPedido.safeParse({ ...base, ...RECUPERACAO, vetorIndisponivel: "sim" })
+        .success,
+    ).toBe(false);
   });
 });
 

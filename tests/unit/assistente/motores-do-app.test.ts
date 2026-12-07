@@ -2,16 +2,38 @@
 // Nenhuma chamada a provedor real (G10): o único destino de rede é o servidor fictício em 127.0.0.1 (plano 04-01), e as chaves
 // destes testes são sentinelas fictícias. O token real nunca entra no ambiente que estes testes montam.
 
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { montarPortasDoApp } from "@/modules/assistente/motores-do-app";
 import { ModeloSemPrecoError } from "@/modules/assistente/neurons";
 import {
+  fabricarRecuperacaoDoApp,
+  montarPerguntarDoApp,
+  VERSAO_DE_INSTRUCOES_DO_ASSISTENTE_FECHADO,
+  versaoDeInstrucoesDoApp,
+} from "@/modules/assistente/perguntar-do-app";
+import { criarEmbeddingsSimulado } from "@/modules/assistente/porta-embeddings";
+import type { PedidoDeRecuperacao, TrechoRecuperado } from "@/modules/assistente/recuperacao";
+import {
+  BRACOS_PADRAO,
+  type CandidatoVetorial,
+  fabricarRecuperarHibrida,
+} from "@/modules/assistente/recuperar-hibrida";
+import {
   type CloudflareFicticia,
+  cenarioEmbeddings1024,
+  cenarioNuncaResponde,
   iniciarCloudflareFicticia,
+  type PedidoInterpretado,
 } from "../../support/cloudflare-ficticia";
+
+// Passa direto para o módulo real; só deixa ver COMO a composição do app monta a recuperação híbrida (plano 04-26a).
+vi.mock("@/modules/assistente/recuperar-hibrida", async (original) => {
+  const real = await original<typeof import("@/modules/assistente/recuperar-hibrida")>();
+  return { ...real, fabricarRecuperarHibrida: vi.fn(real.fabricarRecuperarHibrida) };
+});
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const FONTE = readFileSync(
@@ -308,5 +330,547 @@ describe("montarPortasDoApp: a porta composta fala com o servidor fictício em l
     ambiente.CLOUDFLARE_API_TOKEN = CANARIO_DA_CHAVE;
     const r = await portas["cloudflare-workers-ai"]?.gerar(pedido());
     expect(r?.ok).toBe(true);
+  });
+});
+
+// ---- plano 04-26a: embeddings pela configuração do MESMO motor (ASST-04, D-37) ----
+
+describe("montarPortasDoApp: a porta de embeddings sai do mesmo motor configurado (plano 04-26a)", () => {
+  const EMBEDDINGS = { modelo: "@cf/baai/bge-m3", dimensao: 1024 };
+  const COM_EMBEDDINGS = { ...MOTOR, embeddings: EMBEDDINGS };
+
+  it("motor sem `embeddings`: a composição devolve `embeddings: null` e o resto como antes", () => {
+    const r = montarPortasDoApp(amb([MOTOR]));
+    expect(r.embeddings).toBeNull();
+    expect(r.motores).toEqual(["cloudflare-workers-ai"]);
+    expect(r.modelos).toEqual({ "cloudflare-workers-ai": MODELO });
+  });
+
+  it("motor com `embeddings`: a porta leva o id do motor, o modelo e a dimensão da configuração", () => {
+    const r = montarPortasDoApp(amb([COM_EMBEDDINGS]));
+    expect(r.embeddings?.id).toBe("cloudflare-workers-ai");
+    expect(r.embeddings?.modelo).toBe("@cf/baai/bge-m3");
+    expect(r.embeddings?.dimensao).toBe(1024);
+    expect(typeof r.embeddings?.embutir).toBe("function");
+  });
+
+  it("modelo de embeddings SEM linha na tabela de neurons lança ModeloSemPrecoError (não compõe, não degrada)", () => {
+    for (const modelo of ["@cf/exemplo/embeddings-sem-preco", "@cf/baai/bge-m3-extra"]) {
+      expect(
+        () => montarPortasDoApp(amb([{ ...MOTOR, embeddings: { modelo, dimensao: 1024 } }])),
+        modelo,
+      ).toThrow(ModeloSemPrecoError);
+    }
+  });
+
+  it("dimensão diferente de 1.024 é falha ALTA da leitura (a composição não existe)", () => {
+    for (const dimensao of [768, 1025, 4096]) {
+      expect(
+        () =>
+          montarPortasDoApp(
+            amb([{ ...MOTOR, embeddings: { modelo: EMBEDDINGS.modelo, dimensao } }]),
+          ),
+        String(dimensao),
+      ).toThrow(/ASSISTENTE_MOTORES inválida: 0\.embeddings\.dimensao/);
+    }
+  });
+
+  it("dois motores com `embeddings` falham alto (duas fontes do espaço vetorial; o banco guarda um modelo só)", () => {
+    const b = { ...COM_EMBEDDINGS, id: "motor-b" };
+    expect(() => montarPortasDoApp(amb([COM_EMBEDDINGS, b]))).toThrow(
+      /ASSISTENTE_MOTORES inválida: embeddings/,
+    );
+  });
+
+  it("só o segundo motor tem `embeddings`: a porta é a DELE (id e modelo), não a do primeiro", () => {
+    const a = { ...MOTOR, id: "motor-a" };
+    const b = { ...MOTOR, id: "motor-b", embeddings: EMBEDDINGS };
+    expect(montarPortasDoApp(amb([a, b])).embeddings?.id).toBe("motor-b");
+    expect(montarPortasDoApp(amb([b, a])).embeddings?.id).toBe("motor-b");
+  });
+
+  it("o erro de configuração não ecoa o valor lido", () => {
+    const SEGREDO = "SENTINELA-DE-MODELO-04-26A";
+    try {
+      montarPortasDoApp(amb([{ ...MOTOR, embeddings: { modelo: SEGREDO, dimensao: 1024 } }]));
+      expect.unreachable();
+    } catch (e) {
+      expect(String((e as Error).message)).not.toContain(SEGREDO);
+      expect((e as Error).cause).toBeUndefined();
+    }
+  });
+
+  it("a fonte continua sem ler a chave nem escrever em saída (a porta de embeddings a lê, por nome, dentro de `embutir`)", () => {
+    const semComentario = FONTE.replace(/\/\/.*$/gm, "");
+    expect(semComentario).not.toMatch(/process\.env\.CLOUDFLARE_API_TOKEN/);
+    expect(semComentario).not.toMatch(/ambiente\[/);
+    expect(semComentario).not.toMatch(/\bconsole\s*\./);
+  });
+});
+
+describe("montarPortasDoApp: a porta de embeddings fala com o fictício do MESMO motor, com a chave só por nome (plano 04-26a, G10)", () => {
+  let a: CloudflareFicticia;
+  let b: CloudflareFicticia;
+  let vistosB: PedidoInterpretado[];
+  beforeEach(async () => {
+    vistosB = [];
+    a = await iniciarCloudflareFicticia({ roteiro: cenarioEmbeddings1024 });
+    b = await iniciarCloudflareFicticia({
+      roteiro: (p) => {
+        vistosB.push(p);
+        return cenarioEmbeddings1024(p);
+      },
+    });
+  });
+  afterEach(async () => {
+    await a.parar();
+    await b.parar();
+  });
+
+  const motor = (id: string, baseUrl: string, extra: Record<string, unknown> = {}) => ({
+    ...LOOPBACK,
+    id,
+    baseUrl,
+    ...extra,
+  });
+  const sinal = () => new AbortController().signal;
+
+  it("a pergunta vai à baseUrl do motor que declara `embeddings`, com o modelo dele e com Bearer; o outro motor não recebe nada", async () => {
+    const ambiente = amb(
+      [
+        motor("motor-a", a.baseUrl),
+        motor("motor-b", b.baseUrl, { embeddings: { modelo: "@cf/baai/bge-m3", dimensao: 1024 } }),
+      ],
+      { JNF_E2E: "1" },
+    );
+    const { embeddings } = montarPortasDoApp(ambiente);
+    const r = await embeddings?.embutir(["Quem governou a Judeia?"], sinal());
+    expect(r?.ok).toBe(true);
+    if (r?.ok) {
+      expect(r.valor.vetores).toHaveLength(1);
+      expect(r.valor.vetores[0]).toHaveLength(1024);
+    }
+    expect(b.pedidos()).toBe(1);
+    expect(a.pedidos()).toBe(0);
+    expect(b.pedidosSemChave()).toBe(0);
+    expect(vistosB[0]?.rota).toBe("embeddings");
+    expect(vistosB[0]?.modelo).toBe("@cf/baai/bge-m3");
+    expect(JSON.stringify(r)).not.toContain(CANARIO_DA_CHAVE);
+  });
+
+  it("controle negativo: sem a chave no ambiente a porta responde `autenticacao` e NADA chega ao fictício", async () => {
+    const ambiente = amb(
+      [motor("motor-b", b.baseUrl, { embeddings: { modelo: "@cf/baai/bge-m3", dimensao: 1024 } })],
+      { JNF_E2E: "1", CLOUDFLARE_API_TOKEN: undefined },
+    );
+    const r = await montarPortasDoApp(ambiente).embeddings?.embutir(["x"], sinal());
+    expect(r).toEqual({ ok: false, erro: { classe: "autenticacao" } });
+    expect(b.pedidos()).toBe(0);
+  });
+
+  it("o `timeoutMs` do motor vale para os embeddings (o fictício nunca responde; a porta desiste no prazo do motor)", async () => {
+    const mudo = await iniciarCloudflareFicticia({ roteiro: cenarioNuncaResponde });
+    try {
+      const ambiente = amb(
+        [
+          motor("motor-b", mudo.baseUrl, {
+            timeoutMs: 1_000,
+            embeddings: { modelo: "@cf/baai/bge-m3", dimensao: 1024 },
+          }),
+        ],
+        { JNF_E2E: "1" },
+      );
+      const inicio = Date.now();
+      const r = await montarPortasDoApp(ambiente).embeddings?.embutir(["x"], sinal());
+      expect(r?.ok).toBe(false);
+      expect(Date.now() - inicio).toBeLessThan(4_000);
+      expect(mudo.pedidos()).toBe(1);
+    } finally {
+      await mudo.parar();
+    }
+  });
+
+  it("a porta exige a dimensão da configuração: o fictício que responde com outra dimensão vira falha, não vetor", async () => {
+    const { cenarioEmbeddingsDimensaoErrada } = await import("../../support/cloudflare-ficticia");
+    const errado = await iniciarCloudflareFicticia({ roteiro: cenarioEmbeddingsDimensaoErrada });
+    try {
+      const ambiente = amb(
+        [
+          motor("motor-b", errado.baseUrl, {
+            embeddings: { modelo: "@cf/baai/bge-m3", dimensao: 1024 },
+          }),
+        ],
+        { JNF_E2E: "1" },
+      );
+      const r = await montarPortasDoApp(ambiente).embeddings?.embutir(["x"], sinal());
+      expect(r?.ok).toBe(false);
+    } finally {
+      await errado.parar();
+    }
+  });
+});
+
+// ---- plano 04-26a: a recuperação híbrida montada no app (ASST-04) ----
+
+describe("fabricarRecuperacaoDoApp: texto mais vetor quando a configuração traz embeddings, lexical declarado quando não traz", () => {
+  const trecho = (n: number, id: string): TrechoRecuperado => ({
+    n,
+    paragrafoId: id,
+    fonteSlug: "fonte-a",
+    fonteTitulo: "Fonte A",
+    secaoId: "fonte-a/s1",
+    idioma: "en",
+    nivel: "primaria",
+    tipo: "paragrafo",
+    rotuloDeFicha: null,
+    texto: `texto de ${id}`,
+    apoioPt: null,
+  });
+  const candidato = (id: string) => ({
+    tipo: "paragrafo" as const,
+    fonteId: "00000000-0000-4000-8000-00000000000a",
+    secaoId: null,
+    paragrafoId: id,
+    itemId: null,
+  });
+  // Os dois braços só devolvem alvos que o lexical já leu: a leitura de texto no banco nunca roda (a porta lança se rodar).
+  const PORTA_PROIBIDA = (async () => {
+    throw new Error("a recuperação não podia ler o banco aqui");
+  }) as never;
+  const PEDIDO = {
+    pergunta: "Quem governou a Judeia?",
+    consultaPt: "consulta em portugues",
+    consultaEn: "consulta em ingles",
+    limite: 8,
+  };
+
+  it("SEM porta de embeddings: só o lexical roda, e o retorno DECLARA o vetor indisponível (nunca silêncio)", async () => {
+    const lexical = vi.fn(async (_: PedidoDeRecuperacao) => [trecho(1, "p1"), trecho(2, "p2")]);
+    const vetor = vi.fn(
+      async (_v: readonly number[], _m: string, _l: number): Promise<CandidatoVetorial[]> => [],
+    );
+    const recuperar = fabricarRecuperacaoDoApp({
+      embeddings: null,
+      recuperarLexical: lexical,
+      recuperarVetor: vetor,
+      porta: PORTA_PROIBIDA,
+    });
+    const r = await recuperar(PEDIDO);
+    expect(r.trechos.map((t) => t.paragrafoId)).toEqual(["p1", "p2"]);
+    expect(r.bracosUsados).toEqual(["lexical"]);
+    expect(r.vetorIndisponivel).toBe(true);
+    expect(r.melhorDistancia).toBeNull();
+    expect(vetor).not.toHaveBeenCalled();
+    // o lexical recebe as consultas expandidas e o limite, sem a pergunta
+    expect(lexical.mock.calls[0]?.[0]).toEqual({
+      consultaPt: PEDIDO.consultaPt,
+      consultaEn: PEDIDO.consultaEn,
+      limite: expect.any(Number),
+    });
+  });
+
+  it("SEM porta de embeddings e lexical vazio: nenhum braço respondeu e o vetor segue declarado indisponível", async () => {
+    const r = await fabricarRecuperacaoDoApp({
+      embeddings: null,
+      recuperarLexical: async () => [],
+      recuperarVetor: async () => [],
+      porta: PORTA_PROIBIDA,
+    })(PEDIDO);
+    expect(r).toEqual({
+      trechos: [],
+      melhorDistancia: null,
+      bracosUsados: [],
+      vetorIndisponivel: true,
+    });
+  });
+
+  it("COM porta de embeddings: embute a PERGUNTA (uma chamada), busca pelo modelo da porta e funde os dois braços", async () => {
+    const porta = criarEmbeddingsSimulado({
+      id: "motor-b",
+      dimensao: 1024,
+      modelo: "@cf/baai/bge-m3",
+    });
+    const lexical = vi.fn(async (_: PedidoDeRecuperacao) => [trecho(1, "p1"), trecho(2, "p2")]);
+    const vetor = vi.fn(
+      async (_v: readonly number[], _m: string, _l: number): Promise<CandidatoVetorial[]> => [
+        { candidato: candidato("p2"), distancia: 0.12 },
+        { candidato: candidato("p1"), distancia: 0.4 },
+      ],
+    );
+    const recuperar = fabricarRecuperacaoDoApp({
+      embeddings: porta,
+      recuperarLexical: lexical,
+      recuperarVetor: vetor,
+      porta: PORTA_PROIBIDA,
+    });
+    const r = await recuperar(PEDIDO);
+    expect(porta.chamadas()).toBe(1);
+    expect(vetor).toHaveBeenCalledTimes(1);
+    expect(vetor.mock.calls[0]?.[1]).toBe("@cf/baai/bge-m3");
+    expect(vetor.mock.calls[0]?.[0]).toHaveLength(1024);
+    // o vetor é o da PERGUNTA, não o de uma das consultas expandidas
+    const daPergunta = await porta.embutir([PEDIDO.pergunta], new AbortController().signal);
+    expect(daPergunta.ok && vetor.mock.calls[0]?.[0]).toEqual(
+      daPergunta.ok && daPergunta.valor.vetores[0],
+    );
+    expect(r.vetorIndisponivel).toBe(false);
+    expect(r.bracosUsados).toEqual(["lexical", "vetor"]);
+    expect(r.melhorDistancia).toBe(0.12);
+    expect(r.trechos.map((t) => t.n)).toEqual([1, 2]);
+    expect(r.trechos.map((t) => t.paragrafoId).sort()).toEqual(["p1", "p2"]);
+  });
+
+  it("COM porta de embeddings que FALHA: o lexical responde e o vetor é declarado indisponível (degradação por braço, com aviso)", async () => {
+    const porta = {
+      ...criarEmbeddingsSimulado({ id: "motor-b", dimensao: 1024, modelo: "@cf/baai/bge-m3" }),
+      embutir: async () => ({ ok: false as const, erro: { classe: "indisponivel" as const } }),
+    };
+    const vetor = vi.fn(
+      async (_v: readonly number[], _m: string, _l: number): Promise<CandidatoVetorial[]> => [],
+    );
+    const r = await fabricarRecuperacaoDoApp({
+      embeddings: porta as never,
+      recuperarLexical: async () => [trecho(1, "p1")],
+      recuperarVetor: vetor,
+      porta: PORTA_PROIBIDA,
+    })(PEDIDO);
+    expect(r.trechos.map((t) => t.paragrafoId)).toEqual(["p1"]);
+    expect(r.vetorIndisponivel).toBe(true);
+    expect(r.bracosUsados).toEqual(["lexical"]);
+    expect(vetor).not.toHaveBeenCalled();
+  });
+
+  it("COM porta e banco sem vetor nenhum: lexical, com o aviso", async () => {
+    const porta = criarEmbeddingsSimulado({
+      id: "motor-b",
+      dimensao: 1024,
+      modelo: "@cf/baai/bge-m3",
+    });
+    const r = await fabricarRecuperacaoDoApp({
+      embeddings: porta,
+      recuperarLexical: async () => [trecho(1, "p1")],
+      recuperarVetor: async () => [],
+      porta: PORTA_PROIBIDA,
+    })(PEDIDO);
+    expect(r.vetorIndisponivel).toBe(true);
+    expect(r.bracosUsados).toEqual(["lexical"]);
+  });
+
+  it("a híbrida é montada com BRACOS_PADRAO (grafo DESLIGADO, sem braço de grafo) e com a porta e o banco do app", async () => {
+    const porta = criarEmbeddingsSimulado({
+      id: "motor-b",
+      dimensao: 1024,
+      modelo: "@cf/baai/bge-m3",
+    });
+    vi.mocked(fabricarRecuperarHibrida).mockClear();
+    const lexical = async () => [];
+    const vetor = async () => [];
+    fabricarRecuperacaoDoApp({
+      embeddings: porta,
+      recuperarLexical: lexical,
+      recuperarVetor: vetor,
+      porta: PORTA_PROIBIDA,
+    });
+    const deps = vi.mocked(fabricarRecuperarHibrida).mock.calls.at(-1)?.[0];
+    expect(deps?.bracos).toEqual({ lexical: true, vetor: true, grafo: false });
+    expect(deps?.bracos).toEqual(BRACOS_PADRAO);
+    expect(deps?.recuperarGrafo).toBeUndefined();
+    expect(deps?.embutir).toBe(porta);
+    expect(deps?.recuperarLexical).toBe(lexical);
+    expect(deps?.recuperarVetor).toBe(vetor);
+    // sem porta de embeddings a híbrida nem é montada
+    vi.mocked(fabricarRecuperarHibrida).mockClear();
+    fabricarRecuperacaoDoApp({
+      embeddings: null,
+      recuperarLexical: lexical,
+      recuperarVetor: vetor,
+      porta: PORTA_PROIBIDA,
+    });
+    expect(fabricarRecuperarHibrida).not.toHaveBeenCalled();
+  });
+
+  it("o grafo fica DESLIGADO (BRACOS_PADRAO): nenhum braço de grafo é chamado nem declarado", async () => {
+    const porta = criarEmbeddingsSimulado({
+      id: "motor-b",
+      dimensao: 1024,
+      modelo: "@cf/baai/bge-m3",
+    });
+    const r = await fabricarRecuperacaoDoApp({
+      embeddings: porta,
+      recuperarLexical: async () => [trecho(1, "p1")],
+      recuperarVetor: async () => [{ candidato: candidato("p1"), distancia: 0.3 }],
+      porta: PORTA_PROIBIDA,
+    })(PEDIDO);
+    expect(r.bracosUsados).not.toContain("grafo");
+    expect((r as { grafoIndisponivel?: boolean }).grafoIndisponivel ?? false).toBe(false);
+  });
+});
+
+// ---- plano 04-26a: a versão REAL de instruções, de UM lugar só (ASST-13, T-04-130) ----
+
+describe("versaoDeInstrucoesDoApp: a única fonte da versão de instruções", () => {
+  const EMBEDDINGS = { modelo: "@cf/baai/bge-m3", dimensao: 1024 };
+  const HEX64 = /^[0-9a-f]{64}$/;
+  const versao = (motores: unknown, extra: Ambiente = {}) =>
+    versaoDeInstrucoesDoApp(amb(motores, extra));
+
+  it("devolve 64 hexadecimais minúsculos e é a MESMA em duas chamadas, em ambientes distintos de mesmo conteúdo", () => {
+    const a = versao([MOTOR]);
+    expect(a).toMatch(HEX64);
+    expect(versao([MOTOR])).toBe(a);
+    expect(versao([{ ...MOTOR }])).toBe(a);
+  });
+
+  it("muda quando o MODELO muda", () => {
+    const base = versao([MOTOR]);
+    const outro = versao([{ ...MOTOR, modelo: "@cf/openai/gpt-oss-20b" }]);
+    expect(outro).toMatch(HEX64);
+    expect(outro).not.toBe(base);
+  });
+
+  it("muda quando o MOTOR (id), os parâmetros do motor ou o prazo mudam", () => {
+    const base = versao([MOTOR]);
+    const mudou = [
+      { ...MOTOR, id: "outro-motor" },
+      { ...MOTOR, parametrosExtras: { enableThinking: false } },
+      { ...MOTOR, parametrosExtras: { rejectIfBusy: true } },
+      { ...MOTOR, campoDeMaxTokens: "max_completion_tokens" },
+      { ...MOTOR, timeoutMs: 20_000 },
+    ].map((m) => versao([m]));
+    for (const v of mudou) expect(v).not.toBe(base);
+    expect(new Set(mudou).size).toBe(mudou.length);
+  });
+
+  it("muda quando os embeddings entram ou o modelo deles muda (a recuperação é parte da versão)", () => {
+    const sem = versao([MOTOR]);
+    const com = versao([{ ...MOTOR, embeddings: EMBEDDINGS }]);
+    const outro = versao([
+      { ...MOTOR, embeddings: { ...EMBEDDINGS, modelo: "@cf/openai/gpt-oss-20b" } },
+    ]);
+    expect(new Set([sem, com, outro]).size).toBe(3);
+  });
+
+  it("muda quando um segundo motor entra na cadeia (o roteador pode servir por ele)", () => {
+    const b = { ...MOTOR, id: "motor-b", modelo: "@cf/google/gemma-4-26b-a4b-it" };
+    expect(versao([MOTOR, b])).not.toBe(versao([MOTOR]));
+    expect(versao([MOTOR, b])).not.toBe(versao([b, MOTOR]));
+  });
+
+  it("NÃO muda com o que não é comportamento: a URL, a conta, o loopback de teste e a chave", () => {
+    const base = versao([MOTOR]);
+    expect(versao([{ ...MOTOR, baseUrl: "https://outro.exemplo.com/ai/v1" }])).toBe(base);
+    expect(versao([MOTOR], { CLOUDFLARE_ACCOUNT_ID: "outra-conta" })).toBe(base);
+    expect(versao([MOTOR], { CLOUDFLARE_API_TOKEN: "outra-chave-ficticia" })).toBe(base);
+    expect(versao([LOOPBACK], { JNF_E2E: "1" })).toBe(base);
+  });
+
+  it("o hash não carrega URL, conta nem chave (a versão é sha256: nada além de hexadecimais)", () => {
+    expect(versao([MOTOR])).not.toContain(CANARIO_DA_CHAVE);
+  });
+
+  it("mudar `LIMIAR_DE_SIMILARIDADE` muda a versão (o limiar nasce `null` e é parte da configuração de recuperação)", async () => {
+    const limiar = await import("@/modules/assistente/limiar");
+    expect(limiar.LIMIAR_DE_SIMILARIDADE).toBeNull();
+    const base = versao([MOTOR]);
+    vi.resetModules();
+    vi.doMock("@/modules/assistente/limiar", async (original) => ({
+      ...(await original<typeof import("@/modules/assistente/limiar")>()),
+      LIMIAR_DE_SIMILARIDADE: 0.42,
+    }));
+    try {
+      const mexido = await import("@/modules/assistente/perguntar-do-app");
+      const v = mexido.versaoDeInstrucoesDoApp(amb([MOTOR]));
+      expect(v).toMatch(HEX64);
+      expect(v).not.toBe(base);
+      // outro valor, outra versão
+      vi.resetModules();
+      vi.doMock("@/modules/assistente/limiar", async (original) => ({
+        ...(await original<typeof import("@/modules/assistente/limiar")>()),
+        LIMIAR_DE_SIMILARIDADE: 0.43,
+      }));
+      const outro = (await import("@/modules/assistente/perguntar-do-app")).versaoDeInstrucoesDoApp(
+        amb([MOTOR]),
+      );
+      expect(outro).not.toBe(v);
+    } finally {
+      vi.doUnmock("@/modules/assistente/limiar");
+      vi.resetModules();
+    }
+  });
+
+  it("sem motor, com modelo sem preço ou com embeddings sem preço: falha ALTA (nunca uma versão de mentira)", () => {
+    for (const vazio of [{}, { ASSISTENTE_MOTORES: "desligado" }, { ASSISTENTE_MOTORES: "[]" }]) {
+      expect(() => versaoDeInstrucoesDoApp(vazio)).toThrow();
+    }
+    expect(() => versao([{ ...MOTOR, modelo: "@cf/exemplo/sem-preco" }])).toThrow(
+      ModeloSemPrecoError,
+    );
+    expect(() =>
+      versao([{ ...MOTOR, embeddings: { modelo: "@cf/exemplo/sem-preco", dimensao: 1024 } }]),
+    ).toThrow(ModeloSemPrecoError);
+    expect(() => versao([{ ...MOTOR, embeddings: { ...EMBEDDINGS, dimensao: 768 } }])).toThrow(
+      /ASSISTENTE_MOTORES inválida/,
+    );
+  });
+
+  it("o orquestrador usa EXATAMENTE essa versão: a `meta` de um pedido real (crise: sem banco, sem provedor) é a mesma, em cada configuração", async () => {
+    const configuracoes = [
+      [MOTOR],
+      [{ ...MOTOR, embeddings: EMBEDDINGS }],
+      [{ ...MOTOR, modelo: "@cf/openai/gpt-oss-20b", parametrosExtras: { enableThinking: false } }],
+      [MOTOR, { ...MOTOR, id: "motor-b" }],
+    ];
+    const vistas = new Set<string>();
+    for (const motores of configuracoes) {
+      const ambiente = amb(motores);
+      const { meta, resposta } = await montarPerguntarDoApp(ambiente)({
+        estudanteId: "00000000-0000-4000-8000-0000000000aa",
+        pergunta: "Eu quero me matar hoje.",
+      });
+      expect(resposta.estado).toBe("crise");
+      expect(meta.versaoInstrucoes).toBe(versaoDeInstrucoesDoApp(ambiente));
+      expect(meta.versaoInstrucoes).toMatch(HEX64);
+      vistas.add(meta.versaoInstrucoes);
+    }
+    expect(vistas.size).toBe(configuracoes.length);
+  });
+
+  it("o Assistente fechado não finge ter versão: a constante não é um hash e nenhum portão a aceitaria", async () => {
+    for (const ambiente of [{}, { ASSISTENTE_MOTORES: "desligado" }, amb("{")]) {
+      const { meta, resposta } = await montarPerguntarDoApp(ambiente)({
+        estudanteId: "00000000-0000-4000-8000-0000000000aa",
+        pergunta: "Eu quero me matar hoje.",
+      });
+      expect(resposta.estado).toBe("crise");
+      expect(meta.versaoInstrucoes).toBe(VERSAO_DE_INSTRUCOES_DO_ASSISTENTE_FECHADO);
+    }
+    expect(VERSAO_DE_INSTRUCOES_DO_ASSISTENTE_FECHADO).not.toMatch(HEX64);
+  });
+
+  it("a versão é calculada em UM lugar: `calcularVersaoDeInstrucoes` só é chamada uma vez em todo o código do produto", () => {
+    const raiz = join(AQUI, "..", "..", "..");
+    const arquivosDe = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+        e.isDirectory()
+          ? arquivosDe(join(dir, e.name))
+          : /\.(ts|tsx)$/.test(e.name)
+            ? [join(dir, e.name)]
+            : [],
+      );
+    const chamadas = [...arquivosDe(join(raiz, "src")), ...arquivosDe(join(raiz, "scripts"))]
+      .filter((a) => !a.endsWith(`${sep}versao-de-instrucoes.ts`))
+      .filter((a) =>
+        /\bcalcularVersaoDeInstrucoes\s*\(/.test(readFileSync(a, "utf8").replace(/\/\/.*$/gm, "")),
+      );
+    expect(chamadas.map((a) => a.slice(raiz.length + 1))).toEqual([
+      join("src", "modules", "assistente", "perguntar-do-app.ts"),
+    ]);
+    // e a literal provisória não existe mais
+    const app = readFileSync(
+      join(raiz, "src", "modules", "assistente", "perguntar-do-app.ts"),
+      "utf8",
+    );
+    expect(app).not.toContain("v1-sem-hash");
+    expect(app).not.toContain("VERSAO_DE_INSTRUCOES_PROVISORIA");
   });
 });

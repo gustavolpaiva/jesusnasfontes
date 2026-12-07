@@ -11,3 +11,11 @@ export const LIMIAR_INICIAL: Limiar = Object.freeze({
   minTokensCitados: 5,
   minTermos: 3,
 });
+
+// Limiar de SIMILARIDADE da recuperação (plano 04-26a; usado pela recusa em camadas do plano 04-26b): a distância do topo do braço
+// vetorial acima da qual a pergunta é tratada como sem fonte, para poupar a chamada de geração.
+//
+// NÃO CALIBRADO: nasce `null` (sem limiar) e SÓ o SP-10 (plano 04-41), medido na metade ABERTA do conjunto de avaliação, o define. Mudar o
+// valor depois de ver a metade reservada é proibido (critério congelado). Ele entra na configuração de recuperação que alimenta a versão de
+// instruções (`versaoDeInstrucoesDoApp`): trocar o valor troca a versão e invalida o atestado do portão, que é o desenho.
+export const LIMIAR_DE_SIMILARIDADE: number | null = null;

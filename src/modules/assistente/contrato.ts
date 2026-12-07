@@ -82,10 +82,21 @@ export type DivergenciaExibida = {
   leituras: LeituraDeDivergencia[];
 };
 
-/** Quem atendeu o pedido: o motor que serviu (ou null quando nenhum foi chamado) e a versão de instruções. */
+/** Os braços da recuperação (o mesmo vocabulário de `recuperar-hibrida.ts`; aqui só o nome, sem importar o módulo do banco). */
+export const BRACOS_DE_RECUPERACAO = ["lexical", "vetor", "grafo"] as const;
+export type BracoDeRecuperacao = (typeof BRACOS_DE_RECUPERACAO)[number];
+
+/**
+ * Metadados do pedido: o motor que serviu (ou null quando nenhum foi chamado) e a versão de instruções, que a ação grava no
+ * histórico; `bracosUsados` e `vetorIndisponivel` NUNCA vão ao Estudante nem ao histórico. `bracosUsados` são os braços que RESPONDERAM (vazio antes da recuperação e quando nenhum respondeu);
+ * `vetorIndisponivel` é verdadeiro quando o vetor não respondeu (sem embeddings configurados, porta ou banco fora) e a recuperação
+ * degradou para o lexical, declarado.
+ */
 export type MetaDoPedido = {
   motor: string | null;
   versaoInstrucoes: string;
+  bracosUsados: BracoDeRecuperacao[];
+  vetorIndisponivel: boolean;
 };
 
 /** A união discriminada por `estado` que a tela e o histórico consomem; os campos de cada um são os da pesquisa. */
@@ -143,6 +154,8 @@ export const esquemaDaDivergencia = z.strictObject({
 export const esquemaDaMetaDoPedido = z.strictObject({
   motor: z.string().nullable(),
   versaoInstrucoes: z.string(),
+  bracosUsados: z.array(z.enum(BRACOS_DE_RECUPERACAO)),
+  vetorIndisponivel: z.boolean(),
 });
 
 /** O esquema estrito de cada variante: união discriminada por `estado`; desconhecido, faltando e extra reprova. */

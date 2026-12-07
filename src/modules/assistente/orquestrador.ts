@@ -1,6 +1,11 @@
 import { analisar } from "./analisador";
 import { afirmacaoExibida } from "./citacao-exibida";
-import type { AfirmacaoExibida, MetaDoPedido, RespostaDoAssistente } from "./contrato";
+import type {
+  AfirmacaoExibida,
+  BracoDeRecuperacao,
+  MetaDoPedido,
+  RespostaDoAssistente,
+} from "./contrato";
 import { exaustivo } from "./contrato";
 import type { ResultadoDeCrise } from "./crise";
 import type { ConsultaExpandida } from "./expansao";
@@ -36,8 +41,10 @@ import type { VerificadorSemantico } from "./verificador-semantico";
 //      Assistente (sem ele devolve `consentimento` com a versão atual). Nenhum dos dois atrasa a ajuda de crise: ela já saiu no passo 1,
 //      e a ordem mora AQUI, no orquestrador, para que nenhum ponto de entrada (ação, rota, script) consiga pôr o consentimento, a cota ou a
 //      sessão com consentimento na frente da crise. Sem consentimento: nada é recuperado, o livro não muda e o provedor não é chamado;
-//   4. recuperação (até 8 trechos). Zero trechos devolve `sem_fonte` sem chamar o provedor (poupa a chamada; a recusa nunca depende só de
-//      busca vazia: o plano 04-26b acrescenta as outras camadas);
+//   4. recuperação (até 8 trechos; a dependência é a híbrida, texto mais vetor, ou a lexical declarada, plano 04-26a). Ela devolve os
+//      trechos, a distância do topo do vetor (do plano 04-26b), os braços que responderam e se o vetor ficou indisponível; os dois últimos
+//      vão à `meta`, nunca ao Estudante, ao modelo nem ao histórico. Zero trechos devolve `sem_fonte` sem chamar o provedor (poupa a
+//      chamada; a recusa nunca depende só de busca vazia: o plano 04-26b acrescenta as outras camadas);
 //   5. `trechosSemFronteira` é a lista ÚNICA: o prompt e o conjunto que o validador recebe saem dela (o modelo nunca cita o que não viu e
 //      o validador nunca aceita o que o modelo não viu);
 //   6. o roteador decide interruptor, cota e provedor; os quatro estados que não são `ok` viram os estados do contrato;
@@ -114,12 +121,29 @@ export function proximoDiaDeSaoPaulo(agora: Date): Date {
   return new Date((diaLocal + 1) * DIA_MS + DESLOCAMENTO_DE_SAO_PAULO_MS);
 }
 
+/** O pedido da recuperação: as consultas expandidas (braço lexical) e a PERGUNTA inteira (braço vetorial a embute; é dado pessoal). */
+export type PedidoDeRecuperacaoDoOrquestrador = PedidoDeRecuperacao & { pergunta: string };
+
+/** O que a recuperação devolve ao orquestrador (plano 04-26a). */
+export type RecuperacaoDoOrquestrador = {
+  trechos: TrechoRecuperado[];
+  /**
+   * A menor distância vetorial (a do topo) ou `null` sem braço vetorial. O orquestrador ainda não a usa: o limiar de recusa
+   * (`LIMIAR_DE_SIMILARIDADE`, nasce `null`) é do plano 04-26b.
+   */
+  melhorDistancia: number | null;
+  /** Os braços que RESPONDERAM. */
+  bracosUsados: BracoDeRecuperacao[];
+  /** O vetor não respondeu (sem embeddings, porta ou banco fora): a recuperação degradou para o lexical, declarado. */
+  vetorIndisponivel: boolean;
+};
+
 export type DependenciasDoOrquestrador = {
   /** `detectarCrise` de `crise.ts` (síncrona, sem E/S). */
   detectarCrise: (pergunta: unknown) => ResultadoDeCrise;
   /** `expandirConsulta` com o glossário; a composição real é do plano 04-12b. */
   expandir: (consultaPt: string) => ConsultaExpandida;
-  recuperar: (pedido: PedidoDeRecuperacao) => Promise<TrechoRecuperado[]>;
+  recuperar: (pedido: PedidoDeRecuperacaoDoOrquestrador) => Promise<RecuperacaoDoOrquestrador>;
   /** O `responder` do roteador (ou um falso nos testes). */
   responder: (pedido: PedidoDoRoteador) => Promise<Resposta>;
   motores: readonly string[];
@@ -149,9 +173,19 @@ export function fabricarPerguntar(deps: DependenciasDoOrquestrador) {
   const gerarFronteira = deps.gerarFronteira ?? (() => gerarFronteiraPadrao());
   const agora = deps.agora ?? (() => new Date());
 
-  const saida = (resposta: RespostaDoAssistente, motor: string | null): SaidaDoOrquestrador => ({
+  // Antes da recuperação (crise, consentimento) nenhum braço rodou: a meta leva os campos neutros. Depois dela, o que ela declarou.
+  const saida = (
+    resposta: RespostaDoAssistente,
+    motor: string | null,
+    recuperacao?: Pick<RecuperacaoDoOrquestrador, "bracosUsados" | "vetorIndisponivel">,
+  ): SaidaDoOrquestrador => ({
     resposta,
-    meta: { motor, versaoInstrucoes: deps.versaoInstrucoes },
+    meta: {
+      motor,
+      versaoInstrucoes: deps.versaoInstrucoes,
+      bracosUsados: recuperacao ? [...recuperacao.bracosUsados] : [],
+      vetorIndisponivel: recuperacao?.vetorIndisponivel ?? false,
+    },
   });
 
   /** Os quatro estados do roteador que não são `ok`, no vocabulário do contrato (campos neutros que o plano 04-30 preenche). */
@@ -207,18 +241,24 @@ export function fabricarPerguntar(deps: DependenciasDoOrquestrador) {
     try {
       // (4) Recuperação.
       const consulta = deps.expandir(pergunta);
-      const recuperados = await deps.recuperar({
+      const recuperacao = await deps.recuperar({
+        pergunta,
         consultaPt: consulta.consultaPt,
         consultaEn: consulta.consultaEn,
         limite: LIMITE_DE_TRECHOS_RECUPERADOS,
       });
-      if (recuperados.length === 0) return saida({ estado: "sem_fonte", descartadas: 0 }, null);
+      const { trechos: recuperados } = recuperacao;
+      if (recuperados.length === 0) {
+        return saida({ estado: "sem_fonte", descartadas: 0 }, null, recuperacao);
+      }
 
       // (5) A lista única de trechos: o que o modelo vê é o que o validador recebe.
       etapa = "mensagens";
       const fronteira = gerarFronteira();
       const trechos = trechosSemFronteira(recuperados, fronteira);
-      if (trechos.length === 0) return saida({ estado: "sem_fonte", descartadas: 0 }, null);
+      if (trechos.length === 0) {
+        return saida({ estado: "sem_fonte", descartadas: 0 }, null, recuperacao);
+      }
       const mensagens = montarMensagens({ pergunta, trechos, fronteira });
       const unidadesEstimadas = deps.estimar({
         caracteresDeEntrada: mensagens.reduce((soma, m) => soma + m.conteudo.length, 0),
@@ -236,7 +276,7 @@ export function fabricarPerguntar(deps: DependenciasDoOrquestrador) {
         maxTokens: MAX_TOKENS_DA_RESPOSTA,
       });
       if (dadoPeloRoteador.estado !== "ok")
-        return saida(estadoSemTexto(dadoPeloRoteador.estado), null);
+        return saida(estadoSemTexto(dadoPeloRoteador.estado), null, recuperacao);
       const { motor, texto, uso } = dadoPeloRoteador;
 
       // (7) Analisador estrito. O roteador não expõe o motivo de parada: `uso.saida` no teto de `maxTokens` é o sinal de corte, e a
@@ -244,7 +284,9 @@ export function fabricarPerguntar(deps: DependenciasDoOrquestrador) {
       etapa = "validacao";
       const truncado = uso.saida !== null && uso.saida >= MAX_TOKENS_DA_RESPOSTA;
       const analise = analisar(texto, { truncado });
-      if (analise.tipo === "recusa") return saida({ estado: "sem_fonte", descartadas: 0 }, motor);
+      if (analise.tipo === "recusa") {
+        return saida({ estado: "sem_fonte", descartadas: 0 }, motor, recuperacao);
+      }
 
       // (8) Cada afirmação sozinha: léxico, depois o verificador semântico.
       const paraOValidador = paraTrechosDoValidador(trechos);
@@ -264,8 +306,9 @@ export function fabricarPerguntar(deps: DependenciasDoOrquestrador) {
       }
 
       // (9) Nenhuma sobreviveu: sem fonte, com a contagem.
-      if (afirmacoes.length === 0) return saida({ estado: "sem_fonte", descartadas }, motor);
-      return saida({ estado: "resposta", afirmacoes, descartadas }, motor);
+      if (afirmacoes.length === 0)
+        return saida({ estado: "sem_fonte", descartadas }, motor, recuperacao);
+      return saida({ estado: "resposta", afirmacoes, descartadas }, motor, recuperacao);
     } catch {
       // O erro pode carregar a pergunta ou texto do modelo: descarta sem ler; só a etapa (conjunto fechado) sobra.
       throw new ErroDoAssistente(etapa);

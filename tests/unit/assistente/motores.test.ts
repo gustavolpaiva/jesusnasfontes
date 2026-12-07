@@ -304,3 +304,80 @@ describe("lerMotores: parâmetros extras de lista fechada e campo do teto (plano
     }
   });
 });
+
+describe("lerMotores: embeddings do mesmo motor (plano 04-26a, ASST-04, D-37)", () => {
+  const EMBEDDINGS = { modelo: "@cf/baai/bge-m3", dimensao: 1024 };
+  const com = (extra: Record<string, unknown>) => amb(JSON.stringify([{ ...MOTOR, ...extra }]));
+
+  it("aceita `embeddings: { modelo, dimensao: 1024 }` e devolve o objeto como veio", () => {
+    expect(lerMotores(com({ embeddings: EMBEDDINGS }))).toEqual([
+      { ...MOTOR, embeddings: EMBEDDINGS },
+    ]);
+  });
+
+  it("sem o campo o motor não tem embeddings: a leitura NÃO inventa a chave", () => {
+    expect(lerMotores(amb(JSON.stringify([MOTOR])))[0]).not.toHaveProperty("embeddings");
+  });
+
+  it("a dimensão é SÓ 1.024: outra dimensão, texto, ausente ou nula reprovam (falha alta, nunca degradação muda)", () => {
+    for (const dimensao of [768, 1023, 1025, 4096, 0, -1, 1024.5, "1024", null, undefined, true]) {
+      expect(
+        () => lerMotores(com({ embeddings: { modelo: EMBEDDINGS.modelo, dimensao } })),
+        String(dimensao),
+      ).toThrow(/embeddings\.dimensao/);
+    }
+  });
+
+  it("o modelo segue o formato do modelo de chat: ASCII visível sem espaço, 1 a 200", () => {
+    for (const modelo of ["", "com espaço", "acentuação-é", "x".repeat(201), 5, null, undefined]) {
+      expect(
+        () => lerMotores(com({ embeddings: { modelo, dimensao: 1024 } })),
+        String(modelo),
+      ).toThrow(/embeddings\.modelo/);
+    }
+    expect(
+      lerMotores(com({ embeddings: { modelo: "x".repeat(200), dimensao: 1024 } })),
+    ).toHaveLength(1);
+  });
+
+  it("campo extra dentro de `embeddings` reprova (esquema estrito: nem baseUrl, nem chave, nem outro nome)", () => {
+    for (const extra of [
+      { baseUrl: "https://api.cloudflare.com/client/v4/ai/v1" },
+      { nomeDaVariavelDaChave: "CLOUDFLARE_API_TOKEN" },
+      { timeoutMs: 5_000 },
+      { truncate_inputs: true },
+      { id: "outro" },
+    ]) {
+      expect(
+        () => lerMotores(com({ embeddings: { ...EMBEDDINGS, ...extra } })),
+        JSON.stringify(extra),
+      ).toThrow(/embeddings/);
+    }
+  });
+
+  it("`embeddings` que não é objeto (texto, número, nulo, lista, vazio) reprova", () => {
+    for (const forma of ["@cf/baai/bge-m3", 1024, null, true, [EMBEDDINGS], {}]) {
+      expect(() => lerMotores(com({ embeddings: forma })), JSON.stringify(forma)).toThrow(
+        /embeddings/,
+      );
+    }
+  });
+
+  it("a recusa lista só o caminho, nunca o valor lido", () => {
+    const SEGREDO = "SENTINELA-EM-EMBEDDINGS";
+    for (const embeddings of [
+      { modelo: SEGREDO, dimensao: 1024, [SEGREDO]: 1 },
+      { modelo: "@cf/baai/bge-m3", dimensao: SEGREDO },
+      { [SEGREDO]: true },
+    ]) {
+      try {
+        lerMotores(com({ embeddings }));
+        expect.unreachable();
+      } catch (e) {
+        const m = String((e as Error).message);
+        expect(m).toMatch(/ASSISTENTE_MOTORES inválida/);
+        expect(m).not.toContain(SEGREDO);
+      }
+    }
+  });
+});

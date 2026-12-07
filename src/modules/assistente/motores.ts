@@ -11,12 +11,31 @@ import {
   marcadoresSeguros,
 } from "./adaptador-openai";
 import { ID_DE_PROVEDOR } from "./id-de-provedor";
+import { DIMENSAO_DO_BGE_M3 } from "./porta-embeddings";
 
 export const NOME_DA_VARIAVEL_DE_MOTORES = "ASSISTENTE_MOTORES";
 export const MAXIMO_DE_MOTORES = 2;
 
+// Modelo: ASCII visível sem espaço, 1 a 200 (o mesmo formato do atestado e do banco); vale para o de chat e o de embeddings.
+const FORMATO_DO_MODELO = /^[\x21-\x7e]{1,200}$/;
+
 // `https://` sempre; o loopback http é só de teste e só entra quando QUEM COMPÕE passa `aceitarLoopbackHttp` (plano 04-12a: o
 // `montarPortasDoApp` o liga apenas com `JNF_E2E=1` e sem `VERCEL_ENV`). Sem a opção nada muda em produção.
+/**
+ * A configuração de embeddings do MESMO motor (plano 04-26a): só o modelo e a dimensão. O endereço, a chave (por nome) e o prazo são os do
+ * motor; o esquema é estrito, então nada mais cabe aqui. A dimensão é a do `bge-m3` e a do banco (`halfvec(1024)`, migração 0047):
+ * qualquer outra é erro de configuração, nunca vetor truncado ou preenchido.
+ */
+export type ConfiguracaoDeEmbeddingsDoMotor = {
+  modelo: string;
+  dimensao: typeof DIMENSAO_DO_BGE_M3;
+};
+
+/** O motor como `lerMotores` o devolve: o que o adaptador de chat usa mais o campo opcional `embeddings`. */
+export type ConfiguracaoDoMotor = ConfiguracaoDoAdaptador & {
+  embeddings?: ConfiguracaoDeEmbeddingsDoMotor;
+};
+
 export type OpcoesDeLeitura = { aceitarLoopbackHttp?: boolean };
 
 function montarEsquemaDaLista(aceitarLoopbackHttp: boolean) {
@@ -29,7 +48,7 @@ function montarEsquemaDaLista(aceitarLoopbackHttp: boolean) {
         .string()
         .max(300)
         .refine((u) => (aceitarLoopbackHttp || u.startsWith("https://")) && baseUrlPermitida(u)),
-      modelo: z.string().regex(/^[\x21-\x7e]{1,200}$/),
+      modelo: z.string().regex(FORMATO_DO_MODELO),
       nomeDaVariavelDaChave: z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/),
       timeoutMs: z.number().int().min(1_000).max(60_000),
       // Lista FECHADA (plano 04-14, T-04-33): só estes dois booleanos viram campo do corpo do pedido; chave desconhecida ou valor que
@@ -42,6 +61,13 @@ function montarEsquemaDaLista(aceitarLoopbackHttp: boolean) {
         .optional(),
       // Nome do campo do teto de tokens: união fechada, nunca texto livre.
       campoDeMaxTokens: z.enum(CAMPOS_DE_MAX_TOKENS).optional(),
+      // Embeddings do mesmo motor (plano 04-26a): sem o campo o motor não tem embeddings. Esquema estrito, modelo no formato do de chat.
+      embeddings: z
+        .strictObject({
+          modelo: z.string().regex(FORMATO_DO_MODELO),
+          dimensao: z.literal(DIMENSAO_DO_BGE_M3),
+        })
+        .optional(),
     })
     // Marcador do caminho só nomeia identificador (`..._ID`), nunca a chave nem nome de segredo.
     .refine((m) => marcadoresSeguros(m.baseUrl, m.nomeDaVariavelDaChave), { path: ["baseUrl"] });
@@ -60,7 +86,7 @@ const ESQUEMA_COM_LOOPBACK_DE_TESTE = montarEsquemaDaLista(true);
 export function lerMotores(
   ambiente: Record<string, string | undefined>,
   opcoes: OpcoesDeLeitura = {},
-): ConfiguracaoDoAdaptador[] {
+): ConfiguracaoDoMotor[] {
   const bruto = ambiente[NOME_DA_VARIAVEL_DE_MOTORES]?.trim() ?? "";
   if (bruto === "" || bruto.toLowerCase() === "desligado") return [];
 

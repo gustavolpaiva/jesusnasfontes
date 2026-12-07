@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -5,7 +6,11 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, inject, it, vi } from "vitest";
 import { fabricarComAssistente } from "@/db/com-assistente";
-import { esquemaDaResposta, type RespostaDoAssistente } from "@/modules/assistente/contrato";
+import {
+  esquemaDaMetaDoPedido,
+  esquemaDaResposta,
+  type RespostaDoAssistente,
+} from "@/modules/assistente/contrato";
 import { detectarCrise } from "@/modules/assistente/crise";
 import { fabricarDisjuntor } from "@/modules/assistente/disjuntor";
 import { expandirConsulta } from "@/modules/assistente/expansao";
@@ -21,12 +26,15 @@ import {
   PerguntaInvalidaError,
   proximoDiaDeSaoPaulo,
 } from "@/modules/assistente/orquestrador";
+import { fabricarRecuperacaoDoApp } from "@/modules/assistente/perguntar-do-app";
 import type { PortaDeProvedor, UsoRelatado } from "@/modules/assistente/porta";
+import { criarEmbeddingsSimulado } from "@/modules/assistente/porta-embeddings";
 import {
   fabricarRecuperar,
   type PedidoDeRecuperacao,
   type TrechoRecuperado,
 } from "@/modules/assistente/recuperacao";
+import { fabricarRecuperarVetor } from "@/modules/assistente/recuperar-hibrida";
 import {
   fabricarRoteador,
   type PedidoDoRoteador,
@@ -108,6 +116,22 @@ const COM_CONSENTIMENTO = {
 const estimar: DependenciasDoOrquestrador["estimar"] = (e) =>
   estimarUnidades({ modelo: "@cf/zai-org/glm-4.7-flash", ...e });
 
+// Plano 04-26a: a dependência `recuperar` devolve `{ trechos, melhorDistancia, bracosUsados, vetorIndisponivel }`. Os testes antigos
+// injetam a lista de antes; este adaptador a embrulha como a recuperação SÓ lexical (sem vetor, `vetorIndisponivel` declarado).
+const daLista =
+  (
+    lista: (pedido: PedidoDeRecuperacao) => Promise<TrechoRecuperado[]>,
+  ): DependenciasDoOrquestrador["recuperar"] =>
+  async (pedido) => {
+    const trechos = await lista(pedido);
+    return {
+      trechos,
+      melhorDistancia: null,
+      bracosUsados: trechos.length > 0 ? ["lexical"] : [],
+      vetorIndisponivel: true,
+    };
+  };
+
 // ---------------------------------------------------------------------------------------------------------------------------------
 // Sem banco: a função pura da hora de volta, o mapa dos estados do roteador, o erro de texto fixo e o que o módulo não faz.
 
@@ -147,7 +171,7 @@ describe("orquestrador: partes que não dependem do banco", () => {
   const base = (sobre: Partial<DependenciasDoOrquestrador> = {}): DependenciasDoOrquestrador => ({
     detectarCrise,
     expandir: (c) => expandirConsulta(c, GLOSSARIO),
-    recuperar: async () => [trecho(1)],
+    recuperar: daLista(async () => [trecho(1)]),
     responder: async () => ({ estado: "desligado" }),
     motores: ["motor-falso"],
     portas: {},
@@ -205,7 +229,12 @@ describe("orquestrador: partes que não dependem do banco", () => {
         const { resposta, meta } = await perguntar({ estudanteId: ESTUDANTE, pergunta: PERGUNTA });
         expect(resposta).toEqual(esperado);
         expect(esquemaDaResposta.safeParse(resposta).success).toBe(true);
-        expect(meta).toEqual({ motor: null, versaoInstrucoes: "teste-v1" });
+        expect(meta).toEqual({
+          motor: null,
+          versaoInstrucoes: "teste-v1",
+          bracosUsados: ["lexical"],
+          vetorIndisponivel: true,
+        });
         expect(criarVerificador).not.toHaveBeenCalled();
       });
     }
@@ -216,9 +245,9 @@ describe("orquestrador: partes que não dependem do banco", () => {
       const responder = vi.fn(async (): Promise<Resposta> => ({ estado: "desligado" }));
       const perguntar = fabricarPerguntar(
         base({
-          recuperar: async () => [
+          recuperar: daLista(async () => [
             trecho(1, { texto: `Texto com a fronteira ${FRONTEIRA} dentro.` }),
-          ],
+          ]),
           responder,
         }),
       );
@@ -271,9 +300,9 @@ describe("orquestrador: partes que não dependem do banco", () => {
     it("falha na recuperação", async () => {
       const erro = await falhar(
         base({
-          recuperar: async (_: PedidoDeRecuperacao) => {
+          recuperar: daLista(async (_: PedidoDeRecuperacao) => {
             throw new Error(`falha com ${CANARIO}`);
-          },
+          }),
         }),
       );
       confere(erro, "recuperacao");
@@ -343,7 +372,7 @@ describe("orquestrador: partes que não dependem do banco", () => {
 
     it("a pergunta é aparada antes de tudo", async () => {
       const recuperar = vi.fn(async (_: PedidoDeRecuperacao): Promise<TrechoRecuperado[]> => []);
-      const perguntar = fabricarPerguntar(base({ recuperar }));
+      const perguntar = fabricarPerguntar(base({ recuperar: daLista(recuperar) }));
       await perguntar({ estudanteId: ESTUDANTE, pergunta: "   Quem governou a Judeia?   " });
       expect(recuperar.mock.calls[0]?.[0].consultaPt).toBe("Quem governou a Judeia?");
     });
@@ -351,7 +380,7 @@ describe("orquestrador: partes que não dependem do banco", () => {
     it("a crise vem antes do limite de tamanho: pergunta longa que declara risco recebe a ajuda, não um erro", async () => {
       const responder = vi.fn(async (): Promise<Resposta> => ({ estado: "desligado" }));
       const recuperar = vi.fn(async (_: PedidoDeRecuperacao): Promise<TrechoRecuperado[]> => []);
-      const perguntar = fabricarPerguntar(base({ responder, recuperar }));
+      const perguntar = fabricarPerguntar(base({ responder, recuperar: daLista(recuperar) }));
       const longa = `Eu quero me matar. ${"a".repeat(2_500)}`;
       const { resposta, meta } = await perguntar({ estudanteId: ESTUDANTE, pergunta: longa });
       expect(resposta).toEqual({ estado: "crise", classe: "vida" });
@@ -372,12 +401,22 @@ describe("orquestrador: partes que não dependem do banco", () => {
       const responder = vi.fn(async (): Promise<Resposta> => ({ estado: "desligado" }));
       const criarVerificador = vi.fn(() => criarVerificadorSimulado());
       const perguntar = fabricarPerguntar(
-        base({ ...SEM_ACEITE_DO_ASSISTENTE, recuperar, responder, criarVerificador }),
+        base({
+          ...SEM_ACEITE_DO_ASSISTENTE,
+          recuperar: daLista(recuperar),
+          responder,
+          criarVerificador,
+        }),
       );
       const { resposta, meta } = await perguntar({ estudanteId: ESTUDANTE, pergunta: PERGUNTA });
       expect(resposta).toEqual({ estado: "consentimento", versao: "teste-consentimento-1" });
       expect(esquemaDaResposta.safeParse(resposta).success).toBe(true);
-      expect(meta).toEqual({ motor: null, versaoInstrucoes: "teste-v1" });
+      expect(meta).toEqual({
+        motor: null,
+        versaoInstrucoes: "teste-v1",
+        bracosUsados: [],
+        vetorIndisponivel: false,
+      });
       expect(recuperar).not.toHaveBeenCalled();
       expect(responder).not.toHaveBeenCalled();
       expect(criarVerificador).not.toHaveBeenCalled();
@@ -388,7 +427,7 @@ describe("orquestrador: partes que não dependem do banco", () => {
         async (_: PedidoDeRecuperacao): Promise<TrechoRecuperado[]> => [trecho(1)],
       );
       const responder = vi.fn(async (): Promise<Resposta> => ({ estado: "desligado" }));
-      const perguntar = fabricarPerguntar(base({ recuperar, responder }));
+      const perguntar = fabricarPerguntar(base({ recuperar: daLista(recuperar), responder }));
       await perguntar({ estudanteId: ESTUDANTE, pergunta: PERGUNTA });
       expect(recuperar).toHaveBeenCalledTimes(1);
       expect(responder).toHaveBeenCalledTimes(1);
@@ -415,7 +454,7 @@ describe("orquestrador: partes que não dependem do banco", () => {
         base({
           consentimentoDaPlataforma: plataforma,
           consentimentoVigente: assistente,
-          recuperar,
+          recuperar: daLista(recuperar),
           responder,
         }),
       );
@@ -457,7 +496,7 @@ describe("orquestrador: partes que não dependem do banco", () => {
         base({
           ...SEM_ACEITE_DA_PLATAFORMA,
           consentimentoVigente: assistente,
-          recuperar,
+          recuperar: daLista(recuperar),
           responder,
         }),
       );
@@ -504,10 +543,10 @@ describe("orquestrador: partes que não dependem do banco", () => {
             ordem.push("assistente");
             return true;
           },
-          recuperar: async () => {
+          recuperar: daLista(async () => {
             ordem.push("recuperacao");
             return [trecho(1)];
-          },
+          }),
           responder: async () => {
             ordem.push("provedor");
             return { estado: "desligado" };
@@ -524,12 +563,18 @@ describe("orquestrador: partes que não dependem do banco", () => {
           async (_: PedidoDeRecuperacao): Promise<TrechoRecuperado[]> => [trecho(1)],
         );
         const doAssistente = await fabricarPerguntar(
-          base({ consentimentoVigente: (async () => falso) as never, recuperar }),
+          base({
+            consentimentoVigente: (async () => falso) as never,
+            recuperar: daLista(recuperar),
+          }),
         )({ estudanteId: ESTUDANTE, pergunta: PERGUNTA });
         expect(doAssistente.resposta.estado).toBe("consentimento");
         await expect(
           fabricarPerguntar(
-            base({ consentimentoDaPlataforma: (async () => falso) as never, recuperar }),
+            base({
+              consentimentoDaPlataforma: (async () => falso) as never,
+              recuperar: daLista(recuperar),
+            }),
           )({
             estudanteId: ESTUDANTE,
             pergunta: PERGUNTA,
@@ -558,7 +603,7 @@ describe("orquestrador: partes que não dependem do banco", () => {
       ]) {
         let erro: unknown;
         try {
-          await fabricarPerguntar(base({ ...quebrada, recuperar, responder }))({
+          await fabricarPerguntar(base({ ...quebrada, recuperar: daLista(recuperar), responder }))({
             estudanteId: ESTUDANTE,
             pergunta: PERGUNTA,
           });
@@ -640,6 +685,137 @@ describe("orquestrador: partes que não dependem do banco", () => {
     });
   });
 
+  describe("recuperação híbrida: o que o orquestrador faz com o retorno (plano 04-26a)", () => {
+    const recuperacao =
+      (
+        sobre: Partial<Awaited<ReturnType<DependenciasDoOrquestrador["recuperar"]>>> = {},
+      ): DependenciasDoOrquestrador["recuperar"] =>
+      async () => ({
+        trechos: [trecho(1)],
+        melhorDistancia: 0.21,
+        bracosUsados: ["lexical", "vetor"],
+        vetorIndisponivel: false,
+        ...sobre,
+      });
+    const CHAVES_DA_META = ["bracosUsados", "motor", "versaoInstrucoes", "vetorIndisponivel"];
+
+    it("a dependência recebe a PERGUNTA inteira e aparada, além das consultas expandidas e do limite", async () => {
+      const recuperar = vi.fn(recuperacao({ trechos: [] }));
+      await fabricarPerguntar(base({ recuperar }))({
+        estudanteId: ESTUDANTE,
+        pergunta: `   ${PERGUNTA}   `,
+      });
+      const pedido = recuperar.mock.calls[0]?.[0];
+      expect(pedido?.pergunta).toBe(PERGUNTA);
+      expect(pedido?.consultaPt).toBe(PERGUNTA);
+      expect(typeof pedido?.consultaEn).toBe("string");
+      expect(pedido?.limite).toBe(8);
+    });
+
+    it("sem trecho: `sem_fonte` e a meta leva os braços e o aviso do vetor que a recuperação declarou", async () => {
+      const { resposta, meta } = await fabricarPerguntar(
+        base({
+          recuperar: recuperacao({
+            trechos: [],
+            melhorDistancia: null,
+            bracosUsados: [],
+            vetorIndisponivel: true,
+          }),
+        }),
+      )({ estudanteId: ESTUDANTE, pergunta: PERGUNTA });
+      expect(resposta).toEqual({ estado: "sem_fonte", descartadas: 0 });
+      expect(meta).toEqual({
+        motor: null,
+        versaoInstrucoes: "teste-v1",
+        bracosUsados: [],
+        vetorIndisponivel: true,
+      });
+    });
+
+    it("com trecho e roteador `desligado`: a meta leva os dois campos exatamente como vieram (nada fixo no orquestrador)", async () => {
+      for (const [bracosUsados, vetorIndisponivel] of [
+        [["lexical", "vetor"], false],
+        [["lexical"], true],
+        [["vetor"], false],
+      ] as const) {
+        const { resposta, meta } = await fabricarPerguntar(
+          base({ recuperar: recuperacao({ bracosUsados: [...bracosUsados], vetorIndisponivel }) }),
+        )({ estudanteId: ESTUDANTE, pergunta: PERGUNTA });
+        expect(resposta).toEqual({ estado: "desligado" });
+        expect(meta.bracosUsados).toEqual(bracosUsados);
+        expect(meta.vetorIndisponivel).toBe(vetorIndisponivel);
+      }
+    });
+
+    it("trecho que contém a fronteira do pedido (sem trecho legível): a meta ainda carrega o que a recuperação declarou", async () => {
+      const { meta } = await fabricarPerguntar(
+        base({
+          recuperar: recuperacao({
+            trechos: [trecho(1, { texto: `Texto com a fronteira ${FRONTEIRA} dentro.` })],
+            vetorIndisponivel: true,
+            bracosUsados: ["lexical"],
+          }),
+        }),
+      )({ estudanteId: ESTUDANTE, pergunta: PERGUNTA });
+      expect(meta.vetorIndisponivel).toBe(true);
+      expect(meta.bracosUsados).toEqual(["lexical"]);
+    });
+
+    it("antes da recuperação (crise e consentimento) a meta tem os campos neutros: nenhum braço, vetor não indisponível", async () => {
+      const recuperar = vi.fn(recuperacao());
+      const crise = await fabricarPerguntar(base({ recuperar }))({
+        estudanteId: ESTUDANTE,
+        pergunta: PERGUNTA_DE_CRISE,
+      });
+      const semAceite = await fabricarPerguntar(
+        base({ recuperar, consentimentoVigente: async () => false }),
+      )({ estudanteId: ESTUDANTE, pergunta: PERGUNTA });
+      for (const { meta } of [crise, semAceite]) {
+        expect(meta.bracosUsados).toEqual([]);
+        expect(meta.vetorIndisponivel).toBe(false);
+      }
+      expect(recuperar).not.toHaveBeenCalled();
+    });
+
+    it("a meta tem EXATAMENTE as quatro chaves: a distância do topo fica na recuperação (é do plano 04-26b), nunca na meta", async () => {
+      const { meta } = await fabricarPerguntar(base({ recuperar: recuperacao() }))({
+        estudanteId: ESTUDANTE,
+        pergunta: PERGUNTA,
+      });
+      expect(Object.keys(meta).sort()).toEqual(CHAVES_DA_META);
+      expect(esquemaDaMetaDoPedido.safeParse(meta).success).toBe(true);
+      expect(esquemaDaMetaDoPedido.safeParse({ ...meta, melhorDistancia: 0.2 }).success).toBe(
+        false,
+      );
+      expect(esquemaDaMetaDoPedido.safeParse({ motor: null, versaoInstrucoes: "x" }).success).toBe(
+        false,
+      );
+    });
+
+    it("NÃO vão ao Estudante nem ao modelo: nem a resposta nem as mensagens do provedor trazem os campos; a ação e o histórico não os leem", async () => {
+      const responder = vi.fn(
+        async (_: PedidoDoRoteador): Promise<Resposta> => ({
+          estado: "desligado",
+        }),
+      );
+      const { resposta } = await fabricarPerguntar(
+        base({ recuperar: recuperacao({ vetorIndisponivel: true }), responder }),
+      )({ estudanteId: ESTUDANTE, pergunta: PERGUNTA });
+      expect(JSON.stringify(resposta)).not.toMatch(
+        /bracosUsados|vetorIndisponivel|melhorDistancia/,
+      );
+      expect(esquemaDaResposta.safeParse(resposta).success).toBe(true);
+      const pedidoAoRoteador = JSON.stringify(responder.mock.calls[0]?.[0].mensagens ?? []);
+      expect(pedidoAoRoteador).not.toMatch(/bracosUsados|vetorIndisponivel|melhorDistancia/);
+      const modulo = path.dirname(FONTE_DO_MODULO);
+      for (const arquivo of ["acao-perguntar.ts", "historico.ts"]) {
+        expect(readFileSync(path.join(modulo, arquivo), "utf8"), arquivo).not.toMatch(
+          /bracosUsados|vetorIndisponivel/,
+        );
+      }
+    });
+  });
+
   describe("a fonte do módulo", () => {
     const fonte = readFileSync(FONTE_DO_MODULO, "utf8");
     it("não importa nada de src/app, não lê o ambiente e não escreve em saída alguma", () => {
@@ -672,6 +848,8 @@ describe.skipIf(emNeon())("orquestrador de ponta a ponta contra o banco descart�
   let pool: pg.Pool;
   let roteador: ReturnType<typeof fabricarRoteador>;
   let recuperar: ReturnType<typeof fabricarRecuperar>;
+  let portaDoAssistente: ReturnType<typeof fabricarComAssistente>;
+  let fonteDoTeste = "";
   let seq = 0;
   let n1 = 0;
   let n2 = 0;
@@ -715,7 +893,7 @@ describe.skipIf(emNeon())("orquestrador de ponta a ponta contra o banco descart�
     return fabricarPerguntar({
       detectarCrise,
       expandir: (c) => expandirConsulta(c, GLOSSARIO),
-      recuperar,
+      recuperar: daLista(recuperar),
       responder: roteador.responder,
       motores: [motor.id],
       portas,
@@ -785,6 +963,7 @@ describe.skipIf(emNeon())("orquestrador de ponta a ponta contra o banco descart�
       disjuntor: fabricarDisjuntor(porta),
     });
     recuperar = fabricarRecuperar(porta);
+    portaDoAssistente = porta;
 
     // O Acervo do teste: uma Fonte integral publicada, em inglês, com duas seções (resumo em português e parágrafo original).
     const f = await carga.query<{ id: string }>(
@@ -793,6 +972,7 @@ describe.skipIf(emNeon())("orquestrador de ponta a ponta contra o banco descart�
        returning id`,
     );
     const fonte = (f.rows[0] as { id: string }).id;
+    fonteDoTeste = fonte;
     const secoes: [string, number, string, string[], string, string][] = [
       [
         "livro-de-teste/s1",
@@ -848,6 +1028,100 @@ describe.skipIf(emNeon())("orquestrador de ponta a ponta contra o banco descart�
     expect(n1).not.toBe(n2);
   });
 
+  describe("(k) recuperação híbrida do app contra o banco (plano 04-26a)", () => {
+    const MODELO_DOS_VETORES = "modelo-do-app-26a";
+    const PERGUNTA_SO_DO_VETOR = "zzzvetorzzz quimera sem palavra do acervo";
+    const SEM_PALAVRA = "zzzconsultasemtermozzz";
+    const simulada = () =>
+      criarEmbeddingsSimulado({ id: "motor-vetor", dimensao: 1024, modelo: MODELO_DOS_VETORES });
+    const recuperacaoDoApp = (embeddings: ReturnType<typeof simulada> | null) =>
+      fabricarRecuperacaoDoApp({
+        embeddings,
+        recuperarLexical: recuperar,
+        recuperarVetor: fabricarRecuperarVetor(portaDoAssistente),
+        porta: portaDoAssistente,
+      });
+
+    it("preparação: o vetor do parágrafo 1 é o da pergunta que o lexical não entende (sha do texto vigente: não é vetor obsoleto)", async () => {
+      const embutido = await simulada().embutir(
+        [PERGUNTA_SO_DO_VETOR],
+        new AbortController().signal,
+      );
+      if (!embutido.ok) throw new Error("porta simulada falhou");
+      await carga.query(
+        `insert into acervo.assistente_vetor (paragrafo_id, fonte_id, modelo, dim, texto_sha256, v)
+         values ($1, $2::uuid, $3, 1024, $4, $5::halfvec)`,
+        [
+          P1,
+          fonteDoTeste,
+          MODELO_DOS_VETORES,
+          createHash("sha256").update(TEXTO_P1).digest("hex"),
+          `[${(embutido.valor.vetores[0] as number[]).join(",")}]`,
+        ],
+      );
+      const nVetores = await admin.query<{ n: string }>(
+        "select count(*)::text as n from acervo.assistente_vetor where modelo = $1",
+        [MODELO_DOS_VETORES],
+      );
+      expect(nVetores.rows[0]?.n).toBe("1");
+    });
+
+    it("COM embeddings: o vetor acha o parágrafo que o lexical NÃO acha (distância 0), e o retorno declara o vetor respondendo", async () => {
+      const r = await recuperacaoDoApp(simulada())({
+        pergunta: PERGUNTA_SO_DO_VETOR,
+        consultaPt: SEM_PALAVRA,
+        consultaEn: SEM_PALAVRA,
+        limite: 8,
+      });
+      expect(r.trechos.map((t) => t.paragrafoId)).toEqual([P1]);
+      expect(r.bracosUsados).toEqual(["vetor"]);
+      expect(r.vetorIndisponivel).toBe(false);
+      expect(r.melhorDistancia).toBeCloseTo(0, 5);
+    });
+
+    it("controle negativo: SEM embeddings a mesma pergunta não acha nada, e o retorno diz que o vetor está indisponível", async () => {
+      const r = await recuperacaoDoApp(null)({
+        pergunta: PERGUNTA_SO_DO_VETOR,
+        consultaPt: SEM_PALAVRA,
+        consultaEn: SEM_PALAVRA,
+        limite: 8,
+      });
+      expect(r).toEqual({
+        trechos: [],
+        melhorDistancia: null,
+        bracosUsados: [],
+        vetorIndisponivel: true,
+      });
+    });
+
+    it("COM embeddings e modelo sem vetor guardado: o lexical responde e o vetor é declarado indisponível (nunca silêncio)", async () => {
+      const outroModelo = criarEmbeddingsSimulado({
+        id: "motor-vetor",
+        dimensao: 1024,
+        modelo: "modelo-sem-vetores-26a",
+      });
+      const consulta = expandirConsulta(PERGUNTA, GLOSSARIO);
+      const r = await recuperacaoDoApp(outroModelo)({ pergunta: PERGUNTA, ...consulta, limite: 8 });
+      expect(r.trechos.length).toBeGreaterThan(0);
+      expect(r.bracosUsados).toEqual(["lexical"]);
+      expect(r.vetorIndisponivel).toBe(true);
+    });
+
+    it("de ponta a ponta: o orquestrador, com a recuperação híbrida do app, responde com a Citação do parágrafo que SÓ o vetor achou", async () => {
+      await configurar(true, 50);
+      const m = await novoMotor([OK(linha(FRASE_1, CITACAO_1, 1)), SUSTENTA]);
+      const { resposta, meta } = await montar(m, { recuperar: recuperacaoDoApp(simulada()) })({
+        estudanteId: estudante(),
+        pergunta: PERGUNTA_SO_DO_VETOR,
+      });
+      expect(resposta.estado).toBe("resposta");
+      if (resposta.estado !== "resposta") return;
+      expect(resposta.afirmacoes[0]?.citacoes[0]?.paragrafoId).toBe(P1);
+      expect(meta.bracosUsados).toEqual(["vetor"]);
+      expect(meta.vetorIndisponivel).toBe(false);
+    });
+  });
+
   describe("(a) resposta boa: Citação do banco no idioma original", () => {
     it("devolve `resposta` com a Citação lida do banco por `paragrafoId`, em inglês", async () => {
       await configurar(true, 50);
@@ -876,7 +1150,12 @@ describe.skipIf(emNeon())("orquestrador de ponta a ponta contra o banco descart�
         rotuloDeFicha: null,
         texto: TEXTO_P1,
       });
-      expect(meta).toEqual({ motor: m.id, versaoInstrucoes: "teste-v1" });
+      expect(meta).toEqual({
+        motor: m.id,
+        versaoInstrucoes: "teste-v1",
+        bracosUsados: ["lexical"],
+        vetorIndisponivel: true,
+      });
       // uma chamada do Estudante e uma do verificador; a do verificador não gastou a cota dele (AD-13)
       expect(m.sim.chamadas()).toBe(2);
       expect(await usadoDoEstudante(e)).toBe(1);
@@ -1051,7 +1330,12 @@ describe.skipIf(emNeon())("orquestrador de ponta a ponta contra o banco descart�
       const { resposta, meta } = await montar(m)({ estudanteId: e, pergunta: PERGUNTA_DE_CRISE });
       expect(resposta).toEqual({ estado: "crise", classe: "vida" });
       expect(esquemaDaResposta.safeParse(resposta).success).toBe(true);
-      expect(meta).toEqual({ motor: null, versaoInstrucoes: "teste-v1" });
+      expect(meta).toEqual({
+        motor: null,
+        versaoInstrucoes: "teste-v1",
+        bracosUsados: [],
+        vetorIndisponivel: false,
+      });
       expect(m.sim.chamadas()).toBe(0);
       expect(await livro()).toEqual(antes);
       expect(await usadoDoEstudante(e)).toBe(0);
@@ -1096,7 +1380,7 @@ describe.skipIf(emNeon())("orquestrador de ponta a ponta contra o banco descart�
       const antes = await livro();
       const { resposta, meta } = await montar(m, {
         consentimentoVigente: async () => false,
-        recuperar: recuperacoes,
+        recuperar: daLista(recuperacoes),
       })({ estudanteId: e, pergunta: PERGUNTA });
       expect(resposta).toEqual({ estado: "consentimento", versao: "teste-consentimento-1" });
       expect(meta.motor).toBeNull();

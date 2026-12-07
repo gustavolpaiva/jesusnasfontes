@@ -16,7 +16,8 @@ import { montarPortasDoApp } from "@/modules/assistente/motores-do-app";
 import { estimarUnidades } from "@/modules/assistente/neurons";
 import {
   montarPerguntarDoApp,
-  VERSAO_DE_INSTRUCOES_PROVISORIA,
+  VERSAO_DE_INSTRUCOES_DO_ASSISTENTE_FECHADO,
+  versaoDeInstrucoesDoApp,
 } from "@/modules/assistente/perguntar-do-app";
 import type { TrechoRecuperado } from "@/modules/assistente/recuperacao";
 import { recuperar } from "@/modules/assistente/recuperacao";
@@ -131,6 +132,20 @@ const PORTAS_FALSAS = {
     },
   },
   modelos: { [MOTOR_FALSO]: MODELO },
+  embeddings: null,
+  // Plano 04-26a: a versão de instruções sai da descrição da composição; o dublê das portas traz a do motor falso.
+  descricao: {
+    motor: MOTOR_FALSO,
+    modelo: MODELO,
+    parametrosDoMotor: {
+      timeoutMs: 10_000,
+      enableThinking: null,
+      rejectIfBusy: null,
+      campoDeMaxTokens: null,
+      motoresSeguintes: [],
+    },
+    embeddings: null,
+  },
 } as unknown as ReturnType<typeof montarPortasDoApp>;
 
 /** Erro que carrega o canário em todo lugar onde um erro costuma carregar texto. */
@@ -634,12 +649,18 @@ describe("montarPerguntarDoApp: as dependências reais montadas por configuraç�
     );
   });
 
-  it("um motor configurado: o roteador recebe a ordem, as portas e a estimativa do modelo; a saída traz a versão provisória de instruções", async () => {
+  it("um motor configurado: o roteador recebe a ordem, as portas e a estimativa do modelo; a saída traz a versão REAL de instruções (plano 04-26a)", async () => {
     const perguntar = montarPerguntarDoApp(amb([MOTOR]));
     const { resposta, meta } = await perguntar(pedido);
     expect(resposta.estado).toBe("resposta");
-    expect(meta).toEqual({ motor: MOTOR_FALSO, versaoInstrucoes: VERSAO_DE_INSTRUCOES_PROVISORIA });
-    expect(VERSAO_DE_INSTRUCOES_PROVISORIA).toBe("v1-sem-hash");
+    expect(meta).toEqual({
+      motor: MOTOR_FALSO,
+      versaoInstrucoes: versaoDeInstrucoesDoApp(amb([MOTOR])),
+      // o recuperar é o dublê lexical do teste: o motor não tem embeddings, então só o lexical respondeu e o vetor está DECLARADO indisponível
+      bracosUsados: ["lexical"],
+      vetorIndisponivel: true,
+    });
+    expect(meta.versaoInstrucoes).toMatch(/^[0-9a-f]{64}$/);
     const principal = vi
       .mocked(responder)
       .mock.calls.map(([p]) => p)
@@ -710,7 +731,9 @@ describe("montarPerguntarDoApp: as dependências reais montadas por configuraç�
       expect(saida.resposta).toEqual({ estado: "desligado" });
       expect(saida.meta).toEqual({
         motor: null,
-        versaoInstrucoes: VERSAO_DE_INSTRUCOES_PROVISORIA,
+        versaoInstrucoes: VERSAO_DE_INSTRUCOES_DO_ASSISTENTE_FECHADO,
+        bracosUsados: [],
+        vetorIndisponivel: false,
       });
     }
     expect(recuperar).not.toHaveBeenCalled();
@@ -951,7 +974,7 @@ describe("a ação: o histórico recebe só a resposta validada, só nos três e
     expect(entrada).toEqual({
       pergunta: `  ${PERGUNTA}  `.slice(0, LIMITE_DE_CARACTERES_LIDOS),
       resposta: resultado.resposta,
-      versaoInstrucoes: VERSAO_DE_INSTRUCOES_PROVISORIA,
+      versaoInstrucoes: versaoDeInstrucoesDoApp({}),
       motor: MOTOR_FALSO,
     });
     // o que se guarda é o objeto do contrato (estrito), não a saída bruta do modelo
