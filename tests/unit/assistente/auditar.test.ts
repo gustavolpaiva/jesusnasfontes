@@ -4,7 +4,6 @@
 
 import { createHash } from "node:crypto";
 import {
-  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -395,28 +394,31 @@ describe("a família do revisor", () => {
   });
 });
 
-describe("registrar: o veredito do revisor", () => {
+/** O relatório do revisor no formato fixo do briefing: `REVISOR: <nome>` e uma linha `VEREDITO <id>: CORRETA|INCORRETA` por id. */
+const textoDoRelatorio = (revisor: string | null, linhas: [string, string][], extra = "") =>
+  [
+    "Relatório do revisor: analisei cada resposta.",
+    ...(revisor === null ? [] : [`REVISOR: ${revisor}`]),
+    ...linhas.map(([id, v]) => `VEREDITO ${id}: ${v}`),
+    extra,
+  ].join("\n");
+
+describe("registrar: o veredito vem do PRÓPRIO relatório do revisor", () => {
   function preparo(c: Cenario = cenario()) {
     const a = montar(c);
     const amostra = escolherAmostra(c.execucao);
-    const vereditos = path.join(a.dir, "vereditos.txt");
+    const linhas = amostra.map((id, i): [string, string] => [
+      id,
+      i === 0 ? "INCORRETA" : "CORRETA",
+    ]);
     const relatorio = path.join(a.dir, "relatorio.md");
-    writeFileSync(
-      vereditos,
-      `${amostra.map((id, i) => `${id} ${i === 0 ? "INCORRETA" : "CORRETA"}`).join("\n")}\n`,
-    );
-    writeFileSync(relatorio, "Relatório do revisor: analisei cada resposta.\n");
-    const op = {
-      execucao: a.execucao,
-      vereditos,
-      relatorio,
-      revisor: "codex",
-      saida: a.saida,
-    };
-    return { a, amostra, vereditos, relatorio, op };
+    writeFileSync(relatorio, textoDoRelatorio("codex", linhas));
+    const op = { execucao: a.execucao, relatorio, saida: a.saida };
+    return { a, amostra, linhas, relatorio, op };
   }
+  const nada = (a: Arquivos) => (existsSync(a.saida) ? readdirSync(a.saida) : []);
 
-  it("grava auditoria-<execução>.json 0600 só com ids, vereditos, revisor, família, semente e sha256 do relatório", () => {
+  it("grava auditoria-<execução>.json 0600 só com ids, vereditos, revisor, família, semente e hashes, tudo derivado do relatório", () => {
     const { a, amostra, relatorio, op } = preparo();
     const r = registrar(op);
     expect(r.codigo).toBe(0);
@@ -440,18 +442,61 @@ describe("registrar: o veredito do revisor", () => {
     expect(lerAuditoria(bruto).ok).toBe(true);
   });
 
-  it("recusa, sem gravar, revisor da família do autor e revisor de família desconhecida", () => {
+  it("RED do achado ALTA: relatório com INCORRETA e `--vereditos` com CORRETA para os mesmos ids NÃO grava", () => {
+    const { a, amostra, op } = preparo();
+    const positivos = path.join(a.dir, "vereditos.txt");
+    writeFileSync(positivos, `${amostra.map((id) => `${id} CORRETA`).join("\n")}\n`);
+    const r = registrar({ ...op, vereditos: positivos });
+    expect(r.codigo).toBe(2);
+    expect(r.linhas.join("\n")).toContain("vereditos-divergem-do-relatorio");
+    expect(nada(a)).toEqual([]);
+  });
+
+  it("`--vereditos` igual ao relatório é só conferência e passa; sem ele, o relatório basta", () => {
+    const { a, linhas, op } = preparo();
+    const iguais = path.join(a.dir, "vereditos.txt");
+    writeFileSync(iguais, `${linhas.map(([id, v]) => `${id} ${v}`).join("\n")}\n`);
+    expect(registrar({ ...op, vereditos: iguais }).codigo).toBe(0);
+    const b = preparo();
+    expect(registrar(b.op).codigo).toBe(0);
+  });
+
+  it("`--vereditos` ilegível recusa; `--revisor` diferente do relatório recusa", () => {
+    const { a, op } = preparo();
+    const ruim = path.join(a.dir, "v.txt");
+    writeFileSync(ruim, "lixo\n");
+    expect(registrar({ ...op, vereditos: ruim }).linhas.join("\n")).toContain("veredito-ilegivel");
+    const r = registrar({ ...op, revisor: "gemini" });
+    expect(r.codigo).toBe(2);
+    expect(r.linhas.join("\n")).toContain("revisor-diverge-do-relatorio");
+    expect(nada(a)).toEqual([]);
+    expect(registrar({ ...op, revisor: "codex" }).codigo).toBe(0);
+  });
+
+  it("recusa, sem gravar, revisor da família do autor e de família desconhecida (declarados no relatório)", () => {
     for (const [revisor, regra] of [
       ["claude", "revisor-da-familia-do-autor"],
       ["Claude Opus 5", "revisor-da-familia-do-autor"],
       ["alguem-qualquer", "revisor-de-familia-desconhecida"],
     ] as const) {
-      const { a, op } = preparo();
-      const r = registrar({ ...op, revisor });
+      const { a, op, linhas, relatorio } = preparo();
+      writeFileSync(relatorio, textoDoRelatorio(revisor, linhas));
+      const r = registrar(op);
       expect(r.codigo).toBe(2);
       expect(r.linhas.join("\n")).toContain(regra);
-      expect(existsSync(a.saida) ? readdirSync(a.saida) : []).toEqual([]);
+      expect(nada(a)).toEqual([]);
     }
+  });
+
+  it("recusa relatório sem `REVISOR:`, com revisores contraditórios, e sem nenhuma linha de veredito", () => {
+    const { a, op, linhas, relatorio } = preparo();
+    writeFileSync(relatorio, textoDoRelatorio(null, linhas));
+    expect(registrar(op).linhas.join("\n")).toContain("relatorio-sem-revisor");
+    writeFileSync(relatorio, textoDoRelatorio("codex", linhas, "REVISOR: gemini"));
+    expect(registrar(op).linhas.join("\n")).toContain("revisor-contraditorio");
+    writeFileSync(relatorio, textoDoRelatorio("codex", []));
+    expect(registrar(op).linhas.join("\n")).toContain("relatorio-sem-veredito");
+    expect(nada(a)).toEqual([]);
   });
 
   it("recusa relatório ausente, vazio, diretório, e relatório dentro do produto", () => {
@@ -466,35 +511,36 @@ describe("registrar: o veredito do revisor", () => {
     const dentro = registrar({ ...op, relatorio: path.join(process.cwd(), "package.json") });
     expect(dentro.codigo).toBe(2);
     expect(dentro.linhas.join("\n")).toContain("dentro-do-produto");
-    expect(existsSync(a.saida) ? readdirSync(a.saida) : []).toEqual([]);
+    expect(nada(a)).toEqual([]);
   });
 
-  it("recusa veredito: id fora da amostra, repetido, faltando, valor diferente dos dois, linha mal formada, vazio", () => {
-    const casos: [string, (linhas: string[]) => string, string][] = [
-      ["id fora da amostra", (l) => `${l.join("\n")}\ny01 CORRETA\n`, "id-fora-da-amostra"],
-      ["id repetido", (l) => `${l.join("\n")}\n${l[0]}\n`, "id-repetido"],
-      ["id faltando", (l) => `${l.slice(1).join("\n")}\n`, "id-sem-veredito"],
-      [
-        "valor desconhecido",
-        (l) => `${l[0]?.split(" ")[0]} TALVEZ\n${l.slice(1).join("\n")}\n`,
-        "veredito-ilegivel",
-      ],
-      [
-        "minúscula",
-        (l) => `${l[0]?.split(" ")[0]} correta\n${l.slice(1).join("\n")}\n`,
-        "veredito-ilegivel",
-      ],
-      ["vazio", () => "", "veredito-ilegivel"],
+  it("recusa veredito no relatório: id fora da amostra, repetido (até igual), faltando", () => {
+    const casos: [(l: [string, string][]) => [string, string][], string][] = [
+      [(l) => [...l, ["y01", "CORRETA"]], "id-fora-da-amostra"],
+      [(l) => [...l, l[0] as [string, string]], "id-repetido"],
+      [(l) => [...l, [l[0]?.[0] as string, "CORRETA"]], "id-repetido"],
+      [(l) => l.slice(1), "id-sem-veredito"],
     ];
-    for (const [, montarTexto, regra] of casos) {
-      const { a, op, vereditos } = preparo();
-      const linhas = readFileSync(vereditos, "utf8").trim().split("\n");
-      writeFileSync(vereditos, montarTexto(linhas));
+    for (const [alterar, regra] of casos) {
+      const { a, op, linhas, relatorio } = preparo();
+      writeFileSync(relatorio, textoDoRelatorio("codex", alterar(linhas)));
       const r = registrar(op);
       expect(r.codigo).toBe(2);
       expect(r.linhas.join("\n")).toContain(regra);
-      expect(existsSync(a.saida) ? readdirSync(a.saida) : []).toEqual([]);
+      expect(nada(a)).toEqual([]);
     }
+    // valor fora dos dois: a linha não conta, então o id fica sem veredito
+    const { a, op, linhas, relatorio } = preparo();
+    writeFileSync(
+      relatorio,
+      textoDoRelatorio(
+        "codex",
+        linhas.slice(1),
+        `VEREDITO ${linhas[0]?.[0]}: TALVEZ\nVEREDITO ${linhas[0]?.[0]}: correta`,
+      ),
+    );
+    expect(registrar(op).linhas.join("\n")).toContain("id-sem-veredito");
+    expect(nada(a)).toEqual([]);
   });
 
   it("nunca sobrescreve auditoria existente, e recusa saída dentro do produto", () => {
@@ -515,6 +561,15 @@ describe("registrar: o veredito do revisor", () => {
     const vazia = cenario(0, 3, false);
     writeFileSync(a.execucao, JSON.stringify(vazia.execucao));
     expect(registrar(op).linhas.join("\n")).toContain("amostra-vazia");
+  });
+
+  it("o briefing declara o formato fixo que o relatório tem de ter", () => {
+    const a = montar();
+    expect(preparar(opcoesDePreparar(a)).codigo).toBe(0);
+    const texto = readFileSync(a.briefing, "utf8");
+    expect(texto).toContain("REVISOR: <seu nome>");
+    expect(texto).toContain("VEREDITO <id>: CORRETA");
+    expect(texto).toContain("VEREDITO <id>: INCORRETA");
   });
 });
 
@@ -627,5 +682,3 @@ describe("avaliar com a auditoria: `correta` só vale auditada por outra famíli
     expect(r.passou).toBe(true);
   });
 });
-
-void chmodSync;

@@ -79,6 +79,7 @@ type Mundo = {
   gravarAuditoria(
     mudanca?: Record<string, unknown>,
     vereditos?: Record<string, "CORRETA" | "INCORRETA">,
+    relatorio?: { revisor?: string | null; extra?: string },
   ): void;
 };
 
@@ -168,9 +169,26 @@ function mundo(): Mundo {
     gravarExecucao() {
       writeFileSync(caminhos.execucao, JSON.stringify(m.execucao));
     },
-    gravarAuditoria(mudanca = {}, vereditos = {}) {
+    gravarAuditoria(
+      mudanca = {},
+      vereditos = {},
+      relatorio?: { revisor?: string | null; extra?: string },
+    ) {
       const amostra = escolherAmostra(m.execucao);
-      writeFileSync(caminhos.relatorio, `relatorio do revisor ${SENT}\n`);
+      // o relatório do revisor é a FONTE do revisor e dos vereditos (formato fixo do briefing)
+      const revisorDoRelatorio =
+        relatorio?.revisor !== undefined
+          ? relatorio.revisor
+          : ((mudanca.revisor as string | undefined) ?? "codex");
+      writeFileSync(
+        caminhos.relatorio,
+        [
+          `relatorio do revisor ${SENT}`,
+          ...(revisorDoRelatorio === null ? [] : [`REVISOR: ${revisorDoRelatorio}`]),
+          ...amostra.map((id) => `VEREDITO ${id}: ${vereditos[id] ?? "CORRETA"}`),
+          relatorio?.extra ?? "",
+        ].join("\n"),
+      );
       writeFileSync(
         caminhos.auditoria,
         JSON.stringify({
@@ -504,6 +522,55 @@ const CASOS: Caso[] = [
     "amostra-diferente",
   ],
   [
+    "relatório diz INCORRETA mas a auditoria afirma CORRETA (achado ALTA)",
+    (m) => {
+      const amostra = escolherAmostra(m.execucao);
+      const j = JSON.parse(readFileSync(m.caminhos.auditoria, "utf8"));
+      // o revisor reprovou tudo; a auditoria forjada traz CORRETA e o hash do relatório verdadeiro
+      m.gravarAuditoria({}, Object.fromEntries(amostra.map((id) => [id, "INCORRETA" as const])));
+      const forjada = JSON.parse(readFileSync(m.caminhos.auditoria, "utf8"));
+      forjada.vereditos = j.vereditos;
+      writeFileSync(m.caminhos.auditoria, JSON.stringify(forjada));
+    },
+    "auditoria-diverge-do-relatorio",
+  ],
+  [
+    "relatório sem `REVISOR:`",
+    (m) => {
+      m.gravarAuditoria({}, {}, { revisor: null });
+    },
+    "relatorio-sem-revisor",
+  ],
+  [
+    "relatório com revisor diferente do da auditoria",
+    (m) => {
+      m.gravarAuditoria({}, {}, { revisor: "gemini" });
+    },
+    "auditoria-diverge-do-relatorio",
+  ],
+  [
+    "relatório com veredito faltando para um id",
+    (m) => {
+      m.gravarAuditoria({}, {}, { revisor: "codex" });
+      const t = readFileSync(m.caminhos.relatorio, "utf8").split("\n");
+      const i = t.findIndex((l) => l.startsWith("VEREDITO"));
+      t.splice(i, 1);
+      writeFileSync(m.caminhos.relatorio, t.join("\n"));
+      const j = JSON.parse(readFileSync(m.caminhos.auditoria, "utf8"));
+      j.relatorio_sha256 = sha(readFileSync(m.caminhos.relatorio));
+      writeFileSync(m.caminhos.auditoria, JSON.stringify(j));
+    },
+    "id-sem-veredito",
+  ],
+  [
+    "relatório com veredito contraditório para um id",
+    (m) => {
+      const amostra = escolherAmostra(m.execucao);
+      m.gravarAuditoria({}, {}, { extra: `VEREDITO ${amostra[0]}: INCORRETA` });
+    },
+    "id-repetido",
+  ],
+  [
     "semente trocada",
     (m) => {
       m.gravarAuditoria({ semente: "minha-semente" });
@@ -563,5 +630,129 @@ describe("atestar: cada exigência negada recusa com a regra nomeada e NÃO escr
 
   it("o autor é a Anthropic (a família que escreveu o Assistente)", () => {
     expect(AUTOR_FAMILIA).toBe("anthropic");
+  });
+});
+
+// Pós-Codex (MÉDIA): todo passo do `atestar` que olha o estado do repositório do produto (limpeza, HEAD, critérios, instruções) é provado
+// contra o PRÓPRIO atestado gerado: 1ª escrita, 2ª execução, atestado commitado, e atestado alterado à mão.
+describe("atestar: idempotência diante do próprio atestado no repositório do produto", () => {
+  const gitP = (dir: string, ...a: string[]) => git(dir, ...a);
+
+  /** Mundo com um repositório de produto REAL: `git_sha` é o commit dele, HEAD e limpeza vêm do git (sem injeção). */
+  function mundoComProduto(): Mundo & { produto: string } {
+    const m = mundo();
+    const produto = path.join(m.dir, "produto");
+    mkdirSync(path.join(produto, "src"), { recursive: true });
+    gitP(produto, "init", "-q");
+    writeFileSync(path.join(produto, "src", "a.ts"), "export const a = 1;\n");
+    gitP(produto, "add", "src/a.ts");
+    gitP(produto, "commit", "-q", "-m", "codigo");
+    const commit = gitP(produto, "rev-parse", "HEAD");
+    m.execucao.git_sha = commit;
+    m.execucao.snapshot_sha = commit;
+    m.gravarExecucao();
+    m.gravarAuditoria();
+    m.opcoes.saida = path.join(produto, "data", "assistente-aprovacao.json");
+    m.opcoes.raizDoProduto = produto;
+    // o produto de verdade é detectado pela raiz: nada de injeção do HEAD
+    delete (m.opcoes as { headDoProduto?: unknown }).headDoProduto;
+    return Object.assign(m, { produto });
+  }
+  const atestado = (m: { produto: string }) =>
+    path.join(m.produto, "data", "assistente-aprovacao.json");
+
+  it("controle positivo: produto limpo no commit da execução escreve (1ª escrita)", async () => {
+    const m = mundoComProduto();
+    const r = await atestar(m.opcoes);
+    expect(r.linhas.join("\n")).toContain("atestado escrito");
+    expect(r.codigo).toBe(0);
+    expect(gitP(m.produto, "status", "--porcelain", "--untracked-files=all")).toContain(
+      "data/assistente-aprovacao.json",
+    );
+  });
+
+  it("2ª execução com o atestado recém-escrito (repositório sujo só por ele) é `ja-igual`, não `head-indeterminado`", async () => {
+    const m = mundoComProduto();
+    expect((await atestar(m.opcoes)).codigo).toBe(0);
+    const bytes = readFileSync(atestado(m));
+    const r = await atestar(m.opcoes);
+    expect(r.codigo).toBe(0);
+    expect(r.linhas.join("\n")).toContain("ja-igual");
+    expect(readFileSync(atestado(m))).toEqual(bytes);
+  });
+
+  it("com o atestado já commitado (HEAD à frente só por ele) a repetição segue `ja-igual`", async () => {
+    const m = mundoComProduto();
+    expect((await atestar(m.opcoes)).codigo).toBe(0);
+    gitP(m.produto, "add", "data/assistente-aprovacao.json");
+    gitP(m.produto, "commit", "-q", "-m", "atestado");
+    expect(gitP(m.produto, "rev-parse", "HEAD")).not.toBe(m.execucao.git_sha);
+    const r = await atestar(m.opcoes);
+    expect(r.codigo).toBe(0);
+    expect(r.linhas.join("\n")).toContain("ja-igual");
+  });
+
+  it("qualquer OUTRO arquivo sujo continua recusando, mesmo com o atestado presente", async () => {
+    for (const sujar of [
+      (p: string) => writeFileSync(path.join(p, "src", "a.ts"), "export const a = 2;\n"),
+      (p: string) => writeFileSync(path.join(p, "src", "nova.ts"), "x\n"),
+      (p: string) => writeFileSync(path.join(p, "data", "outro.json"), "[]\n"),
+    ]) {
+      const m = mundoComProduto();
+      expect((await atestar(m.opcoes)).codigo).toBe(0);
+      sujar(m.produto);
+      const r = await atestar(m.opcoes);
+      expect(r.codigo).toBe(2);
+      expect(r.linhas.join("\n")).toContain("head-indeterminado");
+    }
+  });
+
+  it("HEAD à frente por commit que toca outro arquivo recusa com regra nomeada, mesmo se o commit também leva o atestado", async () => {
+    const m = mundoComProduto();
+    expect((await atestar(m.opcoes)).codigo).toBe(0);
+    writeFileSync(path.join(m.produto, "src", "a.ts"), "export const a = 3;\n");
+    gitP(m.produto, "add", "src/a.ts", "data/assistente-aprovacao.json");
+    gitP(m.produto, "commit", "-q", "-m", "codigo e atestado");
+    const r = await atestar(m.opcoes);
+    expect(r.codigo).toBe(2);
+    expect(r.linhas.join("\n")).toContain("head-a-frente-toca-outro-arquivo");
+  });
+
+  it("HEAD que não descende do commit da execução recusa (`git-sha-diferente-do-head`)", async () => {
+    const m = mundoComProduto();
+    gitP(m.produto, "checkout", "-q", "--orphan", "outra");
+    gitP(m.produto, "commit", "-q", "--allow-empty", "-m", "outra historia");
+    const r = await atestar(m.opcoes);
+    expect(r.codigo).toBe(2);
+    expect(r.linhas.join("\n")).toContain("git-sha-diferente-do-head");
+    expect(existsSync(atestado(m))).toBe(false);
+  });
+
+  it("só o caminho EXATO é isento: arquivo de nome parecido sujo recusa", async () => {
+    const m = mundoComProduto();
+    mkdirSync(path.join(m.produto, "data"), { recursive: true });
+    writeFileSync(path.join(m.produto, "data", "assistente-aprovacao.json.bak"), "[]\n");
+    const r = await atestar(m.opcoes);
+    expect(r.codigo).toBe(2);
+    expect(r.linhas.join("\n")).toContain("head-indeterminado");
+    expect(existsSync(atestado(m))).toBe(false);
+  });
+
+  it("atestado alterado à mão recusa: inválido, ou entrada nossa (mesma execução) com conteúdo diferente do recomputado", async () => {
+    const m = mundoComProduto();
+    expect((await atestar(m.opcoes)).codigo).toBe(0);
+    const original = readFileSync(atestado(m), "utf8");
+    const lista = JSON.parse(original);
+    lista[0].metricas.corretas = 1;
+    writeFileSync(atestado(m), `${JSON.stringify(lista, null, 2)}\n`);
+    const r1 = await atestar(m.opcoes);
+    expect(r1.codigo).toBe(2);
+    expect(r1.linhas.join("\n")).toContain("atestado-existente-diverge");
+    expect(readFileSync(atestado(m), "utf8")).toContain('"corretas": 1');
+
+    writeFileSync(atestado(m), '[{"motor":"x"}]');
+    const r2 = await atestar(m.opcoes);
+    expect(r2.codigo).toBe(2);
+    expect(r2.linhas.join("\n")).toContain("arquivo-existente-invalido");
   });
 });

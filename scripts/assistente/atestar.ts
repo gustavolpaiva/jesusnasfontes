@@ -19,6 +19,7 @@ import {
   mkdirSync,
   openSync,
   readFileSync,
+  realpathSync,
   renameSync,
   rmSync,
   writeSync,
@@ -43,10 +44,11 @@ import {
 import {
   AUTOR_FAMILIA,
   escolherAmostra,
+  extrairDoRelatorio,
   familiaDoRevisor,
-  hashDoRelatorio,
   lerAuditoria,
   lerExecucaoPrivada,
+  lerRelatorio,
 } from "./auditar";
 import {
   type AfirmacaoParaAvaliar,
@@ -79,36 +81,94 @@ export type OpcoesDeAtestar = {
   versaoDeInstrucoes?: () => string | Promise<string>;
   /** O HEAD do produto, ou `null` se sujo/indeterminado (padrão: git). */
   headDoProduto?: () => string | null;
+  /** Os arquivos tocados pelos commits entre dois SHAs (padrão: git); `null` se não descende. */
+  arquivosEntre?: (de: string, ate: string) => string[] | null;
 };
 
 type Saida = { codigo: 0 | 1 | 2; linhas: string[] };
 const recusa = (regra: string): Saida => ({ codigo: 2, linhas: [`RECUSADO: ${regra}`] });
 const sha256 = (d: string | Buffer) => createHash("sha256").update(d).digest("hex");
 
-function headLimpoDoProduto(raiz: string): string | null {
+function ambienteDoGit(): NodeJS.ProcessEnv {
   const env = {} as NodeJS.ProcessEnv;
   for (const [k, v] of Object.entries(process.env))
     if (!k.toUpperCase().startsWith("GIT_")) env[k] = v;
   env.GIT_OPTIONAL_LOCKS = "0";
-  const rodar = (a: string[]): string | null => {
-    try {
-      return execFileSync("git", ["-C", raiz, "-c", "core.fsmonitor=false", ...a], {
+  return env;
+}
+
+function gitDoProduto(raiz: string, a: string[]): string | null {
+  try {
+    return execFileSync(
+      "git",
+      ["-C", raiz, "-c", "core.fsmonitor=false", "-c", "core.quotepath=off", ...a],
+      {
         encoding: "utf8",
         stdio: ["ignore", "pipe", "ignore"],
-        env,
+        env: ambienteDoGit(),
         timeout: 30_000,
-      });
-    } catch {
-      return null;
+      },
+    );
+  } catch {
+    return null;
+  }
+}
+
+/** O caminho do atestado relativo à raiz do repositório do produto (separador `/`), ou `null` se ele não está lá dentro. */
+function caminhoDoAtestadoNoRepositorio(raiz: string, saida: string): string | null {
+  const topo = gitDoProduto(raiz, ["rev-parse", "--show-toplevel"])?.trim();
+  if (topo === undefined || topo === "") return null;
+  let destino: string;
+  let base: string;
+  try {
+    base = realpathSync.native(topo);
+    // a pasta do atestado pode ainda não existir: resolve o ancestral existente e reata o resto
+    let existente = path.dirname(path.resolve(saida));
+    const resto: string[] = [];
+    while (!existsSync(existente) && path.dirname(existente) !== existente) {
+      resto.unshift(path.basename(existente));
+      existente = path.dirname(existente);
     }
-  };
-  const head = rodar(["rev-parse", "HEAD"])?.trim();
-  const status = rodar(["status", "--porcelain"]);
-  const flags = rodar(["ls-files", "-v"]);
+    destino = path.join(realpathSync.native(existente), ...resto, path.basename(saida));
+  } catch {
+    return null;
+  }
+  const rel = path.relative(base, destino).split(path.sep).join("/");
+  return rel === "" || rel.startsWith("..") ? null : rel;
+}
+
+/**
+ * O HEAD do produto, ou `null` se a árvore está suja/indeterminada. ÚNICA isenção: o arquivo do atestado gerado, pelo caminho EXATO
+ * (`ignorar`): a 1ª escrita o suja, e a 2ª execução não pode recusar por isso. Todo o resto (arquivo rastreado alterado, não rastreado,
+ * flags ocultas do índice, inclusive no próprio atestado) segue recusando.
+ */
+function headLimpoDoProduto(raiz: string, ignorar: string | null): string | null {
+  const head = gitDoProduto(raiz, ["rev-parse", "HEAD"])?.trim();
+  const status = gitDoProduto(raiz, ["status", "--porcelain", "--untracked-files=all"]);
+  const flags = gitDoProduto(raiz, ["ls-files", "-v"]);
   if (head === undefined || !/^[0-9a-f]{40,64}$/.test(head) || status === null || flags === null)
     return null;
-  if (status !== "" || /^[a-zS] /m.test(flags)) return null;
+  const sujas = status.split("\n").filter((l) => l !== "" && l.slice(3) !== ignorar);
+  if (sujas.length > 0 || /^[a-zS] /m.test(flags)) return null;
   return head;
+}
+
+/** Os arquivos que os commits de `de` (exclusive) até `ate` tocam; `null` se `ate` não descende de `de` ou o git não responde. */
+function arquivosTocadosEntre(raiz: string, de: string, ate: string): string[] | null {
+  if (gitDoProduto(raiz, ["merge-base", "--is-ancestor", de, ate]) === null) return null;
+  const nomes = gitDoProduto(raiz, ["diff", "--name-only", `${de}..${ate}`]);
+  return nomes === null ? null : nomes.split("\n").filter((n) => n !== "");
+}
+
+/** JSON com chaves em ordem, para comparar entradas por conteúdo. */
+function canonico(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(canonico).join(",")}]`;
+  if (v !== null && typeof v === "object")
+    return `{${Object.keys(v)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${canonico((v as Record<string, unknown>)[k])}`)
+      .join(",")}}`;
+  return JSON.stringify(v);
 }
 
 async function versaoPadrao(): Promise<string> {
@@ -161,9 +221,18 @@ export async function atestar(op: OpcoesDeAtestar): Promise<Saida> {
   if (criterios.fixados.sha256 !== e.criterios_sha256) return recusa("criterios-hash-diferente");
 
   // 5. o código é o desta execução
-  const head = (op.headDoProduto ?? (() => headLimpoDoProduto(raiz)))();
+  const relAtestado = caminhoDoAtestadoNoRepositorio(raiz, op.saida);
+  const head = (op.headDoProduto ?? (() => headLimpoDoProduto(raiz, relAtestado)))();
   if (head === null) return recusa("head-indeterminado");
-  if (head !== e.git_sha) return recusa("git-sha-diferente-do-head");
+  if (head !== e.git_sha) {
+    // HEAD à frente é aceito SÓ se os commits entre o da execução e ele tocam apenas o atestado (o atestado commitado)
+    const tocados = (op.arquivosEntre ?? ((de, ate) => arquivosTocadosEntre(raiz, de, ate)))(
+      e.git_sha,
+      head,
+    );
+    if (tocados === null) return recusa("git-sha-diferente-do-head");
+    if (tocados.some((f) => f !== relAtestado)) return recusa("head-a-frente-toca-outro-arquivo");
+  }
   let versao: string;
   try {
     versao = await (op.versaoDeInstrucoes ?? versaoPadrao)();
@@ -184,12 +253,9 @@ export async function atestar(op: OpcoesDeAtestar): Promise<Saida> {
   const a = au.auditoria;
   if (a.execucao_id !== e.execucao_id || a.execucao_sha256 !== lida.sha256)
     return recusa("auditoria-de-outra-execucao");
-  const familia = familiaDoRevisor(a.revisor);
-  if (familia === null) return recusa("revisor-de-familia-desconhecida");
-  if (familia === AUTOR_FAMILIA) return recusa("revisor-da-familia-do-autor");
-  const hashRelatorio = hashDoRelatorio(op.relatorio);
-  if (hashRelatorio === null) return recusa("relatorio-ausente-ou-vazio");
-  if (hashRelatorio !== a.relatorio_sha256) return recusa("relatorio-diferente");
+  const relatorio = lerRelatorio(op.relatorio);
+  if (relatorio === null) return recusa("relatorio-ausente-ou-vazio");
+  if (relatorio.sha256 !== a.relatorio_sha256) return recusa("relatorio-diferente");
   const esperada = escolherAmostra(e);
   const ids = a.vereditos.map((v) => v.id);
   if (
@@ -200,6 +266,18 @@ export async function atestar(op: OpcoesDeAtestar): Promise<Saida> {
     esperada.some((id) => !ids.includes(id))
   )
     return recusa("amostra-diferente");
+  // revisor, família e vereditos são RELIDOS do relatório do revisor (o artefato dele), nunca da auditoria nem de argumento
+  const doRelatorio = extrairDoRelatorio(relatorio.texto, esperada);
+  if (!doRelatorio.ok) return recusa(doRelatorio.regra);
+  const familia = familiaDoRevisor(doRelatorio.revisor);
+  if (familia === null) return recusa("revisor-de-familia-desconhecida");
+  if (familia === AUTOR_FAMILIA) return recusa("revisor-da-familia-do-autor");
+  if (
+    a.revisor !== doRelatorio.revisor ||
+    a.familia_do_revisor !== familia ||
+    a.vereditos.some((v) => doRelatorio.vereditos.get(v.id) !== v.veredito)
+  )
+    return recusa("auditoria-diverge-do-relatorio");
 
   // 7. as métricas, RECOMPUTADAS
   const perguntas: PerguntaParaAvaliar[] = e.resultados.map((r) => ({
@@ -235,7 +313,7 @@ export async function atestar(op: OpcoesDeAtestar): Promise<Saida> {
     resultados,
     perguntas,
     criterios: criterios.fixados.criterios,
-    auditoria: new Map(a.vereditos.map((v) => [v.id, v.veredito] as const)),
+    auditoria: doRelatorio.vereditos,
     exigirAuditoria: true,
   });
   if (avaliacao.problemas.length > 0) return recusa("problema-de-resultado");
@@ -275,6 +353,16 @@ export async function atestar(op: OpcoesDeAtestar): Promise<Saida> {
     }
   }
   const chave = chaveDaAprovacao(entrada);
+  // entrada da MESMA execução com conteúdo diferente do recomputado: o arquivo foi alterado à mão
+  if (
+    existentes.some(
+      (x) =>
+        chaveDaAprovacao(x) === chave &&
+        x.execucao_sha256 === entrada.execucao_sha256 &&
+        canonico(x) !== canonico(entrada),
+    )
+  )
+    return recusa("atestado-existente-diverge");
   const indice = existentes.findIndex((x) => chaveDaAprovacao(x) === chave);
   const mesclado =
     indice < 0 ? [...existentes, entrada] : existentes.map((x, i) => (i === indice ? entrada : x));

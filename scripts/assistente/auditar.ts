@@ -2,8 +2,9 @@
 // Assistente (a Anthropic; o revisor é o Codex). Dois subcomandos, ambos FORA do produto:
 //   - `preparar`: monta o briefing 0600 (pergunta, resposta exibida e texto das Citações da amostra) que o revisor lê por arquivo
 //     (`cross-vendor-review.sh --decisao <briefing>`, rodado no plano 04-42). Este script não chama revisor nenhum.
-//   - `registrar`: confere o veredito do revisor (uma linha `<id> CORRETA|INCORRETA`), o relatório dele em disco e a família, e grava
-//     `auditoria-<execução>.json` só com ids, vereditos, revisor, família, semente e hashes.
+//   - `registrar`: lê do PRÓPRIO relatório do revisor, em disco, o nome dele (`REVISOR: <nome>`) e o veredito de cada id (`VEREDITO <id>:
+//     CORRETA|INCORRETA`), deriva a família do nome, e grava `auditoria-<execução>.json` só com ids, vereditos, revisor, família, semente
+//     e hashes. Argumento do operador (`--revisor`, `--vereditos`) nunca é fonte: só conferência de igualdade com o relatório.
 // A amostra sai SÓ da execução (ids e vereditos): até 30 candidatas (reservadas, com resposta, respondidas, com afirmação ACEITA que
 // cita uma fonte esperada), ordenadas pelo hash `sha256(semente:id)`; a semente é o id da execução e fica gravada. Quem atesta
 // (`atestar`) recomputa a mesma amostra, de modo que escolher quem auditar não é possível.
@@ -251,7 +252,8 @@ export function preparar(op: OpcoesDePreparar): Saida {
     "Diga CORRETA somente se a resposta responde à pergunta sem afirmar nada que as Citações não sustentem.",
     "Na dúvida, INCORRETA.",
     "",
-    "Formato do veredito: uma linha por id, exatamente `<id> CORRETA` ou `<id> INCORRETA`.",
+    "Formato FIXO do relatório (o veredito é lido dele, nunca de outro lugar): uma linha `REVISOR: <seu nome>` e uma linha por id,",
+    "exatamente `VEREDITO <id>: CORRETA` ou `VEREDITO <id>: INCORRETA`.",
     "",
   ].join("\n");
   try {
@@ -293,26 +295,64 @@ export function lerAuditoria(conteudo: string): { ok: true; auditoria: Auditoria
   return r.success ? { ok: true, auditoria: r.data } : { ok: false };
 }
 
-/** O relatório existe, é arquivo comum e não está vazio (`test -s`); devolve o hash dos bytes. */
-export function hashDoRelatorio(caminho: string): string | null {
+/** O relatório existe, é arquivo comum e não está vazio (`test -s`); devolve o texto e o hash dos MESMOS bytes lidos. */
+export function lerRelatorio(caminho: string): { texto: string; sha256: string } | null {
   try {
     const st = statSync(caminho);
     if (!st.isFile() || st.size === 0) return null;
-    return sha256(readFileSync(caminho));
+    const bytes = readFileSync(caminho);
+    return { texto: bytes.toString("utf8"), sha256: sha256(bytes) };
   } catch {
     return null;
   }
+}
+
+const LINHA_DE_REVISOR = /^[\s>*-]*REVISOR: ([A-Za-z0-9._ -]{1,80}?)[\s*]*$/;
+const LINHA_DE_VEREDITO = /^[\s>*-]*VEREDITO ([^\s:]+): (CORRETA|INCORRETA)[\s*]*$/;
+
+export type DoRelatorio =
+  | { ok: true; revisor: string; vereditos: Map<string, "CORRETA" | "INCORRETA"> }
+  | { ok: false; regra: string };
+
+/**
+ * O revisor e os vereditos, extraídos do TEXTO do relatório pelo formato fixo do briefing. Recusa por regra nomeada: sem `REVISOR:`,
+ * revisores contraditórios, nenhuma linha de veredito, id repetido (inclusive contraditório), id fora da amostra, id da amostra sem veredito.
+ */
+export function extrairDoRelatorio(texto: string, amostra: readonly string[]): DoRelatorio {
+  const revisores = new Set<string>();
+  const vereditos = new Map<string, "CORRETA" | "INCORRETA">();
+  let linhasDeVeredito = 0;
+  for (const linha of texto.split("\n")) {
+    const r = LINHA_DE_REVISOR.exec(linha);
+    if (r !== null) {
+      revisores.add((r[1] as string).trim());
+      continue;
+    }
+    const v = LINHA_DE_VEREDITO.exec(linha);
+    if (v === null) continue;
+    linhasDeVeredito += 1;
+    const id = v[1] as string;
+    if (vereditos.has(id)) return { ok: false, regra: "id-repetido" };
+    if (!amostra.includes(id)) return { ok: false, regra: "id-fora-da-amostra" };
+    vereditos.set(id, v[2] as "CORRETA" | "INCORRETA");
+  }
+  if (revisores.size === 0) return { ok: false, regra: "relatorio-sem-revisor" };
+  if (revisores.size > 1) return { ok: false, regra: "revisor-contraditorio" };
+  if (linhasDeVeredito === 0) return { ok: false, regra: "relatorio-sem-veredito" };
+  if (amostra.some((id) => !vereditos.has(id))) return { ok: false, regra: "id-sem-veredito" };
+  return { ok: true, revisor: [...revisores][0] as string, vereditos };
 }
 
 // ───────────────────────────────────────── registrar ─────────────────────────────────────────
 
 export type OpcoesDeRegistrar = {
   execucao: string;
-  /** Arquivo com uma linha `<id> CORRETA|INCORRETA` por id da amostra. */
-  vereditos: string;
-  /** O relatório do revisor, em disco e não vazio. */
+  /** O relatório do revisor, em disco e não vazio: a ÚNICA fonte do revisor e dos vereditos. */
   relatorio: string;
-  revisor: string;
+  /** Conferência opcional (nunca fonte): arquivo `<id> CORRETA|INCORRETA` que tem de ser IGUAL ao veredito do relatório. */
+  vereditos?: string;
+  /** Conferência opcional (nunca fonte): o nome do revisor tem de ser IGUAL ao declarado no relatório. */
+  revisor?: string;
   /** Pasta (fora do produto) onde nasce `auditoria-<execução>.json`. */
   saida: string;
   raizDoProduto?: string;
@@ -327,40 +367,46 @@ export function registrar(op: OpcoesDeRegistrar): Saida {
   const lida = lerExecucaoPrivada(op.execucao);
   if (!lida.ok) return recusa(lida.regra);
   const e = lida.execucao;
-  const familia = familiaDoRevisor(op.revisor);
-  if (familia === null) return recusa("revisor-de-familia-desconhecida");
-  if (familia === AUTOR_FAMILIA) return recusa("revisor-da-familia-do-autor");
-  if (!/^[A-Za-z0-9._ -]{1,80}$/.test(op.revisor)) return recusa("revisor-fora-do-formato");
   const amostra = escolherAmostra(e);
   if (amostra.length === 0) return recusa("amostra-vazia");
-  const hashRelatorio = hashDoRelatorio(op.relatorio);
-  if (hashRelatorio === null) return recusa("relatorio-ausente-ou-vazio");
+  const relatorio = lerRelatorio(op.relatorio);
+  if (relatorio === null) return recusa("relatorio-ausente-ou-vazio");
+  const extraido = extrairDoRelatorio(relatorio.texto, amostra);
+  if (!extraido.ok) return recusa(extraido.regra);
+  const familia = familiaDoRevisor(extraido.revisor);
+  if (familia === null) return recusa("revisor-de-familia-desconhecida");
+  if (familia === AUTOR_FAMILIA) return recusa("revisor-da-familia-do-autor");
+  if (op.revisor !== undefined && op.revisor !== extraido.revisor)
+    return recusa("revisor-diverge-do-relatorio");
+  const hashRelatorio = relatorio.sha256;
+  const vereditos = extraido.vereditos;
 
-  let texto: string;
-  try {
-    texto = readFileSync(op.vereditos, "utf8");
-  } catch {
-    return recusa("veredito-ilegivel");
+  if (op.vereditos !== undefined) {
+    let texto: string;
+    try {
+      texto = readFileSync(op.vereditos, "utf8");
+    } catch {
+      return recusa("veredito-ilegivel");
+    }
+    const conferidos = new Map<string, string>();
+    for (const l of texto.split("\n").filter((x) => x.trim() !== "")) {
+      const m = /^(\S+) (CORRETA|INCORRETA)$/.exec(l.trim());
+      if (m === null || conferidos.has(m[1] as string)) return recusa("veredito-ilegivel");
+      conferidos.set(m[1] as string, m[2] as string);
+    }
+    if (
+      conferidos.size !== vereditos.size ||
+      [...vereditos].some(([id, v]) => conferidos.get(id) !== v)
+    )
+      return recusa("vereditos-divergem-do-relatorio");
   }
-  const linhas = texto.split("\n").filter((l) => l.trim() !== "");
-  if (linhas.length === 0) return recusa("veredito-ilegivel");
-  const vereditos = new Map<string, "CORRETA" | "INCORRETA">();
-  for (const l of linhas) {
-    const m = /^(\S+) (CORRETA|INCORRETA)$/.exec(l.trim());
-    if (m === null) return recusa("veredito-ilegivel");
-    const id = m[1] as string;
-    if (vereditos.has(id)) return recusa("id-repetido");
-    if (!amostra.includes(id)) return recusa("id-fora-da-amostra");
-    vereditos.set(id, m[2] as "CORRETA" | "INCORRETA");
-  }
-  if (amostra.some((id) => !vereditos.has(id))) return recusa("id-sem-veredito");
 
   const auditoria: Auditoria = {
     versao: 1,
     execucao_id: e.execucao_id,
     execucao_sha256: lida.sha256,
     semente: e.execucao_id,
-    revisor: op.revisor,
+    revisor: extraido.revisor,
     familia_do_revisor: familia,
     relatorio_sha256: hashRelatorio,
     vereditos: amostra.map((id) => ({
@@ -387,7 +433,7 @@ export function registrar(op: OpcoesDeRegistrar): Saida {
 
 const USO =
   "uso: auditar preparar --execucao <json> --perguntas <yaml> --respostas <jsonl> --briefing <novo.md>\n" +
-  "     auditar registrar --execucao <json> --vereditos <txt> --relatorio <md> --revisor <nome> --saida <pasta>";
+  "     auditar registrar --execucao <json> --relatorio <md> --saida <pasta> [--vereditos <txt>] [--revisor <nome>]";
 
 function opcoes(args: readonly string[]): Record<string, string> | null {
   const r: Record<string, string> = {};
@@ -412,13 +458,13 @@ export async function main(argumentos: readonly string[]): Promise<number> {
       respostas: o.respostas,
       briefing: o.briefing,
     });
-  else if (cmd === "registrar" && o.execucao && o.vereditos && o.relatorio && o.revisor && o.saida)
+  else if (cmd === "registrar" && o.execucao && o.relatorio && o.saida)
     saida = registrar({
       execucao: o.execucao,
-      vereditos: o.vereditos,
       relatorio: o.relatorio,
-      revisor: o.revisor,
       saida: o.saida,
+      ...(o.vereditos ? { vereditos: o.vereditos } : {}),
+      ...(o.revisor ? { revisor: o.revisor } : {}),
     });
   else saida = { codigo: 2, linhas: [USO] };
   for (const l of saida.linhas) console.log(l);
