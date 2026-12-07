@@ -89,7 +89,11 @@ export type DepsDaRecuperacaoHibrida = {
   /** O braço lexical, já montado (`fabricarRecuperar`). */
   recuperarLexical: (pedido: PedidoDeRecuperacao) => Promise<TrechoRecuperado[]>;
   /** O braço vetorial de banco (`fabricarRecuperarVetor`). */
-  recuperarVetor: (vetor: readonly number[], modelo: string, limite: number) => Promise<CandidatoVetorial[]>;
+  recuperarVetor: (
+    vetor: readonly number[],
+    modelo: string,
+    limite: number,
+  ) => Promise<CandidatoVetorial[]>;
   /** O braço do grafo (plano 04-17), quando ligado. */
   recuperarGrafo?: (pergunta: string, limite?: number) => Promise<Candidato[]>;
   /** A porta do papel `jnf_assistente`, para ler o texto dos candidatos que só os braços novos acharam. */
@@ -185,7 +189,10 @@ export function fabricarRecuperarHibrida(deps: DepsDaRecuperacaoHibrida) {
     // ── braço vetorial: embute a pergunta (UMA chamada) e busca os vizinhos; nunca derruba ninguém ─────────────
     // A chamada de embeddings é DENTRO do try (correção pós-Codex, achado 2): porta que REJEITA (exception) degrada
     // SÓ este braço, com o sinal honesto `vetorIndisponivel` — `Promise.all` não derruba o lexical junto.
-    const vetorPromise = (async (): Promise<{ achados: CandidatoVetorial[]; indisponivel: boolean }> => {
+    const vetorPromise = (async (): Promise<{
+      achados: CandidatoVetorial[];
+      indisponivel: boolean;
+    }> => {
       if (!bracos.vetor) return { achados: [], indisponivel: false };
       try {
         const embutido = await deps.embutir.embutir([pergunta], sinal);
@@ -211,7 +218,8 @@ export function fabricarRecuperarHibrida(deps: DepsDaRecuperacaoHibrida) {
         return { achados, indisponivel: false };
       } catch (erro) {
         // o braço (grafo.ts) já registrou o ErroDeRecuperacao dele; erro crú é registrado aqui — nenhum derruba ninguém
-        if (!(erro instanceof ErroDeRecuperacao)) registrarErro("assistente-recuperar-hibrido-grafo", erro);
+        if (!(erro instanceof ErroDeRecuperacao))
+          registrarErro("assistente-recuperar-hibrido-grafo", erro);
         return { achados: [], indisponivel: true };
       }
     })();
@@ -221,7 +229,8 @@ export function fabricarRecuperarHibrida(deps: DepsDaRecuperacaoHibrida) {
     // ── fusão sobre os identificadores: parágrafo achado por braços diferentes soma e sobe ─────────────────────
     const doLexical = new Map(lexical.map((t) => [idDoTrecho(t), t] as const));
     const foraDoLexical = new Map<string, Candidato>();
-    for (const { candidato } of vetor.achados) foraDoLexical.set(idDoCandidato(candidato), candidato);
+    for (const { candidato } of vetor.achados)
+      foraDoLexical.set(idDoCandidato(candidato), candidato);
     for (const c of grafo.achados) {
       if (!foraDoLexical.has(idDoCandidato(c))) foraDoLexical.set(idDoCandidato(c), c);
     }
@@ -272,7 +281,9 @@ export function fabricarRecuperarHibrida(deps: DepsDaRecuperacaoHibrida) {
     const reclamados = new Set(lidosPorId.values());
     for (const c of aLer) {
       if (c.tipo !== "secao" || c.secaoId === null) continue;
-      const t = lidos.find((x) => x.tipo === "paragrafo" && x.secaoId === c.secaoId && !reclamados.has(x));
+      const t = lidos.find(
+        (x) => x.tipo === "paragrafo" && x.secaoId === c.secaoId && !reclamados.has(x),
+      );
       if (t !== undefined) {
         lidosPorId.set(idDoCandidato(c), t);
         reclamados.add(t);
@@ -300,7 +311,8 @@ export function fabricarRecuperarHibrida(deps: DepsDaRecuperacaoHibrida) {
 
     return {
       trechos,
-      melhorDistancia: vetor.achados.length > 0 ? (vetor.achados[0] as CandidatoVetorial).distancia : null,
+      melhorDistancia:
+        vetor.achados.length > 0 ? (vetor.achados[0] as CandidatoVetorial).distancia : null,
       bracosUsados,
       vetorIndisponivel: bracos.vetor && vetor.indisponivel,
       grafoIndisponivel: bracos.grafo && grafo.indisponivel,

@@ -83,10 +83,7 @@ export function embaralharConsultas(
     modelo: porta.modelo,
     dimensao: porta.dimensao,
     async embutir(textos, sinal) {
-      return porta.embutir(
-        textos.map(embaralhado),
-        sinal,
-      );
+      return porta.embutir(textos.map(embaralhado), sinal);
     },
   };
 }
