@@ -866,6 +866,20 @@ describe.skipIf(emNeon())("a verificação cai sozinha quando o conteúdo muda (
       "assistente_apagar_vencidos",
       "retirar_publicacao_ia_ficha",
     ]);
+    // Confinamento (Codex MEDIA): TODA operação de escrita e TODA referência `acervo.` do corpo cai em `acervo.assistente_*`.
+    const foraDoConfinamento = (texto: string): string[] => {
+      const semLiterais = texto.replace(/'(?:[^']|'')*'/g, "''");
+      const alvos = [
+        ...semLiterais.matchAll(/\b(?:delete\s+from|insert\s+into|update)\s+([\w."]+)/gi),
+      ].map((m) => String(m[1]));
+      const doAcervo = [...semLiterais.matchAll(/\bacervo\.(\w+)/gi)].map((m) => `acervo.${m[1]}`);
+      return [...alvos, ...doAcervo].filter(
+        (a) => !/^acervo\.assistente_/i.test(a.replaceAll('"', "")),
+      );
+    };
+    // Controle: o mutante do revisor (update em tabela de verificação) é reprovado; o que é só `assistente_*`, não.
+    expect(foraDoConfinamento("update acervo.fonte set titulo = titulo || 'x'")).not.toEqual([]);
+    expect(foraDoConfinamento("delete from acervo.assistente_recusa r where r.a = 1")).toEqual([]);
     for (const funcao of [
       "acervo.assistente_apagar_do_estudante(uuid)",
       "acervo.assistente_apagar_vencidos()",
@@ -876,6 +890,7 @@ describe.skipIf(emNeon())("a verificação cai sozinha quando o conteúdo muda (
       );
       const texto = String(def.rows[0]?.src);
       expect(texto, funcao).toContain("assistente_");
+      expect(foraDoConfinamento(texto), funcao).toEqual([]);
       expect(texto, funcao).not.toMatch(
         /verificacao_ficha|conferencia_item|registro_verificacao|aprovacao_afirmacao|publicacao_ia_ficha/,
       );

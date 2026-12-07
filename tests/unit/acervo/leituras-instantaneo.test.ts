@@ -15,10 +15,24 @@ import { describe, expect, it } from "vitest";
 const RAIZ = join(process.cwd(), "src", "modules");
 const PORTAS = new Set(["comAcervo", "comAdmin", "comEstudante", "porta"]);
 // Escrita: o construtor de consultas, a fila por Estudante ou uma função do banco que grava (`select acervo.salvar_...`).
-// 04-38: SQL cru também escreve (`tx.execute(sql\`insert into ...\`)`): sem isto o consentimento, o histórico e o livro de cota
-// do Assistente, que gravam assim, eram lidos como "leitura de várias consultas".
-const ESCREVE =
-  /\.(insert|update|delete)\(|travarProgresso|pg_advisory|for update|select\s+acervo\.\w+\(|\binsert\s+into\b|\bdelete\s+from\b|\bupdate\s+[\w."]+(?:\s+as\s+\w+)?\s+set\b/i;
+const ESCREVE_DO_QUERY_BUILDER =
+  /\.(insert|update|delete)\(|travarProgresso|pg_advisory|for update|select\s+acervo\.\w+\(/i;
+// 04-38: SQL cru também escreve (`tx.execute(sql\`insert into ...\`)`): sem isto o consentimento, o histórico e o livro de cota do
+// Assistente, que gravam assim, eram lidos como "leitura de várias consultas". Comentário SQL e literal entre aspas NÃO contam
+// (Codex MEDIA): `/* delete from x */` e `'update x set'` numa leitura não a transformam em escrita.
+const ESCREVE_EM_SQL_CRU =
+  /\binsert\s+into\b|\bdelete\s+from\b|\bupdate\s+[\w."]+(?:\s+as\s+\w+)?\s+set\b/i;
+function semComentariosELiterais(texto: string): string {
+  return texto
+    .replace(/\/\*[\s\S]*?\*\//g, " ")
+    .replace(/--[^\n]*/g, " ")
+    .replace(/'(?:[^']|'')*'/g, "''");
+}
+function escreve(corpo: string): boolean {
+  return (
+    ESCREVE_DO_QUERY_BUILDER.test(corpo) || ESCREVE_EM_SQL_CRU.test(semComentariosELiterais(corpo))
+  );
+}
 
 /** Leituras com várias consultas que NÃO usam o instantâneo, cada uma com o motivo medido. Sem entrada, reprova. */
 const PERMITIDAS: Record<string, string> = {
@@ -101,7 +115,7 @@ function medir(texto: string, arquivo: string): Achado[] {
           arquivo,
           funcao: nomeDaFuncao(no),
           consultas: referencias,
-          escreve: ESCREVE.test(funcaoPassada.body.getText(fonte)),
+          escreve: escreve(funcaoPassada.body.getText(fonte)),
           instantaneo: ehInstantaneo(no.arguments),
         });
       }
@@ -176,6 +190,25 @@ describe("leituras de várias consultas leem num só instantâneo", () => {
       expect(violacoes(medir(cru(escrita), "x.ts")), escrita).toHaveLength(0);
     expect(
       violacoes(medir(cru("select a from privado.x where b = 'update'"), "x.ts")),
+    ).toHaveLength(1);
+    // Controles negativos do Codex: comentário e literal com a palavra de escrita, em leitura de duas consultas, ainda são acusados.
+    const duasLeituras = (extra: string) => `
+      export async function lerDuas() {
+        return comEstudante(id, async (tx) => {
+          ${extra}
+          const a = await tx.execute(sql\`select 1\`);
+          const b = await tx.execute(sql\`select 2\`);
+          return [a, b];
+        });
+      }`;
+    expect(violacoes(medir(duasLeituras("/* delete from exemplo */"), "x.ts"))).toHaveLength(1);
+    expect(
+      violacoes(
+        medir(duasLeituras("await tx.execute(sql`select 'update privado.x set a'`);"), "x.ts"),
+      ),
+    ).toHaveLength(1);
+    expect(
+      violacoes(medir(duasLeituras("await tx.execute(sql`select 1 -- insert into x`);"), "x.ts")),
     ).toHaveLength(1);
     const uma = `export async function lerUma() { return comAcervo((tx) => tx.select().from(x)); }`;
     expect(violacoes(medir(uma, "x.ts"))).toHaveLength(0);
