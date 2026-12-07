@@ -210,6 +210,18 @@ function mundo(): Mundo {
   return m;
 }
 
+const OUTRA_ENTRADA = {
+  motor: "assistente",
+  modelo: "@cf/outro/modelo",
+  versao_instrucoes: "1".repeat(64),
+  execucao_sha256: "2".repeat(64),
+  criterios_commit: "3".repeat(40),
+  criterios_sha256: "4".repeat(64),
+  acervo_identidade: "5".repeat(64),
+  aprovado: true,
+  metricas: { corretas: 1 },
+};
+
 const arquivoEscrito = (m: Mundo) => existsSync(m.caminhos.saida);
 
 describe("atestar: o caminho feliz", () => {
@@ -268,38 +280,15 @@ describe("atestar: o caminho feliz", () => {
     expect(arquivoEscrito(m)).toBe(false);
   });
 
-  it("mescla por (motor, modelo, versão) sem apagar as outras e é idempotente; mesma chave substitui", async () => {
+  it("fora de repositório não há base confiável: entrada de OUTRO modelo no arquivo recusa", async () => {
     const m = mundo();
     mkdirSync(path.dirname(m.caminhos.saida), { recursive: true });
-    const outra = {
-      motor: "assistente",
-      modelo: "@cf/outro/modelo",
-      versao_instrucoes: "1".repeat(64),
-      execucao_sha256: "2".repeat(64),
-      criterios_commit: "3".repeat(40),
-      criterios_sha256: "4".repeat(64),
-      acervo_identidade: "5".repeat(64),
-      aprovado: true,
-      metricas: { corretas: 1 },
-    };
-    writeFileSync(m.caminhos.saida, `${JSON.stringify([outra])}\n`);
-    expect((await atestar(m.opcoes)).codigo).toBe(0);
-    const depois = JSON.parse(readFileSync(m.caminhos.saida, "utf8"));
-    expect(depois).toHaveLength(2);
-    expect(depois[0]).toEqual(outra);
-    const bytes = readFileSync(m.caminhos.saida);
-    const r2 = await atestar(m.opcoes);
-    expect(r2.codigo).toBe(0);
-    expect(r2.linhas.join("\n")).toContain("ja-igual");
-    expect(readFileSync(m.caminhos.saida)).toEqual(bytes);
-    // mesma chave com outra execução: substitui, não duplica
-    m.execucao.quando = "2026-12-08T00:00:00.000Z";
-    m.gravarExecucao();
-    m.gravarAuditoria();
-    expect((await atestar(m.opcoes)).codigo).toBe(0);
-    const fim = JSON.parse(readFileSync(m.caminhos.saida, "utf8"));
-    expect(fim).toHaveLength(2);
-    expect(fim[1].execucao_sha256).toBe(sha(readFileSync(m.caminhos.execucao)));
+    writeFileSync(m.caminhos.saida, `${JSON.stringify([OUTRA_ENTRADA])}\n`);
+    const r = await atestar(m.opcoes);
+    expect(r.codigo).toBe(2);
+    expect(r.linhas.join("\n")).toContain("atestado-com-entrada-sem-prova");
+    expect(arquivoEscrito(m)).toBe(true);
+    expect(JSON.parse(readFileSync(m.caminhos.saida, "utf8"))).toEqual([OUTRA_ENTRADA]);
   });
 
   it("escrita atômica: nenhum temporário sobra e arquivo existente inválido não é tocado", async () => {
@@ -755,4 +744,128 @@ describe("atestar: idempotência diante do próprio atestado no repositório do 
     expect(r2.codigo).toBe(2);
     expect(r2.linhas.join("\n")).toContain("arquivo-existente-invalido");
   });
+
+  // Pós-Codex (ALTA): o atestado é artefato de confiança; toda entrada nele precisa de origem comprovável. A base confiável das OUTRAS
+  // entradas é o arquivo em HEAD; a sujeira só pode ser a entrada da chave (motor, modelo, versão) da execução atual.
+  const commitarAtestado = (m: { produto: string }) => {
+    gitP(m.produto, "add", "data/assistente-aprovacao.json");
+    gitP(m.produto, "commit", "-q", "-m", "atestado");
+  };
+  const comOutroModelo = (m: Mundo, modelo: string) => {
+    m.execucao.modelo = modelo;
+    m.gravarExecucao();
+    m.gravarAuditoria();
+  };
+  const lerLista = (m: { produto: string }) => JSON.parse(readFileSync(atestado(m), "utf8"));
+
+  it("mescla por (motor, modelo, versão): atestado commitado para o modelo A, rodar para B preserva A (base em HEAD) e é idempotente", async () => {
+    const m = mundoComProduto();
+    expect((await atestar(m.opcoes)).codigo).toBe(0);
+    commitarAtestado(m);
+    const a = lerLista(m)[0];
+    comOutroModelo(m, "@cf/outro/modelo-b");
+    expect((await atestar(m.opcoes)).codigo).toBe(0);
+    const depois = lerLista(m);
+    expect(depois).toHaveLength(2);
+    expect(depois[0]).toEqual(a);
+    expect(depois[1].modelo).toBe("@cf/outro/modelo-b");
+    const bytes = readFileSync(atestado(m));
+    const r2 = await atestar(m.opcoes);
+    expect(r2.codigo).toBe(0);
+    expect(r2.linhas.join("\n")).toContain("ja-igual");
+    expect(readFileSync(atestado(m))).toEqual(bytes);
+  });
+
+  it("mesma chave com outra execução substitui, não duplica, e as outras entradas de HEAD ficam", async () => {
+    const m = mundoComProduto();
+    mkdirSync(path.join(m.produto, "data"), { recursive: true });
+    writeFileSync(atestado(m), `${JSON.stringify([OUTRA_ENTRADA])}\n`);
+    commitarAtestado(m);
+    // HEAD saiu do commit da execução: a execução passa a ser de HEAD limpo
+    const head = gitP(m.produto, "rev-parse", "HEAD");
+    expect(head).not.toBe(m.execucao.git_sha);
+    expect((await atestar(m.opcoes)).codigo).toBe(0);
+    m.execucao.quando = "2026-12-08T00:00:00.000Z";
+    m.gravarExecucao();
+    m.gravarAuditoria();
+    expect((await atestar(m.opcoes)).codigo).toBe(0);
+    const lista = lerLista(m);
+    expect(lista).toHaveLength(2);
+    expect(lista[0]).toEqual(OUTRA_ENTRADA);
+    expect(lista[1].execucao_sha256).toBe(sha(readFileSync(m.caminhos.execucao)));
+  });
+
+  const semProva = async (m: Mundo & { produto: string }) => {
+    const antes = readFileSync(atestado(m));
+    const r = await atestar(m.opcoes);
+    expect(r.codigo).toBe(2);
+    expect(r.linhas.join("\n")).toContain("atestado-com-entrada-sem-prova");
+    expect(readFileSync(atestado(m))).toEqual(antes); // nada reescrito
+  };
+
+  it("1ª escrita (arquivo não rastreado) com entrada forjada de OUTRO modelo recusa", async () => {
+    const m = mundoComProduto();
+    mkdirSync(path.join(m.produto, "data"), { recursive: true });
+    writeFileSync(atestado(m), `${JSON.stringify([OUTRA_ENTRADA])}\n`);
+    await semProva(m);
+  });
+
+  it("achado ALTA: entrada válida no esquema para OUTRO modelo, acrescentada à mão a atestado que já existe, recusa", async () => {
+    const m = mundoComProduto();
+    expect((await atestar(m.opcoes)).codigo).toBe(0);
+    const lista = lerLista(m);
+    writeFileSync(atestado(m), `${JSON.stringify([...lista, OUTRA_ENTRADA], null, 2)}\n`);
+    await semProva(m);
+    // com o atestado já commitado, a forja acrescentada em cima de HEAD recusa do mesmo jeito
+    writeFileSync(atestado(m), `${JSON.stringify(lista, null, 2)}\n`);
+    commitarAtestado(m);
+    writeFileSync(atestado(m), `${JSON.stringify([...lista, OUTRA_ENTRADA], null, 2)}\n`);
+    await semProva(m);
+  });
+
+  it("entrada de OUTRO modelo commitada, mas alterada à mão, recusa", async () => {
+    const m = mundoComProduto();
+    expect((await atestar(m.opcoes)).codigo).toBe(0);
+    commitarAtestado(m);
+    const [a] = lerLista(m);
+    comOutroModelo(m, "@cf/outro/modelo-b");
+    a.metricas.corretas = 1;
+    writeFileSync(atestado(m), `${JSON.stringify([a], null, 2)}\n`);
+    await semProva(m);
+  });
+
+  it("entrada de OUTRO modelo commitada e REMOVIDA do arquivo recusa", async () => {
+    const m = mundoComProduto();
+    expect((await atestar(m.opcoes)).codigo).toBe(0);
+    commitarAtestado(m);
+    comOutroModelo(m, "@cf/outro/modelo-b");
+    writeFileSync(atestado(m), "[]\n");
+    await semProva(m);
+  });
+
+  it("só a chave da execução atual pode mudar: entrada atual forjada para a mesma chave é substituída pela recomputada", async () => {
+    const m = mundoComProduto();
+    expect((await atestar(m.opcoes)).codigo).toBe(0);
+    const [a] = lerLista(m);
+    writeFileSync(
+      atestado(m),
+      `${JSON.stringify([{ ...a, execucao_sha256: "9".repeat(64), metricas: { corretas: 99 } }])}\n`,
+    );
+    expect((await atestar(m.opcoes)).codigo).toBe(0);
+    expect(lerLista(m)).toEqual([a]);
+  });
+
+  it.each(["[lixo", '[{"motor":"x"}]'])(
+    "base de HEAD ilegível ou fora do esquema (%s) recusa (`atestado-base-indeterminada`), nunca vira lista vazia",
+    async (conteudo) => {
+      const m = mundoComProduto();
+      mkdirSync(path.join(m.produto, "data"), { recursive: true });
+      writeFileSync(atestado(m), conteudo);
+      commitarAtestado(m);
+      writeFileSync(atestado(m), "[]\n");
+      const r = await atestar(m.opcoes);
+      expect(r.codigo).toBe(2);
+      expect(r.linhas.join("\n")).toContain("atestado-base-indeterminada");
+    },
+  );
 });

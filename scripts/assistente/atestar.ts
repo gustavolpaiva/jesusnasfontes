@@ -160,6 +160,25 @@ function arquivosTocadosEntre(raiz: string, de: string, ate: string): string[] |
   return nomes === null ? null : nomes.split("\n").filter((n) => n !== "");
 }
 
+/**
+ * A base CONFIÁVEL do atestado: o arquivo como está em HEAD (`git show HEAD:<caminho>`). Ausente em HEAD (1ª escrita) é lista vazia;
+ * fora de repositório (`relativo` nulo) também não há base. `null` quando o git não responde ou a base não passa no esquema.
+ */
+function baseDoAtestado(raiz: string, relativo: string | null): EntradaDeAprovacao[] | null {
+  if (relativo === null) return [];
+  const listado = gitDoProduto(raiz, ["ls-tree", "HEAD", "--", relativo]);
+  if (listado === null) return null;
+  if (listado.trim() === "") return [];
+  const texto = gitDoProduto(raiz, ["show", `HEAD:${relativo}`]);
+  if (texto === null) return null;
+  try {
+    const r = esquemaDaAprovacao.safeParse(JSON.parse(texto));
+    return r.success ? r.data : null;
+  } catch {
+    return null;
+  }
+}
+
 /** JSON com chaves em ordem, para comparar entradas por conteúdo. */
 function canonico(v: unknown): string {
   if (Array.isArray(v)) return `[${v.map(canonico).join(",")}]`;
@@ -353,6 +372,17 @@ export async function atestar(op: OpcoesDeAtestar): Promise<Saida> {
     }
   }
   const chave = chaveDaAprovacao(entrada);
+  // toda entrada do arquivo tem origem comprovável: as de OUTRAS chaves têm de ser, uma a uma e sem falta, as de HEAD; só a da chave
+  // da execução atual pode ser nova ou diferente (e é recomputada aqui)
+  const base = baseDoAtestado(raiz, relAtestado);
+  if (base === null) return recusa("atestado-base-indeterminada");
+  const dasOutras = (lista: EntradaDeAprovacao[]) =>
+    lista
+      .filter((x) => chaveDaAprovacao(x) !== chave)
+      .map(canonico)
+      .sort()
+      .join("\n");
+  if (dasOutras(existentes) !== dasOutras(base)) return recusa("atestado-com-entrada-sem-prova");
   // entrada da MESMA execução com conteúdo diferente do recomputado: o arquivo foi alterado à mão
   if (
     existentes.some(
