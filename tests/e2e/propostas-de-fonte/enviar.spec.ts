@@ -1,0 +1,517 @@
+import { randomBytes } from "node:crypto";
+import { mkdirSync } from "node:fs";
+import { expect as esperar, type Page, test } from "@playwright/test";
+import { LIMITES } from "../../../src/modules/propostas-de-fonte/campos";
+import {
+  AVISO_DE_LEITURA,
+  FAIXA_DE_ORIGEM,
+  MENSAGENS_DO_ENVIO,
+  mensagemDeCampo,
+  TEXTO_DE_ORIENTACAO_PROVISORIO,
+} from "../../../src/modules/propostas-de-fonte/textos";
+import { procurarNoLog } from "../../support/captura-logs";
+import { esperarHidratado } from "../../support/hidratacao";
+import {
+  contar,
+  convidarParaTeste,
+  emailDeTeste,
+  entrarPorLink,
+  escrever,
+  idDoUsuario,
+  lerTexto,
+} from "../../support/login-e2e";
+import {
+  limparPropostasSemeadas,
+  type Semeadas,
+  semearPropostas,
+} from "../../support/propostas-de-fonte-e2e";
+
+// Envio da Proposta de fonte pelo Estudante (plano 05-15; TRACER 1/3 (b); PROP-01, PROP-02; AD5-05, AD5-10; T-05-42 a T-05-44).
+// O percurso é REAL: página, formulário, Server Action, banco descartável da execução. O que se digita nunca vai à URL, ao título da aba
+// nem ao registro do servidor; não há campo de arquivo; a Proposta fica `pendente`, do Estudante, com os textos digitados.
+// Cada teste usa o SEU Estudante (o teto de pendentes é por Estudante) e afirma só sobre as Propostas dele.
+// Só `--project=computador`: WebKit e aparelho real ficam NÃO EXERCIDOS.
+// JNF_TIMEOUT_DO_TESTE encurta o prazo só para provar o RED sem esperar 2 min por teste.
+const PRAZO = Number(process.env.JNF_TIMEOUT_DO_TESTE ?? 120_000);
+test.describe.configure({ mode: "default", timeout: PRAZO });
+const expect = esperar.configure({ timeout: PRAZO < 120_000 ? 5000 : 30000 });
+
+const PAGINA = "/acervo/propor";
+const semPalavra = (t: string) => t.replace(/^\S+\.\s+/, "");
+
+const donos: string[] = [];
+const registros: { prefixo: string; semeadas: Semeadas }[] = [];
+
+test.afterAll(async () => {
+  for (const r of registros) await limparPropostasSemeadas(r.prefixo, r.semeadas);
+  // As Propostas que o próprio formulário criou: só as dos Estudantes de teste desta execução, por ID de dono.
+  for (const id of donos) {
+    await escrever("delete from privado.proposta_de_fonte where estudante_id = $1", [id]);
+  }
+});
+
+/** Um Estudante de teste novo, já logado numa página nova; o id dele entra na limpeza. */
+async function novoEstudante(page: Page, apelido: string): Promise<string> {
+  const email = emailDeTeste(apelido);
+  await convidarParaTeste(email);
+  await entrarPorLink(page, email);
+  const id = await idDoUsuario(email);
+  donos.push(id);
+  return id;
+}
+
+const marcador = (rotulo: string) => `${rotulo}${randomBytes(6).toString("hex")}`;
+const campo = (page: Page, nome: string) => page.getByLabel(nome, { exact: true });
+const botao = (page: Page) => page.getByRole("button", { name: "Enviar proposta", exact: true });
+const contarDe = (id: string) =>
+  contar("select count(*) as n from privado.proposta_de_fonte where estudante_id = $1", [id]);
+
+async function abrir(page: Page, url = PAGINA) {
+  await page.goto(url);
+  await esperarHidratado(botao(page));
+}
+
+async function preencher(
+  page: Page,
+  v: { autor?: string; titulo?: string; edicao?: string; motivo?: string; endereco?: string },
+) {
+  if (v.autor !== undefined) await campo(page, "Autor").fill(v.autor);
+  if (v.titulo !== undefined) await campo(page, "Título").fill(v.titulo);
+  if (v.edicao !== undefined) await campo(page, "Edição").fill(v.edicao);
+  if (v.motivo !== undefined) await campo(page, "Motivo").fill(v.motivo);
+  if (v.endereco !== undefined) await campo(page, "Endereço (opcional)").fill(v.endereco);
+}
+
+const valido = (rotulo: string) => ({
+  autor: marcador(`autor${rotulo}`),
+  titulo: marcador(`titulo${rotulo}`),
+  edicao: marcador(`edicao${rotulo}`),
+  motivo: marcador(`motivo${rotulo}`),
+});
+
+function vigiarUrls(page: Page): string[] {
+  const urls: string[] = [];
+  page.on("request", (r) => urls.push(r.url()));
+  page.on("framenavigated", (f) => urls.push(f.url()));
+  return urls;
+}
+
+function semMarcadores(urls: string[], titulos: string[], marcas: string[]) {
+  for (const m of marcas) {
+    expect(procurarNoLog(m), `log: ${m}`).toBe(false);
+    expect(procurarNoLog(encodeURIComponent(m)), `log codificado: ${m}`).toBe(false);
+    expect(
+      urls.map((u) => decodeURIComponent(u)).some((u) => u.includes(m)),
+      `url: ${m}`,
+    ).toBe(false);
+    expect(
+      titulos.some((t) => t.includes(m)),
+      `título: ${m}`,
+    ).toBe(false);
+  }
+}
+
+test("sem sessão leva à entrada; com sessão a tela existe, sem campo de arquivo", async ({
+  page,
+  browser,
+}) => {
+  const anonimo = await browser.newContext();
+  try {
+    const p = await anonimo.newPage();
+    await p.goto(PAGINA);
+    await expect(p).toHaveURL(/\/entrar/);
+  } finally {
+    await anonimo.close();
+  }
+
+  await novoEstudante(page, "propor-tela");
+  await abrir(page);
+  await expect(page.getByRole("heading", { level: 1, name: "Propor uma Fonte" })).toBeVisible();
+  await expect(page.getByText(TEXTO_DE_ORIENTACAO_PROVISORIO)).toBeVisible();
+  await expect(page.getByText(semPalavra(AVISO_DE_LEITURA))).toBeVisible();
+  for (const nome of ["Autor", "Título", "Edição", "Motivo", "Endereço (opcional)"]) {
+    await expect(campo(page, nome)).toBeVisible();
+  }
+  // PROP-02: nenhum campo de arquivo, nenhuma zona de soltar; o endereço é texto (nunca `type=url`).
+  await expect(page.locator('input[type="file"]')).toHaveCount(0);
+  await expect(page.locator('[class*="dropzone"], [data-dropzone], [ondrop]')).toHaveCount(0);
+  await expect(campo(page, "Endereço (opcional)")).toHaveAttribute("type", "text");
+  await expect(page.locator("form")).toHaveAttribute("method", /post/i);
+  // Sem a origem, nenhuma faixa; o link de volta existe.
+  await expect(page.getByText(semPalavra(FAIXA_DE_ORIGEM))).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Minhas propostas" })).toHaveAttribute(
+    "href",
+    "/acervo/propostas",
+  );
+});
+
+test("o Estudante propõe: a Proposta fica pendente, dele, com os textos digitados, e nada vai à URL", async ({
+  page,
+}) => {
+  const id = await novoEstudante(page, "propor-feliz");
+  const urls = vigiarUrls(page);
+  const v = { ...valido("a"), endereco: `https://exemplo.invalid/${marcador("end")}` };
+  expect(await contarDe(id)).toBe(0);
+
+  await abrir(page);
+  await preencher(page, v);
+  await botao(page).click();
+
+  await expect(page.getByRole("heading", { level: 2, name: "Proposta enviada" })).toBeVisible();
+  await expect(page.getByText(semPalavra(MENSAGENS_DO_ENVIO.enviada))).toBeVisible();
+  await expect(page.getByRole("link", { name: "Ver minhas propostas" })).toHaveAttribute(
+    "href",
+    "/acervo/propostas",
+  );
+  // O formulário saiu e os campos foram limpos (nada do texto fica na tela).
+  await expect(page.locator("form")).toHaveCount(0);
+  await expect(page.getByText(v.motivo)).toHaveCount(0);
+
+  // O banco: UMA Proposta deste Estudante, pendente, com os textos exatos e origem `formulario`.
+  expect(await contarDe(id)).toBe(1);
+  const lido = (coluna: string) =>
+    lerTexto(`select ${coluna} as t from privado.proposta_de_fonte where estudante_id = $1`, [id]);
+  expect(await lido("autor")).toBe(v.autor);
+  expect(await lido("titulo")).toBe(v.titulo);
+  expect(await lido("edicao")).toBe(v.edicao);
+  expect(await lido("motivo")).toBe(v.motivo);
+  expect(await lido("endereco")).toBe(v.endereco);
+  expect(await lido("origem")).toBe("formulario");
+  expect(
+    await contar(
+      `select count(*) as n from admin.decisao_de_proposta_de_fonte d
+         join privado.proposta_de_fonte p on p.id = d.proposta_id where p.estudante_id = $1`,
+      [id],
+    ),
+  ).toBe(0);
+
+  // Nada digitado na URL, no título da aba nem no registro do servidor (e o link leva à lista, que a mostra pendente).
+  semMarcadores(urls, [await page.title()], [v.autor, v.titulo, v.edicao, v.motivo, v.endereco]);
+  expect(new URL(page.url()).search).toBe("");
+  expect(urls.length).toBeGreaterThan(3);
+  await page.getByRole("link", { name: "Ver minhas propostas" }).click();
+  await expect(page).toHaveURL(/\/acervo\/propostas$/);
+  await expect(page.getByText(v.titulo)).toBeVisible();
+});
+
+test("o instrumento enxerga o que não deve: um texto numa URL APARECE no registro (controle positivo)", async ({
+  page,
+}) => {
+  await novoEstudante(page, "propor-controle");
+  const m = marcador("controleurl");
+  await page.goto(`${PAGINA}?controle=${m}`);
+  await expect.poll(() => procurarNoLog(m)).toBe(true);
+});
+
+test("campo obrigatório vazio: erro do campo, o resto preservado, nada gravado; completo, grava", async ({
+  page,
+}) => {
+  const id = await novoEstudante(page, "propor-vazio");
+  const v = valido("b");
+  await abrir(page);
+  await preencher(page, { autor: v.autor, titulo: v.titulo, edicao: v.edicao });
+  await botao(page).click();
+
+  const erro = mensagemDeCampo("motivo", "vazio");
+  await expect(page.getByText(erro)).toBeVisible();
+  await expect(campo(page, "Motivo")).toHaveAttribute("aria-invalid", "true");
+  expect(await campo(page, "Motivo").getAttribute("aria-describedby")).toContain("erro");
+  await expect(campo(page, "Motivo")).toBeFocused();
+  // Preservado.
+  await expect(campo(page, "Autor")).toHaveValue(v.autor);
+  await expect(campo(page, "Título")).toHaveValue(v.titulo);
+  await expect(campo(page, "Edição")).toHaveValue(v.edicao);
+  expect(await contarDe(id)).toBe(0);
+
+  // Controle positivo: com o motivo, o MESMO formulário grava, e o erro some.
+  await campo(page, "Motivo").fill(v.motivo);
+  await botao(page).click();
+  await expect(page.getByRole("heading", { level: 2, name: "Proposta enviada" })).toBeVisible();
+  expect(await contarDe(id)).toBe(1);
+});
+
+test("vários campos vazios: resumo de erros com o foco, um link por campo, nada gravado", async ({
+  page,
+}) => {
+  const id = await novoEstudante(page, "propor-resumo");
+  await abrir(page);
+  await botao(page).click();
+  const resumo = page.locator('[data-slot="resumo-de-erros"]');
+  await expect(resumo.getByRole("alert")).toContainText("Corrija 4 campos antes de enviar.");
+  await expect(resumo).toBeFocused();
+  await expect(resumo.getByRole("link")).toHaveCount(4);
+  for (const nome of ["Autor", "Título", "Edição", "Motivo"]) {
+    await expect(campo(page, nome)).toHaveAttribute("aria-invalid", "true");
+  }
+  await expect(campo(page, "Endereço (opcional)")).not.toHaveAttribute("aria-invalid", "true");
+  expect(await contarDe(id)).toBe(0);
+  // O link leva o foco ao campo, sem pôr nada na URL.
+  await resumo.getByRole("link", { name: "Título" }).click();
+  await expect(campo(page, "Título")).toBeFocused();
+  expect(new URL(page.url()).search).toBe("");
+});
+
+test("recusa do servidor por campo (caractere proibido, endereço inválido): erro no campo certo, texto preservado, nada gravado", async ({
+  page,
+}) => {
+  const id = await novoEstudante(page, "propor-invalida");
+  const v = valido("c");
+  await abrir(page);
+  // Largura zero no autor: o navegador aceita, o servidor recusa.
+  await preencher(page, { ...v, autor: `${v.autor}​` });
+  await botao(page).click();
+  await expect(page.getByText(mensagemDeCampo("autor", "caractere")).first()).toBeVisible();
+  await expect(campo(page, "Autor")).toHaveAttribute("aria-invalid", "true");
+  await expect(campo(page, "Autor")).toBeFocused();
+  await expect(campo(page, "Motivo")).toHaveValue(v.motivo);
+  expect(await contarDe(id)).toBe(0);
+
+  // Endereço fora de http/https.
+  await campo(page, "Autor").fill(v.autor);
+  await campo(page, "Endereço (opcional)").fill("ftp://exemplo.invalid/obra");
+  await botao(page).click();
+  await expect(page.getByText(mensagemDeCampo("endereco", "endereco"))).toBeVisible();
+  await expect(campo(page, "Endereço (opcional)")).toHaveAttribute("aria-invalid", "true");
+  await expect(campo(page, "Autor")).not.toHaveAttribute("aria-invalid", "true");
+  expect(await contarDe(id)).toBe(0);
+
+  // Controle positivo: sem o endereço (opcional), grava.
+  await campo(page, "Endereço (opcional)").fill("");
+  await botao(page).click();
+  await expect(page.getByRole("heading", { level: 2, name: "Proposta enviada" })).toBeVisible();
+  expect(await contarDe(id)).toBe(1);
+  expect(
+    await lerTexto(
+      "select coalesce(endereco, 'NULO') as t from privado.proposta_de_fonte where estudante_id = $1",
+      [id],
+    ),
+  ).toBe("NULO");
+});
+
+test("contadores: o teto vem de LIMITES, o maxlength o repete, e o aviso aos 90% e aos 100%", async ({
+  page,
+}) => {
+  await novoEstudante(page, "propor-contador");
+  await abrir(page);
+  const tetos = {
+    Autor: LIMITES.autor,
+    Título: LIMITES.titulo,
+    Edição: LIMITES.edicao,
+    Motivo: LIMITES.motivo,
+    "Endereço (opcional)": LIMITES.endereco,
+  };
+  for (const [nome, teto] of Object.entries(tetos)) {
+    await expect(campo(page, nome)).toHaveAttribute("maxlength", String(teto));
+  }
+  await campo(page, "Autor").fill("a".repeat(5));
+  await expect(page.getByText(`5 de ${LIMITES.autor} caracteres`)).toBeVisible();
+  // Abaixo de 90%: nenhum aviso vivo.
+  await expect(page.getByRole("status").filter({ hasText: "Faltam" })).toHaveCount(0);
+  await campo(page, "Autor").fill("a".repeat(Math.ceil(LIMITES.autor * 0.9)));
+  await expect(
+    page
+      .getByRole("status")
+      .filter({ hasText: `Faltam ${LIMITES.autor - Math.ceil(LIMITES.autor * 0.9)} caracteres` }),
+  ).toBeVisible();
+  await campo(page, "Autor").fill("a".repeat(LIMITES.autor + 20));
+  await expect(campo(page, "Autor")).toHaveValue("a".repeat(LIMITES.autor));
+  await expect(
+    page.getByRole("status").filter({ hasText: "Limite de caracteres atingido" }),
+  ).toBeVisible();
+});
+
+test("?origem=assistente: faixa sem a pergunta, a Proposta grava `assistente`; outro valor não tem faixa", async ({
+  page,
+}) => {
+  const id = await novoEstudante(page, "propor-origem");
+  const urls = vigiarUrls(page);
+
+  // Controles negativos: valor desconhecido e ausência não mostram a faixa.
+  for (const q of ["?origem=qualquercoisa", "?origem=ASSISTENTE", "?outro=qualquercoisa", ""]) {
+    await page.goto(`${PAGINA}${q}`);
+    await esperarHidratado(botao(page));
+    await expect(page.getByText(semPalavra(FAIXA_DE_ORIGEM))).toHaveCount(0);
+  }
+
+  await abrir(page, `${PAGINA}?origem=assistente`);
+  const faixa = page.getByRole("status").filter({ hasText: semPalavra(FAIXA_DE_ORIGEM) });
+  await expect(faixa).toBeVisible();
+  // A faixa é exatamente o texto fixo (nenhum texto de pergunta entra) e nenhum campo vem preenchido.
+  await expect(faixa).toHaveText(`Aviso.${semPalavra(FAIXA_DE_ORIGEM)}`);
+  for (const nome of ["Autor", "Título", "Edição", "Motivo", "Endereço (opcional)"]) {
+    await expect(campo(page, nome)).toHaveValue("");
+  }
+  const v = valido("d");
+  await preencher(page, v);
+  await botao(page).click();
+  await expect(page.getByRole("heading", { level: 2, name: "Proposta enviada" })).toBeVisible();
+  expect(await contarDe(id)).toBe(1);
+  expect(
+    await lerTexto("select origem as t from privado.proposta_de_fonte where estudante_id = $1", [
+      id,
+    ]),
+  ).toBe("assistente");
+  semMarcadores(urls, [await page.title()], [v.autor, v.titulo, v.motivo]);
+});
+
+test("os resultados da ação: duplicada e limite mostram a mensagem fixa, mantêm o texto e o link; só então um envio válido passa", async ({
+  page,
+}) => {
+  const id = await novoEstudante(page, "propor-resultados");
+  const v = valido("e");
+  await abrir(page);
+
+  // Controle positivo do primeiro envio (ok).
+  await preencher(page, v);
+  await botao(page).click();
+  await expect(page.getByRole("heading", { level: 2, name: "Proposta enviada" })).toBeVisible();
+  expect(await contarDe(id)).toBe(1);
+
+  // "Propor outra" volta ao formulário vazio; a MESMA obra (autor e título) é duplicada.
+  await page.getByRole("button", { name: "Propor outra" }).click();
+  await expect(campo(page, "Autor")).toHaveValue("");
+  const outraEdicao = marcador("edicaoduplicada");
+  await preencher(page, {
+    autor: v.autor,
+    titulo: v.titulo,
+    edicao: outraEdicao,
+    motivo: v.motivo,
+  });
+  await botao(page).click();
+  const dup = page
+    .getByRole("status")
+    .filter({ hasText: semPalavra(MENSAGENS_DO_ENVIO.duplicada) });
+  await expect(dup).toBeVisible();
+  await expect(dup.getByRole("link", { name: "Ver minhas propostas" })).toHaveAttribute(
+    "href",
+    "/acervo/propostas",
+  );
+  await expect(campo(page, "Edição")).toHaveValue(outraEdicao);
+  await expect(botao(page)).toBeEnabled();
+  expect(await contarDe(id)).toBe(1);
+
+  // Controle positivo da duplicada: outro título passa.
+  await campo(page, "Título").fill(marcador("titulooutro"));
+  await botao(page).click();
+  await expect(page.getByRole("heading", { level: 2, name: "Proposta enviada" })).toBeVisible();
+  expect(await contarDe(id)).toBe(2);
+});
+
+test("teto de pendentes: com o Estudante no limite o aviso aparece e nada grava; com uma vaga a menos, grava", async ({
+  page,
+}) => {
+  const id = await novoEstudante(page, "propor-limite");
+  const prefixo = `Limite ${randomBytes(4).toString("hex")}`;
+  const limite = Number(
+    await lerTexto("select privado.limite_de_propostas_pendentes()::text as t"),
+  );
+  expect(limite).toBeGreaterThan(1);
+
+  // Controle positivo do instrumento: com `limite - 1` pendentes, um envio ainda passa.
+  const quase = await semearPropostas({
+    estudanteId: id,
+    prefixo,
+    pendentes: limite - 1,
+    aprovadas: 0,
+    recusadas: 0,
+  });
+  registros.push({ prefixo, semeadas: quase });
+  await abrir(page);
+  const ultimo = valido("f");
+  await preencher(page, ultimo);
+  await botao(page).click();
+  await expect(page.getByRole("heading", { level: 2, name: "Proposta enviada" })).toBeVisible();
+  expect(await contarDe(id)).toBe(limite);
+
+  // Agora no limite: o próximo é recusado com o aviso fixo, o texto fica e o botão volta.
+  await page.getByRole("button", { name: "Propor outra" }).click();
+  const v = valido("g");
+  await preencher(page, v);
+  await botao(page).click();
+  const aviso = page.getByRole("status").filter({ hasText: semPalavra(MENSAGENS_DO_ENVIO.limite) });
+  await expect(aviso).toBeVisible();
+  await expect(aviso.getByRole("link", { name: "Ver minhas propostas" })).toBeVisible();
+  await expect(campo(page, "Motivo")).toHaveValue(v.motivo);
+  await expect(botao(page)).toBeEnabled();
+  expect(await contarDe(id)).toBe(limite);
+});
+
+test("erro de rede no envio: mensagem fixa de falha, texto preservado, botão volta; nada gravado", async ({
+  page,
+}) => {
+  const id = await novoEstudante(page, "propor-falha");
+  const v = valido("h");
+  await abrir(page);
+  await preencher(page, v);
+  // Derruba só o POST da Server Action (o controle positivo vem logo abaixo, sem a rota).
+  await page.route("**/acervo/propor", (rota) =>
+    rota.request().method() === "POST" ? rota.abort("failed") : rota.continue(),
+  );
+  await botao(page).click();
+  const erro = page.getByRole("alert").filter({ hasText: semPalavra(MENSAGENS_DO_ENVIO.falha) });
+  await expect(erro).toBeVisible();
+  await expect(campo(page, "Motivo")).toHaveValue(v.motivo);
+  await expect(botao(page)).toBeEnabled();
+  expect(await contarDe(id)).toBe(0);
+
+  await page.unroute("**/acervo/propor");
+  await botao(page).click();
+  await expect(page.getByRole("heading", { level: 2, name: "Proposta enviada" })).toBeVisible();
+  expect(await contarDe(id)).toBe(1);
+});
+
+test("enviar antes de hidratar não põe o texto na URL: o botão vale só depois; Enter num campo não envia", async ({
+  page,
+  browser,
+}) => {
+  const id = await novoEstudante(page, "propor-hidrata");
+  const urls = vigiarUrls(page);
+  const v = valido("i");
+  await abrir(page);
+  // Enter no campo de uma linha não envia (evita envio no meio do preenchimento).
+  await preencher(page, v);
+  await campo(page, "Título").press("Enter");
+  await expect(page.getByRole("heading", { level: 2, name: "Proposta enviada" })).toHaveCount(0);
+  expect(await contarDe(id)).toBe(0);
+  expect(new URL(page.url()).search).toBe("");
+
+  // A página como ela chega ANTES de hidratar (os pacotes de JavaScript não carregam; o HTML do servidor, sim): o botão vem desabilitado
+  // e o formulário é POST, então nada vai à URL.
+  const semJs = await browser.newContext({ storageState: await page.context().storageState() });
+  try {
+    await semJs.route("**/_next/static/**/*.js", (r) => r.abort());
+    const p2 = await semJs.newPage();
+    await p2.goto(PAGINA);
+    await expect(botao(p2)).toBeDisabled();
+    await expect(p2.locator("form")).toHaveAttribute("method", /post/i);
+    expect(await contarDe(id)).toBe(0);
+  } finally {
+    await semJs.close();
+  }
+  semMarcadores(urls, [], [v.autor, v.titulo, v.motivo]);
+});
+
+test("larguras 360, 390, 768 e 1280: sem rolagem horizontal, alvos de 44 px (e capturas com CAPTURAS_05_15)", async ({
+  page,
+}) => {
+  await novoEstudante(page, "propor-largura");
+  const pasta = process.env.CAPTURAS_05_15;
+  if (pasta) mkdirSync(pasta, { recursive: true });
+  await abrir(page, `${PAGINA}?origem=assistente`);
+  for (const largura of [360, 390, 768, 1280]) {
+    await page.setViewportSize({ width: largura, height: 900 });
+    const sobra = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(sobra, `rolagem horizontal em ${largura}`).toBeLessThanOrEqual(0);
+    const alturas = await Promise.all([
+      campo(page, "Autor").boundingBox(),
+      campo(page, "Endereço (opcional)").boundingBox(),
+      botao(page).boundingBox(),
+      page.getByRole("link", { name: "Minhas propostas" }).boundingBox(),
+    ]);
+    for (const caixa of alturas) expect(caixa?.height ?? 0).toBeGreaterThanOrEqual(44);
+    if (pasta)
+      await page.screenshot({ path: `${pasta}/05-15-propor-${largura}.png`, fullPage: true });
+  }
+});

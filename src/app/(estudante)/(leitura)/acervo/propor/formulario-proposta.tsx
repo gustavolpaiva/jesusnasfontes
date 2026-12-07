@@ -1,0 +1,285 @@
+"use client";
+
+import Link from "next/link";
+import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { StatusMessage } from "@/components/estado/status-message";
+import { Algarismos } from "@/components/ui/algarismos";
+import { Button } from "@/components/ui/button";
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { enviarPropostaAction } from "@/modules/propostas-de-fonte/acoes";
+
+// Formulário de envio da Proposta de fonte (PROP-01, PROP-02; AD5-05, AD5-10; UI-SPEC Tela 1; T-05-42, T-05-43).
+// O que o Estudante digita vive SÓ em memória deste componente: nunca na URL (o formulário é `method="post"`, o botão só vale depois de
+// hidratar e o envio é uma Server Action com um OBJETO de textos), nunca em storage, log ou atributo de dado. Não há campo de arquivo.
+// O endereço é só um valor de campo: nunca vira `href` e nunca é aberto. Todo texto sai como texto React. A validação que vale é a do
+// servidor; aqui só se recusa o campo vazio (sem ir à rede). Os textos chegam prontos da página (a fonte é `textos.ts`).
+
+const CAMPOS = ["autor", "titulo", "edicao", "motivo", "endereco"] as const;
+type Campo = (typeof CAMPOS)[number];
+const OBRIGATORIOS: readonly Campo[] = ["autor", "titulo", "edicao", "motivo"];
+
+export type TextosDoFormulario = {
+  rotulos: Record<Campo, string>;
+  ajudas: Record<Campo, string>;
+  tetos: Record<Campo, number>;
+  /** Mensagem por campo e problema, já montada por `mensagemDeCampo` (sem a palavra de abertura). */
+  mensagens: Record<Campo, Record<string, string>>;
+  enviada: string;
+  limite: string;
+  duplicada: string;
+  falha: string;
+};
+
+type Valores = Record<Campo, string>;
+const VAZIOS: Valores = { autor: "", titulo: "", edicao: "", motivo: "", endereco: "" };
+type Aviso = "limite" | "duplicada" | "falha" | null;
+
+const contar = (s: string) => Array.from(s).length;
+
+function Contador({ id, texto, teto }: { id: string; texto: string; teto: number }) {
+  const n = contar(texto);
+  const falta = teto - n;
+  const aviso90 = n >= Math.ceil(teto * 0.9);
+  return (
+    <>
+      <p id={id} className="text-meta text-ink-muted">
+        <Algarismos>{`${n} de ${teto} caracteres`}</Algarismos>
+      </p>
+      {aviso90 ? (
+        <p role="status" className="sr-only">
+          {falta <= 0 ? "Limite de caracteres atingido" : `Faltam ${falta} caracteres`}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+export function FormularioProposta({
+  origem,
+  textos,
+}: {
+  origem: "formulario" | "assistente";
+  textos: TextosDoFormulario;
+}) {
+  const [valores, setValores] = useState<Valores>(VAZIOS);
+  const [erros, setErros] = useState<Partial<Record<Campo, string>>>({});
+  const [aviso, setAviso] = useState<Aviso>(null);
+  const [enviando, setEnviando] = useState(false);
+  const [enviada, setEnviada] = useState(false);
+  // O botão só vale depois de a página hidratar: enviado antes, o POST nativo não levaria o texto à URL (`method="post"`), mas ninguém o trataria.
+  const [pronto, setPronto] = useState(false);
+  useEffect(() => setPronto(true), []);
+  const resumo = useRef<HTMLDivElement>(null);
+  const confirmacao = useRef<HTMLHeadingElement>(null);
+
+  const idDe = (c: Campo) => `propor-${c}`;
+  const foco = (c: Campo) => document.getElementById(idDe(c))?.focus();
+
+  useEffect(() => {
+    if (enviada) confirmacao.current?.focus();
+  }, [enviada]);
+
+  function aoDigitar(c: Campo, v: string) {
+    setValores((a) => ({ ...a, [c]: v }));
+    if (erros[c]) setErros((a) => ({ ...a, [c]: undefined }));
+  }
+
+  function mostrarErros(novos: Partial<Record<Campo, string>>) {
+    setErros(novos);
+    const campos = CAMPOS.filter((c) => novos[c]);
+    if (campos.length === 1) {
+      const primeiro = campos[0];
+      setTimeout(() => primeiro && foco(primeiro), 0);
+    } else if (campos.length > 1) {
+      setTimeout(() => resumo.current?.focus(), 0);
+    }
+  }
+
+  async function enviar(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!pronto || enviando) return;
+    setAviso(null);
+    const vazios: Partial<Record<Campo, string>> = {};
+    for (const c of OBRIGATORIOS) {
+      if (valores[c].trim() === "") vazios[c] = textos.mensagens[c].vazio;
+    }
+    if (Object.keys(vazios).length > 0) {
+      mostrarErros(vazios);
+      return;
+    }
+    setErros({});
+    setEnviando(true);
+    const dados: Record<string, string> = {
+      autor: valores.autor,
+      titulo: valores.titulo,
+      edicao: valores.edicao,
+      motivo: valores.motivo,
+      origem,
+    };
+    if (valores.endereco.trim() !== "") dados.endereco = valores.endereco;
+    try {
+      const r = await enviarPropostaAction(dados);
+      if (r.ok) {
+        setValores(VAZIOS);
+        setEnviada(true);
+      } else if (r.motivo === "invalida") {
+        const c = CAMPOS.find((x) => x === r.campo);
+        const msg = c ? textos.mensagens[c][r.problema] : undefined;
+        if (c && msg) mostrarErros({ [c]: msg });
+        else setAviso("falha");
+      } else {
+        setAviso(r.motivo);
+      }
+    } catch {
+      // A chamada nem chegou ao servidor (rede). O texto fica; nada é registrado aqui.
+      setAviso("falha");
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  // Enter num campo de uma linha não envia (evita envio no meio do preenchimento): o envio é pelo botão.
+  function semEnter(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "Enter") e.preventDefault();
+  }
+
+  if (enviada) {
+    return (
+      <div className="flex flex-col gap-4">
+        <h2 ref={confirmacao} tabIndex={-1} className="text-heading outline-none">
+          Proposta enviada
+        </h2>
+        <StatusMessage tipo="sucesso">{textos.enviada}</StatusMessage>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Button asChild variant="secondary">
+            <Link href="/acervo/propostas">Ver minhas propostas</Link>
+          </Button>
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setEnviada(false);
+              setAviso(null);
+            }}
+          >
+            Propor outra
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  const comErro = CAMPOS.filter((c) => erros[c]);
+
+  function campo(c: Campo, grande = false) {
+    const descritores = [
+      `${idDe(c)}-ajuda`,
+      `${idDe(c)}-contador`,
+      erros[c] ? `${idDe(c)}-erro` : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+    const comum = {
+      id: idDe(c),
+      name: c,
+      value: valores[c],
+      maxLength: textos.tetos[c],
+      readOnly: enviando,
+      "aria-invalid": erros[c] ? (true as const) : undefined,
+      "aria-describedby": descritores,
+    };
+    return (
+      <Field>
+        <FieldLabel htmlFor={idDe(c)}>{textos.rotulos[c]}</FieldLabel>
+        {grande ? (
+          <Textarea
+            {...comum}
+            className="min-h-32"
+            onChange={(e) => aoDigitar(c, e.target.value)}
+          />
+        ) : (
+          <Input
+            {...comum}
+            type="text"
+            autoComplete="off"
+            autoCapitalize={c === "endereco" ? "none" : undefined}
+            inputMode={c === "endereco" ? "url" : undefined}
+            spellCheck={c === "endereco" ? false : undefined}
+            onKeyDown={semEnter}
+            onChange={(e) => aoDigitar(c, e.target.value)}
+          />
+        )}
+        <FieldDescription id={`${idDe(c)}-ajuda`}>{textos.ajudas[c]}</FieldDescription>
+        <Contador id={`${idDe(c)}-contador`} texto={valores[c]} teto={textos.tetos[c]} />
+        {erros[c] ? (
+          <div id={`${idDe(c)}-erro`}>
+            <StatusMessage tipo="erro">{erros[c]}</StatusMessage>
+          </div>
+        ) : null}
+      </Field>
+    );
+  }
+
+  const ver = (
+    <Button asChild variant="secondary">
+      <Link href="/acervo/propostas">Ver minhas propostas</Link>
+    </Button>
+  );
+
+  return (
+    <form method="post" onSubmit={enviar} noValidate className="flex flex-col gap-6">
+      {comErro.length > 1 ? (
+        <div ref={resumo} tabIndex={-1} data-slot="resumo-de-erros" className="outline-none">
+          <StatusMessage tipo="erro">
+            {`Corrija ${comErro.length} campos antes de enviar.`}
+            <ul className="mt-2 flex flex-col">
+              {comErro.map((c) => (
+                <li key={c}>
+                  <a
+                    href={`#${idDe(c)}`}
+                    className="inline-flex min-h-11 items-center underline"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      foco(c);
+                    }}
+                  >
+                    {textos.rotulos[c].replace(" (opcional)", "")}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </StatusMessage>
+        </div>
+      ) : null}
+      {aviso === "limite" ? (
+        <StatusMessage tipo="aviso" acao={ver}>
+          {textos.limite}
+        </StatusMessage>
+      ) : null}
+      {aviso === "duplicada" ? (
+        <StatusMessage tipo="aviso" acao={ver}>
+          {textos.duplicada}
+        </StatusMessage>
+      ) : null}
+      {aviso === "falha" ? <StatusMessage tipo="erro">{textos.falha}</StatusMessage> : null}
+
+      {campo("autor")}
+      {campo("titulo")}
+      {campo("edicao")}
+      {campo("motivo", true)}
+      {campo("endereco")}
+
+      <Button
+        type="submit"
+        variant="primary"
+        className="w-full sm:w-fit"
+        aria-busy={enviando}
+        aria-disabled={!pronto || enviando || undefined}
+        disabled={!pronto || enviando}
+      >
+        {enviando ? "Enviando…" : "Enviar proposta"}
+      </Button>
+    </form>
+  );
+}
