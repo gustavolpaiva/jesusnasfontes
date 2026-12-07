@@ -6,6 +6,10 @@
 // Correção pós-Codex (fatia p0428d): falha de embeddings INVALIDA a medição — o braço afetado fica INDETERMINADO
 // (nunca zero, nunca "recall baixo"), a saída é diferente de zero e a decisão SP-10 não é emitida; e o quantil do
 // limiar conta para CIMA (Math.ceil), sem o erro de ponto flutuante de (1−fracao)·n.
+// Correção pós-Codex (fatia p0428e): o denominador da calibração é SEMPRE a amostra completa de perguntas com
+// resposta esperada — ausência (sem candidato, sem distância) conta como NÃO mantida e nunca sai do denominador;
+// se as ausências impedem a fração exigida, a calibração é RECUSADA (INDETERMINADO, código 2, sem decisão SP-10).
+// Caso do revisor: 10 perguntas com resposta, 1 com distância, 9 sem candidato, fração 0.9 => recusa, nunca "1/1".
 
 import { execFileSync } from "node:child_process";
 import {
@@ -23,6 +27,8 @@ import { afterAll, describe, expect, it } from "vitest";
 import type { Motor, Recuperado } from "../../../scripts/assistente/arnes";
 import { MAX_PERGUNTAS_POR_EXECUCAO } from "../../../scripts/assistente/guarda-do-token";
 import {
+  type Calibracao,
+  type CalibracaoIndeterminada,
   calibrarLimiar,
   conferirTetoDeChamadas,
   interpretarCriterioSp10,
@@ -246,6 +252,52 @@ function motoresEspioes(registros: RegistrosDoEspiao) {
 }
 
 const MARCA_P0428B = "p0428b";
+const MARCA_P0428E = "p0428e";
+
+/**
+ * Gabarito sintético do caso do revisor (p0428e): perguntas ABERTAS com resposta (fonte esperada própria cada)
+ * mais `nSemResposta` sem resposta. Nenhum texto de pergunta sai na saída — a MARCA é o canário.
+ */
+function arquivoDoRevisor(fora: string, nComResposta = 10, nSemResposta = 0): string {
+  const com = Array.from({ length: nComResposta }, (_, i) =>
+    perguntaYaml({
+      id: `aberta-${i + 1}`,
+      pergunta: `pergunta-do-revisor-${i + 1}-${MARCA_P0428E}`,
+      tem_resposta: true,
+      grupo: "aberto",
+      slug: `fonte-${i + 1}`,
+      ref: "1.1",
+    }),
+  );
+  const sem = Array.from({ length: nSemResposta }, (_, i) =>
+    perguntaYaml({
+      id: `sem-resposta-${i + 1}`,
+      pergunta: `pergunta-sem-resposta-${i + 1}-${MARCA_P0428E}`,
+      tem_resposta: false,
+      grupo: "aberto",
+      categoria: "fora-do-acervo",
+    }),
+  );
+  const perguntas = path.join(fora, "perguntas.yaml");
+  writeFileSync(perguntas, yamlPerguntas([...com, ...sem]));
+  return perguntas;
+}
+
+/** O acerto da pergunta `aberta-N` (fonte-N, ref 1.1), para os motores fixos do caso do revisor. */
+const acertoDa = (id: string): Recuperado => acerto(`fonte-${id.split("-")[1] ?? ""}`, "1.1");
+
+/** Filtra o retorno de `calibrarLimiar` para a RECUSA (p0428e): falha o teste se veio calibração ou nulo. */
+function recusaDaCalibracao(r: ReturnType<typeof calibrarLimiar>): CalibracaoIndeterminada {
+  if (r === null || !("regra" in r))
+    throw new Error("esperava a RECUSA da calibração, veio calibração ou nulo");
+  return r;
+}
+
+/** Filtra o retorno de `calibrarLimiar` para a calibração (p0428e): falha o teste se veio recusa ou nulo. */
+function calibracaoOk(r: ReturnType<typeof calibrarLimiar>): Calibracao {
+  if (r === null || !("limiar" in r)) throw new Error("esperava a calibração, veio recusa ou nulo");
+  return r;
+}
 
 /** Gabarito sintético com N perguntas ABERTAS com resposta; a primeira é achável pelo glossário, o resto é canário de corte. */
 function arquivoComAbertas(fora: string, n: number): string {
@@ -372,13 +424,15 @@ describe("recusarGrupoReservado", () => {
 
 describe("calibrarLimiar", () => {
   it("escolhe o valor que mantém a fração exigida das com resposta e conta as sem resposta recusadas", () => {
-    const r = calibrarLimiar({
-      similaridadesComResposta: [0.95, 0.92, 0.91, 0.5, 0.4, 0.35, 0.3, 0.2, 0.15, 0.1],
-      similaridadesSemResposta: [0.05, 0.08, 0.5],
-      fracao: 0.9,
-    });
-    expect(r).not.toBeNull();
-    if (r === null) return;
+    const r = calibracaoOk(
+      calibrarLimiar({
+        similaridadesComResposta: [0.95, 0.92, 0.91, 0.5, 0.4, 0.35, 0.3, 0.2, 0.15, 0.1],
+        nComResposta: 10,
+        similaridadesSemResposta: [0.05, 0.08, 0.5],
+        nSemResposta: 3,
+        fracao: 0.9,
+      }),
+    );
     // ceil(0.9·10) = 9: o limiar é o 9º maior (0.15) e mantém 9 — o arredondamento antigo (para baixo) dava 0.1 e
     // mantinha as 10, aceitando indevidamente negativos entre 0.1 e 0.15 (correção pós-Codex p0428d)
     expect(r.limiar).toBeCloseTo(0.15, 10);
@@ -388,14 +442,122 @@ describe("calibrarLimiar", () => {
     expect(r.nSemResposta).toBe(3);
   });
 
-  it("sem similaridades não inventa zero: devolve nulo", () => {
+  it("sem perguntas com resposta não há o que calibrar: devolve nulo, nunca inventa zero", () => {
     expect(
       calibrarLimiar({
         similaridadesComResposta: [],
+        nComResposta: 0,
         similaridadesSemResposta: [0.1],
+        nSemResposta: 1,
         fracao: 0.9,
       }),
     ).toBeNull();
+  });
+});
+
+describe("calibrarLimiar: o denominador é SEMPRE a amostra completa (correção pós-Codex p0428e)", () => {
+  it("RED do achado: 10 com resposta, 1 com similaridade, fração 0.9 → RECUSADA (fracao-do-limiar-inatingivel), nunca '1/1 mantida'", () => {
+    const r = recusaDaCalibracao(
+      calibrarLimiar({
+        similaridadesComResposta: [0.95],
+        nComResposta: 10,
+        similaridadesSemResposta: [],
+        nSemResposta: 0,
+        fracao: 0.9,
+      }),
+    );
+    expect(r.regra).toBe("fracao-do-limiar-inatingivel");
+    expect(r.fracaoExigida).toBe(0.9);
+    expect(r.exigidas).toBe(9); // ceil(0.9·10): a fração é exigida do TOTAL, não das presentes
+    expect(r.mantidasMaximas).toBe(1);
+    expect(r.nComResposta).toBe(10);
+  });
+
+  it("CONTROLE POSITIVO: 10 de 10 com similaridade e 9 mantidas → ACEITA (mantem 9/10)", () => {
+    const r = calibracaoOk(
+      calibrarLimiar({
+        similaridadesComResposta: [0.1, 0.95, 0.96, 0.97, 0.98, 0.99, 1, 0.93, 0.94, 0.92],
+        nComResposta: 10,
+        similaridadesSemResposta: [0.05],
+        nSemResposta: 1,
+        fracao: 0.9,
+      }),
+    );
+    expect(r.limiar).toBeCloseTo(0.92, 10);
+    expect(r.mantidasComResposta).toBe(9);
+    expect(r.nComResposta).toBe(10);
+    expect(r.recusariaSemResposta).toBe(1);
+    expect(r.nSemResposta).toBe(1);
+  });
+
+  it("ausência que NÃO bloqueia: 9 presentes de 10 — a fração é 9/10 sobre o total, nunca 9/9", () => {
+    const r = calibracaoOk(
+      calibrarLimiar({
+        similaridadesComResposta: [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.85, 0.9, 0.95],
+        nComResposta: 10, // uma pergunta com resposta ficou SEM similaridade: conta como NÃO mantida
+        similaridadesSemResposta: [],
+        nSemResposta: 0,
+        fracao: 0.9,
+      }),
+    );
+    // ceil(0.9·10) = 9 exigidas e 9 presentes: o menor valor vira o limiar e a fração reportada é 9/10
+    expect(r.limiar).toBeCloseTo(0.3, 10);
+    expect(r.mantidasComResposta).toBe(9);
+    expect(r.nComResposta).toBe(10);
+  });
+
+  it("perguntas com resposta e NENHUMA similaridade → RECUSADA, nunca nulo e nunca 'medi zero'", () => {
+    const r = recusaDaCalibracao(
+      calibrarLimiar({
+        similaridadesComResposta: [],
+        nComResposta: 10,
+        similaridadesSemResposta: [],
+        nSemResposta: 0,
+        fracao: 0.9,
+      }),
+    );
+    expect(r.regra).toBe("fracao-do-limiar-inatingivel");
+    expect(r.exigidas).toBe(9);
+    expect(r.mantidasMaximas).toBe(0);
+  });
+
+  it("sem resposta com ausências: a ausência conta como recusada e o denominador é o total (2/2, nunca 1/1 nem 0/0)", () => {
+    const r = calibracaoOk(
+      calibrarLimiar({
+        similaridadesComResposta: [0.95, 0.96, 0.97, 0.98, 0.99, 1, 0.92, 0.93, 0.94, 0.91],
+        nComResposta: 10,
+        similaridadesSemResposta: [0.05],
+        nSemResposta: 2, // uma sem resposta ficou SEM distância: conta como recusada, não sai do denominador
+        fracao: 0.9,
+      }),
+    );
+    expect(r.recusariaSemResposta).toBe(2);
+    expect(r.nSemResposta).toBe(2);
+  });
+
+  it("contrato: total não inteiro, negativo ou menor que a lista de similaridades lança", () => {
+    for (const nComResposta of [-1, 2.5, 0.5]) {
+      expect(
+        () =>
+          calibrarLimiar({
+            similaridadesComResposta: [0.5, 0.6, 0.7],
+            nComResposta,
+            similaridadesSemResposta: [],
+            nSemResposta: 0,
+            fracao: 0.9,
+          }),
+        `nComResposta=${nComResposta}`,
+      ).toThrow();
+    }
+    expect(() =>
+      calibrarLimiar({
+        similaridadesComResposta: [0.5],
+        nComResposta: 1,
+        similaridadesSemResposta: [0.5, 0.6],
+        nSemResposta: 1, // 2 similaridades sem resposta para 1 pergunta: impossível
+        fracao: 0.9,
+      }),
+    ).toThrow();
   });
 });
 
@@ -403,68 +565,78 @@ describe("calibrarLimiar: quantil com contagem para CIMA (correção pós-Codex 
   const dez = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0];
 
   it("RED do achado: fracao 0.9 sobre [0.1..1.0] dá limiar 0.2 — o 0.1 do arredondamento antigo mantinha as 10 e aceitava indevidamente negativos entre ambos", () => {
-    const r = calibrarLimiar({
-      similaridadesComResposta: dez,
-      similaridadesSemResposta: [0.15],
-      fracao: 0.9,
-    });
-    expect(r).not.toBeNull();
-    if (r === null) return;
+    const r = calibracaoOk(
+      calibrarLimiar({
+        similaridadesComResposta: dez,
+        nComResposta: 10,
+        similaridadesSemResposta: [0.15],
+        nSemResposta: 1,
+        fracao: 0.9,
+      }),
+    );
+    // 0.15 é negativo recusado com limiar 0.2; com o 0.1 antigo ele seria aceito
     expect(r.limiar).toBeCloseTo(0.2, 10);
     expect(r.mantidasComResposta).toBe(9);
     expect(r.nComResposta).toBe(10);
-    // 0.15 é negativo recusado com limiar 0.2; com o 0.1 antigo ele seria aceito
     expect(r.recusariaSemResposta).toBe(1);
     expect(r.fracaoExigida).toBe(0.9);
   });
 
   it("fracao 1 mantém todas: o limiar é o MENOR valor", () => {
-    const r = calibrarLimiar({
-      similaridadesComResposta: dez,
-      similaridadesSemResposta: [0.05],
-      fracao: 1,
-    });
-    expect(r).not.toBeNull();
-    if (r === null) return;
+    const r = calibracaoOk(
+      calibrarLimiar({
+        similaridadesComResposta: dez,
+        nComResposta: 10,
+        similaridadesSemResposta: [0.05],
+        nSemResposta: 1,
+        fracao: 1,
+      }),
+    );
     expect(r.limiar).toBeCloseTo(0.1, 10);
     expect(r.mantidasComResposta).toBe(10);
     expect(r.nComResposta).toBe(10);
   });
 
   it("fracao próxima de 0: ceil(0.01·10) = 1 — o limiar sobe ao máximo e mantém 1", () => {
-    const r = calibrarLimiar({
-      similaridadesComResposta: dez,
-      similaridadesSemResposta: [0.99],
-      fracao: 0.01,
-    });
-    expect(r).not.toBeNull();
-    if (r === null) return;
+    const r = calibracaoOk(
+      calibrarLimiar({
+        similaridadesComResposta: dez,
+        nComResposta: 10,
+        similaridadesSemResposta: [0.99],
+        nSemResposta: 1,
+        fracao: 0.01,
+      }),
+    );
     expect(r.limiar).toBeCloseTo(1.0, 10);
     expect(r.mantidasComResposta).toBe(1);
     expect(r.nComResposta).toBe(10);
   });
 
   it("lista de 1 elemento: qualquer fração mantém o único valor", () => {
-    const r = calibrarLimiar({
-      similaridadesComResposta: [0.7],
-      similaridadesSemResposta: [0.69],
-      fracao: 0.9,
-    });
-    expect(r).not.toBeNull();
-    if (r === null) return;
+    const r = calibracaoOk(
+      calibrarLimiar({
+        similaridadesComResposta: [0.7],
+        nComResposta: 1,
+        similaridadesSemResposta: [0.69],
+        nSemResposta: 1,
+        fracao: 0.9,
+      }),
+    );
     expect(r.limiar).toBeCloseTo(0.7, 10);
     expect(r.mantidasComResposta).toBe(1);
     expect(r.nComResposta).toBe(1);
   });
 
   it("entrada desordenada é ordenada antes do quantil: a fórmula conta do menor para o maior", () => {
-    const r = calibrarLimiar({
-      similaridadesComResposta: [...dez].reverse(),
-      similaridadesSemResposta: [],
-      fracao: 0.9,
-    });
-    expect(r).not.toBeNull();
-    if (r === null) return;
+    const r = calibracaoOk(
+      calibrarLimiar({
+        similaridadesComResposta: [...dez].reverse(),
+        nComResposta: 10,
+        similaridadesSemResposta: [],
+        nSemResposta: 0,
+        fracao: 0.9,
+      }),
+    );
     expect(r.limiar).toBeCloseTo(0.2, 10);
     expect(r.mantidasComResposta).toBe(9);
   });
@@ -1575,5 +1747,168 @@ describe("correção pós-Codex p0428d: falha de embeddings é contada por braç
     expect(r5?.acertos).toBe(1);
     expect(r5?.n).toBe(3);
     expect(r5?.percentual).toBe(33.3);
+  });
+});
+
+describe("medirRecallHibrido: o denominador da calibração é a amostra completa (correção pós-Codex p0428e)", () => {
+  const contagensDaSaida = (fora: string) =>
+    readdirSync(path.join(fora, "saida")).filter((n) => n.startsWith("contagens-"));
+
+  function ambienteDoRevisor(nComResposta = 10, nSemResposta = 0) {
+    const p = planejamento();
+    const prod = produtoRepo();
+    // o prefixo da pasta NÃO pode carregar a MARCA: o caminho sai na linha `arquivo=` da saída
+    const fora = pastaTemporaria("revisor");
+    const perguntas = arquivoDoRevisor(fora, nComResposta, nSemResposta);
+    return { p, prod, fora, perguntas };
+  }
+
+  /** O caso do revisor: o braço `vetor` só acha candidato (e distância) para a PRIMEIRA pergunta. */
+  const motoresDoCasoDoRevisor = () =>
+    seteFixos((nome) =>
+      motorFixo(
+        nome,
+        (id) => {
+          if (nome === "vetor-embaralhado")
+            return { recuperados: [acerto("fonte-errada", "0.0")], distancia: 0.9 };
+          if (nome === "vetor") {
+            if (id === "aberta-1") return { recuperados: [acertoDa(id)], distancia: 0.05 };
+            return { recuperados: [] }; // sem candidato: a distância fica null — a AUSÊNCIA do achado
+          }
+          return { recuperados: [acertoDa(id)] };
+        },
+        nome === "lexical" ? "desligada" : "ligada",
+      ),
+    );
+
+  it("RED do caso do revisor: 10 perguntas com resposta, 1 com distância, 9 sem candidato, fração 0.9 → RECUSA (código 2, sem decisão SP-10)", async () => {
+    const { p, prod, fora, perguntas } = ambienteDoRevisor();
+    const r = await medirRecallHibrido({
+      perguntas,
+      criterios: p.criterios,
+      decisao: p.decisao,
+      saida: path.join(fora, "saida"),
+      raizDoProduto: prod.dir,
+      maxPerguntas: 10,
+      criarMotores: motoresDoCasoDoRevisor,
+    });
+    expect(r.codigo).toBe(2);
+    expect(r.regra).toBe("fracao-do-limiar-inatingivel");
+    // sem decisão SP-10: nem recomendação, nem calibração, nem JSON de contagens
+    expect(r.recomendacao).toBeNull();
+    expect(r.calibracao).toBeNull();
+    expect(contagensDaSaida(fora)).toEqual([]);
+    const texto = r.linhas.join("\n");
+    expect(texto).toContain("RECUSADO: fracao-do-limiar-inatingivel");
+    expect(texto).toContain("INDETERMINADA");
+    // os números do achado: 9 mantidas exigidas de 10 com resposta, no máximo 1 possível
+    expect(texto).toContain("mantidas-exigidas=9");
+    expect(texto).toContain("mantidas-máximas=1");
+    expect(texto).toContain("com-resposta=10");
+    // o defeito literal do achado — declarar "1/1 mantida" cobrindo 1/10 da amostra — nunca mais sai
+    expect(texto).not.toContain("mantem=1/1");
+    expect(texto).not.toMatch(/0\/0/);
+    expect(texto).not.toContain(MARCA_P0428E);
+  });
+
+  it("CONTROLE POSITIVO: 10 de 10 com distância e 9 mantidas → ACEITA (código 0, mantem=9/10)", async () => {
+    const { p, prod, fora, perguntas } = ambienteDoRevisor();
+    const r = await medirRecallHibrido({
+      perguntas,
+      criterios: p.criterios,
+      decisao: p.decisao,
+      saida: path.join(fora, "saida"),
+      raizDoProduto: prod.dir,
+      maxPerguntas: 10,
+      criarMotores: () =>
+        seteFixos((nome) =>
+          motorFixo(
+            nome,
+            (id) => {
+              if (nome === "vetor-embaralhado")
+                return { recuperados: [acerto("fonte-errada", "0.0")], distancia: 0.9 };
+              if (nome === "vetor") {
+                // 10 de 10 com candidato e distância: nove perto (0.05) e uma longe (0.9) — 9 mantidas de 10
+                return { recuperados: [acertoDa(id)], distancia: id === "aberta-10" ? 0.9 : 0.05 };
+              }
+              return { recuperados: [acertoDa(id)] };
+            },
+            nome === "lexical" ? "desligada" : "ligada",
+          ),
+        ),
+    });
+    expect(r.codigo).toBe(0);
+    expect(r.regra).toBeUndefined();
+    expect(r.calibracao).not.toBeNull();
+    if (r.calibracao === null) return;
+    expect(r.calibracao.limiar).toBeCloseTo(0.95, 10);
+    expect(r.calibracao.mantidasComResposta).toBe(9);
+    expect(r.calibracao.nComResposta).toBe(10);
+    const texto = r.linhas.join("\n");
+    expect(texto).toContain("mantem=9/10");
+    expect(texto).not.toContain("mantem=9/9");
+    expect(contagensDaSaida(fora).length).toBe(1);
+    expect(texto).not.toContain(MARCA_P0428E);
+  });
+
+  it("denominadores com ausências: recall n=8 com 7 sem candidatos no lexical; vazias 2/2; recusaria-sem-resposta 2/2 com 2 sem distância", async () => {
+    // 8 com resposta + 2 sem resposta: o teto de 10 perguntas da guarda mantém as duas sem resposta na amostra
+    const { p, prod, fora, perguntas } = ambienteDoRevisor(8, 2);
+    const r = await medirRecallHibrido({
+      perguntas,
+      criterios: p.criterios,
+      decisao: p.decisao,
+      saida: path.join(fora, "saida"),
+      raizDoProduto: prod.dir,
+      maxPerguntas: 10,
+      criarMotores: () =>
+        seteFixos((nome) =>
+          motorFixo(
+            nome,
+            (id) => {
+              if (nome === "vetor-embaralhado")
+                return { recuperados: [acerto("fonte-errada", "0.0")], distancia: 0.9 };
+              if (nome === "vetor") {
+                // as 8 com resposta têm candidato e distância; as 2 sem resposta não acham NADA (ausência)
+                if (id.startsWith("sem-resposta-")) return { recuperados: [] };
+                return { recuperados: [acertoDa(id)], distancia: 0.05 };
+              }
+              if (nome === "lexical") {
+                // só a primeira acha: as outras 7 com resposta ficam SEM candidato — e CONTAM no denominador do recall
+                if (id === "aberta-1") return { recuperados: [acertoDa(id)] };
+                return { recuperados: [] };
+              }
+              if (id.startsWith("sem-resposta-")) return { recuperados: [] };
+              return { recuperados: [acertoDa(id)] };
+            },
+            nome === "lexical" ? "desligada" : "ligada",
+          ),
+        ),
+    });
+    expect(r.codigo).toBe(0);
+    // recall: a ausência de candidato conta como ERRO e NÃO sai do denominador (n=8, não n=1)
+    const r5 = r.relatorio?.bracos.lexical?.todas?.recall5;
+    expect(r5?.acertos).toBe(1);
+    expect(r5?.n).toBe(8);
+    // o recorte do braço vetor declara o total e as distâncias presentes
+    const vetor = r.relatorio?.bracos.vetor?.todas;
+    expect(vetor?.nComResposta).toBe(8);
+    expect(vetor?.distanciasComResposta.length).toBe(8);
+    expect(vetor?.nSemResposta).toBe(2);
+    expect(vetor?.distanciasSemResposta.length).toBe(0);
+    // vazias-sem-resposta: denominador é o total (2), sem filtro antes
+    expect(r.relatorio?.bracos.lexical?.todas?.vaziasSemResposta).toEqual({ vazias: 2, n: 2 });
+    expect(r.calibracao).not.toBeNull();
+    if (r.calibracao === null) return;
+    // recusaria-sem-resposta: as 2 ausências contam como recusadas — 2/2, nunca 0/0
+    expect(r.calibracao.recusariaSemResposta).toBe(2);
+    expect(r.calibracao.nSemResposta).toBe(2);
+    expect(r.calibracao.mantidasComResposta).toBe(8);
+    expect(r.calibracao.nComResposta).toBe(8);
+    const texto = r.linhas.join("\n");
+    expect(texto).toContain("recusaria-sem-resposta=2/2");
+    expect(texto).toContain("vazias-sem-resposta=2/2");
+    expect(texto).not.toContain("recusaria-sem-resposta=0/0");
+    expect(texto).not.toContain(MARCA_P0428E);
   });
 });

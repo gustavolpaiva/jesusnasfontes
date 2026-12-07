@@ -3,7 +3,7 @@
 // reservada é recusada. A regra de decisão (`sp10-decisao.md`) tem de estar commitada e limpa, como o arnês faz com
 // os critérios. Nenhum texto de pergunta na saída; JSON de contagens fora do produto.
 //
-// Códigos: 0 mediu · 1 falha · 2 recusa (grupo, decisão, amostra, integridade, controle negativo, embeddings).
+// Códigos: 0 mediu · 1 falha · 2 recusa (grupo, decisão, amostra, integridade, controle negativo, embeddings, calibração).
 // A porta real e o gabarito real só entram no plano 04-41; este arquivo é o instrumento.
 //
 // Orçamento (correção pós-Codex p0428b): todo limite devolvido pela guarda (04-37a) é aplicado ANTES de criar os
@@ -16,6 +16,12 @@
 // sai com código diferente de zero e a decisão SP-10 não é emitida. A conferência vem ANTES do controle negativo:
 // um braço indisponível "perde" para o lexical por não ter rodado, e o controle passaria em silêncio, comparando
 // indisponibilidade como se fosse qualidade.
+//
+// Denominador da calibração (correção pós-Codex p0428e): o limiar é calibrado sobre a amostra COMPLETA de perguntas
+// com resposta esperada — ausência (sem candidato, sem distância, embedding falho) conta como NÃO mantida e NUNCA
+// sai do denominador. Se as ausências impedem atingir a fração exigida, a calibração é RECUSADA (INDETERMINADO,
+// código 2, sem decisão SP-10): com 10 perguntas, 1 com distância e 9 sem candidato, a fração 0.9 era declarada
+// "1/1 mantida" cobrindo 1/10 da amostra — nunca mais.
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -263,8 +269,23 @@ export type Calibracao = {
 };
 
 /**
+ * A calibração RECUSADA (correção pós-Codex p0428e): as ausências — perguntas com resposta SEM candidato, SEM
+ * distância ou com embedding falho — impedem atingir a fração exigida. A calibração fica INDETERMINADA; quem chama
+ * não decide SP-10 com ela: saída diferente de zero, sem recomendação. Nunca "1/1 mantida" cobrindo 1/10 da amostra.
+ */
+export type CalibracaoIndeterminada = {
+  regra: "fracao-do-limiar-inatingivel";
+  fracaoExigida: number;
+  /** ceil(fracao · nComResposta): quantas mantidas a fração exige do TOTAL. */
+  exigidas: number;
+  /** Máximo de mantidas possível: as perguntas com resposta que TÊM similaridade. */
+  mantidasMaximas: number;
+  nComResposta: number;
+};
+
+/**
  * O maior limiar de similaridade que ainda mantém `fracao` das perguntas com resposta acima dele
- * (o quantil 1−fração). Sem similaridades, `null`: nunca inventa zero.
+ * (o quantil 1−fração). Sem perguntas com resposta, `null`: nunca inventa zero.
  *
  * Conserto do quantil (correção pós-Codex p0428d, achado 2): manter a fração é exigir `ceil(fracao·n)` dos `n`
  * valores ORDENADOS CRESCENTES — o limiar é `com[n − ceil(fracao·n)]`. O arredondamento antigo, `floor((1 −
@@ -272,31 +293,76 @@ export type Calibracao = {
  * `(1 − 0.9)·10 = 0.999…` dava índice 0, limiar 0.1 e as 10 mantidas (100%), quando 0.2 mantém exatamente os 90%
  * exigidos — aceitando indevidamente negativos entre ambos.
  *
- * Inventário p0428d — esta é a ÚNICA conta de QUANTIL por fração do arquivo; as demais contas de fração/percentual
- * (`Math.round((acertos/n)·1000)/10` em `contar`, deltas em pontos em `recomendar`, `p = acertos/n` em `wilson95`)
- * são proporções de exibição/intervalo, arredondadas para FORA do limiar, sem decisão de corte dependente delas.
+ * Conserto do DENOMINADOR (correção pós-Codex p0428e): o denominador é SEMPRE `nComResposta`, a amostra completa de
+ * perguntas com resposta esperada — a ausência (sem candidato, sem distância, embedding falho) conta como NÃO
+ * mantida e NUNCA sai do denominador. As similaridades recebidas são as PRESENTES; as ausentes são
+ * `nComResposta − com.length`. Se nem com o MENOR limiar as presentes alcançam `ceil(fracao·nComResposta)`, a
+ * calibração é RECUSADA (`CalibracaoIndeterminada`) — fração fora do contrato (>1) também recusa, em vez de calibrar
+ * no chute: o caso do revisor (10 perguntas, 1 com distância, 9 sem candidato, fração 0.9) saía "1/1 mantida".
+ *
+ * Inventário p0428e — TODA conta de fração/quantil do arquivo e o seu denominador:
+ * - ESTA função (quantil do limiar e `mantidasComResposta/nComResposta`): denominador = total com resposta
+ *   (presentes + ausências); ausência = NÃO mantida;
+ * - `recusariaSemResposta/nSemResposta` (aqui): denominador = total sem resposta; ausência = recusada;
+ * - `contar` (recall@5/@10) e o `percentual`/`wilson95` dele: denominador = todas as com resposta do recorte —
+ *   ausência de candidatos conta como ERRO e não sai do `n` (nenhum filtro antes);
+ * - `vaziasSemResposta`: denominador = todas as sem resposta do recorte (nenhum filtro antes);
+ * - deltas de `recomendar`: proporções de exibição sobre os `n` do recall, sem decisão de corte dependente delas.
+ * O filtro de `montar` que fica ANTES daqui (`distanciasComResposta`) seleciona as distâncias PRESENTES para a
+ * LISTA — a ausência sai da lista, mas o total declarado (`nComResposta`) mantém o denominador honesto.
  */
 export function calibrarLimiar(entrada: {
   similaridadesComResposta: readonly number[];
+  /** Total de perguntas com resposta esperada — o denominador SEMPRE (presentes + ausências). */
+  nComResposta: number;
   similaridadesSemResposta: readonly number[];
+  /** Total de perguntas sem resposta — o denominador SEMPRE. */
+  nSemResposta: number;
   fracao: number;
-}): Calibracao | null {
+}): Calibracao | CalibracaoIndeterminada | null {
+  if (
+    !Number.isInteger(entrada.nComResposta) ||
+    entrada.nComResposta < 0 ||
+    entrada.similaridadesComResposta.length > entrada.nComResposta
+  )
+    throw new Error(
+      "calibrarLimiar: nComResposta deve ser inteiro, não negativo e não menor que as similaridades",
+    );
+  if (
+    !Number.isInteger(entrada.nSemResposta) ||
+    entrada.nSemResposta < 0 ||
+    entrada.similaridadesSemResposta.length > entrada.nSemResposta
+  )
+    throw new Error(
+      "calibrarLimiar: nSemResposta deve ser inteiro, não negativo e não menor que as similaridades",
+    );
   const com = [...entrada.similaridadesComResposta].sort((a, b) => a - b);
-  if (com.length === 0) return null;
-  // fracao ∈ (0,1] mantém o índice em [0, n−1]; o clamp defende fracao fora do contrato (≤0 ou >1) de virar
-  // índice fora do array — limiar undefined e NaN — em vez de recusar
-  const indice = com.length - Math.ceil(entrada.fracao * com.length);
-  const i = Math.max(0, Math.min(com.length - 1, indice));
-  const limiar = com[i] as number;
+  if (entrada.nComResposta === 0) return null; // nada a calibrar: nunca inventa zero
+  // o piso de 1 defende fracao fora do contrato (≤0): exigir zero mantidas não é calibrar nada
+  const exigidas = Math.max(1, Math.ceil(entrada.fracao * entrada.nComResposta));
+  // ausência = NÃO mantida: se nem o MENOR limiar das presentes alcança a fração exigida do TOTAL, RECUSA
+  if (exigidas > com.length)
+    return {
+      regra: "fracao-do-limiar-inatingivel",
+      fracaoExigida: entrada.fracao,
+      exigidas,
+      mantidasMaximas: com.length,
+      nComResposta: entrada.nComResposta,
+    };
+  // exigidas ∈ [1, com.length]: o índice fica em [0, com.length−1] sem clamp
+  const indice = com.length - exigidas;
+  const limiar = com[indice] as number;
   const mantidasComResposta = com.filter((s) => s >= limiar).length;
-  const recusariaSemResposta = entrada.similaridadesSemResposta.filter((s) => s < limiar).length;
+  const ausentesSemResposta = entrada.nSemResposta - entrada.similaridadesSemResposta.length;
+  const recusariaSemResposta =
+    entrada.similaridadesSemResposta.filter((s) => s < limiar).length + ausentesSemResposta;
   return {
     limiar,
     fracaoExigida: entrada.fracao,
     mantidasComResposta,
-    nComResposta: com.length,
+    nComResposta: entrada.nComResposta,
     recusariaSemResposta,
-    nSemResposta: entrada.similaridadesSemResposta.length,
+    nSemResposta: entrada.nSemResposta,
   };
 }
 
@@ -308,11 +374,16 @@ export type ContagemComWilson = {
 };
 
 export type LinhaDoBraco = {
+  /** Denominador SEMPRE (p0428e): total de perguntas com resposta do recorte — ausência de distância NÃO remove daqui. */
+  nComResposta: number;
   recall5: ContagemComWilson;
   recall10: ContagemComWilson;
   vaziasSemResposta: { vazias: number; n: number };
+  /** Distâncias do top-1 PRESENTES (finitas); as ausentes saem da LISTA, mas contam no `nComResposta` (p0428e). */
   distanciasComResposta: number[];
   distanciasSemResposta: number[];
+  /** Denominador SEMPRE (p0428e): total de perguntas sem resposta do recorte. */
+  nSemResposta: number;
 };
 
 export type RelatorioHibrido = {
@@ -572,6 +643,8 @@ export async function medirRecallHibrido(
       const com = doFiltro.filter((r) => r.tem_resposta);
       const sem = doFiltro.filter((r) => !r.tem_resposta);
       return {
+        // p0428e: os TOTAIS são o denominador — a pergunta sem distância não sai daqui; só sai da LISTA abaixo
+        nComResposta: com.length,
         recall5: contar(com, 5),
         recall10: contar(com, 10),
         vaziasSemResposta: { vazias: sem.filter((r) => r.retorno_vazio).length, n: sem.length },
@@ -581,6 +654,7 @@ export async function medirRecallHibrido(
         distanciasSemResposta: sem
           .map((r) => dist.get(r.id))
           .filter((d): d is number => typeof d === "number" && Number.isFinite(d)),
+        nSemResposta: sem.length,
       };
     };
     for (const c of CATEGORIAS) porCat[c] = montar(c, (x) => x === c);
@@ -597,10 +671,22 @@ export async function medirRecallHibrido(
 
   const vetor = todasDo(relatorio, "vetor");
   const calibracao = calibrarLimiar({
+    // p0428e: o denominador é o TOTAL de com resposta — a ausência (sem candidato, sem distância) entra como
+    // NÃO mantida, nunca sai do denominador; a fração é exigida da amostra completa, não das presentes
     similaridadesComResposta: vetor.distanciasComResposta.map((d) => similaridadeDe(d)),
+    nComResposta: vetor.nComResposta,
     similaridadesSemResposta: vetor.distanciasSemResposta.map((d) => similaridadeDe(d)),
+    nSemResposta: vetor.nSemResposta,
     fracao: decisao.criterio.fracao_do_limiar,
   });
+  if (calibracao !== null && "regra" in calibracao) {
+    // as ausências impediram a fração exigida: calibração INDETERMINADA, código 2, SEM decisão SP-10 — o caso do
+    // revisor (10 perguntas, 1 com distância, 9 sem candidato) declarava "1/1 mantida" para fração 0.9
+    return recusa(calibracao.regra, [
+      "calibração do limiar INDETERMINADA: ausência (sem candidato, sem distância) conta como NÃO mantida e nunca sai do denominador",
+      `fracao-exigida=${calibracao.fracaoExigida} · mantidas-exigidas=${calibracao.exigidas} · mantidas-máximas=${calibracao.mantidasMaximas} · com-resposta=${calibracao.nComResposta} · braco=vetor`,
+    ]);
+  }
 
   const recomendacao = recomendar(relatorio, decisao.criterio);
 
@@ -649,7 +735,9 @@ export async function medirRecallHibrido(
                 recall5: l.recall5,
                 recall10: l.recall10,
                 vaziasSemResposta: l.vaziasSemResposta,
+                nComResposta: l.nComResposta,
                 nDistanciasComResposta: l.distanciasComResposta.length,
+                nSemResposta: l.nSemResposta,
                 nDistanciasSemResposta: l.distanciasSemResposta.length,
               },
             ];
