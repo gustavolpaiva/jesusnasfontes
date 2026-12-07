@@ -376,6 +376,37 @@ export function calibrarLimiar(entrada: {
   };
 }
 
+/** A calibração no domínio em que o PRODUTO decide: a DISTÂNCIA (o orquestrador recusa quando `melhorDistancia` passa do limiar). */
+export type CalibracaoPorDistancia = Omit<Calibracao, "limiar"> & {
+  /** A maior distância que ainda mantém a fração exigida; `LIMIAR_DE_SIMILARIDADE` recebe ESTE valor, com a precisão inteira. */
+  distanciaMaxima: number;
+};
+
+/**
+ * Calibra DIRETO nas distâncias (04-38, Codex MEDIA planejamento r3/r4): converter para similaridade (`1 − d`, com clamp e
+ * `toFixed`) perdia o domínio (distância de cosseno vai a 2) e a precisão do valor transferido, e o limiar publicado
+ * mantinha menos do que o relatório declarava. A negação é exata em ponto flutuante e inverte a ordem sem perda: o quantil e as
+ * contagens saem das MESMAS distâncias, com `<=` para mantida e `>` para recusada, a regra do produto.
+ */
+export function calibrarPorDistancia(entrada: {
+  distanciasComResposta: readonly number[];
+  nComResposta: number;
+  distanciasSemResposta: readonly number[];
+  nSemResposta: number;
+  fracao: number;
+}): CalibracaoPorDistancia | CalibracaoIndeterminada | null {
+  const r = calibrarLimiar({
+    similaridadesComResposta: entrada.distanciasComResposta.map((d) => -d),
+    nComResposta: entrada.nComResposta,
+    similaridadesSemResposta: entrada.distanciasSemResposta.map((d) => -d),
+    nSemResposta: entrada.nSemResposta,
+    fracao: entrada.fracao,
+  });
+  if (r === null || "regra" in r) return r;
+  const { limiar, ...resto } = r;
+  return { ...resto, distanciaMaxima: -limiar + 0 };
+}
+
 export type ContagemComWilson = {
   acertos: number;
   n: number;
@@ -406,7 +437,7 @@ export type SaidaDaMedicaoHibrida = {
   regra?: string;
   linhas: string[];
   relatorio?: RelatorioHibrido;
-  calibracao: Calibracao | null;
+  calibracao: CalibracaoPorDistancia | null;
   recomendacao: NomeDoBraco | null;
 };
 
@@ -449,11 +480,6 @@ function contar(resultados: Execucao["resultados"], k: number): ContagemComWilso
     percentual: Math.round((acertos / n) * 1000) / 10,
     wilson: wilson95(acertos, n),
   };
-}
-
-function similaridadeDe(distancia: number | null | undefined): number {
-  if (distancia === null || distancia === undefined || !Number.isFinite(distancia)) return 0;
-  return Math.min(1, Math.max(0, 1 - distancia));
 }
 
 function pontos(c: ContagemComWilson): number {
@@ -711,12 +737,12 @@ async function medirRecallHibridoComPasta(
     ]);
 
   const vetor = todasDo(relatorio, "vetor");
-  const calibracao = calibrarLimiar({
+  const calibracao = calibrarPorDistancia({
     // p0428e: o denominador é o TOTAL de com resposta — a ausência (sem candidato, sem distância) entra como
     // NÃO mantida, nunca sai do denominador; a fração é exigida da amostra completa, não das presentes
-    similaridadesComResposta: vetor.distanciasComResposta.map((d) => similaridadeDe(d)),
+    distanciasComResposta: vetor.distanciasComResposta,
     nComResposta: vetor.nComResposta,
-    similaridadesSemResposta: vetor.distanciasSemResposta.map((d) => similaridadeDe(d)),
+    distanciasSemResposta: vetor.distanciasSemResposta,
     nSemResposta: vetor.nSemResposta,
     fracao: decisao.criterio.fracao_do_limiar,
   });
@@ -756,9 +782,8 @@ async function medirRecallHibridoComPasta(
   }
   if (calibracao)
     linhas.push(
-      // 04-38 (Codex MEDIA): `LIMIAR_DE_SIMILARIDADE` é uma DISTÂNCIA (o orquestrador recusa quando `melhorDistancia` o passa).
-      // O valor que alimenta a constante é `limiar-distancia` (= 1 − limiar-similaridade); copiar o outro mantém quase nada.
-      `limiar-similaridade=${calibracao.limiar.toFixed(4)} limiar-distancia=${(1 - calibracao.limiar).toFixed(4)} (alimenta LIMIAR_DE_SIMILARIDADE: a DISTANCIA) mantem=${calibracao.mantidasComResposta}/${calibracao.nComResposta} recusaria-sem-resposta=${calibracao.recusariaSemResposta}/${calibracao.nSemResposta}`,
+      // `LIMIAR_DE_SIMILARIDADE` é uma DISTÂNCIA (o orquestrador recusa quando `melhorDistancia` o passa): este é o valor a copiar, inteiro.
+      `limiar-distancia=${String(calibracao.distanciaMaxima)} (alimenta LIMIAR_DE_SIMILARIDADE: mantida se distancia <= valor) mantem=${calibracao.mantidasComResposta}/${calibracao.nComResposta} recusaria-sem-resposta=${calibracao.recusariaSemResposta}/${calibracao.nSemResposta}`,
     );
   linhas.push(`recomendacao=${recomendacao} (proposta; o dono confirma antes do 04-41)`);
 

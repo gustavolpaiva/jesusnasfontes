@@ -31,6 +31,7 @@ import {
   type Calibracao,
   type CalibracaoIndeterminada,
   calibrarLimiar,
+  calibrarPorDistancia,
   conferirTetoDeChamadas,
   interpretarCriterioSp10,
   LIMITE_DE_FALHAS_DE_EMBEDDINGS,
@@ -1348,13 +1349,10 @@ describe("medirRecallHibrido com motores reais: a porta espiã conta perguntas �
     expect(r.relatorio?.bracos.lexical?.todas?.recall5?.n).toBe(1);
     const texto = r.linhas.join("\n");
     expect(texto).toContain("amostra=1/3");
-    // 04-38 (Codex MEDIA): o relatório separa similaridade de distância; só a distância alimenta LIMIAR_DE_SIMILARIDADE.
-    const par =
-      /limiar-similaridade=([\d.]+) limiar-distancia=([\d.]+) \(alimenta LIMIAR_DE_SIMILARIDADE: a DISTANCIA\)/.exec(
-        texto,
-      );
-    expect(par).not.toBeNull();
-    expect(Number(par?.[1]) + Number(par?.[2])).toBeCloseTo(1, 3);
+    // 04-38 (Codex MEDIA): o valor a copiar para LIMIAR_DE_SIMILARIDADE é a DISTÂNCIA, por extenso.
+    expect(texto).toMatch(
+      /limiar-distancia=[\d.e-]+ \(alimenta LIMIAR_DE_SIMILARIDADE: mantida se distancia <= valor\)/,
+    );
     expect(texto).not.toContain(`pergunta-cortada-2-${MARCA_P0428B}`);
     expect(texto).not.toContain(`pergunta-cortada-3-${MARCA_P0428B}`);
   });
@@ -1917,7 +1915,7 @@ describe("medirRecallHibrido: o denominador da calibração é a amostra complet
     expect(r.regra).toBeUndefined();
     expect(r.calibracao).not.toBeNull();
     if (r.calibracao === null) return;
-    expect(r.calibracao.limiar).toBeCloseTo(0.95, 10);
+    expect(r.calibracao.distanciaMaxima).toBeCloseTo(0.05, 10);
     expect(r.calibracao.mantidasComResposta).toBe(9);
     expect(r.calibracao.nComResposta).toBe(10);
     const texto = r.linhas.join("\n");
@@ -1986,5 +1984,62 @@ describe("medirRecallHibrido: o denominador da calibração é a amostra complet
     expect(texto).toContain("vazias-sem-resposta=2/2");
     expect(texto).not.toContain("recusaria-sem-resposta=0/0");
     expect(texto).not.toContain(MARCA_P0428E);
+  });
+});
+
+// ───────── 04-38 (Codex MEDIA planejamento r3/r4): a calibração publica a DISTÂNCIA que o produto usa, sem perda ─────────
+
+describe("calibrarPorDistancia: o valor transferido mantém no PRODUTO o que o relatório declara", () => {
+  // A regra do produto (orquestrador): recusa quando a distância do topo é MAIOR que o limiar.
+  const mantidasNoProduto = (ds: readonly number[], limiar: number) =>
+    ds.filter((d) => !(d > limiar)).length;
+
+  it("oito distâncias 0,2 e duas acima de 1: o domínio de cosseno vai a 2, sem clamp", () => {
+    const ds = [0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 1.4, 1.8];
+    const r = calibrarPorDistancia({
+      distanciasComResposta: ds,
+      nComResposta: 10,
+      distanciasSemResposta: [],
+      nSemResposta: 0,
+      fracao: 0.9,
+    });
+    if (r === null || "regra" in r) throw new Error("esperava calibração");
+    expect(r.mantidasComResposta).toBe(9);
+    expect(mantidasNoProduto(ds, r.distanciaMaxima)).toBe(r.mantidasComResposta);
+  });
+
+  it("nove distâncias 0,23454 e uma 0,9: o valor publicado tem a precisão inteira e mantém as nove", () => {
+    const ds = [...Array.from({ length: 9 }, () => 0.23454), 0.9];
+    const r = calibrarPorDistancia({
+      distanciasComResposta: ds,
+      nComResposta: 10,
+      distanciasSemResposta: [0.5, 0.1],
+      nSemResposta: 2,
+      fracao: 0.9,
+    });
+    if (r === null || "regra" in r) throw new Error("esperava calibração");
+    expect(r.distanciaMaxima).toBe(0.23454);
+    expect(mantidasNoProduto(ds, Number(String(r.distanciaMaxima)))).toBe(9);
+    expect(r.recusariaSemResposta).toBe(1);
+  });
+
+  it("controle negativo: sem perguntas com resposta continua nulo e a fração inatingível continua recusada", () => {
+    expect(
+      calibrarPorDistancia({
+        distanciasComResposta: [],
+        nComResposta: 0,
+        distanciasSemResposta: [],
+        nSemResposta: 0,
+        fracao: 0.9,
+      }),
+    ).toBeNull();
+    const r = calibrarPorDistancia({
+      distanciasComResposta: [0.1],
+      nComResposta: 10,
+      distanciasSemResposta: [],
+      nSemResposta: 0,
+      fracao: 0.9,
+    });
+    expect(r !== null && "regra" in r && r.regra).toBe("fracao-do-limiar-inatingivel");
   });
 });
