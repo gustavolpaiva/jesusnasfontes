@@ -245,6 +245,21 @@ describe.skipIf(emNeon())("a leitura do Admin sobre as Propostas (plano 05-11)",
         b64(`2026-01-01 10:00:00+00|${uuid}|extra`),
         b64(`'; drop table ${PROPOSTA}; --|${uuid}`),
         b64(`2026-01-01 10:00:00+00|${uuid}'; --`),
+        // A classe: cada parte vale por FATO, não por formato.
+        b64(`2026-01-01 10:00:00+99:99|${uuid}`),
+        b64(`2026-01-01 10:00:00+16:00|${uuid}`),
+        b64(`2026-01-01 10:00:00-24:00|${uuid}`),
+        b64(`2026-01-01 10:00:00+05:60|${uuid}`),
+        b64(`2026-01-01 25:00:00+00|${uuid}`),
+        b64(`2026-01-01 10:60:00+00|${uuid}`),
+        b64(`2026-01-01 10:00:60+00|${uuid}`),
+        b64(`2026-02-31 10:00:00+00|${uuid}`),
+        b64(`2026-02-29 10:00:00+00|${uuid}`),
+        b64(`2026-00-10 10:00:00+00|${uuid}`),
+        b64(`2026-01-00 10:00:00+00|${uuid}`),
+        b64(`0000-01-01 10:00:00+00|${uuid}`),
+        b64(`2026-01-01 10:00:00.1234567+00|${uuid}`),
+        b64(`2026-01-01 10:00:00+00|${uuid.toUpperCase()}`),
       ];
       for (const c of adulterados) {
         let chamadas = 0;
@@ -256,9 +271,42 @@ describe.skipIf(emNeon())("a leitura do Admin sobre as Propostas (plano 05-11)",
         expect(r).toEqual({ itens: [], proximoCursor: null });
         expect(chamadas).toBe(0);
       }
+      // Controle positivo: a porta ABRE num cursor válido (bissexto, fração, deslocamentos reais), então o espião não é cego.
+      const validos = [
+        `2024-02-29 10:00:00+00|${uuid}`,
+        `2026-01-01 10:00:00.123456+00|${uuid}`,
+        `2026-01-01 23:59:59-03|${uuid}`,
+        `2026-01-01 10:00:00+05:30|${uuid}`,
+        `2026-01-01 10:00:00+15:59|${uuid}`,
+        `2026-01-01 10:00:00-15:59|${uuid}`,
+      ];
+      for (const v of validos) {
+        let chamadas = 0;
+        const espia: typeof comAdmin = (i, f, o) => {
+          chamadas += 1;
+          return porta(i, f, o);
+        };
+        const r = await lerFilaComSessao(admin, "pendentes", b64(v), { porta: espia });
+        expect(chamadas).toBe(1);
+        expect(Array.isArray(r.itens)).toBe(true);
+      }
       // A tabela segue de pé.
       const n = await dono.query<{ n: number }>(`select count(*)::int as n from ${PROPOSTA}`);
       expect(n.rows[0]?.n).toBe(21);
+    });
+
+    it("o cursor que a própria página emite é aceito de volta (ida e volta), em pendentes e em decididas", async () => {
+      const e = await novoEstudante();
+      const ids: string[] = [];
+      for (let i = 0; i < 25; i++) ids.push(await semear(e.id, i, `Obra ${i}`));
+      const p1 = await lerFilaComSessao(admin, "pendentes", null, { porta });
+      expect(p1.proximoCursor).not.toBeNull();
+      const p2 = await lerFilaComSessao(admin, "pendentes", p1.proximoCursor, { porta });
+      expect(p2.itens.map((i) => i.id)).toEqual(ids.slice(20));
+      for (let i = 0; i < 25; i++) await decidir(ids[i] as string, "aprovada", i);
+      const d1 = await lerFilaComSessao(admin, "aprovadas", null, { porta });
+      const d2 = await lerFilaComSessao(admin, "aprovadas", d1.proximoCursor, { porta });
+      expect(d2.itens).toHaveLength(5);
     });
 
     it("a página usa UM instantâneo e UMA consulta (nenhuma linha pendente e decidida na mesma página)", async () => {
