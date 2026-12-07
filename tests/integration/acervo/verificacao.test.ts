@@ -880,6 +880,10 @@ describe.skipIf(emNeon())("a verificação cai sozinha quando o conteúdo muda (
     // Controle: o mutante do revisor (update em tabela de verificação) é reprovado; o que é só `assistente_*`, não.
     expect(foraDoConfinamento("update acervo.fonte set titulo = titulo || 'x'")).not.toEqual([]);
     expect(foraDoConfinamento("delete from acervo.assistente_recusa r where r.a = 1")).toEqual([]);
+    // O mutante de SQL dinâmico do revisor: o alvo mora num literal, então só a proibição de `execute` o pega.
+    const dinamico = "execute 'update acervo.fonte set titulo = titulo || ''x'''";
+    expect(foraDoConfinamento(dinamico)).toEqual([]);
+    expect(/\bexecute\b/i.test(dinamico)).toBe(true);
     for (const funcao of [
       "acervo.assistente_apagar_do_estudante(uuid)",
       "acervo.assistente_apagar_vencidos()",
@@ -891,6 +895,8 @@ describe.skipIf(emNeon())("a verificação cai sozinha quando o conteúdo muda (
       const texto = String(def.rows[0]?.src);
       expect(texto, funcao).toContain("assistente_");
       expect(foraDoConfinamento(texto), funcao).toEqual([]);
+      // SQL dinâmico escaparia do confinamento (o alvo estaria num literal): `execute` fica proibido nestas funções (Codex MEDIA r3).
+      expect(texto, funcao).not.toMatch(/\bexecute\b/i);
       expect(texto, funcao).not.toMatch(
         /verificacao_ficha|conferencia_item|registro_verificacao|aprovacao_afirmacao|publicacao_ia_ficha/,
       );

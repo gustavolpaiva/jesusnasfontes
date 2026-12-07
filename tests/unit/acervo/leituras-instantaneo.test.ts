@@ -20,11 +20,11 @@ const PORTAS = new Set(["comAcervo", "comAdmin", "comEstudante", "porta"]);
 // depois de tirar comentário SQL e literal entre aspas. Comentário e string do TypeScript não são código nem SQL e nunca contam.
 const ESCREVE_EM_SQL =
   /\binsert\s+into\b|\bdelete\s+from\b|\bupdate\s+[\w."]+(?:\s+as\s+\w+)?\s+set\b|\bfor\s+update\b|pg_advisory|\bselect\s+acervo\.\w+\(/i;
+// Uma passada só, da esquerda para a direita (Codex MEDIA r3): `'--'` é literal e não abre comentário; `-- 'x'` é comentário e não abre literal.
 function semComentariosELiterais(texto: string): string {
-  return texto
-    .replace(/\/\*[\s\S]*?\*\//g, " ")
-    .replace(/--[^\n]*/g, " ")
-    .replace(/'(?:[^']|'')*'/g, "''");
+  return texto.replace(/\/\*[\s\S]*?\*\/|--[^\n]*|'(?:[^']|'')*'/g, (trecho) =>
+    trecho.startsWith("'") ? "''" : " ",
+  );
 }
 function escreveNaAst(corpo: ts.Node, fonte: ts.SourceFile): boolean {
   let achou = false;
@@ -227,6 +227,15 @@ describe("leituras de várias consultas leem num só instantâneo", () => {
     ).toHaveLength(1);
     expect(
       violacoes(medir(duasLeituras("await tx.execute(sql`select 1 -- insert into x`);"), "x.ts")),
+    ).toHaveLength(1);
+    // Rodada 3: literal com `--` seguido de outro literal com a palavra de escrita não vira comentário nem escrita.
+    expect(
+      violacoes(
+        medir(
+          duasLeituras("await tx.execute(sql`select '--' as s, 'update privado.x set a' as e`);"),
+          "x.ts",
+        ),
+      ),
     ).toHaveLength(1);
     // Controles negativos do Codex (rodada 2): comentário e string do TypeScript com a palavra de escrita também não mascaram.
     expect(violacoes(medir(duasLeituras("// insert into exemplo"), "x.ts"))).toHaveLength(1);
