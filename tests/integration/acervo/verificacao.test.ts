@@ -884,6 +884,12 @@ describe.skipIf(emNeon())("a verificação cai sozinha quando o conteúdo muda (
     const dinamico = "execute 'update acervo.fonte set titulo = titulo || ''x'''";
     expect(foraDoConfinamento(dinamico)).toEqual([]);
     expect(/\bexecute\b/i.test(dinamico)).toBe(true);
+    // O mutante da chamada indireta do revisor: `perform privado.apagar_perguntas_vencidas();` reprova pela lista de verbos.
+    expect(
+      /\b(perform|call|select|insert|update|truncate|copy)\b/i.test(
+        "perform privado.apagar_perguntas_vencidas();",
+      ),
+    ).toBe(true);
     for (const funcao of [
       "acervo.assistente_apagar_do_estudante(uuid)",
       "acervo.assistente_apagar_vencidos()",
@@ -897,6 +903,16 @@ describe.skipIf(emNeon())("a verificação cai sozinha quando o conteúdo muda (
       expect(foraDoConfinamento(texto), funcao).toEqual([]);
       // SQL dinâmico escaparia do confinamento (o alvo estaria num literal): `execute` fica proibido nestas funções (Codex MEDIA r3).
       expect(texto, funcao).not.toMatch(/\bexecute\b/i);
+      // Escrita indireta (Codex MEDIA r4): o corpo só pode apagar (`delete`); chamar outra função, ler, inserir ou atualizar reprova, e
+      // toda chamada qualificada tem de ser do `pg_catalog` ou de `acervo.assistente_*`.
+      const limpo = texto.replace(/'(?:[^']|'')*'/g, "''");
+      const corpo = limpo.slice(limpo.search(/\bbegin\b/i));
+      expect(corpo, funcao).not.toMatch(/\b(perform|call|select|insert|update|truncate|copy)\b/i);
+      const chamadas = [...corpo.matchAll(/\b([a-z_]+\.[a-z_"]+)\s*\(/gi)].map((m) => String(m[1]));
+      expect(
+        chamadas.filter((c) => !/^(pg_catalog|acervo\.assistente_)/i.test(c)),
+        funcao,
+      ).toEqual([]);
       expect(texto, funcao).not.toMatch(
         /verificacao_ficha|conferencia_item|registro_verificacao|aprovacao_afirmacao|publicacao_ia_ficha/,
       );

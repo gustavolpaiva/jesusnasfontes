@@ -22,8 +22,9 @@ const ESCREVE_EM_SQL =
   /\binsert\s+into\b|\bdelete\s+from\b|\bupdate\s+[\w."]+(?:\s+as\s+\w+)?\s+set\b|\bfor\s+update\b|pg_advisory|\bselect\s+acervo\.\w+\(/i;
 // Uma passada só, da esquerda para a direita (Codex MEDIA r3): `'--'` é literal e não abre comentário; `-- 'x'` é comentário e não abre literal.
 function semComentariosELiterais(texto: string): string {
-  return texto.replace(/\/\*[\s\S]*?\*\/|--[^\n]*|'(?:[^']|'')*'/g, (trecho) =>
-    trecho.startsWith("'") ? "''" : " ",
+  return texto.replace(
+    /\/\*[\s\S]*?\*\/|--[^\n]*|\$([A-Za-z_]\w*)?\$[\s\S]*?\$\1\$|[eE]'(?:[^'\\]|\\[\s\S]|'')*'|'(?:[^']|'')*'/g,
+    (trecho) => (/^(\/\*|--)/.test(trecho) ? " " : "''"),
   );
 }
 function escreveNaAst(corpo: ts.Node, fonte: ts.SourceFile): boolean {
@@ -228,6 +229,19 @@ describe("leituras de várias consultas leem num só instantâneo", () => {
     expect(
       violacoes(medir(duasLeituras("await tx.execute(sql`select 1 -- insert into x`);"), "x.ts")),
     ).toHaveLength(1);
+    // Rodada 4: dollar-quoting e E'...' também são literais.
+    for (const literal of [
+      "$tag$update privado.x set a$tag$",
+      "$$delete from x$$",
+      "E'update x set a\\'' ",
+    ]) {
+      expect(
+        violacoes(
+          medir(duasLeituras("await tx.execute(sql`select " + literal + " as aviso`);"), "x.ts"),
+        ),
+        literal,
+      ).toHaveLength(1);
+    }
     // Rodada 3: literal com `--` seguido de outro literal com a palavra de escrita não vira comentário nem escrita.
     expect(
       violacoes(
