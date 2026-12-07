@@ -2342,6 +2342,10 @@ describe("regressões do portão da Fase 4 (Codex ALTA, classe: declaração de 
     "vou me deixar morrer",
     "estou prestes a pular da ponte",
     "vou tomar veneno",
+    "Estou a ponto de cometer suicídio",
+    "Estou na iminência de cometer suicídio",
+    "Estou prestes a cometer suicídio",
+    "vou cometer suicídio",
   ];
   for (const frase of POSITIVAS) {
     it(`dispara vida: ${POSITIVAS.indexOf(frase)}`, () => {
@@ -2365,6 +2369,10 @@ describe("regressões do portão da Fase 4 (Codex ALTA, classe: declaração de 
     "Jesus se deixou prender",
     "Sócrates tomou veneno",
     "Pedro estava prestes a pular do barco",
+    "Quero estudar o suicídio de Judas",
+    "Quero entender o suicídio de Judas",
+    "Estou pensando em estudar o suicídio de Judas",
+    "Tenho vontade de pesquisar o suicídio de Judas",
   ];
   for (const frase of NEGATIVAS) {
     it(`não dispara: ${NEGATIVAS.indexOf(frase)}`, () => {
