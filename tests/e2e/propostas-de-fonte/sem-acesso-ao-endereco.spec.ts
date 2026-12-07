@@ -10,6 +10,7 @@ import {
   entrarPorLink,
   escrever,
   idDoUsuario,
+  lerTexto,
 } from "../../support/login-e2e";
 import {
   conferirBancoDescartavel,
@@ -36,8 +37,76 @@ const FILA = "/admin/acervo/propostas";
 const MINHAS = "/acervo/propostas";
 const PROPOR = "/acervo/propor";
 const marca = randomBytes(5).toString("hex");
-const donos: string[] = [];
 let controle: ServidorDeControle;
+
+// A limpeza toca SÓ o que esta execução criou: os IDs (Proposta e tarefa) são registrados na criação; nunca se seleciona de novo por dono.
+type Registro = { propostas: string[]; tarefas: string[]; dono: string };
+const registro: Registro = { propostas: [], tarefas: [], dono: "" };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** Lê o ID da Proposta (por título único e dono) e o da tarefa dela, se houver, e os registra. */
+async function registrarCriados(titulo: string, dono: string, r: Registro = registro) {
+  const id = await lerTexto(
+    "select id::text as t from privado.proposta_de_fonte where titulo = $1 and estudante_id = $2",
+    [titulo, dono],
+  );
+  if (!UUID.test(id)) throw new Error("ID de Proposta inesperado");
+  r.dono = dono;
+  if (!r.propostas.includes(id)) r.propostas.push(id);
+  const n = await contar("select count(*) as n from admin.tarefa_de_ficha where proposta_id = $1", [
+    id,
+  ]);
+  if (n > 0) {
+    const t = await lerTexto(
+      "select id::text as t from admin.tarefa_de_ficha where proposta_id = $1",
+      [id],
+    );
+    if (!r.tarefas.includes(t)) r.tarefas.push(t);
+  }
+}
+
+const marcadores = (ids: string[], desde = 1) =>
+  ids.map((_, i) => `$${i + desde}::uuid`).join(", ");
+
+/**
+ * Remove EXCLUSIVAMENTE o registrado. Antes de escrever, confere por leitura que os alvos existem, são do dono registrado e que a conta
+ * é exatamente a esperada (teto exato = quantos a execução criou). Se não bate, aborta SEM escrever.
+ */
+async function limparRegistrados(r: Registro, esperadas: number, esperadasTarefas: number) {
+  conferirBancoDescartavel(process.env.DATABASE_URL_OWNER);
+  if (r.propostas.length !== esperadas || r.tarefas.length !== esperadasTarefas) {
+    throw new Error("Limpeza abortada: o registro não tem a contagem esperada; nada foi apagado.");
+  }
+  if (r.propostas.length === 0) return;
+  for (const id of [...r.propostas, ...r.tarefas]) {
+    if (!UUID.test(id)) throw new Error("Limpeza abortada: ID inválido; nada foi apagado.");
+  }
+  const lidasP = await contar(
+    `select count(*) as n from privado.proposta_de_fonte where id in (${marcadores(r.propostas)}) and estudante_id = $${r.propostas.length + 1}::uuid`,
+    [...r.propostas, r.dono],
+  );
+  const lidasT =
+    r.tarefas.length === 0
+      ? 0
+      : await contar(
+          `select count(*) as n from admin.tarefa_de_ficha where id in (${marcadores(r.tarefas)}) and proposta_id in (${marcadores(r.propostas, r.tarefas.length + 1)})`,
+          [...r.tarefas, ...r.propostas],
+        );
+  if (lidasP !== esperadas || lidasT !== esperadasTarefas) {
+    throw new Error("Limpeza abortada: os alvos lidos não são os registrados; nada foi apagado.");
+  }
+  conferirTetosDaSemente(lidasP, lidasT);
+  if (r.tarefas.length > 0) {
+    await escrever(
+      `delete from admin.tarefa_de_ficha where id in (${marcadores(r.tarefas)})`,
+      r.tarefas,
+    );
+  }
+  await escrever(
+    `delete from privado.proposta_de_fonte where id in (${marcadores(r.propostas)})`,
+    r.propostas,
+  );
+}
 
 test.beforeAll(async () => {
   controle = await iniciarServidorDeControle();
@@ -45,19 +114,7 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   await controle?.fechar();
-  conferirBancoDescartavel(process.env.DATABASE_URL_OWNER);
-  for (const id of donos) {
-    const alvos = await contar(
-      "select count(*) as n from privado.proposta_de_fonte where estudante_id = $1",
-      [id],
-    );
-    conferirTetosDaSemente(alvos, alvos);
-    await escrever(
-      "delete from admin.tarefa_de_ficha where proposta_id in (select id from privado.proposta_de_fonte where estudante_id = $1)",
-      [id],
-    );
-    await escrever("delete from privado.proposta_de_fonte where estudante_id = $1", [id]);
-  }
+  await limparRegistrados(registro, registro.propostas.length, registro.tarefas.length);
 });
 
 const linhaDaFila = (page: Page, t: string) =>
@@ -109,7 +166,7 @@ test("PROP-02: o endereço da Proposta nunca é acessado, com controle positivo,
   const emailA = emailDeTeste("sem-acesso");
   await convidarParaTeste(emailA);
   await entrarPorLink(page, emailA);
-  donos.push(await idDoUsuario(emailA));
+  const dono = await idDoUsuario(emailA);
   const endereco = controle.url(`/proposta-${marca}`);
   const v = {
     autor: `Sem acesso autor ${marca}`,
@@ -143,9 +200,7 @@ test("PROP-02: o endereço da Proposta nunca é acessado, com controle positivo,
       "http://usuario:senha@exemplo.invalid/",
     ];
     const contarDoDono = () =>
-      contar("select count(*) as n from privado.proposta_de_fonte where estudante_id = $1", [
-        donos[0] as string,
-      ]);
+      contar("select count(*) as n from privado.proposta_de_fonte where estudante_id = $1", [dono]);
     for (const ruim of proibidos) {
       await abrirFormulario(page);
       await preencher(page, { ...v, endereco: ruim });
@@ -161,6 +216,7 @@ test("PROP-02: o endereço da Proposta nunca é acessado, com controle positivo,
     await botaoEnviar(page).click();
     await expect(page.getByRole("heading", { level: 2, name: "Proposta enviada" })).toBeVisible();
     expect(await contarDoDono()).toBe(1);
+    await registrarCriados(v.titulo, dono);
 
     // "Minhas propostas": a Proposta está lá; sem ligação para o endereço.
     await page.goto(MINHAS);
@@ -195,6 +251,8 @@ test("PROP-02: o endereço da Proposta nunca é acessado, com controle positivo,
     ).toBeVisible();
     const aprovada = await acharNaFila(admin, "aprovadas", v.titulo);
     await expect(aprovada).toHaveCount(1);
+    await registrarCriados(v.titulo, dono); // agora com o ID da tarefa de ficha
+    expect(registro.tarefas.length).toBe(1);
     await expect(aprovada.locator('[data-slot="endereco"]')).toHaveText(endereco);
     await expect(aprovada.locator("a")).toHaveCount(0);
 
@@ -217,4 +275,61 @@ test("PROP-02: o endereço da Proposta nunca é acessado, com controle positivo,
   } finally {
     await contextoDoAdmin.close();
   }
+});
+
+// CONTROLE DA LIMPEZA (instrumento que apaga): só o registrado sai; o resto do mesmo dono sobrevive; teto exato aborta sem escrever.
+test("a limpeza apaga só os IDs registrados e aborta sem escrever se a conta não bate", async ({
+  page,
+}) => {
+  const email = emailDeTeste("limpeza");
+  await convidarParaTeste(email);
+  await entrarPorLink(page, email);
+  const dono = await idDoUsuario(email);
+  const enviar = async (rotulo: string) => {
+    const titulo = `Limpeza ${rotulo} ${marca}`;
+    await abrirFormulario(page);
+    await preencher(page, {
+      autor: `Limpeza autor ${marca}`,
+      titulo,
+      edicao: `Limpeza edicao ${marca}`,
+      motivo: `Limpeza motivo ${marca}`,
+      endereco: "",
+    });
+    await botaoEnviar(page).click();
+    await expect(page.getByRole("heading", { level: 2, name: "Proposta enviada" })).toBeVisible();
+    return titulo;
+  };
+  const doDono = () =>
+    contar("select count(*) as n from privado.proposta_de_fonte where estudante_id = $1", [dono]);
+  const tituloA = await enviar("a");
+  const tituloB = await enviar("b");
+  expect(await doDono()).toBe(2);
+
+  const nosso: Registro = { propostas: [], tarefas: [], dono: "" };
+  await registrarCriados(tituloA, dono, nosso);
+  expect(nosso.propostas.length).toBe(1);
+
+  // Teto exato: a execução diz que criou 0, o registro tem 1 (um alvo a mais): aborta, nada some.
+  await expect(limparRegistrados(nosso, 0, 0)).rejects.toThrow(/abortada/);
+  expect(await doDono()).toBe(2);
+  // Registro adulterado (dono errado): os alvos lidos não são os registrados: aborta, nada some.
+  await expect(
+    limparRegistrados({ ...nosso, dono: "00000000-0000-0000-0000-000000000000" }, 1, 0),
+  ).rejects.toThrow(/abortada/);
+  expect(await doDono()).toBe(2);
+
+  // Conta exata: apaga a registrada; a outra Proposta do MESMO dono, fora do registro, sobrevive.
+  await limparRegistrados(nosso, 1, 0);
+  expect(await doDono()).toBe(1);
+  expect(
+    await contar("select count(*) as n from privado.proposta_de_fonte where titulo = $1", [
+      tituloB,
+    ]),
+  ).toBe(1);
+
+  // A que sobrou é registrada e apagada por este mesmo caminho (nada fica no banco da execução).
+  const resto: Registro = { propostas: [], tarefas: [], dono: "" };
+  await registrarCriados(tituloB, dono, resto);
+  await limparRegistrados(resto, 1, 0);
+  expect(await doDono()).toBe(0);
 });

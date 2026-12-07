@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, relative, sep } from "node:path";
+import { basename, dirname, join, relative, sep } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { ALVOS, varrerPropostas } from "../../support/varredura-propostas";
 
@@ -38,7 +38,12 @@ const MINIMO_DE_ARQUIVOS = ESPERADOS.length;
 
 const temporarios: string[] = [];
 afterEach(() => {
-  for (const t of temporarios.splice(0)) rmSync(t, { recursive: true, force: true });
+  // Única escrita destrutiva do arquivo: só diretórios que ESTE teste criou com mkdtemp (registrados), sob o tmpdir e com o prefixo dele.
+  for (const t of temporarios.splice(0)) {
+    if (dirname(t) === tmpdir() && basename(t).startsWith("varredura-real-")) {
+      rmSync(t, { recursive: true, force: true });
+    }
+  }
 });
 
 const posix = (p: string) => p.split(sep).join("/");
