@@ -756,7 +756,9 @@ async function medirRecallHibridoComPasta(
   }
   if (calibracao)
     linhas.push(
-      `limiar=${calibracao.limiar.toFixed(4)} mantem=${calibracao.mantidasComResposta}/${calibracao.nComResposta} recusaria-sem-resposta=${calibracao.recusariaSemResposta}/${calibracao.nSemResposta}`,
+      // 04-38 (Codex MEDIA): `LIMIAR_DE_SIMILARIDADE` é uma DISTÂNCIA (o orquestrador recusa quando `melhorDistancia` o passa).
+      // O valor que alimenta a constante é `limiar-distancia` (= 1 − limiar-similaridade); copiar o outro mantém quase nada.
+      `limiar-similaridade=${calibracao.limiar.toFixed(4)} limiar-distancia=${(1 - calibracao.limiar).toFixed(4)} (alimenta LIMIAR_DE_SIMILARIDADE: a DISTANCIA) mantem=${calibracao.mantidasComResposta}/${calibracao.nComResposta} recusaria-sem-resposta=${calibracao.recusariaSemResposta}/${calibracao.nSemResposta}`,
     );
   linhas.push(`recomendacao=${recomendacao} (proposta; o dono confirma antes do 04-41)`);
 

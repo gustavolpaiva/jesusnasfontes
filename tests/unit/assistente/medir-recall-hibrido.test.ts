@@ -1348,6 +1348,13 @@ describe("medirRecallHibrido com motores reais: a porta espi찾 conta perguntas �
     expect(r.relatorio?.bracos.lexical?.todas?.recall5?.n).toBe(1);
     const texto = r.linhas.join("\n");
     expect(texto).toContain("amostra=1/3");
+    // 04-38 (Codex MEDIA): o relat처rio separa similaridade de dist창ncia; s처 a dist창ncia alimenta LIMIAR_DE_SIMILARIDADE.
+    const par =
+      /limiar-similaridade=([\d.]+) limiar-distancia=([\d.]+) \(alimenta LIMIAR_DE_SIMILARIDADE: a DISTANCIA\)/.exec(
+        texto,
+      );
+    expect(par).not.toBeNull();
+    expect(Number(par?.[1]) + Number(par?.[2])).toBeCloseTo(1, 3);
     expect(texto).not.toContain(`pergunta-cortada-2-${MARCA_P0428B}`);
     expect(texto).not.toContain(`pergunta-cortada-3-${MARCA_P0428B}`);
   });
