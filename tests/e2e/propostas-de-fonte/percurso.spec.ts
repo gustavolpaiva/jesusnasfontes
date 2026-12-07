@@ -190,13 +190,9 @@ test("o percurso inteiro: o Estudante propõe, o Admin decide, o Estudante vê (
     const db = daExecucao(donoA);
     expect(await db.tarefas()).toBe(0);
 
-    // Linha de base do Acervo do Estudante (relativa, na mesma página): nº de Fontes e ausência dos títulos do percurso.
-    await page.goto("/acervo");
-    await expect(page.getByRole("heading", { level: 1, name: "Acervo" })).toBeVisible();
-    const fontesAntes = await page.locator('[data-slot="linha-fonte"]').count();
-    expect(fontesAntes).toBeGreaterThan(0);
-    const fontesNoBancoAntes = await db.fontes();
-    const fichasNoBancoAntes = await db.fichas();
+    // Nada do percurso existe no Acervo antes (só títulos desta execução; nunca total nem contagem da lista, que é estado compartilhado).
+    expect(await db.fontes()).toBe(0);
+    expect(await db.fichas()).toBe(0);
 
     // 1) O Estudante propõe a primeira e a vê Pendente, com os textos que digitou.
     await propor(page, um);
@@ -313,13 +309,34 @@ test("o percurso inteiro: o Estudante propõe, o Admin decide, o Estudante vê (
     await expect(linhaDaFila(outro, marca)).toHaveCount(0);
     expect((await outro.locator("body").textContent()) ?? "").not.toContain(MOTIVO_APROVADA);
 
-    // 8) PROP-04: nada novo no Acervo do Estudante (mesma lista, nenhum título do percurso), nada criado em `acervo.*`.
-    await page.goto("/acervo");
-    await expect(page.getByRole("heading", { level: 1, name: "Acervo" })).toBeVisible();
-    expect(await page.locator('[data-slot="linha-fonte"]').count()).toBe(fontesAntes);
-    expect((await page.locator("body").textContent()) ?? "").not.toContain(marca);
-    expect(await db.fontes()).toBe(fontesNoBancoAntes);
-    expect(await db.fichas()).toBe(fichasNoBancoAntes);
+    // 8) PROP-04: nada do percurso no Acervo do Estudante, só por títulos/marcador DESTA execução (outro teste pode criar e remover Fontes
+    // publicadas a qualquer momento: o total da lista não vale). Prova da classe: uma Fonte publicada de OUTRO título criada no meio NÃO
+    // reprova; controle positivo: uma Fonte com título do percurso É acusada.
+    const slugAlheio = `fonte-alheia-${randomBytes(5).toString("hex")}`;
+    const slugIndevido = `fonte-indevida-${randomBytes(5).toString("hex")}`;
+    const inserir = (slug: string, titulo: string) =>
+      escrever(
+        `insert into acervo.fonte (slug, titulo, nivel, tipo_texto, idioma, licenca, origem_nome, origem_url, publicada)
+         values ($1, $2, 'primaria', 'integral', 'en', 'dp-anterior-1929', 'Origem de teste', 'https://exemplo.invalid/origem', true)`,
+        [slug, titulo],
+      );
+    const apagar = (slug: string) => escrever("delete from acervo.fonte where slug = $1", [slug]);
+    const acervoSemOPercurso = async () => {
+      await page.goto("/acervo");
+      await expect(page.getByRole("heading", { level: 1, name: "Acervo" })).toBeVisible();
+      const corpo = (await page.locator("body").textContent()) ?? "";
+      return !corpo.includes(marca) && (await db.fontes()) === 0 && (await db.fichas()) === 0;
+    };
+    try {
+      await inserir(slugAlheio, "Fonte alheia de outro teste");
+      expect(await acervoSemOPercurso()).toBe(true);
+      await inserir(slugIndevido, `Percurso obra1 ${marca}`);
+      expect(await acervoSemOPercurso()).toBe(false);
+    } finally {
+      await apagar(slugIndevido);
+      await apagar(slugAlheio);
+    }
+    expect(await acervoSemOPercurso()).toBe(true);
     expect(await db.tarefas()).toBe(1);
     expect(await db.rascunhos()).toBe(1);
     expect(
