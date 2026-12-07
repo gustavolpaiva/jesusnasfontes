@@ -4,7 +4,7 @@
 // PROVISORIOS_DO_DONO para o handoff (plano 05-35); nada trava por causa dele. Nenhuma mensagem promete aviso
 // por e-mail (AD5-12) e nenhuma repete o que o Estudante ou o Admin digitou: o valor nunca chega a este módulo.
 import { MENSAGENS_FICHA } from "@/modules/acervo/painel-fichas";
-import { LIMITES, LIMITE_DE_PENDENTES, type Problema } from "./campos";
+import { LIMITE_DE_PENDENTES, LIMITES, type Problema } from "./campos";
 
 /** Tela 1 (/acervo/propor), texto de orientação. PROVISORIO do dono (item 3): substituído pelo dono no handoff. */
 export const TEXTO_DE_ORIENTACAO_PROVISORIO =
@@ -33,7 +33,8 @@ export const MENSAGENS_DO_ENVIO = {
   enviada: "Feito. Um Admin vai ler a sua Proposta. Você acompanha a situação em Minhas propostas.",
   limite: `Atenção. Você já tem ${LIMITE_DE_PENDENTES} Propostas pendentes, que é o limite. Espere uma decisão para enviar outra.`,
   duplicada: "Atenção. Você já propôs esta obra. Veja a situação em Minhas propostas.",
-  falha: "Erro. Não foi possível enviar agora. O que você escreveu continua aqui. Tente de novo em instantes.",
+  falha:
+    "Erro. Não foi possível enviar agora. O que você escreveu continua aqui. Tente de novo em instantes.",
 } as const;
 
 /** Estados da decisão e da fila (Tela 3). O segundo fator vencido é a MESMA frase do painel de fichas. */
@@ -75,26 +76,52 @@ const VAZIO_POR_CAMPO: Record<string, string> = {
   // O endereço é opcional: vazio é válido; esta frase cobre a combinação sem mentir sobre o campo.
   endereco: "Deixe o campo em branco ou escreva o endereço por completo.",
 };
-const TETOS: Record<string, number> = {
-  autor: LIMITES.autor,
-  titulo: LIMITES.titulo,
-  edicao: LIMITES.edicao,
-  motivo: LIMITES.motivo,
-  endereco: LIMITES.endereco,
-};
+/** Onde a mensagem aparece: o envio da Proposta (lerProposta) ou a decisão do Admin (lerDecisao). O limite de um
+ *  campo depende do contexto (o motivo tem teto e mínimo diferentes), então a mensagem nunca é por campo só. */
+export type ContextoDaMensagem = "proposta" | "decisao";
+
+/** Teto e mínimo de cada campo por contexto, lidos de LIMITES (a mesma constante que o validador usa). */
+function limitesDe(
+  campo: string,
+  contexto: ContextoDaMensagem,
+): { teto: number | undefined; minimo: number | undefined } {
+  if (contexto === "decisao") {
+    return campo === "motivo"
+      ? { teto: LIMITES.motivoDaDecisaoMax, minimo: LIMITES.motivoDaDecisaoMin }
+      : { teto: undefined, minimo: undefined };
+  }
+  const tetos: Record<string, number> = {
+    autor: LIMITES.autor,
+    titulo: LIMITES.titulo,
+    edicao: LIMITES.edicao,
+    motivo: LIMITES.motivo,
+    endereco: LIMITES.endereco,
+  };
+  return { teto: tetos[campo], minimo: undefined };
+}
 const MENSAGEM_DE_CARACTERE =
   "Este campo tem caracteres que não podem ser usados. Remova-os e tente de novo.";
-const MENSAGEM_DE_FORMA = "Este campo não pôde ser lido como texto. Reescreva o valor e tente de novo.";
+const MENSAGEM_DE_FORMA =
+  "Este campo não pôde ser lido como texto. Reescreva o valor e tente de novo.";
 const MENSAGEM_DE_ENDERECO =
   "Use um endereço que comece com http:// ou https://, sem usuário nem senha. Ou deixe o campo em branco.";
-const MENSAGEM_DE_OUTRO_CAMPO = "O valor deste campo não pôde ser aceito. Revise-o e tente de novo.";
+const MENSAGEM_DE_OUTRO_CAMPO =
+  "O valor deste campo não pôde ser aceito. Revise-o e tente de novo.";
 
-export function mensagemDeCampo(campo: string, problema: Problema): string {
+export function mensagemDeCampo(
+  campo: string,
+  problema: Problema,
+  contexto: ContextoDaMensagem = "proposta",
+): string {
+  const { teto, minimo } = limitesDe(campo, contexto);
   if (problema === "vazio") {
+    // Na decisão, "vazio" também cobre o motivo abaixo do mínimo (lerDecisao): a frase cita esse mínimo.
+    if (contexto === "decisao" && campo === "motivo" && minimo !== undefined) {
+      return `Escreva o motivo, com pelo menos ${minimo} caracteres.`;
+    }
     return VAZIO_POR_CAMPO[campo] ?? "Preencha este campo.";
   }
   if (problema === "longo") {
-    const teto = TETOS[campo];
     return teto === undefined
       ? "O texto ficou longo demais para este campo."
       : `Use no máximo ${teto} caracteres neste campo.`;

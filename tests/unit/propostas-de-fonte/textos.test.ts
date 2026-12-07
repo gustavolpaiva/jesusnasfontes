@@ -6,6 +6,8 @@ import { MENSAGENS_FICHA } from "@/modules/acervo/painel-fichas";
 import {
   LIMITE_DE_PENDENTES,
   LIMITES,
+  lerDecisao,
+  lerProposta,
   type Problema,
 } from "@/modules/propostas-de-fonte/campos";
 import * as textos from "@/modules/propostas-de-fonte/textos";
@@ -28,6 +30,59 @@ describe("mensagemDeCampo (mensagem por campo e problema, sem nunca receber o va
     for (const campo of CAMPOS) {
       expect(textos.mensagemDeCampo(campo, "longo")).toContain(String(LIMITES[campo]));
     }
+  });
+
+  // Classe: o número citado é o limite que o validador do CONTEXTO aplica (derivado do próprio validador).
+  const UUID = "11111111-2222-4333-8444-555555555555";
+  const PROPOSTA_OK = {
+    autor: "a",
+    titulo: "t",
+    edicao: "e",
+    motivo: "m",
+    endereco: "https://x.org",
+  };
+  const CASOS = [
+    ...CAMPOS.map((campo) => ({
+      campo,
+      contexto: "proposta" as const,
+      teto: LIMITES[campo],
+      ler: (v: string) =>
+        lerProposta({ ...PROPOSTA_OK, [campo]: campo === "endereco" ? `https://x.org/${v}` : v }),
+      cheio: (n: number) =>
+        campo === "endereco" ? "a".repeat(n - "https://x.org/".length) : "a".repeat(n),
+    })),
+    {
+      campo: "motivo",
+      contexto: "decisao" as const,
+      teto: LIMITES.motivoDaDecisaoMax,
+      ler: (v: string) => lerDecisao({ propostaId: UUID, decisao: "recusada", motivo: v }),
+      cheio: (n: number) => "a".repeat(n),
+    },
+  ];
+  for (const c of CASOS) {
+    it(`longo em ${c.campo}/${c.contexto}: aceita no limite, recusa um acima e a mensagem cita esse limite`, () => {
+      expect(c.ler(c.cheio(c.teto)).ok).toBe(true);
+      const r = c.ler(c.cheio(c.teto + 1));
+      expect(r).toEqual({ ok: false, campo: c.campo, problema: "longo" });
+      const m = textos.mensagemDeCampo(c.campo, "longo", c.contexto);
+      expect(m).toContain(String(c.teto));
+      expect(m).not.toMatch(new RegExp(`\\b${c.teto + 1}\\b`));
+    });
+  }
+
+  it("motivo da decisão: a mensagem não cita o teto da Proposta (1001 caracteres orientava até 1500)", () => {
+    const m = textos.mensagemDeCampo("motivo", "longo", "decisao");
+    expect(m).toContain(String(LIMITES.motivoDaDecisaoMax));
+    expect(m).not.toContain(String(LIMITES.motivo));
+  });
+
+  it("motivo da decisão curto: o mínimo citado é o que lerDecisao recusa", () => {
+    const min = LIMITES.motivoDaDecisaoMin;
+    const ler = (n: number) =>
+      lerDecisao({ propostaId: UUID, decisao: "aprovada", motivo: "a".repeat(n) });
+    expect(ler(min).ok).toBe(true);
+    expect(ler(min - 1)).toEqual({ ok: false, campo: "motivo", problema: "vazio" });
+    expect(textos.mensagemDeCampo("motivo", "vazio", "decisao")).toContain(String(min));
   });
 
   it("campo vazio: a frase do UI-SPEC para autor, título, edição e motivo", () => {
@@ -154,9 +209,7 @@ describe("PROVISORIOS_DO_DONO (texto do dono é PROVISÓRIO e marcado; GATES reg
   });
 
   it("LIMITE_DE_PENDENTES entra como PARÂMETRO (número), não como texto, com o valor de campos.ts", () => {
-    const parametro = textos.PROVISORIOS_DO_DONO.find(
-      (e) => e.constante === "LIMITE_DE_PENDENTES",
-    );
+    const parametro = textos.PROVISORIOS_DO_DONO.find((e) => e.constante === "LIMITE_DE_PENDENTES");
     expect(parametro?.tipo).toBe("parametro");
     expect(typeof parametro?.valor).toBe("number");
     expect(parametro?.valor).toBe(LIMITE_DE_PENDENTES);
