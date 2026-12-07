@@ -41,6 +41,19 @@ import {
 // React, nunca HTML (T-04-47, T-04-28). Papéis ARIA: `role="status"` nos avisos; `role="alert"` NÃO existe aqui (só o erro de rede,
 // que é do formulário); foco programático no `data-foco` de cada estado.
 
+/** O texto da ação de reenvio (UI-SPEC): vive aqui porque `modules/assistente/textos.ts` não é deste plano (04-35b). */
+export const TENTAR_DE_NOVO = "Tentar de novo";
+
+/** O estado vazio da primeira visita (UI-SPEC "Estados do contrato", `vazio`): título e frase, sem ação (o campo está logo acima). */
+export const VAZIO = {
+  titulo: "Pergunte sobre o que as Fontes dizem",
+  frase:
+    "Escreva uma pergunta em português. Cada afirmação da resposta vem com a Citação da Fonte, no idioma original.",
+} as const;
+
+/** A razão do botão "Perguntar" desabilitado na cota do Estudante (UI-SPEC, Tela 1), ligada por `aria-describedby`. */
+export const RAZAO_DA_COTA = `${COTA.titulo}.`;
+
 /** A ordem fixa das tradições na tela: católica, ortodoxa, protestante (UI-SPEC "Resposta", item 7). */
 const ORDEM_DAS_TRADICOES: readonly Tradicao[] = ["catolica", "ortodoxa", "protestante"];
 
@@ -135,6 +148,15 @@ function partesDoTextoDaCrise(classe: ClasseDeCrise) {
   );
 }
 
+/** O estado `vazio`: primeira visita, sem pergunta e sem resposta. Sem ação, sem foco programático, sem Mapa. */
+export function EstadoVazio() {
+  return (
+    <div data-slot="estado-vazio">
+      <EmptyState titulo={VAZIO.titulo} descricao={VAZIO.frase} />
+    </div>
+  );
+}
+
 /** O estado `consentimento` (ASST-15): sem formulário, título e frase, e o caminho para ler o aviso (tela do plano 04-27). */
 export function EstadoDeConsentimento() {
   return (
@@ -224,11 +246,26 @@ export function EstadoDeCota({
   );
 }
 
+/**
+ * A ação "Tentar de novo" (44 px; UI-SPEC "Estados do contrato": `ocupado`, `indisponivel` sem hora e erro de rede). O componente é de
+ * apresentação: quem sabe reenviar (o formulário, que guarda o texto da pergunta) passa `aoClicar`; sem ele não há botão morto.
+ */
+export function TentarDeNovo({ aoClicar }: { aoClicar?: () => void }) {
+  if (aoClicar === undefined) return null;
+  return (
+    <Button type="button" variant="secondary" onClick={aoClicar}>
+      {TENTAR_DE_NOVO}
+    </Button>
+  );
+}
+
 /** O estado `ocupado` (trava de concorrência): aviso em `role="status"`, sem hora prometida. */
-export function EstadoOcupado() {
+export function EstadoOcupado({ aoTentarDeNovo }: { aoTentarDeNovo?: () => void }) {
   return (
     <div data-slot="estado-ocupado" data-foco tabIndex={-1} className="outline-none">
-      <StatusMessage tipo="aviso">{OCUPADO.frase}</StatusMessage>
+      <StatusMessage tipo="aviso" acao={<TentarDeNovo aoClicar={aoTentarDeNovo} />}>
+        {OCUPADO.frase}
+      </StatusMessage>
     </div>
   );
 }
@@ -240,23 +277,33 @@ export function EstadoOcupado() {
 export function EstadoIndisponivel({
   motivo,
   voltaEm,
+  aoTentarDeNovo,
 }: {
   motivo: MotivoDeIndisponibilidade;
   voltaEm: string | null;
+  aoTentarDeNovo?: () => void;
 }) {
   // Só a cota do dia do provedor promete hora (ele reinicia à meia-noite UTC); queda de motor, disjuntor e crédito do mês, não.
   let frase: ReactNode = INDISPONIVEL.semHora;
+  let comHora = false;
   if (voltaEm !== null && motivo === "cota_do_provedor") {
     const hora = horaDeVoltaEmBrasilia(voltaEm);
-    if (hora !== null) frase = <FraseComHoraDeVolta voltaEm={voltaEm} hora={hora} />;
+    if (hora !== null) {
+      frase = <FraseComHoraDeVolta voltaEm={voltaEm} hora={hora} />;
+      comHora = true;
+    }
   }
+  // "Tentar de novo" só no caso SEM hora (UI-SPEC): com hora, tentar antes dela não adianta.
   const acoes = (
-    <AcoesDeLink
-      acoes={[
-        { texto: INDISPONIVEL.abrirAcervo, href: "/acervo" },
-        { texto: INDISPONIVEL.abrirMapa, href: "/mapa" },
-      ]}
-    />
+    <div className="flex flex-col items-start gap-3">
+      {comHora ? null : <TentarDeNovo aoClicar={aoTentarDeNovo} />}
+      <AcoesDeLink
+        acoes={[
+          { texto: INDISPONIVEL.abrirAcervo, href: "/acervo" },
+          { texto: INDISPONIVEL.abrirMapa, href: "/mapa" },
+        ]}
+      />
+    </div>
   );
   return (
     <div data-slot="estado-indisponivel" data-foco tabIndex={-1} className="outline-none">
@@ -410,22 +457,29 @@ export function EstadoPessoal({
       aria-labelledby="titulo-da-resposta"
       className="flex flex-col gap-4"
     >
+      {/* O aviso fixo abre a seção, acima do título: a 390 px ele cai na primeira dobra com folga (achado A5 do 04-35). */}
+      <StatusMessage tipo="informacao">{PESSOAL.aviso}</StatusMessage>
       <div className="flex flex-col items-start gap-2">
         <h2 id="titulo-da-resposta" data-foco tabIndex={-1} className="text-heading outline-none">
           {RESPOSTA.titulo}
         </h2>
-        {/* O rótulo de IA: contorno tracejado, sem ícone `check`, e a palavra "verificada" não aparece. */}
-        <p
-          data-slot="rotulo-de-ia"
-          className="text-label w-fit max-w-full rounded-sm border border-dashed border-ink-muted px-2 py-1 text-ink-muted [overflow-wrap:anywhere]"
-        >
-          {ROTULO_DE_IA}
-        </p>
+        {/* O rótulo de IA: contorno tracejado, sem ícone `check`, e a palavra "verificada" não aparece. Sem afirmação
+            não há o que rotular: o rótulo some (achado A4 do 04-35, falha fechada do modo pessoal). */}
+        {resposta.afirmacoes.length > 0 ? (
+          <p
+            data-slot="rotulo-de-ia"
+            className="text-label w-fit max-w-full rounded-sm border border-dashed border-ink-muted px-2 py-1 text-ink-muted [overflow-wrap:anywhere]"
+          >
+            {ROTULO_DE_IA}
+          </p>
+        ) : null}
       </div>
-      <StatusMessage tipo="informacao">{PESSOAL.aviso}</StatusMessage>
       <ListaDeAfirmacoes afirmacoes={resposta.afirmacoes} />
       {resposta.descartadas > 0 ? (
         <StatusMessage tipo="informacao">{RESPOSTA.parcial(resposta.descartadas)}</StatusMessage>
+      ) : resposta.afirmacoes.length === 0 ? (
+        // Nada foi mostrado e nada foi contado como retirado (nenhuma afirmação chegou a ser proposta): a tela diz a verdade, sem rótulo vazio.
+        <StatusMessage tipo="informacao">{SEM_FONTE.frase}</StatusMessage>
       ) : null}
       <DivergenciasDoCentro
         divergencias={resposta.divergencias}

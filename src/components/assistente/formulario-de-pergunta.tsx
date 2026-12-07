@@ -1,6 +1,11 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState } from "react";
+import {
+  EstadoVazio,
+  RAZAO_DA_COTA,
+  TENTAR_DE_NOVO,
+} from "@/components/assistente/estados-do-assistente";
 import { COLUNA_DE_LEITURA, LayoutDaConversa } from "@/components/assistente/layout-da-conversa";
 import {
   fontesCitadas,
@@ -118,8 +123,11 @@ export function FormularioDePergunta({ limite }: { limite: number }) {
         ? `Faltam ${limite - n} caracteres.`
         : "";
 
+  // Cota do Estudante: o campo fica com o texto e o botão vira `aria-disabled` (focável), com a razão em `aria-describedby`.
+  const semCota = resposta?.estado === "cota_do_estudante";
+
   function aoEnviar(dados: FormData) {
-    if (!pronto || pendente) return;
+    if (!pronto || pendente || semCota) return;
     if (campo.trim() === "") {
       setVazio(true);
       campoRef.current?.focus();
@@ -184,11 +192,17 @@ export function FormularioDePergunta({ limite }: { limite: number }) {
               variant="primary"
               className="w-full sm:w-fit"
               disabled={!pronto}
-              aria-disabled={pendente || undefined}
+              aria-disabled={pendente || semCota || undefined}
+              aria-describedby={semCota ? "razao-da-cota" : undefined}
               aria-busy={pendente}
             >
               {pendente ? "Perguntando…" : "Perguntar"}
             </Button>
+            {semCota ? (
+              <p id="razao-da-cota" className="sr-only">
+                {RAZAO_DA_COTA}
+              </p>
+            ) : null}
           </form>
         )}
 
@@ -203,7 +217,7 @@ export function FormularioDePergunta({ limite }: { limite: number }) {
                 variant="secondary"
                 onClick={() => formulario.current?.requestSubmit()}
               >
-                Tentar de novo
+                {TENTAR_DE_NOVO}
               </Button>
             }
           >
@@ -213,6 +227,9 @@ export function FormularioDePergunta({ limite }: { limite: number }) {
           </StatusMessage>
         ) : null}
 
+        {/* Primeira visita: nem pergunta, nem espera, nem retorno (UI-SPEC, estado `vazio`). */}
+        {estado === null && !pendente ? <EstadoVazio /> : null}
+
         {fontes.length > 0 && estado !== null ? (
           <PerguntaEcoada pergunta={estado.pergunta} />
         ) : null}
@@ -220,7 +237,12 @@ export function FormularioDePergunta({ limite }: { limite: number }) {
 
       {resposta !== null ? (
         <LayoutDaConversa
-          resposta={<RespostaDoAssistente resposta={resposta} />}
+          resposta={
+            <RespostaDoAssistente
+              resposta={resposta}
+              aoTentarDeNovo={() => formulario.current?.requestSubmit()}
+            />
+          }
           mapa={
             fontes.length > 0 ? (
               <PainelDoMapaDoAssistente key={fontes.map((f) => f.slug).join("|")} fontes={fontes} />

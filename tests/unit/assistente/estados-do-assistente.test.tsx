@@ -10,6 +10,7 @@ import {
   EstadoOcupado,
   EstadoPessoal,
   EstadoSemFonte,
+  EstadoVazio,
 } from "@/components/assistente/estados-do-assistente";
 import { RespostaDoAssistente } from "@/components/assistente/resposta-do-assistente";
 import {
@@ -494,5 +495,61 @@ describe("RespostaDoAssistente: o switch exaustivo sobre os nove estados do cont
       const html = renderToStaticMarkup(<RespostaDoAssistente resposta={AMOSTRAS[estado]} />);
       expect(html, estado).toContain(marca);
     }
+  });
+});
+
+describe("04-35b: todo estado do UI-SPEC tem o seu elemento, ação e atributo de contrato", () => {
+  it("vazio: EmptyState com título e frase, sem ação (A1)", () => {
+    const html = renderToStaticMarkup(<EstadoVazio />);
+    expect(html).toContain("Pergunte sobre o que as Fontes dizem");
+    expect(html).toContain(
+      "Cada afirmação da resposta vem com a Citação da Fonte, no idioma original.",
+    );
+    expect(html).not.toContain("<a ");
+    expect(html).not.toContain("<button");
+  });
+
+  it("ocupado: 'Tentar de novo' só quando quem reenvia existe (A3); sem ele, nenhum botão morto", () => {
+    const com = renderToStaticMarkup(<EstadoOcupado aoTentarDeNovo={() => undefined} />);
+    expect(com).toContain("Tentar de novo");
+    expect(renderToStaticMarkup(<EstadoOcupado />)).not.toContain("Tentar de novo");
+  });
+
+  it("indisponível: 'Tentar de novo' só SEM hora (A3)", () => {
+    const f = () => undefined;
+    const sem = renderToStaticMarkup(
+      <EstadoIndisponivel motivo="motor" voltaEm={null} aoTentarDeNovo={f} />,
+    );
+    expect(sem).toContain("Tentar de novo");
+    const com = renderToStaticMarkup(
+      <EstadoIndisponivel
+        motivo="cota_do_provedor"
+        voltaEm="2026-12-04T00:00:00Z"
+        aoTentarDeNovo={f}
+      />,
+    );
+    expect(com).not.toContain("Tentar de novo");
+  });
+
+  it("pessoal sem afirmação: sem rótulo de IA e com a frase honesta (A4); com retiradas, só a contagem", () => {
+    const vazia: Extract<Resposta, { estado: "pessoal" }> = {
+      ...amostraPessoal,
+      afirmacoes: [],
+      descartadas: 0,
+    };
+    const html = renderToStaticMarkup(<EstadoPessoal resposta={vazia} />);
+    expect(html).not.toContain('data-slot="rotulo-de-ia"');
+    expect(html).toContain("nenhuma delas sustenta uma resposta a esta pergunta");
+    const retiradas = renderToStaticMarkup(
+      <EstadoPessoal resposta={{ ...vazia, descartadas: 2 }} />,
+    );
+    expect(retiradas).not.toContain('data-slot="rotulo-de-ia"');
+    expect(retiradas).toContain("2 afirmações propostas foram retiradas");
+    expect(retiradas).not.toContain("nenhuma delas sustenta");
+  });
+
+  it("pessoal: o aviso abre a seção, antes do título (A5)", () => {
+    const html = renderToStaticMarkup(<EstadoPessoal resposta={amostraPessoal} />);
+    expect(html.indexOf("Aviso.")).toBeLessThan(html.indexOf("<h2"));
   });
 });

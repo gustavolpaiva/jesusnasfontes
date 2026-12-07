@@ -75,7 +75,13 @@ export function PerguntaEcoada({ pergunta }: { pergunta: string }) {
 /**
  * Um componente por estado do contrato do Assistente: o `switch` termina em `exaustivo`, então um `case` que falte não compila.
  */
-function Conteudo({ resposta }: { resposta: Resposta }) {
+function Conteudo({
+  resposta,
+  aoTentarDeNovo,
+}: {
+  resposta: Resposta;
+  aoTentarDeNovo?: () => void;
+}) {
   switch (resposta.estado) {
     // A crise vem primeiro (ASST-07): nada além do bloco de ajuda do dono, sem Citação e sem Mapa.
     case "crise":
@@ -97,9 +103,15 @@ function Conteudo({ resposta }: { resposta: Resposta }) {
         />
       );
     case "ocupado":
-      return <EstadoOcupado />;
+      return <EstadoOcupado aoTentarDeNovo={aoTentarDeNovo} />;
     case "indisponivel":
-      return <EstadoIndisponivel motivo={resposta.motivo} voltaEm={resposta.voltaEm} />;
+      return (
+        <EstadoIndisponivel
+          motivo={resposta.motivo}
+          voltaEm={resposta.voltaEm}
+          aoTentarDeNovo={aoTentarDeNovo}
+        />
+      );
     case "sem_fonte":
       return <EstadoSemFonte descartadas={resposta.descartadas} />;
     default:
@@ -107,7 +119,14 @@ function Conteudo({ resposta }: { resposta: Resposta }) {
   }
 }
 
-export function RespostaDoAssistente({ resposta }: { resposta: Resposta }) {
+export function RespostaDoAssistente({
+  resposta,
+  aoTentarDeNovo,
+}: {
+  resposta: Resposta;
+  /** Reenvia a pergunta mantida no campo (`ocupado` e `indisponivel` sem hora); quem guarda o texto é o formulário. */
+  aoTentarDeNovo?: () => void;
+}) {
   const raiz = useRef<HTMLDivElement>(null);
   // Ao chegar, o foco vai ao título do estado que o Assistente devolveu (UI-SPEC "Espera": um só anúncio, nada de dupla leitura).
   useEffect(() => {
@@ -116,7 +135,7 @@ export function RespostaDoAssistente({ resposta }: { resposta: Resposta }) {
 
   return (
     <div ref={raiz}>
-      <Conteudo resposta={resposta} />
+      <Conteudo resposta={resposta} aoTentarDeNovo={aoTentarDeNovo} />
     </div>
   );
 }

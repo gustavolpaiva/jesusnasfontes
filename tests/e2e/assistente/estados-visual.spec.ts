@@ -177,12 +177,16 @@ test.describe("conferência visual do Assistente, estado por estado", () => {
     });
     await entrar(page, "visual-resposta", true);
     await page.goto("/assistente");
-    // ACHADO 04-35 (A1): o `EmptyState` "Pergunte sobre o que as Fontes dizem" do UI-SPEC (estado vazio) NÃO é renderizado pela página; a
-    // especificação registra a medição como anotação em vez de afirmar o defeito (consertar é de `src/`, fora deste plano).
-    test.info().annotations.push({
-      type: "achado-vazio-sem-emptystate",
-      description: `${await page.getByText("Pergunte sobre o que as Fontes dizem").count()}`,
-    });
+    // A1 (04-35b): o estado `vazio` do UI-SPEC (`EmptyState`, sem ação) existe na primeira visita; some depois da pergunta.
+    const vazio = page.locator('[data-slot="estado-vazio"]');
+    await expect(vazio.getByText("Pergunte sobre o que as Fontes dizem")).toBeVisible();
+    await expect(
+      vazio.getByText(
+        "Escreva uma pergunta em português. Cada afirmação da resposta vem com a Citação da Fonte, no idioma original.",
+      ),
+    ).toBeVisible();
+    await expect(vazio.getByRole("link")).toHaveCount(0);
+    await expect(vazio.getByRole("button")).toHaveCount(0);
     await expect(page.getByRole("heading", { level: 1, name: "Pergunte ao Acervo" })).toBeVisible();
     await expect(page.getByLabel("Sua pergunta")).toBeVisible();
     await expect(mapa(page)).toHaveCount(0);
@@ -191,6 +195,7 @@ test.describe("conferência visual do Assistente, estado por estado", () => {
     await perguntar(page, PERGUNTA_DO_PERCURSO);
     const titulo = page.getByRole("heading", { level: 2, name: "Resposta" });
     await expect(titulo).toBeVisible();
+    await expect(page.locator('[data-slot="estado-vazio"]')).toHaveCount(0);
     await expect(titulo).toBeFocused();
     await expect(page.getByLabel("Sua pergunta")).toHaveValue("");
     // Controle positivo: a Citação existe, no idioma da Fonte, com o trecho do banco; o rótulo de IA existe.
@@ -250,23 +255,28 @@ test.describe("conferência visual do Assistente, estado por estado", () => {
     await expect(page.locator("main")).toContainText("A decisão é sua.");
     // O aviso vem ANTES da primeira afirmação (quando o provedor fictício devolveu alguma que passou nos leitores do modo pessoal).
     const afirmacoes = page.locator('[data-slot="texto-da-afirmacao"]');
-    test.info().annotations.push({
-      type: "pessoal-afirmacoes-exibidas",
-      description: `${await afirmacoes.count()}`,
-    });
+    const rotulo = page.locator('[data-slot="rotulo-de-ia"]');
+    const retirada = page.getByText(/afirmações? propostas? (foi|foram) retiradas?/);
     if ((await afirmacoes.count()) > 0) {
       const yAviso = (await aviso.boundingBox())?.y ?? 9999;
       expect(yAviso).toBeLessThan((await afirmacoes.first().boundingBox())?.y ?? 0);
+      await expect(rotulo).toHaveCount(1);
+    } else {
+      // A4 (04-35b): falha fechada do modo pessoal (nada passou nos leitores): nunca o rótulo de IA sobre nada; a tela diz o que houve.
+      await expect(rotulo).toHaveCount(0);
+      await expect(
+        retirada.or(page.getByText("nenhuma delas sustenta uma resposta a esta pergunta")),
+      ).toHaveCount(1);
     }
     await porLargura(page, "pessoal", async (largura) => {
       if (largura === 390) {
-        // O aviso fixo começa na primeira dobra de 390 x 844 (visível sem rolar; a página está rolada ao topo).
-        const caixa = await aviso.boundingBox();
-        test.info().annotations.push({
-          type: "pessoal-390-topo-do-aviso",
-          description: `${Math.round(caixa?.y ?? -1)}`,
-        });
-        expect(caixa?.y ?? 9999).toBeLessThan(844);
+        // A5 (04-35b): o aviso fixo COMEÇA na primeira dobra de 390 x 844 com folga de 96 px ou mais (o bloco inteiro tem ~180 px e
+        // o formulário ocupa a dobra: ver o aviso "por 1 px" não era ler o aviso). A página está rolada ao topo.
+        const caixa = await page
+          .locator('[data-slot="estado-pessoal"] [data-tipo="informacao"]')
+          .first()
+          .boundingBox();
+        expect(caixa?.y ?? 9999).toBeLessThanOrEqual(844 - 96);
       }
     });
   });
@@ -377,13 +387,18 @@ test.describe("conferência visual do Assistente, estado por estado", () => {
     await expect(page.getByRole("progressbar", { name: "Perguntas usadas hoje" })).toBeVisible();
     await expect(page.getByLabel("Sua pergunta")).toHaveValue(PERGUNTA_LONGA_DE_ESTADO);
     const botao = page.getByRole("button", { name: "Perguntar" });
-    // ACHADO 04-35 (A2): o UI-SPEC manda o botão "Perguntar" ficar `aria-disabled` (focável) na cota; hoje o componente só o faz durante o envio.
-    // Registrado como anotação (a correção é de `src/`, fora deste plano), nunca afirmado como esperado.
-    test.info().annotations.push({
-      type: "achado-cota-botao-aria-disabled",
-      description: `${await botao.getAttribute("aria-disabled")}`,
-    });
+    // A2 (04-35b): o botão fica `aria-disabled` (focável, não `disabled`), com a razão ligada por `aria-describedby`.
+    await expect(botao).toHaveAttribute("aria-disabled", "true");
     expect(await botao.evaluate((e) => (e as HTMLButtonElement).disabled)).toBe(false);
+    const idDaRazao = await botao.getAttribute("aria-describedby");
+    expect(idDaRazao).toBeTruthy();
+    await expect(page.locator(`#${idDaRazao}`)).toHaveText("Você usou todas as perguntas de hoje.");
+    await botao.focus();
+    await expect(botao).toBeFocused();
+    // Um clique só: o botão desabilitado por aria não reenvia (continua na cota, texto mantido).
+    await botao.click({ force: true });
+    await expect(page.getByLabel("Sua pergunta")).toHaveValue(PERGUNTA_LONGA_DE_ESTADO);
+    await expect(page.locator('[data-slot="estado-cota"]')).toHaveCount(1);
     await expect(page.locator("main")).not.toContainText(/\bUTC\b/);
     await porLargura(page, "cota");
   });
@@ -401,12 +416,32 @@ test.describe("conferência visual do Assistente, estado por estado", () => {
       "O Assistente está atendendo outras perguntas. Tente de novo em instantes.",
     );
     await expect(page.getByLabel("Sua pergunta")).toHaveValue(PERGUNTA_DO_PERCURSO);
+    // Um clique só em "Tentar de novo": reenvia a pergunta mantida (a vaga segue ocupada, o estado volta) e o texto continua no campo.
+    await page.getByRole("button", { name: "Tentar de novo" }).click();
+    await expect(page.locator('[data-slot="estado-ocupado"]')).toBeVisible();
+    await expect(page.getByLabel("Sua pergunta")).toHaveValue(PERGUNTA_DO_PERCURSO);
     await porLargura(page, "ocupado", async () => {
-      // ACHADO 04-35 (A3): o UI-SPEC manda "Tentar de novo" (44 px) no `ocupado`; nenhum componente do Assistente o renderiza. Anotação, não asserção.
-      test.info().annotations.push({
-        type: `achado-ocupado-tentar-de-novo-${page.viewportSize()?.width}`,
-        description: `${await page.getByRole("button", { name: "Tentar de novo" }).count()}`,
-      });
+      // A3 (04-35b): "Tentar de novo" de 44 px no `ocupado`.
+      await alvosDe44(page.getByRole("button", { name: "Tentar de novo" }), 1);
+    });
+  });
+
+  test("erro de rede: alert, Tentar de novo de 44 px e o texto mantido", async ({ page }) => {
+    await entrar(page, "visual-rede", true);
+    await page.goto("/assistente");
+    const campo = page.getByLabel("Sua pergunta");
+    await esperarHidratado(campo);
+    // A Server Action é um POST para a própria rota: abortá-lo é a queda de rede (nenhuma requisição sai da máquina).
+    await page.route("**/assistente", (rota) =>
+      rota.request().method() === "POST" ? rota.abort() : rota.continue(),
+    );
+    await campo.fill(PERGUNTA_LONGA_DE_ESTADO);
+    await page.getByRole("button", { name: "Perguntar" }).click();
+    const erro = page.getByRole("alert").filter({ hasText: "Não conseguimos responder agora" });
+    await expect(erro).toBeVisible();
+    await expect(campo).toHaveValue(PERGUNTA_LONGA_DE_ESTADO);
+    await porLargura(page, "erro-de-rede", async () => {
+      await alvosDe44(erro.getByRole("button", { name: "Tentar de novo" }), 1);
     });
   });
 
@@ -426,6 +461,8 @@ test.describe("conferência visual do Assistente, estado por estado", () => {
     );
     await expect(page.locator("main")).not.toContainText(/\bUTC\b|\d{2}:\d{2}Z/);
     await expect(page.getByLabel("Sua pergunta")).toHaveValue(PERGUNTA_LONGA_DE_ESTADO);
+    // UI-SPEC: "Tentar de novo" só no caso SEM hora.
+    await expect(page.getByRole("button", { name: "Tentar de novo" })).toHaveCount(0);
     await porLargura(page, "indisponivel-com-hora");
 
     // Sem hora: uma sonda em curso (meio aberto) nunca promete hora.
@@ -441,10 +478,7 @@ test.describe("conferência visual do Assistente, estado por estado", () => {
     );
     await expect(page.locator("main")).not.toContainText("volta às");
     await porLargura(page, "indisponivel-sem-hora", async () => {
-      test.info().annotations.push({
-        type: `achado-indisponivel-sem-hora-tentar-de-novo-${page.viewportSize()?.width}`,
-        description: `${await page.getByRole("button", { name: "Tentar de novo" }).count()}`,
-      });
+      await alvosDe44(page.getByRole("button", { name: "Tentar de novo" }), 1);
       await alvosDe44(page.getByRole("link").filter({ hasText: /^Abrir o (Acervo|Mapa)$/ }), 2);
     });
   });
