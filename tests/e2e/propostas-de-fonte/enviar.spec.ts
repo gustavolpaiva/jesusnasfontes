@@ -324,7 +324,9 @@ test("contadores: o teto vem de LIMITES, sem maxlength em UTF-16, e o aviso aos 
       .getByRole("status")
       .filter({ hasText: `Faltam ${LIMITES.autor - Math.ceil(LIMITES.autor * 0.9)} caracteres` }),
   ).toBeVisible();
+  await campo(page, "Autor").fill("a".repeat(LIMITES.autor));
   await campo(page, "Autor").fill("a".repeat(LIMITES.autor + 20));
+  // A alteração que passaria do teto é rejeitada inteira: o valor anterior fica.
   await expect(campo(page, "Autor")).toHaveValue("a".repeat(LIMITES.autor));
   await expect(
     page.getByRole("status").filter({ hasText: "Limite de caracteres atingido" }),
@@ -387,66 +389,84 @@ async function inserirEm(page: Page, nome: string, posicao: number, texto: strin
   await page.keyboard.insertText(texto);
 }
 
-test("o corte do limite nunca apaga texto que já estava no campo: só o trecho inserido é limitado, no começo, no meio e no fim", async ({
+// REGRA do limite (sem inferir onde foi a edição): a alteração que faria o valor passar do teto é REJEITADA INTEIRA e o valor anterior
+// permanece; a que cabe entra como veio; apagar sempre entra. Vale para digitar e colar, no começo, no meio e no fim.
+test("o limite rejeita a alteração inteira que passaria do teto, nunca apaga texto já digitado e aceita o que cabe", async ({
   page,
 }) => {
   await novoEstudante(page, "propor-preserva");
   await abrir(page);
-  for (const { nome, teto } of CAMPOS_COM_TETO) {
+  for (const { nome, id, teto } of CAMPOS_COM_TETO) {
     const rotulo = (t: string) => `${nome}: ${t}`;
-    // O cenário do Codex: campo CHEIO terminando em Z; inserir B no começo é recusado e o Z continua lá.
+    const aviso = page.locator(`#${id}-limite`);
+
+    // O cenário da 3ª rodada do Codex: "ab" + "c"... + "Z" a 2 pontos do teto; colar "abXY" no começo (passa do teto) fica inalterado.
+    const base = `ab${"c".repeat(teto - 5)}Z`;
+    await campo(page, nome).fill(base);
+    await expect(aviso).toHaveCount(0);
+    await inserirEm(page, nome, 0, "abXY");
+    await expect(campo(page, nome), rotulo("colar abXY no começo")).toHaveValue(base);
+    await expect(aviso, rotulo("aviso fixo do limite")).toContainText("limite");
+    // No meio e no fim, igual.
+    await inserirEm(page, nome, Math.floor(base.length / 2), "abXY");
+    await expect(campo(page, nome), rotulo("colar no meio")).toHaveValue(base);
+    await inserirEm(page, nome, base.length, "abXY");
+    await expect(campo(page, nome), rotulo("colar no fim")).toHaveValue(base);
+
+    // O cenário da 2ª rodada: campo CHEIO terminando em Z; inserir B no começo fica inalterado (o Z continua lá).
     const cheio = `${"a".repeat(teto - 1)}Z`;
     await campo(page, nome).fill(cheio);
     await inserirEm(page, nome, 0, "B");
-    await expect(campo(page, nome), rotulo("inserir no começo de campo cheio")).toHaveValue(cheio);
+    await expect(campo(page, nome), rotulo("B no começo de campo cheio")).toHaveValue(cheio);
     await inserirEm(page, nome, Math.floor(teto / 2), "B".repeat(30));
     await expect(campo(page, nome), rotulo("colar longo no meio de campo cheio")).toHaveValue(
       cheio,
     );
-    await inserirEm(page, nome, teto, "B");
-    await expect(campo(page, nome), rotulo("inserir no fim de campo cheio")).toHaveValue(cheio);
 
-    // Com folga de 9: a inserção entra só até caber (9 pontos) e o resto do campo, inclusive o Z, fica intacto.
-    const folga = 9;
-    const base = `${"a".repeat(teto - folga - 1)}Z`;
+    // Controle positivo: a colagem que CABE é aceita como veio (sem aviso), no começo, no meio e no fim.
     await campo(page, nome).fill(base);
-    await inserirEm(page, nome, 0, "B".repeat(50));
-    await expect(campo(page, nome), rotulo("começo, com folga")).toHaveValue(
-      `${"B".repeat(folga)}${base}`,
-    );
+    await expect(aviso).toHaveCount(0);
+    await inserirEm(page, nome, 0, "XY");
+    await expect(campo(page, nome), rotulo("cabe, começo")).toHaveValue(`XY${base}`);
+    await expect(aviso).toHaveCount(0);
     await campo(page, nome).fill(base);
     const meio = Math.floor(base.length / 2);
-    await inserirEm(page, nome, meio, "B".repeat(50));
-    await expect(campo(page, nome), rotulo("meio, com folga")).toHaveValue(
-      `${base.slice(0, meio)}${"B".repeat(folga)}${base.slice(meio)}`,
+    await inserirEm(page, nome, meio, "XY");
+    await expect(campo(page, nome), rotulo("cabe, meio")).toHaveValue(
+      `${base.slice(0, meio)}XY${base.slice(meio)}`,
     );
     await campo(page, nome).fill(base);
-    await inserirEm(page, nome, base.length, "B".repeat(50));
-    await expect(campo(page, nome), rotulo("fim, com folga")).toHaveValue(
-      `${base}${"B".repeat(folga)}`,
+    await inserirEm(page, nome, base.length, "XY");
+    await expect(campo(page, nome), rotulo("cabe, fim")).toHaveValue(`${base}XY`);
+
+    // Campo no teto: apagar é aceito e digitar de novo também.
+    await campo(page, nome).fill("a".repeat(teto));
+    await campo(page, nome).press("Backspace");
+    await expect(campo(page, nome), rotulo("apagar no teto")).toHaveValue("a".repeat(teto - 1));
+    await page.keyboard.type("b");
+    await expect(campo(page, nome), rotulo("digitar de novo")).toHaveValue(
+      `${"a".repeat(teto - 1)}b`,
+    );
+    await page.keyboard.type("c");
+    await expect(campo(page, nome), rotulo("digitar além do teto")).toHaveValue(
+      `${"a".repeat(teto - 1)}b`,
     );
 
-    // Controle positivo: inserção que cabe inteira é aceita.
-    await campo(page, nome).fill(base);
-    await inserirEm(page, nome, 0, "B".repeat(folga));
-    await expect(campo(page, nome), rotulo("cabe inteira")).toHaveValue(
-      `${"B".repeat(folga)}${base}`,
-    );
-
-    // Suplementar: campo cheio de suplementares + Z; inserção suplementar no começo e no meio não apaga o Z nem parte um par.
+    // Suplementar (contagem em pontos de código): cheio + inserção suplementar é rejeitada; a que cabe entra.
     const sup = `${SUPLEMENTAR.repeat(teto - 1)}Z`;
     await campo(page, nome).fill(sup);
-    await inserirEm(page, nome, 0, SUPLEMENTAR.repeat(5));
+    await inserirEm(page, nome, 0, SUPLEMENTAR);
     await expect(campo(page, nome), rotulo("suplementar no começo")).toHaveValue(sup);
     await inserirEm(page, nome, 2 * Math.floor(teto / 2), SUPLEMENTAR.repeat(5));
     await expect(campo(page, nome), rotulo("suplementar no meio")).toHaveValue(sup);
-    // Com folga de 3 pontos de código, entram exatamente 3 suplementares (e o Z fica).
-    const supBase = `${SUPLEMENTAR.repeat(teto - 4)}Z`;
-    await campo(page, nome).fill(supBase);
+    const supFolga = `${SUPLEMENTAR.repeat(teto - 4)}Z`;
+    await campo(page, nome).fill(supFolga);
     await inserirEm(page, nome, 0, SUPLEMENTAR.repeat(10));
-    const resultado = await campo(page, nome).inputValue();
-    expect(resultado, rotulo("suplementar com folga")).toBe(`${SUPLEMENTAR.repeat(3)}${supBase}`);
-    expect(pontos(resultado)).toBe(teto);
+    await expect(campo(page, nome), rotulo("suplementar passa do teto")).toHaveValue(supFolga);
+    await inserirEm(page, nome, 0, SUPLEMENTAR.repeat(3));
+    await expect(campo(page, nome), rotulo("suplementar que cabe")).toHaveValue(
+      `${SUPLEMENTAR.repeat(3)}${supFolga}`,
+    );
     await campo(page, nome).fill("");
   }
 });

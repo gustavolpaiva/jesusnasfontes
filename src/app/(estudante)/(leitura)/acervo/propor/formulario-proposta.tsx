@@ -38,27 +38,9 @@ type Aviso = "limite" | "duplicada" | "falha" | null;
 
 // A unidade é a do servidor (`lerProposta`: `Array.from(t).length`, PONTOS DE CÓDIGO) e o teto é o mesmo `LIMITES`. O `maxlength` nativo
 // conta unidades UTF-16 (um caractere suplementar vale 2) e divergiria do contador e do servidor; por isso não é usado: o limite é
-// imposto aqui, em pontos de código, e só sobre o que foi INSERIDO (o texto que já estava no campo nunca é apagado).
+// imposto aqui, em pontos de código, SEM inferir onde foi a edição: a alteração que faria o valor passar do teto é rejeitada INTEIRA (o valor
+// anterior fica e um aviso fixo aparece); a que cabe entra como veio; apagar sempre entra. Nada do que já estava no campo é descartado.
 const contar = (s: string) => Array.from(s).length;
-/**
- * Aplica a edição `novo` ao valor `antigo` sem passar do teto e SEM descartar texto que já estava no campo: acha o trecho que mudou
- * (prefixo e sufixo comuns, em pontos de código) e limita só o trecho INSERIDO ao que cabe; o resto fica intacto. Vale igual para digitar
- * e colar no começo, no meio e no fim. Nunca parte um par substituto (tudo em pontos de código).
- */
-function limitar(antigo: string, novo: string, teto: number): string {
-  if (contar(novo) <= teto) return novo;
-  const a = Array.from(antigo);
-  const n = Array.from(novo);
-  const menor = Math.min(a.length, n.length);
-  let p = 0;
-  while (p < menor && a[p] === n[p]) p++;
-  let f = 0;
-  while (f < menor - p && a[a.length - 1 - f] === n[n.length - 1 - f]) f++;
-  const folga = Math.max(0, teto - (p + f));
-  const inserido = n.slice(p, n.length - f).slice(0, folga);
-  return [...n.slice(0, p), ...inserido, ...n.slice(n.length - f)].join("");
-}
-
 function Contador({ id, texto, teto }: { id: string; texto: string; teto: number }) {
   const n = contar(texto);
   const falta = teto - n;
@@ -85,6 +67,7 @@ export function FormularioProposta({
   textos: TextosDoFormulario;
 }) {
   const [valores, setValores] = useState<Valores>(VAZIOS);
+  const [barrado, setBarrado] = useState<Partial<Record<Campo, boolean>>>({});
   const [erros, setErros] = useState<Partial<Record<Campo, string>>>({});
   const [aviso, setAviso] = useState<Aviso>(null);
   const [enviando, setEnviando] = useState(false);
@@ -103,7 +86,13 @@ export function FormularioProposta({
   }, [enviada]);
 
   function aoDigitar(c: Campo, v: string) {
-    setValores((a) => ({ ...a, [c]: limitar(a[c], v, textos.tetos[c]) }));
+    if (contar(v) > textos.tetos[c]) {
+      // Passaria do teto: a alteração inteira é rejeitada (o campo controlado volta ao valor anterior) e o aviso fixo aparece.
+      setBarrado((a) => ({ ...a, [c]: true }));
+      return;
+    }
+    setBarrado((a) => ({ ...a, [c]: false }));
+    setValores((a) => ({ ...a, [c]: v }));
     if (erros[c]) setErros((a) => ({ ...a, [c]: undefined }));
   }
 
@@ -207,7 +196,7 @@ export function FormularioProposta({
       value: valores[c],
       readOnly: enviando,
       "aria-invalid": erros[c] ? (true as const) : undefined,
-      "aria-describedby": descritores,
+      "aria-describedby": barrado[c] ? `${descritores} ${idDe(c)}-limite` : descritores,
     };
     return (
       <Field>
@@ -232,6 +221,11 @@ export function FormularioProposta({
         )}
         <FieldDescription id={`${idDe(c)}-ajuda`}>{textos.ajudas[c]}</FieldDescription>
         <Contador id={`${idDe(c)}-contador`} texto={valores[c]} teto={textos.tetos[c]} />
+        {barrado[c] ? (
+          <p id={`${idDe(c)}-limite`} role="status" className="text-meta text-ink">
+            {`O limite de ${textos.tetos[c]} caracteres foi atingido; o que passaria dele não foi inserido.`}
+          </p>
+        ) : null}
         {erros[c] ? (
           <div id={`${idDe(c)}-erro`}>
             <StatusMessage tipo="erro">{erros[c]}</StatusMessage>
