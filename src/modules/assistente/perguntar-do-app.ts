@@ -8,13 +8,15 @@ import { glossarioDoApp } from "./glossario-do-app";
 import { gerarFronteira } from "./instrucoes";
 import { LIMIAR_DE_SIMILARIDADE, LIMIAR_INICIAL } from "./limiar";
 import { type DescricaoDosMotores, montarPortasDoApp, type PortasDoApp } from "./motores-do-app";
-import { estimarUnidades } from "./neurons";
+import { estimarUnidades, neuronsDe } from "./neurons";
 import {
   type DependenciasDoOrquestrador,
   fabricarPerguntar,
   type PedidoDePergunta,
   type SaidaDoOrquestrador,
 } from "./orquestrador";
+import type { PortaDeProvedor } from "./porta";
+import type { PortaDeEmbeddings, ResultadoDeEmbutir } from "./porta-embeddings";
 import { recuperar } from "./recuperacao";
 import {
   BRACOS_PADRAO,
@@ -119,17 +121,90 @@ function estimadorPeloMaiorPreco(
   return (entrada) => Math.max(...modelos.map((modelo) => estimarUnidades({ modelo, ...entrada })));
 }
 
+/** Entrada mínima que o roteador exige de `maxTokens` (embeddings não geram texto: o campo só cumpre o contrato do pedido). */
+const MAX_TOKENS_DO_PEDIDO_DE_EMBEDDINGS = 1;
+
+/**
+ * A porta de embeddings GUARDADA pelo roteador (correção pós-Codex do plano 04-26a): NENHUMA chamada ao provedor de embeddings sai sem
+ * passar pelas mesmas guardas do chat, na mesma ordem: interruptor, cota diária do Estudante, limites do provedor, disjuntor, pedidos e
+ * unidades por janela (a reserva é a estimativa pela tabela de neurons do modelo de embeddings, conciliada depois com o uso relatado,
+ * convertido em neurons), e o slot de concorrência. Qualquer estado que não seja `ok` degrada o braço vetorial (`ok: false`), sem tocar a
+ * porta; a pergunta nunca vai a registro, a erro nem a retorno de falha. `cotaConsumida` diz se a unidade do Estudante já foi gasta
+ * (só quando a chamada saiu e serviu), para o chat do MESMO pedido não cobrar de novo.
+ */
+function guardarEmbeddings(
+  porta: PortaDeEmbeddings,
+  estudanteId: string,
+  responder: DependenciasDoOrquestrador["responder"],
+): { porta: PortaDeEmbeddings; cotaConsumida: () => boolean } {
+  let consumida = false;
+  return {
+    cotaConsumida: () => consumida,
+    porta: {
+      id: porta.id,
+      modelo: porta.modelo,
+      dimensao: porta.dimensao,
+      async embutir(textos, sinal): Promise<ResultadoDeEmbutir> {
+        const indisponivel: ResultadoDeEmbutir = { ok: false, erro: { classe: "indisponivel" } };
+        let achado: ResultadoDeEmbutir | undefined;
+        const caracteres = textos.reduce((soma, t) => soma + t.length, 0);
+        const unidadesEstimadas = estimarUnidades({
+          modelo: porta.modelo,
+          caracteresDeEntrada: caracteres,
+          maxTokens: 0,
+        });
+        // A "chamada" do roteador é a de embeddings; o resultado verdadeiro fica guardado aqui e o uso vai ao roteador em neurons.
+        const adaptada: PortaDeProvedor = {
+          id: porta.id,
+          async gerar() {
+            const r = await porta.embutir(textos, sinal);
+            achado = r;
+            if (!r.ok) return { ok: false, erro: r.erro };
+            const { uso } = r.valor;
+            const tokens = uso.entrada ?? uso.total;
+            const neurons =
+              tokens === null ? null : Math.max(1, neuronsDe(porta.modelo, tokens, 0));
+            return {
+              ok: true,
+              valor: {
+                texto: "embeddings",
+                fim: "stop",
+                modelo: r.valor.modelo,
+                uso: { entrada: neurons, saida: 0, total: neurons, origem: uso.origem },
+              },
+            };
+          },
+        };
+        const dado = await responder({
+          estudanteId,
+          mensagens: [{ papel: "user", conteudo: "embeddings" }],
+          motores: [porta.id],
+          portas: { [porta.id]: adaptada },
+          unidadesEstimadas,
+          maxTokens: MAX_TOKENS_DO_PEDIDO_DE_EMBEDDINGS,
+        });
+        if (dado.estado !== "ok" || achado === undefined) return indisponivel;
+        consumida = true;
+        return achado;
+      },
+    },
+  };
+}
+
 /**
  * A recuperação do app (plano 04-26a): HÍBRIDA quando há porta de embeddings, lexical declarada quando não há. Em ambos os casos o
  * orquestrador recebe `{ trechos, melhorDistancia, bracosUsados, vetorIndisponivel }`; sem a porta, `vetorIndisponivel` é verdadeiro
  * (a degradação é declarada, nunca silêncio). A pergunta só entra no braço vetorial (é dado pessoal e sai para o provedor de embeddings,
- * declarado no consentimento); o lexical recebe só as consultas expandidas.
+ * declarado no consentimento); o lexical recebe só as consultas expandidas. A saída para o provedor de embeddings passa SEMPRE pelo
+ * roteador (`guardarEmbeddings`): interruptor, cota, livro e slot valem antes de qualquer chamada.
  */
 export function fabricarRecuperacaoDoApp(deps: {
   embeddings: DepsDaRecuperacaoHibrida["embutir"] | null;
   recuperarLexical: DepsDaRecuperacaoHibrida["recuperarLexical"];
   recuperarVetor: DepsDaRecuperacaoHibrida["recuperarVetor"];
   porta: DepsDaRecuperacaoHibrida["porta"];
+  /** O `responder` do roteador: as guardas de TODA saída para o provedor. */
+  responder: DependenciasDoOrquestrador["responder"];
 }): DependenciasDoOrquestrador["recuperar"] {
   const { embeddings } = deps;
   if (embeddings === null) {
@@ -140,23 +215,26 @@ export function fabricarRecuperacaoDoApp(deps: {
         melhorDistancia: null,
         bracosUsados: trechos.length > 0 ? ["lexical"] : [],
         vetorIndisponivel: true,
+        cotaDoEstudanteConsumida: false,
       };
     };
   }
-  const hibrida = fabricarRecuperarHibrida({
-    embutir: embeddings,
-    recuperarLexical: deps.recuperarLexical,
-    recuperarVetor: deps.recuperarVetor,
-    porta: deps.porta,
-    bracos: BRACOS_PADRAO,
-  });
-  return async ({ pergunta, consultaPt, consultaEn }) => {
+  return async ({ estudanteId, pergunta, consultaPt, consultaEn }) => {
+    const guardada = guardarEmbeddings(embeddings, estudanteId, deps.responder);
+    const hibrida = fabricarRecuperarHibrida({
+      embutir: guardada.porta,
+      recuperarLexical: deps.recuperarLexical,
+      recuperarVetor: deps.recuperarVetor,
+      porta: deps.porta,
+      bracos: BRACOS_PADRAO,
+    });
     const r = await hibrida({ pergunta, consultaPt, consultaEn });
     return {
       trechos: r.trechos,
       melhorDistancia: r.melhorDistancia,
       bracosUsados: r.bracosUsados,
       vetorIndisponivel: r.vetorIndisponivel,
+      cotaDoEstudanteConsumida: guardada.cotaConsumida(),
     };
   };
 }
@@ -233,6 +311,7 @@ export function montarPerguntarDoApp(ambiente: Ambiente = process.env): Pergunta
       recuperarLexical: recuperar,
       recuperarVetor: fabricarRecuperarVetor(comAssistente),
       porta: comAssistente,
+      responder,
     }),
     responder,
     motores,

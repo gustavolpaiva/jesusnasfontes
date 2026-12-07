@@ -4,7 +4,17 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
-import { afterAll, afterEach, beforeAll, describe, expect, inject, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  inject,
+  it,
+  vi,
+} from "vitest";
 import { fabricarComAssistente } from "@/db/com-assistente";
 import {
   esquemaDaMetaDoPedido,
@@ -274,7 +284,7 @@ describe("orquestrador: partes que não dependem do banco", () => {
       expect(pedido.mensagens[0]?.conteudo).not.toContain(CANARIO);
       expect(pedido.mensagens.at(-1)?.conteudo).toContain(CANARIO);
       expect(pedido.maxTokens).toBe(MAX_TOKENS_DA_RESPOSTA);
-      expect(pedido.semCotaDoEstudante).toBeUndefined();
+      expect(pedido.semCotaDoEstudante).toBe(false);
       expect(pedido.unidadesEstimadas).toBeGreaterThan(0);
     });
   });
@@ -1029,18 +1039,47 @@ describe.skipIf(emNeon())("orquestrador de ponta a ponta contra o banco descart�
   });
 
   describe("(k) recuperação híbrida do app contra o banco (plano 04-26a)", () => {
-    const MODELO_DOS_VETORES = "modelo-do-app-26a";
+    const MODELO_DOS_VETORES = "@cf/baai/bge-m3";
     const PERGUNTA_SO_DO_VETOR = "zzzvetorzzz quimera sem palavra do acervo";
     const SEM_PALAVRA = "zzzconsultasemtermozzz";
-    const simulada = () =>
-      criarEmbeddingsSimulado({ id: "motor-vetor", dimensao: 1024, modelo: MODELO_DOS_VETORES });
+    const simulada = (id = "motor-vetor") =>
+      criarEmbeddingsSimulado({ id, dimensao: 1024, modelo: MODELO_DOS_VETORES });
+    // O provedor dos embeddings tem linha no livro, limites folgados e vagas: a saída passa pelo roteador REAL, contra o banco.
+    const registrarProvedor = async (id: string, vagas: number) => {
+      await admin.query(
+        `insert into acervo.assistente_provedor (id, ativo, limite_rpm, limite_rpd, limite_unidades_dia, limite_concorrencia)
+         values ($1, true, 1000, 10000, 1000000, 3) on conflict (id) do nothing`,
+        [id],
+      );
+      for (let n = 1; n <= vagas; n++)
+        await admin.query(
+          "insert into acervo.assistente_slot (provedor, n) values ($1, $2) on conflict do nothing",
+          [id, n],
+        );
+    };
+    const unidadesDoDia = async (provedor: string) =>
+      Number(
+        (
+          await admin.query<{ v: string }>(
+            "select coalesce(sum(usado), 0)::text as v from acervo.assistente_uso_janela where provedor = $1 and dimensao = 'unidades' and janela = 'dia'",
+            [provedor],
+          )
+        ).rows[0]?.v,
+      );
     const recuperacaoDoApp = (embeddings: ReturnType<typeof simulada> | null) =>
       fabricarRecuperacaoDoApp({
         embeddings,
         recuperarLexical: recuperar,
         recuperarVetor: fabricarRecuperarVetor(portaDoAssistente),
         porta: portaDoAssistente,
+        responder: (pedido) => roteador.responder(pedido),
       });
+    beforeAll(async () => {
+      await registrarProvedor("motor-vetor", 3);
+    });
+    beforeEach(async () => {
+      await configurar(true, 1000);
+    });
 
     it("preparação: o vetor do parágrafo 1 é o da pergunta que o lexical não entende (sha do texto vigente: não é vetor obsoleto)", async () => {
       const embutido = await simulada().embutir(
@@ -1068,6 +1107,7 @@ describe.skipIf(emNeon())("orquestrador de ponta a ponta contra o banco descart�
 
     it("COM embeddings: o vetor acha o parágrafo que o lexical NÃO acha (distância 0), e o retorno declara o vetor respondendo", async () => {
       const r = await recuperacaoDoApp(simulada())({
+        estudanteId: estudante(),
         pergunta: PERGUNTA_SO_DO_VETOR,
         consultaPt: SEM_PALAVRA,
         consultaEn: SEM_PALAVRA,
@@ -1081,6 +1121,7 @@ describe.skipIf(emNeon())("orquestrador de ponta a ponta contra o banco descart�
 
     it("controle negativo: SEM embeddings a mesma pergunta não acha nada, e o retorno diz que o vetor está indisponível", async () => {
       const r = await recuperacaoDoApp(null)({
+        estudanteId: estudante(),
         pergunta: PERGUNTA_SO_DO_VETOR,
         consultaPt: SEM_PALAVRA,
         consultaEn: SEM_PALAVRA,
@@ -1091,6 +1132,7 @@ describe.skipIf(emNeon())("orquestrador de ponta a ponta contra o banco descart�
         melhorDistancia: null,
         bracosUsados: [],
         vetorIndisponivel: true,
+        cotaDoEstudanteConsumida: false,
       });
     });
 
@@ -1098,10 +1140,15 @@ describe.skipIf(emNeon())("orquestrador de ponta a ponta contra o banco descart�
       const outroModelo = criarEmbeddingsSimulado({
         id: "motor-vetor",
         dimensao: 1024,
-        modelo: "modelo-sem-vetores-26a",
+        modelo: "@cf/openai/gpt-oss-20b",
       });
       const consulta = expandirConsulta(PERGUNTA, GLOSSARIO);
-      const r = await recuperacaoDoApp(outroModelo)({ pergunta: PERGUNTA, ...consulta, limite: 8 });
+      const r = await recuperacaoDoApp(outroModelo)({
+        estudanteId: estudante(),
+        pergunta: PERGUNTA,
+        ...consulta,
+        limite: 8,
+      });
       expect(r.trechos.length).toBeGreaterThan(0);
       expect(r.bracosUsados).toEqual(["lexical"]);
       expect(r.vetorIndisponivel).toBe(true);
@@ -1110,15 +1157,79 @@ describe.skipIf(emNeon())("orquestrador de ponta a ponta contra o banco descart�
     it("de ponta a ponta: o orquestrador, com a recuperação híbrida do app, responde com a Citação do parágrafo que SÓ o vetor achou", async () => {
       await configurar(true, 50);
       const m = await novoMotor([OK(linha(FRASE_1, CITACAO_1, 1)), SUSTENTA]);
-      const { resposta, meta } = await montar(m, { recuperar: recuperacaoDoApp(simulada()) })({
-        estudanteId: estudante(),
-        pergunta: PERGUNTA_SO_DO_VETOR,
-      });
+      const e = estudante();
+      // os embeddings saem pelo MESMO provedor do chat (o motor configurado): mesmo livro, mesma cota
+      const { resposta, meta } = await montar(m, {
+        recuperar: recuperacaoDoApp(simulada(m.id)),
+      })({ estudanteId: e, pergunta: PERGUNTA_SO_DO_VETOR });
+      // uma unidade do Estudante por pergunta, a dos embeddings e a do chat somadas (a do chat não cobra de novo)
+      expect(await usadoDoEstudante(e)).toBe(1);
+      expect(await unidadesDoDia(m.id)).toBeGreaterThan(0);
       expect(resposta.estado).toBe("resposta");
       if (resposta.estado !== "resposta") return;
       expect(resposta.afirmacoes[0]?.citacoes[0]?.paragrafoId).toBe(P1);
       expect(meta.bracosUsados).toEqual(["vetor"]);
       expect(meta.vetorIndisponivel).toBe(false);
+    });
+
+    describe("nenhuma saída para o provedor de embeddings antes das guardas do roteador (correção pós-Codex)", () => {
+      const pedidoDe = (e: string) => ({
+        estudanteId: e,
+        pergunta: PERGUNTA_SO_DO_VETOR,
+        consultaPt: SEM_PALAVRA,
+        consultaEn: SEM_PALAVRA,
+        limite: 8,
+      });
+
+      it("controle positivo: tudo liberado, UMA chamada aos embeddings, contabilizada no livro e na cota do Estudante", async () => {
+        const id = `emb-${++seq}`;
+        await registrarProvedor(id, 3);
+        const e = estudante();
+        const emb = simulada(id);
+        const r = await recuperacaoDoApp(emb)(pedidoDe(e));
+        expect(emb.chamadas()).toBe(1);
+        expect(r.vetorIndisponivel).toBe(false);
+        expect(await usadoDoEstudante(e)).toBe(1);
+        expect(await unidadesDoDia(id)).toBeGreaterThanOrEqual(1);
+      });
+
+      it("interruptor DESLIGADO: zero chamadas, zero cota, zero unidades, vetor declarado indisponível", async () => {
+        const id = `emb-${++seq}`;
+        await registrarProvedor(id, 3);
+        await configurar(false, 1000);
+        const e = estudante();
+        const emb = simulada(id);
+        const r = await recuperacaoDoApp(emb)(pedidoDe(e));
+        expect(emb.chamadas()).toBe(0);
+        expect(r.vetorIndisponivel).toBe(true);
+        expect(await usadoDoEstudante(e)).toBe(0);
+        expect(await unidadesDoDia(id)).toBe(0);
+      });
+
+      it("cota do Estudante ESGOTADA: zero chamadas e nenhuma unidade reservada", async () => {
+        const id = `emb-${++seq}`;
+        await registrarProvedor(id, 3);
+        await configurar(true, 1);
+        const e = estudante();
+        const primeiro = simulada(id);
+        await recuperacaoDoApp(primeiro)(pedidoDe(e));
+        expect(primeiro.chamadas()).toBe(1);
+        const unidadesAntes = await unidadesDoDia(id);
+        const segundo = simulada(id);
+        const r = await recuperacaoDoApp(segundo)(pedidoDe(e));
+        expect(segundo.chamadas()).toBe(0);
+        expect(r.vetorIndisponivel).toBe(true);
+        expect(await unidadesDoDia(id)).toBe(unidadesAntes);
+      });
+
+      it("SEM slot de concorrência: zero chamadas aos embeddings", async () => {
+        const id = `emb-${++seq}`;
+        await registrarProvedor(id, 0);
+        const emb = simulada(id);
+        const r = await recuperacaoDoApp(emb)(pedidoDe(estudante()));
+        expect(emb.chamadas()).toBe(0);
+        expect(r.vetorIndisponivel).toBe(true);
+      });
     });
   });
 

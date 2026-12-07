@@ -7,13 +7,14 @@ import { dirname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { montarPortasDoApp } from "@/modules/assistente/motores-do-app";
-import { ModeloSemPrecoError } from "@/modules/assistente/neurons";
+import { estimarUnidades, ModeloSemPrecoError, neuronsDe } from "@/modules/assistente/neurons";
 import {
   fabricarRecuperacaoDoApp,
   montarPerguntarDoApp,
   VERSAO_DE_INSTRUCOES_DO_ASSISTENTE_FECHADO,
   versaoDeInstrucoesDoApp,
 } from "@/modules/assistente/perguntar-do-app";
+import type { PortaDeProvedor } from "@/modules/assistente/porta";
 import { criarEmbeddingsSimulado } from "@/modules/assistente/porta-embeddings";
 import type { PedidoDeRecuperacao, TrechoRecuperado } from "@/modules/assistente/recuperacao";
 import {
@@ -21,6 +22,11 @@ import {
   type CandidatoVetorial,
   fabricarRecuperarHibrida,
 } from "@/modules/assistente/recuperar-hibrida";
+import {
+  fabricarRoteador,
+  type PedidoDoRoteador,
+  type Resposta,
+} from "@/modules/assistente/roteador";
 import {
   type CloudflareFicticia,
   cenarioEmbeddings1024,
@@ -537,7 +543,21 @@ describe("fabricarRecuperacaoDoApp: texto mais vetor quando a configuração tra
   const PORTA_PROIBIDA = (async () => {
     throw new Error("a recuperação não podia ler o banco aqui");
   }) as never;
+  // O roteador com todas as guardas abertas: executa a "chamada" que lhe entregam (as guardas em si são testadas mais abaixo).
+  const responderLiberado = async (p: PedidoDoRoteador): Promise<Resposta> => {
+    const id = p.motores[0] as string;
+    const r = await (p.portas[id] as PortaDeProvedor).gerar({
+      mensagens: p.mensagens,
+      maxTokens: 1,
+      temperatura: 0,
+      sinal: new AbortController().signal,
+    });
+    return r.ok
+      ? { estado: "ok", texto: r.valor.texto, motor: id, uso: r.valor.uso }
+      : { estado: "indisponivel" };
+  };
   const PEDIDO = {
+    estudanteId: "00000000-0000-4000-8000-000000000001",
     pergunta: "Quem governou a Judeia?",
     consultaPt: "consulta em portugues",
     consultaEn: "consulta em ingles",
@@ -554,6 +574,7 @@ describe("fabricarRecuperacaoDoApp: texto mais vetor quando a configuração tra
       recuperarLexical: lexical,
       recuperarVetor: vetor,
       porta: PORTA_PROIBIDA,
+      responder: responderLiberado,
     });
     const r = await recuperar(PEDIDO);
     expect(r.trechos.map((t) => t.paragrafoId)).toEqual(["p1", "p2"]);
@@ -575,12 +596,14 @@ describe("fabricarRecuperacaoDoApp: texto mais vetor quando a configuração tra
       recuperarLexical: async () => [],
       recuperarVetor: async () => [],
       porta: PORTA_PROIBIDA,
+      responder: responderLiberado,
     })(PEDIDO);
     expect(r).toEqual({
       trechos: [],
       melhorDistancia: null,
       bracosUsados: [],
       vetorIndisponivel: true,
+      cotaDoEstudanteConsumida: false,
     });
   });
 
@@ -602,6 +625,7 @@ describe("fabricarRecuperacaoDoApp: texto mais vetor quando a configuração tra
       recuperarLexical: lexical,
       recuperarVetor: vetor,
       porta: PORTA_PROIBIDA,
+      responder: responderLiberado,
     });
     const r = await recuperar(PEDIDO);
     expect(porta.chamadas()).toBe(1);
@@ -633,6 +657,7 @@ describe("fabricarRecuperacaoDoApp: texto mais vetor quando a configuração tra
       recuperarLexical: async () => [trecho(1, "p1")],
       recuperarVetor: vetor,
       porta: PORTA_PROIBIDA,
+      responder: responderLiberado,
     })(PEDIDO);
     expect(r.trechos.map((t) => t.paragrafoId)).toEqual(["p1"]);
     expect(r.vetorIndisponivel).toBe(true);
@@ -651,6 +676,7 @@ describe("fabricarRecuperacaoDoApp: texto mais vetor quando a configuração tra
       recuperarLexical: async () => [trecho(1, "p1")],
       recuperarVetor: async () => [],
       porta: PORTA_PROIBIDA,
+      responder: responderLiberado,
     })(PEDIDO);
     expect(r.vetorIndisponivel).toBe(true);
     expect(r.bracosUsados).toEqual(["lexical"]);
@@ -665,27 +691,34 @@ describe("fabricarRecuperacaoDoApp: texto mais vetor quando a configuração tra
     vi.mocked(fabricarRecuperarHibrida).mockClear();
     const lexical = async () => [];
     const vetor = async () => [];
-    fabricarRecuperacaoDoApp({
+    // a híbrida é montada POR PEDIDO (a porta guardada leva o Estudante): roda-se um pedido para vê-la montada
+    await fabricarRecuperacaoDoApp({
       embeddings: porta,
       recuperarLexical: lexical,
       recuperarVetor: vetor,
       porta: PORTA_PROIBIDA,
-    });
+      responder: responderLiberado,
+    })(PEDIDO);
     const deps = vi.mocked(fabricarRecuperarHibrida).mock.calls.at(-1)?.[0];
     expect(deps?.bracos).toEqual({ lexical: true, vetor: true, grafo: false });
     expect(deps?.bracos).toEqual(BRACOS_PADRAO);
     expect(deps?.recuperarGrafo).toBeUndefined();
-    expect(deps?.embutir).toBe(porta);
+    // a porta que a híbrida recebe é a GUARDADA pelo roteador (mesmo id, modelo e dimensão), nunca a do provedor direto
+    expect(deps?.embutir).not.toBe(porta);
+    expect(deps?.embutir.id).toBe(porta.id);
+    expect(deps?.embutir.modelo).toBe(porta.modelo);
+    expect(deps?.embutir.dimensao).toBe(porta.dimensao);
     expect(deps?.recuperarLexical).toBe(lexical);
     expect(deps?.recuperarVetor).toBe(vetor);
     // sem porta de embeddings a híbrida nem é montada
     vi.mocked(fabricarRecuperarHibrida).mockClear();
-    fabricarRecuperacaoDoApp({
+    await fabricarRecuperacaoDoApp({
       embeddings: null,
       recuperarLexical: lexical,
       recuperarVetor: vetor,
       porta: PORTA_PROIBIDA,
-    });
+      responder: responderLiberado,
+    })(PEDIDO);
     expect(fabricarRecuperarHibrida).not.toHaveBeenCalled();
   });
 
@@ -700,9 +733,335 @@ describe("fabricarRecuperacaoDoApp: texto mais vetor quando a configuração tra
       recuperarLexical: async () => [trecho(1, "p1")],
       recuperarVetor: async () => [{ candidato: candidato("p1"), distancia: 0.3 }],
       porta: PORTA_PROIBIDA,
+      responder: responderLiberado,
     })(PEDIDO);
     expect(r.bracosUsados).not.toContain("grafo");
     expect((r as { grafoIndisponivel?: boolean }).grafoIndisponivel ?? false).toBe(false);
+  });
+});
+
+// ---- correção pós-Codex do plano 04-26a: NENHUMA saída para o provedor de embeddings antes das guardas do roteador ----
+
+describe("fabricarRecuperacaoDoApp com o roteador REAL: interruptor, cota, slot e contabilidade valem para os embeddings", () => {
+  const MODELO_EMB = "@cf/baai/bge-m3";
+  const ESTUDANTE = "00000000-0000-4000-8000-000000000002";
+  const trecho: TrechoRecuperado = {
+    n: 1,
+    paragrafoId: "p1",
+    fonteSlug: "fonte-a",
+    fonteTitulo: "Fonte A",
+    secaoId: "fonte-a/s1",
+    idioma: "en",
+    nivel: "primaria",
+    tipo: "paragrafo",
+    rotuloDeFicha: null,
+    texto: "texto de p1",
+    apoioPt: null,
+  };
+  const PEDIDO = {
+    estudanteId: ESTUDANTE,
+    pergunta: "Quem governou a Judeia?",
+    consultaPt: "consulta",
+    consultaEn: "query",
+    limite: 8,
+  };
+  const INICIO_DIA = "2026-12-06T00:00:00Z";
+  const INICIO_MES = "2026-12-01T00:00:00Z";
+
+  type Cenario = {
+    ligado?: boolean;
+    cotaDoEstudante?: boolean;
+    slot?: number | null;
+    embeddings?: "ok" | "falha" | "rejeita";
+  };
+  function montar(c: Cenario = {}) {
+    const chamadas: string[] = [];
+    const base = criarEmbeddingsSimulado({ id: "motor-b", dimensao: 1024, modelo: MODELO_EMB });
+    const porta = {
+      ...base,
+      embutir: async (t: readonly string[], sinal: AbortSignal) => {
+        if (c.embeddings === "rejeita") {
+          chamadas.push("embutir");
+          throw new Error("rede caiu");
+        }
+        if (c.embeddings === "falha") {
+          chamadas.push("embutir");
+          return { ok: false as const, erro: { classe: "indisponivel" as const } };
+        }
+        chamadas.push("embutir");
+        return base.embutir(t, sinal);
+      },
+    };
+    const cotaDoEstudante = vi.fn(async () => c.cotaDoEstudante ?? true);
+    const consumos: { dimensao: string; janela: string; quantidade: number }[] = [];
+    const ajustes: { janela: string; delta: number }[] = [];
+    const livro = {
+      lerConfiguracao: async () => ({
+        ligado: c.ligado ?? true,
+        cotaDiariaEstudante: 50,
+        creditoMensalUnidades: 1_000_000,
+      }),
+      lerProvedor: async (id: string) => ({
+        id,
+        ativo: true,
+        limiteRpm: 100,
+        limiteRpd: 1000,
+        limiteUnidadesDia: 1_000_000,
+        limiteConcorrencia: 3,
+      }),
+      consumirDoEstudante: cotaDoEstudante,
+      consumirComJanela: async (p: { dimensao: string; janela: string; quantidade?: number }) => {
+        consumos.push({ dimensao: p.dimensao, janela: p.janela, quantidade: p.quantidade ?? 1 });
+        return { inicio: p.janela === "mes" ? INICIO_MES : INICIO_DIA };
+      },
+      adquirirSlot: async () => (c.slot === undefined ? 1 : c.slot),
+      liberarSlot: async () => true,
+      ajustarUnidades: async (p: { janela: string; delta: number }) => {
+        ajustes.push({ janela: p.janela, delta: p.delta });
+      },
+    };
+    const disjuntor = {
+      podeChamar: async () => ({ passagem: "sim" as const, sonda: null }),
+      registrarFalha: async () => undefined,
+      registrarSucesso: async () => undefined,
+    };
+    const { responder } = fabricarRoteador({
+      livro: livro as never,
+      disjuntor: disjuntor as never,
+    });
+    const lexical = vi.fn(async (_: PedidoDeRecuperacao) => [trecho]);
+    const vetor = vi.fn(
+      async (_v: readonly number[], _m: string, _l: number): Promise<CandidatoVetorial[]> => [
+        {
+          candidato: {
+            tipo: "paragrafo" as const,
+            fonteId: "00000000-0000-4000-8000-00000000000a",
+            secaoId: null,
+            paragrafoId: "p1",
+            itemId: null,
+          },
+          distancia: 0.2,
+        },
+      ],
+    );
+    const recuperar = fabricarRecuperacaoDoApp({
+      embeddings: porta,
+      recuperarLexical: lexical,
+      recuperarVetor: vetor,
+      porta: (async () => {
+        throw new Error("a recuperação não podia ler o banco aqui");
+      }) as never,
+      responder,
+    });
+    return { recuperar, chamadas, cotaDoEstudante, consumos, ajustes, lexical, vetor };
+  }
+
+  const degradaDeclarado = (r: { vetorIndisponivel: boolean; bracosUsados: string[] }) => {
+    expect(r.vetorIndisponivel).toBe(true);
+    expect(r.bracosUsados).toEqual(["lexical"]);
+  };
+
+  it("controle positivo: com tudo liberado o provedor de embeddings é chamado UMA vez e o vetor responde", async () => {
+    const m = montar();
+    const r = await m.recuperar(PEDIDO);
+    expect(m.chamadas).toHaveLength(1);
+    expect(r.vetorIndisponivel).toBe(false);
+    expect(r.bracosUsados).toEqual(["lexical", "vetor"]);
+    expect(r.cotaDoEstudanteConsumida).toBe(true);
+    expect(m.cotaDoEstudante).toHaveBeenCalledTimes(1);
+  });
+
+  it("interruptor DESLIGADO: zero chamadas ao provedor de embeddings, a cota do Estudante não é tocada, o lexical degrada declarado", async () => {
+    const m = montar({ ligado: false });
+    const r = await m.recuperar(PEDIDO);
+    expect(m.chamadas).toHaveLength(0);
+    expect(m.cotaDoEstudante).not.toHaveBeenCalled();
+    expect(m.vetor).not.toHaveBeenCalled();
+    expect(r.cotaDoEstudanteConsumida).toBe(false);
+    degradaDeclarado(r);
+  });
+
+  it("cota do Estudante ESGOTADA: zero chamadas, e o consumo do provedor não é reservado", async () => {
+    const m = montar({ cotaDoEstudante: false });
+    const r = await m.recuperar(PEDIDO);
+    expect(m.chamadas).toHaveLength(0);
+    expect(m.consumos).toEqual([]);
+    expect(r.cotaDoEstudanteConsumida).toBe(false);
+    degradaDeclarado(r);
+  });
+
+  it("SEM slot de concorrência: zero chamadas ao provedor de embeddings", async () => {
+    const m = montar({ slot: null });
+    const r = await m.recuperar(PEDIDO);
+    expect(m.chamadas).toHaveLength(0);
+    expect(r.cotaDoEstudanteConsumida).toBe(false);
+    degradaDeclarado(r);
+  });
+
+  it("o consumo de neurons dos embeddings entra no livro: reserva pela estimativa da tabela, no dia e no mês, antes da chamada", async () => {
+    const m = montar();
+    await m.recuperar(PEDIDO);
+    const esperado = estimarUnidades({
+      modelo: MODELO_EMB,
+      caracteresDeEntrada: PEDIDO.pergunta.length,
+      maxTokens: 0,
+    });
+    expect(esperado).toBeGreaterThanOrEqual(1);
+    expect(m.consumos).toContainEqual({
+      dimensao: "unidades",
+      janela: "dia",
+      quantidade: esperado,
+    });
+    expect(m.consumos).toContainEqual({
+      dimensao: "unidades",
+      janela: "mes",
+      quantidade: esperado,
+    });
+    expect(m.consumos).toContainEqual({ dimensao: "pedidos", janela: "minuto", quantidade: 1 });
+  });
+
+  it("conciliação: o uso relatado pelo provedor (em tokens) vira neurons pela tabela e corrige o dia e o mês", async () => {
+    const m = montar();
+    const base = criarEmbeddingsSimulado({ id: "motor-b", dimensao: 1024, modelo: MODELO_EMB });
+    const { responder } = fabricarRoteador({
+      livro: {
+        lerConfiguracao: async () => ({
+          ligado: true,
+          cotaDiariaEstudante: 50,
+          creditoMensalUnidades: 1e6,
+        }),
+        lerProvedor: async (id: string) => ({
+          id,
+          ativo: true,
+          limiteRpm: 9,
+          limiteRpd: 9,
+          limiteUnidadesDia: 1e6,
+          limiteConcorrencia: 1,
+        }),
+        consumirDoEstudante: async () => true,
+        consumirComJanela: async (p: { janela: string }) => ({
+          inicio: p.janela === "mes" ? INICIO_MES : INICIO_DIA,
+        }),
+        adquirirSlot: async () => 1,
+        liberarSlot: async () => true,
+        ajustarUnidades: async (p: { janela: string; delta: number }) => {
+          m.ajustes.push({ janela: p.janela, delta: p.delta });
+        },
+      } as never,
+      disjuntor: {
+        podeChamar: async () => ({ passagem: "sim", sonda: null }),
+        registrarFalha: async () => undefined,
+        registrarSucesso: async () => undefined,
+      } as never,
+    });
+    const porta = {
+      ...base,
+      embutir: async (t: readonly string[], sinal: AbortSignal) => {
+        const r = await base.embutir(t, sinal);
+        if (!r.ok) return r;
+        return {
+          ok: true as const,
+          valor: {
+            ...r.valor,
+            uso: { entrada: 2_000_000, saida: null, total: 2_000_000, origem: "provedor" as const },
+          },
+        };
+      },
+    };
+    await fabricarRecuperacaoDoApp({
+      embeddings: porta,
+      recuperarLexical: async () => [trecho],
+      recuperarVetor: async () => [],
+      porta: (async () => []) as never,
+      responder,
+    })(PEDIDO);
+    const estimado = estimarUnidades({
+      modelo: MODELO_EMB,
+      caracteresDeEntrada: PEDIDO.pergunta.length,
+      maxTokens: 0,
+    });
+    const real = neuronsDe(MODELO_EMB, 2_000_000, 0);
+    expect(real).toBeGreaterThan(estimado);
+    expect(m.ajustes).toEqual([
+      { janela: "dia", delta: real - estimado },
+      { janela: "mes", delta: real - estimado },
+    ]);
+  });
+
+  it("falha do provedor de embeddings (erro ou rejeição): degrada o braço, declarado, sem derrubar o lexical e sem cobrar a cota duas vezes depois", async () => {
+    for (const modo of ["falha", "rejeita"] as const) {
+      const m = montar({ embeddings: modo });
+      const r = await m.recuperar(PEDIDO);
+      expect(m.chamadas).toHaveLength(1);
+      expect(r.trechos).toHaveLength(1);
+      expect(r.cotaDoEstudanteConsumida).toBe(false);
+      degradaDeclarado(r);
+    }
+  });
+
+  it("o pedido da guarda não leva a pergunta ao roteador (a mensagem é fixa), nem a registro", async () => {
+    const vistos: string[] = [];
+    const m = montar();
+    const original = m.recuperar;
+    const r = await original({ ...PEDIDO, pergunta: "CANARIO-PERGUNTA-26A-fictico" });
+    vistos.push(JSON.stringify(r));
+    expect(vistos.join("")).not.toContain("CANARIO-PERGUNTA-26A-fictico");
+  });
+});
+
+describe("montarPerguntarDoApp: o orquestrador não cobra a cota do Estudante duas vezes quando os embeddings já a cobraram", () => {
+  it("fabricarPerguntar repassa semCotaDoEstudante ao chat só quando a recuperação declarou a cota já consumida", async () => {
+    const { fabricarPerguntar } = await import("@/modules/assistente/orquestrador");
+    const { detectarCrise } = await import("@/modules/assistente/crise");
+    const { LIMIAR_INICIAL } = await import("@/modules/assistente/limiar");
+    const recebidos: (boolean | undefined)[] = [];
+    const montar = (consumida: boolean | undefined) =>
+      fabricarPerguntar({
+        detectarCrise,
+        expandir: (c) => ({ consultaPt: c, consultaEn: "" }),
+        recuperar: async () => ({
+          trechos: [
+            {
+              n: 1,
+              paragrafoId: "p1",
+              fonteSlug: "f",
+              fonteTitulo: "F",
+              secaoId: "f/s1",
+              idioma: "en",
+              nivel: "primaria",
+              tipo: "paragrafo",
+              rotuloDeFicha: null,
+              texto: "texto",
+              apoioPt: null,
+            },
+          ],
+          melhorDistancia: null,
+          bracosUsados: ["lexical"],
+          vetorIndisponivel: false,
+          cotaDoEstudanteConsumida: consumida,
+        }),
+        responder: async (p) => {
+          recebidos.push(p.semCotaDoEstudante);
+          return { estado: "desligado" };
+        },
+        motores: ["m"],
+        portas: {},
+        criarVerificador: () => ({ sustenta: async () => "incerto" }),
+        limiar: LIMIAR_INICIAL,
+        estimar: () => 1,
+        versaoInstrucoes: "v",
+        consentimentoDaPlataforma: async () => true,
+        consentimentoVigente: async () => true,
+        versaoDoConsentimento: "c",
+      });
+    const pedido = {
+      estudanteId: "00000000-0000-4000-8000-000000000003",
+      pergunta: "pergunta qualquer",
+    };
+    await montar(true)(pedido);
+    await montar(false)(pedido);
+    await montar(undefined)(pedido);
+    expect(recebidos).toEqual([true, false, false]);
   });
 });
 

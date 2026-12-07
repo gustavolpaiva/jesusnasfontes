@@ -316,7 +316,7 @@ describe("a ação: sessão, formulário e o id do Estudante", () => {
     // a chamada principal NUNCA pula a cota (só a sub-chamada do verificador, do mesmo pedido, a pula)
     const principal = pedidos.filter((p) => p.semCotaDoEstudante !== true);
     expect(principal).toHaveLength(1);
-    expect(principal[0]?.semCotaDoEstudante).toBeUndefined();
+    expect(principal[0]?.semCotaDoEstudante).toBe(false);
     expect(principal[0]?.maxTokens).toBe(1_024);
     expect(principal[0]?.timeoutMs).toBeUndefined();
     for (const verificacao of pedidos.filter((p) => p.semCotaDoEstudante === true)) {

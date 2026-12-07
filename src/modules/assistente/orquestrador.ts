@@ -122,7 +122,11 @@ export function proximoDiaDeSaoPaulo(agora: Date): Date {
 }
 
 /** O pedido da recuperação: as consultas expandidas (braço lexical) e a PERGUNTA inteira (braço vetorial a embute; é dado pessoal). */
-export type PedidoDeRecuperacaoDoOrquestrador = PedidoDeRecuperacao & { pergunta: string };
+export type PedidoDeRecuperacaoDoOrquestrador = PedidoDeRecuperacao & {
+  pergunta: string;
+  /** Quem pergunta: a saída da recuperação para o provedor (embeddings) passa pelo roteador e cobra a cota DELE. */
+  estudanteId: string;
+};
 
 /** O que a recuperação devolve ao orquestrador (plano 04-26a). */
 export type RecuperacaoDoOrquestrador = {
@@ -136,6 +140,11 @@ export type RecuperacaoDoOrquestrador = {
   bracosUsados: BracoDeRecuperacao[];
   /** O vetor não respondeu (sem embeddings, porta ou banco fora): a recuperação degradou para o lexical, declarado. */
   vetorIndisponivel: boolean;
+  /**
+   * A unidade da cota diária do Estudante já foi gasta pela saída da recuperação ao provedor (embeddings, pelo roteador): a chamada de chat
+   * do MESMO pedido não cobra de novo (`semCotaDoEstudante`). Ausente vale falso: na dúvida o chat cobra (erro para o lado do custo).
+   */
+  cotaDoEstudanteConsumida?: boolean;
 };
 
 export type DependenciasDoOrquestrador = {
@@ -242,6 +251,7 @@ export function fabricarPerguntar(deps: DependenciasDoOrquestrador) {
       // (4) Recuperação.
       const consulta = deps.expandir(pergunta);
       const recuperacao = await deps.recuperar({
+        estudanteId,
         pergunta,
         consultaPt: consulta.consultaPt,
         consultaEn: consulta.consultaEn,
@@ -274,6 +284,7 @@ export function fabricarPerguntar(deps: DependenciasDoOrquestrador) {
         portas: deps.portas,
         unidadesEstimadas,
         maxTokens: MAX_TOKENS_DA_RESPOSTA,
+        semCotaDoEstudante: recuperacao.cotaDoEstudanteConsumida === true,
       });
       if (dadoPeloRoteador.estado !== "ok")
         return saida(estadoSemTexto(dadoPeloRoteador.estado), null, recuperacao);
