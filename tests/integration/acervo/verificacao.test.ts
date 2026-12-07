@@ -860,7 +860,26 @@ describe.skipIf(emNeon())("a verificação cai sozinha quando o conteúdo muda (
           and p.proname ~* '(desfaz|retir|revog|apag|remov|cancel)'`,
     );
     // A única exceção declarada (0037, D-25): tira a MARCA de "revisada por IA" da ficha, nunca conferência nem verificação.
-    expect(r.rows.map((l) => l.nome)).toEqual(["retirar_publicacao_ia_ficha"]);
+    // 04-38: e as duas da retenção do Assistente (0051), que apagam só `acervo.assistente_*` (uso e recusa), conferido abaixo.
+    expect(r.rows.map((l) => l.nome).sort()).toEqual([
+      "assistente_apagar_do_estudante",
+      "assistente_apagar_vencidos",
+      "retirar_publicacao_ia_ficha",
+    ]);
+    for (const funcao of [
+      "acervo.assistente_apagar_do_estudante(uuid)",
+      "acervo.assistente_apagar_vencidos()",
+    ]) {
+      const def = await superusuario.query<{ src: string }>(
+        "select pg_get_functiondef($1::regprocedure) as src",
+        [funcao],
+      );
+      const texto = String(def.rows[0]?.src);
+      expect(texto, funcao).toContain("assistente_");
+      expect(texto, funcao).not.toMatch(
+        /verificacao_ficha|conferencia_item|registro_verificacao|aprovacao_afirmacao|publicacao_ia_ficha/,
+      );
+    }
     const corpo = await superusuario.query<{ src: string }>(
       "select pg_get_functiondef('acervo.retirar_publicacao_ia_ficha(text)'::regprocedure) as src",
     );
