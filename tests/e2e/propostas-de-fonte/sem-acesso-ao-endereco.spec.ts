@@ -10,7 +10,6 @@ import {
   entrarPorLink,
   escrever,
   idDoUsuario,
-  lerTexto,
 } from "../../support/login-e2e";
 import {
   conferirBancoDescartavel,
@@ -44,25 +43,87 @@ type Registro = { propostas: string[]; tarefas: string[]; dono: string };
 const registro: Registro = { propostas: [], tarefas: [], dono: "" };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-/** Lê o ID da Proposta (por título único e dono) e o da tarefa dela, se houver, e os registra. */
-async function registrarCriados(titulo: string, dono: string, r: Registro = registro) {
-  const id = await lerTexto(
-    "select id::text as t from privado.proposta_de_fonte where titulo = $1 and estudante_id = $2",
-    [titulo, dono],
-  );
-  if (!UUID.test(id)) throw new Error("ID de Proposta inesperado");
-  r.dono = dono;
-  if (!r.propostas.includes(id)) r.propostas.push(id);
-  const n = await contar("select count(*) as n from admin.tarefa_de_ficha where proposta_id = $1", [
-    id,
-  ]);
-  if (n > 0) {
-    const t = await lerTexto(
-      "select id::text as t from admin.tarefa_de_ficha where proposta_id = $1",
-      [id],
-    );
-    if (!r.tarefas.includes(t)) r.tarefas.push(t);
+/** Instante de início da execução (com folga de 5 s para relógio): só Proposta criada depois dele pode entrar no registro. */
+const INICIO = new Date(Date.now() - 5000);
+
+type LinhaDaProposta = { id: string; titulo: string; estudante_id: string; criada_em: Date };
+type LinhaDaTarefa = { id: string; proposta_id: string; titulo: string };
+type Leitor = {
+  propostas(titulo: string, dono: string): Promise<LinhaDaProposta[]>;
+  tarefas(propostaId: string): Promise<LinhaDaTarefa[]>;
+};
+
+async function linhasDoBanco<T>(consulta: string, parametros: unknown[]): Promise<T[]> {
+  conferirBancoDescartavel(process.env.DATABASE_URL_OWNER);
+  const { default: pg } = await import("pg");
+  const c = new pg.Client({ connectionString: process.env.DATABASE_URL_OWNER });
+  await c.connect();
+  try {
+    return (await c.query(consulta, parametros)).rows as T[];
+  } finally {
+    await c.end();
   }
+}
+
+// O formulário é a TELA e não devolve o ID da Proposta ao teste, então capturar o ID do retorno da criação não existe aqui. A mitigação é
+// a busca ESTRITA: título igual, marcador aleatório da execução no título, dono criado nesta execução e criada_em >= início; leitura só de
+// linhas inteiras; exatamente 1 linha, senão aborta sem registrar (e, portanto, sem nada para apagar).
+const leitorReal: Leitor = {
+  propostas: (titulo, dono) =>
+    linhasDoBanco<LinhaDaProposta>(
+      `select id::text as id, titulo, estudante_id::text as estudante_id, criada_em
+         from privado.proposta_de_fonte
+        where titulo = $1 and titulo like $2 and estudante_id = $3::uuid and criada_em >= $4`,
+      [titulo, `%${marca}%`, dono, INICIO],
+    ),
+  tarefas: (propostaId) =>
+    linhasDoBanco<LinhaDaTarefa>(
+      "select id::text as id, proposta_id::text as proposta_id, titulo from admin.tarefa_de_ficha where proposta_id = $1::uuid",
+      [propostaId],
+    ),
+};
+
+/**
+ * Registra o ID da Proposta (exatamente 1 linha, título e dono conferidos na linha inteira) e o da tarefa de ficha dela
+ * (exatamente `tarefasEsperadas`, 0 ou 1, achada por `proposta_id` da Proposta registrada). Qualquer divergência lança, sem registrar.
+ */
+async function registrarCriados(
+  titulo: string,
+  dono: string,
+  r: Registro = registro,
+  tarefasEsperadas: 0 | 1 = 0,
+  leitor: Leitor = leitorReal,
+) {
+  if (!titulo.includes(marca))
+    throw new Error("Registro abortado: título sem o marcador da execução.");
+  const achadas = await leitor.propostas(titulo, dono);
+  if (achadas.length !== 1) {
+    throw new Error(
+      `Registro abortado: ${achadas.length} linhas na busca (esperada 1); nada registrado.`,
+    );
+  }
+  const p = achadas[0] as LinhaDaProposta;
+  if (
+    !UUID.test(p.id) ||
+    p.titulo !== titulo ||
+    p.estudante_id !== dono ||
+    !(p.criada_em >= INICIO)
+  ) {
+    throw new Error("Registro abortado: a linha lida não é a esperada; nada registrado.");
+  }
+  const tarefas = await leitor.tarefas(p.id);
+  if (tarefas.length !== tarefasEsperadas) {
+    throw new Error(
+      `Registro abortado: ${tarefas.length} tarefas de ficha (esperadas ${tarefasEsperadas}); nada registrado.`,
+    );
+  }
+  const t = tarefas[0];
+  if (t !== undefined && (!UUID.test(t.id) || t.proposta_id !== p.id || t.titulo !== titulo)) {
+    throw new Error("Registro abortado: a tarefa lida não é a esperada; nada registrado.");
+  }
+  r.dono = dono;
+  if (!r.propostas.includes(p.id)) r.propostas.push(p.id);
+  if (t !== undefined && !r.tarefas.includes(t.id)) r.tarefas.push(t.id);
 }
 
 const marcadores = (ids: string[], desde = 1) =>
@@ -251,7 +312,7 @@ test("PROP-02: o endereço da Proposta nunca é acessado, com controle positivo,
     ).toBeVisible();
     const aprovada = await acharNaFila(admin, "aprovadas", v.titulo);
     await expect(aprovada).toHaveCount(1);
-    await registrarCriados(v.titulo, dono); // agora com o ID da tarefa de ficha
+    await registrarCriados(v.titulo, dono, registro, 1); // agora com o ID da tarefa de ficha
     expect(registro.tarefas.length).toBe(1);
     await expect(aprovada.locator('[data-slot="endereco"]')).toHaveText(endereco);
     await expect(aprovada.locator("a")).toHaveCount(0);
@@ -304,6 +365,61 @@ test("a limpeza apaga só os IDs registrados e aborta sem escrever se a conta n�
   const tituloA = await enviar("a");
   const tituloB = await enviar("b");
   expect(await doDono()).toBe(2);
+
+  // CONTROLE DO FILTRO (só leitura). Existem DUAS Propostas parecidas do mesmo dono (um filtro frouxo devolveria as duas); o filtro
+  // estrito devolve exatamente a pedida.
+  const frouxo = await linhasDoBanco<{ id: string }>(
+    "select id::text as id from privado.proposta_de_fonte where estudante_id = $1::uuid and titulo like $2",
+    [dono, `Limpeza % ${marca}`],
+  );
+  expect(frouxo.length).toBe(2);
+  const estrito = await leitorReal.propostas(tituloA, dono);
+  expect(estrito.map((l) => l.titulo)).toEqual([tituloA]);
+  // Se a busca devolvesse 2 linhas (ou 0, ou outra Proposta, ou tarefa onde não deve haver), o registro ABORTA e nada é registrado.
+  const vazio: Registro = { propostas: [], tarefas: [], dono: "" };
+  const linha = (titulo: string): LinhaDaProposta => ({
+    id: estrito[0]?.id as string,
+    titulo,
+    estudante_id: dono,
+    criada_em: new Date(),
+  });
+  const falso = (props: LinhaDaProposta[], tarefas: LinhaDaTarefa[] = []): Leitor => ({
+    propostas: async () => props,
+    tarefas: async () => tarefas,
+  });
+  await expect(
+    registrarCriados(tituloA, dono, vazio, 0, falso([linha(tituloA), linha(tituloB)])),
+  ).rejects.toThrow(/abortado/);
+  await expect(registrarCriados(tituloA, dono, vazio, 0, falso([]))).rejects.toThrow(/abortado/);
+  await expect(registrarCriados(tituloA, dono, vazio, 0, falso([linha(tituloB)]))).rejects.toThrow(
+    /abortado/,
+  );
+  await expect(
+    registrarCriados(tituloA, dono, vazio, 0, falso([{ ...linha(tituloA), estudante_id: "x" }])),
+  ).rejects.toThrow(/abortado/);
+  await expect(
+    registrarCriados(
+      tituloA,
+      dono,
+      vazio,
+      0,
+      falso([{ ...linha(tituloA), criada_em: new Date(0) }]),
+    ),
+  ).rejects.toThrow(/abortado/);
+  await expect(
+    registrarCriados(
+      tituloA,
+      dono,
+      vazio,
+      0,
+      falso(
+        [linha(tituloA)],
+        [{ id: estrito[0]?.id as string, proposta_id: "x", titulo: tituloA }],
+      ),
+    ),
+  ).rejects.toThrow(/abortado/);
+  await expect(registrarCriados("Limpeza sem o marcador", dono, vazio)).rejects.toThrow(/abortado/);
+  expect(vazio).toEqual({ propostas: [], tarefas: [], dono: "" });
 
   const nosso: Registro = { propostas: [], tarefas: [], dono: "" };
   await registrarCriados(tituloA, dono, nosso);
