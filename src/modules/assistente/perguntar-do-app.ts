@@ -3,6 +3,7 @@ import { registrarErro } from "@/lib/registro";
 import { temConsentimentoAtual } from "@/modules/privacidade/consentimento";
 import { consentimentoVigente } from "./consentimento-assistente";
 import { detectarCrise } from "./crise";
+import { lerDivergenciasDaPergunta } from "./divergencias";
 import { expandirConsulta } from "./expansao";
 import { glossarioDoApp } from "./glossario-do-app";
 import { gerarFronteira } from "./instrucoes";
@@ -257,6 +258,8 @@ const CONSENTIMENTOS = {
   consentimentoDaPlataforma: (estudanteId: string) => temConsentimentoAtual(estudanteId),
   consentimentoVigente: (estudanteId: string) => consentimentoVigente(estudanteId),
   versaoDoConsentimento: VERSAO_DO_CONSENTIMENTO,
+  // As Divergências autoradas da pergunta pessoal (plano 04-29): leitura de `conteudo` pelo papel do APLICATIVO, nunca pelo do Assistente.
+  lerDivergencias: lerDivergenciasDaPergunta,
 } as const;
 
 /**

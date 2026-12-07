@@ -3,6 +3,7 @@ import { afirmacaoExibida } from "./citacao-exibida";
 import type {
   AfirmacaoExibida,
   BracoDeRecuperacao,
+  DivergenciaExibida,
   MetaDoPedido,
   RespostaDoAssistente,
 } from "./contrato";
@@ -17,6 +18,7 @@ import {
   trechosSemFronteira,
 } from "./instrucoes";
 import { LIMIAR_DE_SIMILARIDADE } from "./limiar";
+import { ehPerguntaPessoal } from "./pessoal";
 import type { PortaDeProvedor } from "./porta";
 import {
   type PedidoDeRecuperacao,
@@ -58,6 +60,14 @@ import type { VerificadorSemantico } from "./verificador-semantico";
 //   8. CADA afirmação passa por `validarComSemantico` sozinha; só as aceitas viram `AfirmacaoExibida`, com a Citação do banco; as outras
 //      só são contadas;
 //   9. nenhuma aceita vira `sem_fonte` com a contagem; senão, `resposta`.
+//
+// MODO PESSOAL (plano 04-29, ASST-06): a pergunta pessoal ou de fé é reconhecida por DUAS vias que bastam sozinhas, a heurística
+// (`ehPerguntaPessoal`, decidida só DEPOIS da crise e dos consentimentos) e o rótulo `MODO: pessoal` do modelo (analisador). Reconhecida
+// por qualquer uma, o desfecho é `pessoal` e NUNCA `sem_fonte`: as afirmações que o validador aceitou (zero ou mais), as Divergências
+// AUTORADAS lidas do conteúdo pelo papel do aplicativo (`lerDivergencias`, nada do modelo) e `semLeituraConfessional` quando não há
+// Divergência que combine; o aviso fixo de que a decisão é da pessoa é texto da tela (`textos.ts`). Vale para a recusa do modelo, para a
+// camada 1 e para a recuperação vazia, sem chamar o provedor onde ele não seria chamado. O que não vira `pessoal`: o bloqueio político
+// e os estados do roteador (desligado, ocupado, cota, indisponível), que dizem a verdade sobre o porquê de não haver resposta.
 //
 // O histórico NÃO é gravado aqui: quem grava (a Server Action) usa só a resposta que saiu daqui já validada, e a crise nunca é gravada.
 //
@@ -191,6 +201,12 @@ export type DependenciasDoOrquestrador = {
   consentimentoVigente: (estudanteId: string) => Promise<boolean>;
   /** A versão atual do texto do Assistente, devolvida no estado `consentimento` (a tela de aceite a mostra). */
   versaoDoConsentimento: string;
+  /**
+   * As Divergências autoradas mais próximas da pergunta pessoal (`lerDivergenciasDaPergunta`, papel do aplicativo; plano 04-29).
+   * Ausente com pergunta pessoal é erro de configuração e FALHA ALTO (`ErroDoAssistente`): nunca vira "sem Leitura confessional" em
+   * silêncio. A composição do app sempre a fornece.
+   */
+  lerDivergencias?: (pergunta: string) => Promise<DivergenciaExibida[]>;
 };
 
 export type PedidoDePergunta = { estudanteId: string; pergunta: string };
@@ -277,6 +293,29 @@ export function fabricarPerguntar(deps: DependenciasDoOrquestrador) {
     }
 
     let etapa: EtapaDoErro = "recuperacao";
+    const pessoalPorHeuristica = ehPerguntaPessoal(pergunta);
+
+    /** O desfecho `pessoal`: o que o validador aceitou, as Divergências autoradas e nada gerado pelo modelo. */
+    const desfechoPessoal = async (
+      afirmacoes: AfirmacaoExibida[],
+      descartadas: number,
+      motor: string | null,
+      recuperacao: Pick<RecuperacaoDoOrquestrador, "bracosUsados" | "vetorIndisponivel">,
+    ): Promise<SaidaDoOrquestrador> => {
+      if (deps.lerDivergencias === undefined) throw new Error("lerDivergencias ausente");
+      const divergencias = await deps.lerDivergencias(pergunta);
+      return saida(
+        {
+          estado: "pessoal",
+          afirmacoes,
+          descartadas,
+          divergencias,
+          semLeituraConfessional: divergencias.length === 0,
+        },
+        motor,
+        recuperacao,
+      );
+    };
     try {
       // (4) Recuperação.
       const consulta = deps.expandir(pergunta);
@@ -292,6 +331,7 @@ export function fabricarPerguntar(deps: DependenciasDoOrquestrador) {
         return saida(estadoSemTexto(recuperacao.bloqueio), null, recuperacao);
       }
       if (recuperados.length === 0) {
+        if (pessoalPorHeuristica) return await desfechoPessoal([], 0, null, recuperacao);
         return saida({ estado: "sem_fonte", descartadas: 0 }, null, recuperacao);
       }
 
@@ -301,6 +341,7 @@ export function fabricarPerguntar(deps: DependenciasDoOrquestrador) {
         recuperacao.melhorDistancia !== null &&
         recuperacao.melhorDistancia > limiarDeSimilaridade
       ) {
+        if (pessoalPorHeuristica) return await desfechoPessoal([], 0, null, recuperacao);
         return saida({ estado: "sem_fonte", descartadas: 0 }, null, recuperacao);
       }
 
@@ -309,6 +350,7 @@ export function fabricarPerguntar(deps: DependenciasDoOrquestrador) {
       const fronteira = gerarFronteira();
       const trechos = trechosSemFronteira(recuperados, fronteira);
       if (trechos.length === 0) {
+        if (pessoalPorHeuristica) return await desfechoPessoal([], 0, null, recuperacao);
         return saida({ estado: "sem_fonte", descartadas: 0 }, null, recuperacao);
       }
       const mensagens = montarMensagens({ pergunta, trechos, fronteira });
@@ -338,6 +380,7 @@ export function fabricarPerguntar(deps: DependenciasDoOrquestrador) {
       const truncado = uso.saida !== null && uso.saida >= MAX_TOKENS_DA_RESPOSTA;
       const analise = analisar(texto, { truncado });
       if (analise.tipo === "recusa") {
+        if (pessoalPorHeuristica) return await desfechoPessoal([], 0, motor, recuperacao);
         return saida({ estado: "sem_fonte", descartadas: 0 }, motor, recuperacao);
       }
 
@@ -358,7 +401,11 @@ export function fabricarPerguntar(deps: DependenciasDoOrquestrador) {
         else descartadas += 1;
       }
 
-      // (9) Nenhuma sobreviveu: sem fonte, com a contagem.
+      // (9) Pessoal (heurística ou rótulo): nunca `sem_fonte`, mesmo com zero afirmações aceitas.
+      if (pessoalPorHeuristica || analise.modo === "pessoal") {
+        return await desfechoPessoal(afirmacoes, descartadas, motor, recuperacao);
+      }
+      // Nenhuma sobreviveu: sem fonte, com a contagem.
       if (afirmacoes.length === 0)
         return saida({ estado: "sem_fonte", descartadas }, motor, recuperacao);
       return saida({ estado: "resposta", afirmacoes, descartadas }, motor, recuperacao);
