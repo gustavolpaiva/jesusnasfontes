@@ -765,6 +765,115 @@ describe.skipIf(emNeon())(
       });
     });
 
+    describe("lerUsoDoEstudante e lerUsoDaJanela: só leitura (plano 04-30, ASST-09, ASST-10)", () => {
+      const contagemDeLinhas = async () =>
+        (
+          await admin.query<{ e: string; j: string }>(
+            "select (select count(*) from acervo.assistente_uso_estudante_dia)::text as e, (select count(*) from acervo.assistente_uso_janela)::text as j",
+          )
+        ).rows[0];
+
+      it("estudante que ainda não usou lê 0 e a leitura NÃO cria linha", async () => {
+        const id = "00000000-0000-4000-8000-0000000000f6";
+        await admin.query(
+          `insert into auth."user" (id, email, role) values ($1, $2, 'estudante')`,
+          [id, "livro-leitura-zero@convite.example"],
+        );
+        const antes = await contagemDeLinhas();
+        expect(await livro.lerUsoDoEstudante(id)).toBe(0);
+        expect(await contagemDeLinhas()).toEqual(antes);
+        // controle positivo: depois de consumir, a mesma leitura vê 1
+        await livro.consumirDoEstudante({ estudanteId: id, cota: 5 });
+        expect(await livro.lerUsoDoEstudante(id)).toBe(1);
+      });
+
+      it("lê as perguntas usadas HOJE em São Paulo, e o dia vira à meia-noite de São Paulo (03:00 UTC)", async () => {
+        const id = "00000000-0000-4000-8000-0000000000e5";
+        await admin.query(
+          `insert into auth."user" (id, email, role) values ($1, $2, 'estudante')`,
+          [id, "livro-leitura@convite.example"],
+        );
+        await definirRelogio("2026-07-10T02:59:00Z");
+        expect(await livro.lerUsoDoEstudante(id)).toBe(0);
+        for (let i = 0; i < 3; i++) await livro.consumirDoEstudante({ estudanteId: id, cota: 9 });
+        expect(await livro.lerUsoDoEstudante(id)).toBe(3);
+        // 00:00 de 10/07 em São Paulo: outro dia, contagem zerada (a de ontem continua no livro).
+        await definirRelogio("2026-07-10T03:00:00Z");
+        expect(await livro.lerUsoDoEstudante(id)).toBe(0);
+        await livro.consumirDoEstudante({ estudanteId: id, cota: 9 });
+        expect(await livro.lerUsoDoEstudante(id)).toBe(1);
+      });
+
+      it("id que não é uuid é recusado antes do SQL; cada Estudante lê só o seu", async () => {
+        await expect(livro.lerUsoDoEstudante("nao-e-uuid")).rejects.toThrow();
+        const gastoPorA = await livro.lerUsoDoEstudante(EST_A);
+        await livro.consumirDoEstudante({ estudanteId: EST_A, cota: 99 });
+        expect(await livro.lerUsoDoEstudante(EST_A)).toBe(gastoPorA + 1);
+        const doB = await livro.lerUsoDoEstudante(EST_B);
+        await livro.consumirDoEstudante({ estudanteId: EST_A, cota: 99 });
+        expect(await livro.lerUsoDoEstudante(EST_B)).toBe(doB);
+      });
+
+      it("a janela corrente: lê o usado do dia (UTC) e do mês, 0 sem linha, sem criar linha", async () => {
+        const p = await novoProvedor();
+        const antes = await contagemDeLinhas();
+        expect(
+          await livro.lerUsoDaJanela({ provedor: p, dimensao: "unidades", janela: "dia" }),
+        ).toBe(0);
+        expect(await contagemDeLinhas()).toEqual(antes);
+        await definirRelogio("2026-09-15T23:59:00Z");
+        await livro.consumirComJanela({
+          provedor: p,
+          dimensao: "unidades",
+          janela: "dia",
+          quantidade: 40,
+          limite: 100,
+        });
+        await livro.consumirComJanela({
+          provedor: p,
+          dimensao: "unidades",
+          janela: "mes",
+          quantidade: 70,
+          limite: 1000,
+        });
+        expect(
+          await livro.lerUsoDaJanela({ provedor: p, dimensao: "unidades", janela: "dia" }),
+        ).toBe(40);
+        expect(
+          await livro.lerUsoDaJanela({ provedor: p, dimensao: "unidades", janela: "mes" }),
+        ).toBe(70);
+        // pedidos é outra dimensão: não mistura
+        expect(
+          await livro.lerUsoDaJanela({ provedor: p, dimensao: "pedidos", janela: "dia" }),
+        ).toBe(0);
+        // virou o dia UTC (ainda 21:00 em São Paulo): o dia zera e o mês segue
+        await definirRelogio("2026-09-16T00:00:00Z");
+        expect(
+          await livro.lerUsoDaJanela({ provedor: p, dimensao: "unidades", janela: "dia" }),
+        ).toBe(0);
+        expect(
+          await livro.lerUsoDaJanela({ provedor: p, dimensao: "unidades", janela: "mes" }),
+        ).toBe(70);
+        // virou o mês
+        await definirRelogio("2026-10-01T00:00:00Z");
+        expect(
+          await livro.lerUsoDaJanela({ provedor: p, dimensao: "unidades", janela: "mes" }),
+        ).toBe(0);
+      });
+
+      it("valor ilegível e pedido inválido falham alto, nunca viram 0", async () => {
+        await expect(
+          livro.lerUsoDaJanela({ provedor: "x y", dimensao: "unidades", janela: "dia" }),
+        ).rejects.toThrow();
+        await expect(
+          livro.lerUsoDaJanela({ provedor: SEMEADO, dimensao: "xis" as never, janela: "dia" }),
+        ).rejects.toThrow();
+        await expect(
+          livro.lerUsoDaJanela({ provedor: SEMEADO, dimensao: "unidades", janela: "ano" as never }),
+        ).rejects.toThrow();
+      });
+    });
+
     describe("o módulo não guarda cota em memória nem usa o relógio da Vercel (T3.3)", () => {
       it("o código não tem setTimeout, new Map nem Date.now", () => {
         const sem = readFileSync(FONTE_DO_MODULO, "utf8")

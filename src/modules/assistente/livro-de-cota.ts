@@ -163,6 +163,47 @@ export function fabricarLivroDeCota(porta: Porta) {
   }
 
   /**
+   * As perguntas que o Estudante já usou HOJE (dia de São Paulo, relógio do banco; plano 04-30, ASST-09). SÓ LEITURA: não cria linha, não
+   * toma a trava da conta e não altera nada; quem nunca perguntou hoje lê 0. A leitura é do id da sessão (parâmetro do orquestrador,
+   * nunca do formulário): cada chamada vê só a linha daquele Estudante. Valor ilegível lança (nunca vira 0: "0 usadas" abriria a tela).
+   */
+  async function lerUsoDoEstudante(estudanteId: string): Promise<number> {
+    const estudante = uuid.parse(estudanteId);
+    return porta(async (tx) => {
+      const r = await tx.execute<{ usado: number | string }>(sql`
+        select e.usado
+          from acervo.assistente_uso_estudante_dia e
+         where e.estudante_id = ${estudante}::uuid
+           and e.dia = (now() at time zone 'America/Sao_Paulo')::date`);
+      const linha = r.rows[0];
+      return linha ? numero(linha.usado, "uso do estudante") : 0;
+    });
+  }
+
+  /**
+   * O usado na janela CORRENTE do provedor (minuto, dia ou mês em UTC, relógio do banco; plano 04-30, ASST-10), na mesma chave que
+   * `consumirComJanela` grava. SÓ LEITURA: sem linha é 0 e nada é criado.
+   */
+  async function lerUsoDaJanela(pedido: {
+    provedor: string;
+    dimensao: Dimensao;
+    janela: Janela;
+  }): Promise<number> {
+    const provedor = textoDoProvedor.parse(pedido.provedor);
+    const dim = dimensao.parse(pedido.dimensao);
+    const jan = janela.parse(pedido.janela);
+    return porta(async (tx) => {
+      const r = await tx.execute<{ usado: number | string }>(sql`
+        select j.usado
+          from acervo.assistente_uso_janela j
+         where j.provedor = ${provedor}::text and j.dimensao = ${dim}::text and j.janela = ${jan}::text
+           and j.inicio = ${inicioDaJanela(jan)}`);
+      const linha = r.rows[0];
+      return linha ? numero(linha.usado, "uso da janela") : 0;
+    });
+  }
+
+  /**
    * Ocupa um slot livre do provedor por `ttlSegundos` e devolve o número dele; `null` se todos estão ocupados, e nesse caso a
    * recusa é registrada NA MESMA transação (o excedente de concorrência fica contado, D-26). Só entram os slots até
    * `limite_concorrencia` do provedor. Slot sem hora (nunca usado) ou vencido está livre.
@@ -296,6 +337,8 @@ export function fabricarLivroDeCota(porta: Porta) {
     consumir,
     consumirComJanela,
     consumirDoEstudante,
+    lerUsoDoEstudante,
+    lerUsoDaJanela,
     adquirirSlot,
     liberarSlot,
     ajustarUnidades,
@@ -308,6 +351,8 @@ export const {
   consumir,
   consumirComJanela,
   consumirDoEstudante,
+  lerUsoDoEstudante,
+  lerUsoDaJanela,
   adquirirSlot,
   liberarSlot,
   ajustarUnidades,
