@@ -565,3 +565,37 @@ describe("varredura do arquivo", () => {
     }
   });
 });
+
+describe("modo pessoal nas instruções (plano 04-29, ASST-06)", () => {
+  it("o system ensina o rótulo `MODO: pessoal` e proíbe recomendar e falar de tradições", () => {
+    const mensagens = montarMensagens({
+      pergunta: PERGUNTA,
+      trechos: [trecho(1)],
+      fronteira: FRONTEIRA,
+    });
+    const sistema = mensagens[0]?.conteudo ?? "";
+    expect(sistema).toContain("MODO: pessoal");
+    expect(sistema).toMatch(/sem recomendar/i);
+    expect(sistema).toMatch(/tradi/i);
+  });
+
+  it("a pergunta continua só no bloco dela, nunca no system", () => {
+    const mensagens = montarMensagens({
+      pergunta: PERGUNTA,
+      trechos: [trecho(1)],
+      fronteira: FRONTEIRA,
+    });
+    expect(mensagens[0]?.conteudo).not.toContain(PERGUNTA);
+    expect(mensagens.at(-1)?.conteudo).toContain(PERGUNTA);
+  });
+
+  it("o texto do modo geral não mudou: as cinco regras originais seguem no system", () => {
+    expect(PROMPT_DE_SISTEMA).toContain("1. Use SOMENTE o texto dos blocos FONTE.");
+    expect(PROMPT_DE_SISTEMA).toContain(
+      "3. Se os trechos não sustentam uma resposta à pergunta, escreva uma única linha: SEM_FONTE",
+    );
+    expect(PROMPT_DE_SISTEMA).toContain(
+      "5. Não escreva endereço de site, e-mail, telefone, código nem marcação",
+    );
+  });
+});

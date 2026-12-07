@@ -54,6 +54,7 @@ export const PROMPT_DE_SISTEMA = [
   '4. Senão, escreva uma afirmação por linha. Cada linha começa por "- " (hífen e espaço), traz uma só frase em português, reutiliza as palavras do Resumo do trecho quando houver, e termina com uma citação literal entre « e », copiada sem alteração do trecho, no idioma original, com pelo menos 5 palavras, seguida do marcador [n], onde n é o número do FONTE citado.',
   "   Formato de cada linha: - <frase> «<citação literal do trecho>» [<n>]",
   "5. Não escreva endereço de site, e-mail, telefone, código nem marcação (HTML, links, crases, negrito). Não escreva título, introdução nem despedida.",
+  "6. Se a pergunta pede uma decisão pessoal ou de fé (devo, posso, meu, minha, me perdoa), escreva exatamente MODO: pessoal como PRIMEIRA linha, sozinha, e depois só as linhas de afirmação das regras 3 a 5, ou a linha SEM_FONTE se os trechos não sustentam nada. Responda SÓ o que os trechos dizem: sem recomendar, sem decidir pela pessoa e sem falar de tradições, confissões ou igrejas (o que cada tradição entende é conteúdo do centro, não seu). Nas demais perguntas não escreva linha de MODO.",
 ].join("\n");
 
 /** Instrução curta repetida DEPOIS dos dados, na última mensagem (a posição mais próxima da resposta pesa mais). */
