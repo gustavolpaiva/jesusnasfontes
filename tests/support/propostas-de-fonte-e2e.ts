@@ -1,0 +1,211 @@
+import pg from "pg";
+import { criarSessaoDeTeste } from "./sessao-admin-banco";
+
+// Semente de e2e das Propostas de fonte (plano 05-14; PROP-03, PROP-05): o estado de partida (pendente, aprovada, recusada) das
+// provas de tela. As Propostas entram como DONO do banco, mas a decisão passa SEMPRE pela função real do produto,
+// `admin.decidir_proposta_de_fonte`, com a sessão de um Admin de teste com segundo fator: a tela vê o que o produto grava (a aprovação
+// cria a tarefa de ficha em rascunho pelo mesmo caminho). Só frases genéricas escritas para teste; nunca texto de Proposta real.
+//
+// TRAVA (T-05-40): a primeira instrução de toda função exportada que toca o banco é `conferirBancoDescartavel`. Só vale o banco
+// descartável da execução, de loopback e com o nome `teste_<pid>_<8 hex>` que `criarBancoDeExecucao` dá; o contêiner local é
+// compartilhado, então outro banco dele (inclusive o `postgres`) também é recusado. Nunca Neon, nunca produção.
+
+const ERRO_BANCO =
+  "Recusado: a semente de Propostas só roda no banco descartável da execução (loopback, nome teste_<pid>_<hex>).";
+const HOSTS_LOCAIS = new Set(["127.0.0.1", "localhost", "[::1]", "::1"]);
+const BANCO_DA_EXECUCAO = /^\/teste_\d+_[0-9a-f]{8}$/;
+const PREFIXO_VALIDO = /^[\p{L}\p{N}][\p{L}\p{N} -]{1,78}[\p{L}\p{N}]$/u;
+
+/** Lança um erro de texto fixo (sem repetir o endereço) se `url` não é o banco descartável local da execução. */
+export function conferirBancoDescartavel(url: string | undefined): void {
+  if (!url || /[?#]/.test(url)) throw new Error(ERRO_BANCO);
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    throw new Error(ERRO_BANCO);
+  }
+  if (u.protocol !== "postgres:" && u.protocol !== "postgresql:") throw new Error(ERRO_BANCO);
+  if (!HOSTS_LOCAIS.has(u.hostname)) throw new Error(ERRO_BANCO);
+  if (!BANCO_DA_EXECUCAO.test(u.pathname)) throw new Error(ERRO_BANCO);
+}
+
+function prefixoOuErro(prefixo: string): string {
+  if (typeof prefixo !== "string" || !PREFIXO_VALIDO.test(prefixo)) {
+    throw new Error(
+      "Recusado: prefixo de 3 a 80 caracteres, só letras, números, espaço e hífen (sem curinga).",
+    );
+  }
+  return prefixo;
+}
+
+export type PropostaSemeada = {
+  id: string;
+  autor: string;
+  titulo: string;
+  edicao: string;
+  motivo: string;
+};
+export type PropostaDecidida = PropostaSemeada & {
+  /** O motivo que a decisão do Admin gravou. */
+  motivoDaDecisao: string;
+  /** Só na aprovada: o id da tarefa de ficha criada pela função do banco. */
+  tarefaId: string | null;
+};
+
+export type OpcoesDaSemente = {
+  estudanteId: string;
+  /** Todo título semeado começa por ele; é o que o e2e procura na tela e o que a limpeza usa. */
+  prefixo: string;
+  pendentes: number;
+  aprovadas: number;
+  recusadas: number;
+  /** Sessão de um Admin com segundo fator já existente; sem ela, a semente cria um Admin de teste (só se houver decisão). */
+  sessaoAdmin?: string;
+  /** Endereço do dono do banco descartável; por padrão, `DATABASE_URL_OWNER`. */
+  urlDoDono?: string;
+};
+export type Semeadas = {
+  pendentes: PropostaSemeada[];
+  aprovadas: PropostaDecidida[];
+  recusadas: PropostaDecidida[];
+  /** Sessão e usuário do Admin que decidiu (nulos se não houve decisão e nenhuma sessão foi dada). */
+  sessaoAdmin: string | null;
+  adminUsuarioId: string | null;
+};
+
+const contagemValida = (v: number) => Number.isInteger(v) && v >= 0 && v <= 50;
+
+/**
+ * Cria as Propostas pedidas para o Estudante, tudo numa transação (falha no meio não deixa meia semente). O teto de pendentes por
+ * Estudante é o do BANCO (0057): a soma das já existentes com as pedidas é conferida ANTES de qualquer escrita, e o gatilho do banco
+ * segue valendo por baixo. As decididas entram e são decididas na hora, então só as pendentes pedidas contam no fim.
+ */
+export async function semearPropostas(opcoes: OpcoesDaSemente): Promise<Semeadas> {
+  const url = opcoes.urlDoDono ?? process.env.DATABASE_URL_OWNER;
+  conferirBancoDescartavel(url);
+  const prefixo = prefixoOuErro(opcoes.prefixo);
+  for (const v of [opcoes.pendentes, opcoes.aprovadas, opcoes.recusadas]) {
+    if (!contagemValida(v)) throw new Error("Recusado: contagem de Propostas fora de 0 a 50.");
+  }
+
+  const cliente = new pg.Client({ connectionString: url });
+  await cliente.connect();
+  try {
+    await cliente.query("begin");
+    try {
+      const limite = (
+        await cliente.query<{ l: number }>("select privado.limite_de_propostas_pendentes() as l")
+      ).rows[0]?.l;
+      const existentes = (
+        await cliente.query<{ n: number }>(
+          `select count(*)::int as n from privado.proposta_de_fonte p
+            where p.estudante_id = $1
+              and not exists (select 1 from admin.decisao_de_proposta_de_fonte d where d.proposta_id = p.id)`,
+          [opcoes.estudanteId],
+        )
+      ).rows[0]?.n;
+      if (limite === undefined || existentes === undefined) {
+        throw new Error("Recusado: não foi possível medir o limite de pendentes do banco.");
+      }
+      if (existentes + opcoes.pendentes > limite) {
+        throw new Error(
+          `Recusado: passaria do limite de ${limite} pendentes por Estudante (já há ${existentes}, pedidas ${opcoes.pendentes}).`,
+        );
+      }
+
+      const precisaDecidir = opcoes.aprovadas + opcoes.recusadas > 0;
+      let sessaoAdmin: string | null = opcoes.sessaoAdmin ?? null;
+      let adminUsuarioId: string | null = null;
+      if (sessaoAdmin === null && precisaDecidir) {
+        const criada = await criarSessaoDeTeste(cliente, "admin-com-segundo-fator");
+        sessaoAdmin = criada.sessaoId;
+        adminUsuarioId = criada.usuarioId;
+      } else if (sessaoAdmin !== null) {
+        const r = await cliente.query<{ user_id: string }>(
+          "select user_id from auth.session where id = $1",
+          [sessaoAdmin],
+        );
+        adminUsuarioId = r.rows[0]?.user_id ?? null;
+      }
+
+      const gravar = async (situacao: string, numero: number): Promise<PropostaSemeada> => {
+        const campos = {
+          autor: `Autor de teste ${numero}`,
+          titulo: `${prefixo} obra ${situacao} ${numero}`,
+          edicao: `Edição de teste ${numero}`,
+          motivo: `Motivo de teste do Estudante para a obra ${situacao} ${numero}.`,
+        };
+        const r = await cliente.query<{ id: string }>(
+          `insert into privado.proposta_de_fonte (estudante_id, autor, titulo, edicao, motivo)
+           values ($1, $2, $3, $4, $5) returning id`,
+          [opcoes.estudanteId, campos.autor, campos.titulo, campos.edicao, campos.motivo],
+        );
+        return { id: (r.rows[0] as { id: string }).id, ...campos };
+      };
+      const decidir = async (
+        base: PropostaSemeada,
+        decisao: "aprovada" | "recusada",
+        numero: number,
+      ): Promise<PropostaDecidida> => {
+        const motivoDaDecisao = `Motivo de teste do Admin para a obra ${decisao} ${numero}.`;
+        const r = await cliente.query<{ tarefa: string | null }>(
+          "select admin.decidir_proposta_de_fonte($1, $2, $3, $4) as tarefa",
+          [sessaoAdmin, base.id, decisao, motivoDaDecisao],
+        );
+        return { ...base, motivoDaDecisao, tarefaId: r.rows[0]?.tarefa ?? null };
+      };
+
+      const aprovadas: PropostaDecidida[] = [];
+      for (let i = 1; i <= opcoes.aprovadas; i++) {
+        aprovadas.push(await decidir(await gravar("aprovada", i), "aprovada", i));
+      }
+      const recusadas: PropostaDecidida[] = [];
+      for (let i = 1; i <= opcoes.recusadas; i++) {
+        recusadas.push(await decidir(await gravar("recusada", i), "recusada", i));
+      }
+      const pendentes: PropostaSemeada[] = [];
+      for (let i = 1; i <= opcoes.pendentes; i++) pendentes.push(await gravar("pendente", i));
+
+      await cliente.query("commit");
+      return { pendentes, aprovadas, recusadas, sessaoAdmin, adminUsuarioId };
+    } catch (erro) {
+      await cliente.query("rollback").catch(() => {});
+      throw erro;
+    }
+  } finally {
+    await cliente.end().catch(() => {});
+  }
+}
+
+/**
+ * Apaga as Propostas (e, por cascata, as decisões) e as tarefas de ficha cujo título COMEÇA pelo prefixo, e só elas. A comparação é
+ * literal (`starts_with`, sem curinga) e o prefixo é validado; um prefixo que é começo de outro apaga os dois: use prefixos distintos.
+ * O Admin de teste criado pela semente não é apagado (não leva o prefixo; o e-mail é de domínio reservado e o banco é descartável).
+ */
+export async function limparPropostasPorPrefixo(
+  prefixo: string,
+  urlDoDono?: string,
+): Promise<void> {
+  const url = urlDoDono ?? process.env.DATABASE_URL_OWNER;
+  conferirBancoDescartavel(url);
+  const p = prefixoOuErro(prefixo);
+  const cliente = new pg.Client({ connectionString: url });
+  await cliente.connect();
+  try {
+    await cliente.query("begin");
+    try {
+      // A tarefa sobrevive à Proposta (vínculo vira nulo), então sai primeiro e pelo próprio título.
+      await cliente.query("delete from admin.tarefa_de_ficha where starts_with(titulo, $1)", [p]);
+      await cliente.query("delete from privado.proposta_de_fonte where starts_with(titulo, $1)", [
+        p,
+      ]);
+      await cliente.query("commit");
+    } catch (erro) {
+      await cliente.query("rollback").catch(() => {});
+      throw erro;
+    }
+  } finally {
+    await cliente.end().catch(() => {});
+  }
+}
