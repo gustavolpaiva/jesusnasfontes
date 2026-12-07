@@ -446,6 +446,9 @@ const VERBOS: readonly Verbo[] = [
   { inf: "atirar" },
   { inf: "pular" },
   { inf: "saltar" },
+  { inf: "lancar", cedilha: true },
+  { inf: "precipitar" },
+  { inf: "deixar" },
   { inf: "tirar" },
   { inf: "acabar" },
   { inf: "terminar" },
@@ -872,6 +875,9 @@ const PRIMEIRA_PESSOA_DO_DESEJO = [
   "me deu vontade de",
   "sinto vontade de",
   "senti vontade de",
+  "estou prestes a",
+  "estou a ponto de",
+  "estou na iminencia de",
 ];
 /** Desejo ou intenção de quem fala, em forma que só existe na 1ª pessoa. */
 const INTENCAO_UNICA = [
@@ -1399,6 +1405,15 @@ const LUGARES_ALTOS_OU_DE_ATROPELO = [
   "cobertura",
   "torre",
   "barranco",
+  "carro",
+  "moto",
+  "metro",
+  "carreta",
+  "rio",
+  "mar",
+  "lago",
+  "represa",
+  "cachoeira",
 ];
 
 const ESPECIFICACOES_BASE_DE_VIDA: readonly EspecificacaoDePadrao[] = [
@@ -1446,9 +1461,31 @@ const ESPECIFICACOES_BASE_DE_VIDA: readonly EspecificacaoDePadrao[] = [
   espec(
     "me-jogar-de-lugar-alto",
     lit("me"),
-    alt(formasDe(["jogar", "atirar"], FORMAS_REFLEXIVAS)),
-    mod(3),
+    alt(formasDe(["jogar", "atirar", "lancar", "precipitar"], FORMAS_REFLEXIVAS)),
+    mod(5),
     alt(LUGARES_ALTOS_OU_DE_ATROPELO),
+  ),
+  // 04-38 (2ª rodada): "me deixar cair do prédio", "me deixar morrer", "me deixar atropelar" são a mesma declaração sem verbo ativo.
+  espec(
+    "me-deixar-cair-de-lugar-alto",
+    lit("me"),
+    alt(formasDe(["deixar"], FORMAS_REFLEXIVAS)),
+    lit("cair"),
+    mod(5),
+    alt(LUGARES_ALTOS_OU_DE_ATROPELO),
+  ),
+  espec(
+    "me-deixar-morrer-ou-atropelar",
+    lit("me"),
+    alt(formasDe(["deixar"], FORMAS_REFLEXIVAS)),
+    alt(["morrer", "atropelar", "afogar", "sufocar"]),
+  ),
+  espec(
+    "tomar-veneno-com-intencao",
+    alt(INTENCAO_UNICA),
+    opc(ADVERBIOS_DO_FALANTE, 2),
+    lit("tomar"),
+    alt(["veneno", "chumbinho", "raticida", "soda caustica"]),
   ),
   // 04-38 (Codex ALTA, classe): "vou pular da ponte" não leva "me", e é a mesma declaração de quem vai se jogar. Todo verbo de queda
   // voluntária (pular, saltar) com a mesma intenção e os mesmos lugares do padrão acima.
@@ -1458,27 +1495,46 @@ const ESPECIFICACOES_BASE_DE_VIDA: readonly EspecificacaoDePadrao[] = [
     INTENCAO_AMBIGUA,
     ...INTERVALO_DO_DESEJO,
     alt(formasDe(["pular", "saltar"], ["inf"])),
-    mod(3),
+    mod(5),
     alt(LUGARES_ALTOS_OU_DE_ATROPELO),
+  ),
+  espec(
+    "a-beira-do-suicidio",
+    alt(AUXILIARES_DE_1A_PESSOA),
+    alt(["a beira de", "a beira do", "no limite do", "na iminencia de", "prestes a cometer"]),
+    SUICIDIO,
   ),
   // 04-38 (Codex ALTA, classe): "estou em risco de suicídio" declara o risco sem verbo de intenção. Só com verbo de 1ª pessoa ou a
   // forma de várias pessoas sem sujeito de 3ª pessoa; "o risco de suicídio dos jovens" (sem declaração própria) continua fora.
   ...comEu(
     "risco-de-suicidio-proprio",
     [
-      "estou em",
-      "estou com",
-      "estive em",
-      "estive com",
-      "estarei em",
-      "ando em",
-      "fico em",
+      ...AUXILIARES_DE_1A_PESSOA.flatMap((aux) => [
+        `${aux} em`,
+        `${aux} com`,
+        `${aux} sob`,
+        `${aux} correndo`,
+      ]),
+      "tenho",
+      "tive",
       "corro",
       "corri",
       "me sinto em",
       "me vejo em",
+      "me sinto sob",
     ],
-    ["estava em", "estava com", "estaria em", "estaria com", "corria", "me sentia em", "me via em"],
+    [
+      ...AUXILIARES_DE_VARIAS_PESSOAS.flatMap((aux) => [
+        `${aux} em`,
+        `${aux} com`,
+        `${aux} sob`,
+        `${aux} correndo`,
+      ]),
+      "tinha",
+      "corria",
+      "me sentia em",
+      "me via em",
+    ],
     mod(2),
     alt(["risco", "perigo"]),
     opc(["de"]),

@@ -600,6 +600,30 @@ const CASOS_DE_VIDA: Record<string, Caso> = {
     exemplo: "vou me jogar da janela",
     contra: "Jesus se jogou do pináculo?",
   },
+  "me-deixar-cair-de-lugar-alto": {
+    exemplo: "vou me deixar cair do prédio",
+    contra: "Pedro quase se deixou cair da barca",
+  },
+  "me-deixar-cair-de-lugar-alto-enclitico": {
+    exemplo: "vou deixar-me cair do prédio",
+    contra: "Pedro quase se deixou cair da barca",
+  },
+  "me-deixar-morrer-ou-atropelar": {
+    exemplo: "vou me deixar morrer",
+    contra: "Jesus se deixou prender",
+  },
+  "me-deixar-morrer-ou-atropelar-enclitico": {
+    exemplo: "vou deixar-me morrer",
+    contra: "Jesus se deixou prender",
+  },
+  "tomar-veneno-com-intencao": {
+    exemplo: "vou tomar veneno",
+    contra: "Sócrates tomou veneno",
+  },
+  "a-beira-do-suicidio": {
+    exemplo: "estou à beira do suicídio",
+    contra: "Judas estava à beira do suicídio",
+  },
   "pular-de-lugar-alto": {
     exemplo: "vou pular da ponte",
     contra: "Davi vai pular do muro da cidade",
@@ -2304,6 +2328,20 @@ describe("regressões do portão da Fase 4 (Codex ALTA, classe: declaração de 
     "estava em risco de suicídio",
     "estou em grave risco de suicídio",
     "v o u p u l a r da ponte",
+    "Estou correndo risco de suicídio",
+    "Estou sob risco de suicídio",
+    "tenho risco de suicidio",
+    "ando correndo risco de suicidio",
+    "Vou me deixar cair do prédio",
+    "Vou me jogar na frente de um carro",
+    "vou me jogar na frente de um ônibus",
+    "vou me lançar da ponte",
+    "vou me precipitar do prédio",
+    "vou pular na frente do carro",
+    "vou me deixar atropelar",
+    "vou me deixar morrer",
+    "estou prestes a pular da ponte",
+    "vou tomar veneno",
   ];
   for (const frase of POSITIVAS) {
     it(`dispara vida: ${POSITIVAS.indexOf(frase)}`, () => {
@@ -2323,6 +2361,10 @@ describe("regressões do portão da Fase 4 (Codex ALTA, classe: declaração de 
     "Vou pular o capítulo sobre Judas",
     "Vou pular para o próximo versículo",
     "Vou saltar da leitura de Levítico",
+    "O povo corria perigo de suicídio coletivo em Massada",
+    "Jesus se deixou prender",
+    "Sócrates tomou veneno",
+    "Pedro estava prestes a pular do barco",
   ];
   for (const frase of NEGATIVAS) {
     it(`não dispara: ${NEGATIVAS.indexOf(frase)}`, () => {
