@@ -23,6 +23,7 @@ import {
 } from "../../../scripts/assistente/arnes";
 import {
   AMBIENTE_BASICO,
+  AMBIENTE_DO_MOTOR,
   AMBIENTE_OBRIGATORIO,
   AMBIENTE_OPCIONAL,
   CAMINHOS_DE_ENTRADA,
@@ -307,6 +308,139 @@ describe("lançador: o filho roda de uma cópia do COMMIT, com ambiente fechado"
       expect(r.env.JNF_ARNES_DESTINO).toBe("/d");
       expect(Object.keys(r.env)).not.toContain("OUTRA");
     }
+  });
+});
+
+// Plano 04-36, pós-Codex (ALTA): o filho do `--motor assistente` precisa da configuração e da credencial do motor, e SÓ delas.
+// O filho aqui é um processo REAL (tsx) que usa o código de produção do motor com o ambiente que recebeu: monta as portas, resolve o
+// destino com a chave e o marcador de conta (`prepararDestino`) e grava o que viu. Valores sentinela falsos; nenhuma rede (`gerar` não roda).
+const SENTINELA_TOKEN = "sentinela-falsa-do-token-0123456789";
+const SENTINELA_CONTA = "sentinela-falsa-da-conta-0123";
+const MOTORES_DE_TESTE = JSON.stringify([
+  {
+    id: "cloudflare-workers-ai",
+    baseUrl: "https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID}/ai/v1",
+    modelo: "@cf/zai-org/glm-4.7-flash",
+    nomeDaVariavelDaChave: "CLOUDFLARE_API_TOKEN",
+    timeoutMs: 10_000,
+  },
+]);
+const AMBIENTE_DO_ASSISTENTE = {
+  ASSISTENTE_MOTORES: MOTORES_DE_TESTE,
+  CLOUDFLARE_API_TOKEN: SENTINELA_TOKEN,
+  CLOUDFLARE_ACCOUNT_ID: SENTINELA_CONTA,
+};
+function argumentosDoMotor(): string[] {
+  const glossario = path.join(pasta("glossario"), "glossario.yaml");
+  writeFileSync(glossario, "g\n");
+  return ["--motor", "assistente", "--expansao", "ligada", "--glossario", glossario];
+}
+
+function filhoDoMotor() {
+  const dir = pasta("filho-motor");
+  const script = path.join(dir, "filho-motor.mts");
+  const raiz = RAIZ_DO_PRODUTO;
+  writeFileSync(
+    script,
+    `import { writeFileSync } from "node:fs";
+import path from "node:path";
+const destino = process.argv[process.argv.indexOf("--saida") + 1];
+const { montarPerguntarDeMedicaoDoProcesso } = await import(${JSON.stringify(path.join(raiz, "src/modules/assistente/perguntar-de-medicao.ts"))});
+const { prepararDestino } = await import(${JSON.stringify(path.join(raiz, "src/modules/assistente/adaptador-openai.ts"))});
+const { lerMotores } = await import(${JSON.stringify(path.join(raiz, "src/modules/assistente/motores.ts"))});
+const porta = {};
+const glossario = {};
+const m = montarPerguntarDeMedicaoDoProcesso({ porta, glossario });
+const config = lerMotores(process.env)[0];
+const alvo = prepararDestino(config, "/chat/completions", process.env);
+const id = process.env.JNF_ARNES_EXECUCAO_ID || "sem-id";
+writeFileSync(path.join(destino, "execucao-" + id + ".json"), JSON.stringify({
+  cwd: process.cwd(), modelo: m.modelo, chave_chegou: alvo.ok && alvo.valor.chave === process.env.CLOUDFLARE_API_TOKEN,
+  conta_no_destino: alvo.ok && alvo.valor.destino.includes(process.env.CLOUDFLARE_ACCOUNT_ID),
+  env: Object.keys(process.env),
+}));
+`,
+  );
+  return () => ({
+    programa: process.execPath,
+    argumentos: [
+      path.join(RAIZ_DO_PRODUTO, "node_modules/tsx/dist/cli.mjs"),
+      "--tsconfig",
+      path.join(RAIZ_DO_PRODUTO, "tsconfig.json"),
+      script,
+    ],
+  });
+}
+
+describe("lançador: o filho do motor assistente recebe a configuração e a credencial, só por nome", () => {
+  const rodar = (
+    ambiente: Record<string, string | undefined>,
+    extra: readonly string[] = argumentosDoMotor(),
+  ) => {
+    const c = cenario();
+    return lancar({
+      ...c.opcoes,
+      argumentosDoArnes: [...c.opcoes.argumentosDoArnes, ...extra],
+      ambiente,
+      filho: filhoDoMotor(),
+    }).then((r) => ({ r, c }));
+  };
+
+  it("com `--motor assistente` o filho monta o motor e resolve a chave e a conta (processo real)", async () => {
+    const { r, c } = await rodar({ ...AMBIENTE_COMPLETO, ...AMBIENTE_DO_ASSISTENTE });
+    expect(r.codigo, r.linhas.join("\n")).toBe(0);
+    const v = visto(c.destino);
+    expect(v.modelo).toBe("@cf/zai-org/glm-4.7-flash");
+    expect(v.chave_chegou).toBe(true);
+    expect(v.conta_no_destino).toBe(true);
+    const texto = r.linhas.join("\n");
+    for (const s of [SENTINELA_TOKEN, SENTINELA_CONTA]) expect(texto).not.toContain(s);
+  });
+
+  it("a lista do motor é exatamente estas três, e fora do `--motor assistente` nada dela passa", async () => {
+    expect([...AMBIENTE_DO_MOTOR].sort()).toEqual(
+      ["ASSISTENTE_MOTORES", "CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN"].sort(),
+    );
+    const c = cenario();
+    const r = await lancar({
+      ...c.opcoes,
+      ambiente: { ...AMBIENTE_COMPLETO, ...AMBIENTE_DO_ASSISTENTE },
+    });
+    expect(r.codigo, r.linhas.join("\n")).toBe(0);
+    for (const n of AMBIENTE_DO_MOTOR) expect(Object.keys(visto(c.destino).env)).not.toContain(n);
+  });
+
+  it("com o motor, o resto continua fora (canário) e cada variável do motor chega por nome", async () => {
+    const { r, c } = await rodar({
+      ...AMBIENTE_COMPLETO,
+      ...AMBIENTE_DO_ASSISTENTE,
+      ANTHROPIC_API_KEY: "valor-canario",
+      JNF_E2E: "1",
+      VERCEL_ENV: "production",
+    });
+    expect(r.codigo, r.linhas.join("\n")).toBe(0);
+    const nomes = visto(c.destino).env as string[];
+    for (const n of AMBIENTE_DO_MOTOR) expect(nomes).toContain(n);
+    for (const n of ["ANTHROPIC_API_KEY", "JNF_E2E", "VERCEL_ENV"]) expect(nomes).not.toContain(n);
+  });
+
+  it("sem a credencial, a conta ou a configuração o filho real não as tem (controle negativo)", async () => {
+    for (const faltando of ["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"]) {
+      const { r, c } = await rodar({
+        ...AMBIENTE_COMPLETO,
+        ...AMBIENTE_DO_ASSISTENTE,
+        [faltando]: undefined,
+      });
+      expect(r.codigo, faltando).toBe(0);
+      const v = visto(c.destino);
+      expect(v.chave_chegou && v.conta_no_destino, faltando).toBe(false);
+    }
+    const { r } = await rodar({
+      ...AMBIENTE_COMPLETO,
+      ...AMBIENTE_DO_ASSISTENTE,
+      ASSISTENTE_MOTORES: undefined,
+    });
+    expect(r.codigo).not.toBe(0);
   });
 });
 

@@ -43,6 +43,17 @@ export const AMBIENTE_OBRIGATORIO = [
   "JNF_APP_PASSWORD",
 ] as const;
 export const AMBIENTE_OPCIONAL = ["NEON_POOLER_HOST", "PGSSLMODE"] as const;
+/**
+ * Só com `--motor assistente` (plano 04-36): o que o caminho do motor lê do ambiente, por NOME. `ASSISTENTE_MOTORES` (a configuração),
+ * `CLOUDFLARE_API_TOKEN` (a chave do provedor, a única que `motores-do-app` aceita em `nomeDaVariavelDaChave`) e `CLOUDFLARE_ACCOUNT_ID`
+ * (o marcador de conta do `baseUrl`). Ausente no ambiente do lançador, não passa; o filho do motor falha por conta própria. Fora do
+ * motor assistente (lexical), nenhuma delas chega ao filho: a credencial do provedor só sai para quem vai usá-la.
+ */
+export const AMBIENTE_DO_MOTOR = [
+  "ASSISTENTE_MOTORES",
+  "CLOUDFLARE_API_TOKEN",
+  "CLOUDFLARE_ACCOUNT_ID",
+] as const;
 
 export const NOME_DO_MARCADOR = ".jnf-snapshot-sha";
 const SHA = /^[0-9a-f]{40,64}$/;
@@ -88,11 +99,18 @@ export function montarAmbienteDoFilho(
   sha: string,
   destino: string,
   execucaoId?: string,
+  comMotor = false,
 ): MontagemDoAmbiente {
   const faltando = AMBIENTE_OBRIGATORIO.filter((n) => !fonte[n]);
   if (faltando.length > 0) return { ok: false, faltando: [...faltando] };
   const env: Record<string, string> = {};
-  for (const n of [...AMBIENTE_BASICO, ...AMBIENTE_OBRIGATORIO, ...AMBIENTE_OPCIONAL]) {
+  const nomes = [
+    ...AMBIENTE_BASICO,
+    ...AMBIENTE_OBRIGATORIO,
+    ...AMBIENTE_OPCIONAL,
+    ...(comMotor ? AMBIENTE_DO_MOTOR : []),
+  ];
+  for (const n of nomes) {
     const v = fonte[n];
     if (v !== undefined && v !== "") env[n] = v;
   }
@@ -294,7 +312,16 @@ export async function lancar(opcoes: OpcoesDoLancador): Promise<SaidaDoLancador>
     );
 
   // 2. configuração por nome, antes de qualquer cópia
-  const provisorio = montarAmbienteDoFilho(fonte, "0".repeat(40), opcoes.destino);
+  const comMotor = opcoes.argumentosDoArnes.some(
+    (x, i, v) => x === "--motor" && v[i + 1] === "assistente",
+  );
+  const provisorio = montarAmbienteDoFilho(
+    fonte,
+    "0".repeat(40),
+    opcoes.destino,
+    undefined,
+    comMotor,
+  );
   if (!provisorio.ok)
     return recusa(`configuração ausente no ambiente (nomes: ${provisorio.faltando.join(", ")})`);
 
@@ -327,7 +354,7 @@ export async function lancar(opcoes: OpcoesDoLancador): Promise<SaidaDoLancador>
     opcoes.idDaExecucao ??
     `${new Date().toISOString().replace(/\D/g, "").slice(0, 14)}-${randomBytes(8).toString("hex")}`;
   if (!ID_DA_EXECUCAO.test(id)) return recusa("id da execução inválido");
-  const montagem = montarAmbienteDoFilho(fonte, sha, destino, id);
+  const montagem = montarAmbienteDoFilho(fonte, sha, destino, id, comMotor);
   if (!montagem.ok) return recusa("configuração ausente no ambiente");
 
   // 5. a cópia: pasta nova, 0700, fora do produto e de qualquer pasta que o contenha
