@@ -360,7 +360,7 @@ export function EstadoSemFonte({ descartadas }: { descartadas: number }) {
         descricao={SEM_FONTE.frase}
         acao={
           // O `EmptyContent` é uma linha (`flex`): sem este recipiente único os dois botões empilhados ficavam ao lado do
-          // convite, que esticava na altura deles (05-32, 390 px). Coluna até 767 e linha de 768 (UI-SPEC, oferta do Assistente).
+          // convite, que esticava na altura deles (05-32, 390 px). Coluna até 767 e linha de 768 (UI-SPEC, oferta de proposta).
           <div className="flex flex-col items-start gap-2 md:flex-row">
             <AcoesDeLink
               className="contents"
