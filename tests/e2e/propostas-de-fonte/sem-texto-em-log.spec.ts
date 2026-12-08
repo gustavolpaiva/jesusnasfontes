@@ -25,7 +25,9 @@ import {
 
 // PRIV-04 estendido (plano 05-25; PROP-01; T-05-69, T-05-70, T-05-91): o texto da Proposta (autor, título, edição, motivo, endereço) e o
 // motivo da decisão do Admin não aparecem na URL, no título da página, no corpo de erro nem no registro do servidor, no caminho feliz e
-// nos de falha (validação, caractere recusado, limite e falha REAL do servidor provocada pela revogação do `insert` no banco descartável).
+// nos de falha (validação, caractere recusado e limite). A falha REAL do servidor (o banco recusa o `insert`, 42501) fica em
+// `tests/integration/propostas-de-fonte/sem-texto-em-erro-do-banco.test.ts`, em banco exclusivo: teste e2e não muda privilégio, esquema nem papel
+// do banco que a suíte compartilha entre workers.
 // O detector olha cada campo na forma literal, sem distinção de caixa, codificada e normalizada, e tem controle positivo por campo.
 // Só `--project=computador`: WebKit e aparelho real ficam NÃO EXERCIDOS. Asserções só sobre as linhas desta execução (marcadores únicos).
 test.describe.configure({ mode: "serial", timeout: 180_000 });
@@ -377,66 +379,4 @@ test("o percurso inteiro (enviar, ler, decidir, ler a decisão) e os caminhos de
   } finally {
     await contexto.close();
   }
-});
-
-test("falha REAL do servidor (o banco recusa o insert): mensagem fixa e o texto não vai ao registro; o privilégio volta", async ({
-  page,
-}) => {
-  const dono = await novoEstudante(page, "sem-texto-b");
-  const v = {
-    autor: marcador("autorf"),
-    titulo: marcador("titulof"),
-    edicao: marcador("edicaof"),
-    motivo: marcador("motivof"),
-    endereco: `https://exemplo.invalid/${marcador("endf")}`,
-  };
-  const vigia = vigiar(page);
-  await abrir(page);
-  await preencher(page, v);
-
-  const url = process.env.DATABASE_URL_OWNER;
-  conferirBancoDescartavel(url); // aborta SEM revogar se não é o banco descartável desta execução
-  const privilegios = async (c: pg.Client) =>
-    (
-      await c.query<{ p: string }>(
-        `select string_agg(priv, ',' order by priv) as p from unnest(array['select','insert','update','delete']) priv
-          where has_table_privilege('jnf_app', '${TABELA}', priv)`,
-      )
-    ).rows[0]?.p ?? "";
-  const c = new pg.Client({ connectionString: url });
-  await c.connect();
-  let revogou = false;
-  const antesDoLog = lerLogServidor().length;
-  try {
-    const original = await privilegios(c);
-    expect(original, "partida: select e insert, nada além").toBe("insert,select");
-    vigia.falhas.ligada = true;
-    await c.query(`revoke insert on ${TABELA} from jnf_app`);
-    revogou = true;
-    expect(await privilegios(c), "o insert foi revogado").toBe("select");
-
-    await botao(page).click();
-    await expect(
-      page.getByRole("alert").filter({ hasText: semPalavra(MENSAGENS_DO_ENVIO.falha) }),
-    ).toBeVisible();
-    vigia.titulos.push(await page.title());
-  } finally {
-    if (revogou) await c.query(`grant insert on ${TABELA} to jnf_app`);
-    const depois = await privilegios(c);
-    await c.end().catch(() => {});
-    // O teste falha se o privilégio não voltou.
-    expect(depois, "o privilégio voltou ao estado de partida").toBe("insert,select");
-  }
-
-  // Nada foi gravado, e a falha ficou registrada só com contexto, código e classe (prova de que o log foi lido E de que a falha foi real).
-  expect(await contar(`select count(*) as n from ${TABELA} where estudante_id = $1`, [dono])).toBe(
-    0,
-  );
-  const trecho = lerLogServidor().slice(antesDoLog);
-  expect(trecho).toContain('"contexto":"proposta-enviar"');
-  expect(trecho).toContain('"codigo":"42501"');
-  expect(vigia.corpos.length, "o corpo da resposta de falha foi coletado").toBeGreaterThanOrEqual(
-    1,
-  );
-  expect(varrer([vigia], v), "falha real").toEqual([]);
 });
