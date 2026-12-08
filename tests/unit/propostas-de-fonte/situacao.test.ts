@@ -73,7 +73,8 @@ describe("o módulo é puro (sem banco, sem relógio, sem React)", () => {
       join(process.cwd(), "src/modules/propostas-de-fonte/situacao.ts"),
       "utf8",
     );
-    const proibidos = /react|drizzle|postgres|\bpg\b|dayjs|luxon|date-fns|node:fs|node:os|performance|Intl/i;
+    const proibidos =
+      /react|drizzle|postgres|\bpg\b|dayjs|luxon|date-fns|node:fs|node:os|performance|Intl/i;
     const linhas = fonte.split("\n").filter((l) => /^\s*import\b/.test(l));
     for (const l of linhas) {
       expect(proibidos.test(l), l).toBe(false);
