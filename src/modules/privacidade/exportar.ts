@@ -108,13 +108,25 @@ export async function exportarDados(
     // A decisão da Proposta NÃO vem do catálogo: mora em `admin`, não em `privado` (PROP-03), então entra por acréscimo explícito, na MESMA
     // transação. A política `dono_ve` da decisão já filtra pelo Estudante do contexto; a junção pela Proposta dele é cinto e suspensório
     // (AD5-14). Só quatro colunas: `por` (o Admin que decidiu) fica de fora de propósito (AD5-07), e a Proposta pendente não tem linha.
-    const decisoes = await tx.execute<Record<string, unknown>>(
-      sql`select d.proposta_id, d.decisao, d.motivo, d.decidida_em
-          from admin.decisao_de_proposta_de_fonte d
-          join privado.proposta_de_fonte p on p.id = d.proposta_id
-          where p.estudante_id = ${estudanteId}::uuid
-          order by d.decidida_em, d.proposta_id`,
-    );
+    // Só as decisões das Propostas que ESTÁ no arquivo: em READ COMMITTED esta consulta tem retrato novo, e uma Proposta enviada e decidida
+    // em outra aba depois da leitura acima traria uma decisão sem a Proposta dela (um estado que nunca existiu; 05-33a, planejamento r2).
+    // A Proposta que nasceu depois fica fora das duas listas; a decisão que chegou depois sobre uma Proposta já lida entra (ela existe no
+    // arquivo): em qualquer caso o arquivo é um estado que existiu, sem decisão órfã.
+    const idsExportados = (saida.proposta_de_fonte ?? []).map((l) => String(l.id));
+    const decisoes =
+      idsExportados.length === 0
+        ? { rows: [] as Record<string, unknown>[] }
+        : await tx.execute<Record<string, unknown>>(
+            sql`select d.proposta_id, d.decisao, d.motivo, d.decidida_em
+                from admin.decisao_de_proposta_de_fonte d
+                join privado.proposta_de_fonte p on p.id = d.proposta_id
+                where p.estudante_id = ${estudanteId}::uuid
+                  and d.proposta_id in (${sql.join(
+                    idsExportados.map((i) => sql`${i}::uuid`),
+                    sql`, `,
+                  )})
+                order by d.decidida_em, d.proposta_id`,
+          );
     saida.decisao_de_proposta_de_fonte = decisoes.rows;
     return { conta, conv, sessoes, tabelas: saida };
   });

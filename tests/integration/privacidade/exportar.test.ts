@@ -43,6 +43,7 @@ async function semearAssistente(env: Record<string, string>, conta: Conta): Prom
 // Plano 05-07 (PRIV-03, PROP-01, PROP-05; AD5-14): Propostas de fonte e decisões. Texto genérico de teste com o marcador da conta; a
 // decisão passa pela função real do banco (`admin.decidir_proposta_de_fonte`) com a sessão de um Admin de teste com segundo fator.
 let adminDecisor = "";
+let adminSessao = "";
 const propostasDe: Record<string, { aprovada: string; pendente: string; recusada: string }> = {};
 
 async function semearProposta(
@@ -102,6 +103,7 @@ beforeAll(async () => {
   await semearAssistente(t.env, t.b);
   const admin = await comoDono(t.env, (c) => criarSessaoDeTeste(c, "admin-com-segundo-fator"));
   adminDecisor = admin.usuarioId;
+  adminSessao = admin.sessaoId;
   await semearPropostas(t.env, t.a, admin.sessaoId);
   await semearPropostas(t.env, t.b, admin.sessaoId);
   // O pool do aplicativo nasce depois disto e aponta para o banco deste arquivo.
@@ -347,6 +349,54 @@ describe.skipIf(emNeon())("exportarDados", () => {
     const deB = await exportarDados(t.b.id);
     expect(deB.tabelas.decisao_de_proposta_de_fonte).toHaveLength(2);
     expect(JSON.stringify(deB)).not.toContain(t.a.marcador);
+  });
+
+  it("Proposta enviada e decidida em outra aba DEPOIS da leitura das Propostas não deixa decisão órfã no arquivo (05-33a, planejamento r2)", async () => {
+    const conta = await comoDono(t.env, (c) => criarSessaoDeTeste(c, "estudante"));
+    const fantasma = { id: conta.usuarioId, marcador: "corrida" } as Conta;
+    const antiga = await semearProposta(t.env, fantasma, "antiga", null);
+    let nova = "";
+    let disparos = 0;
+    // A outra aba age entre a leitura das Propostas e a das decisões: o gancho dispara na consulta das decisões, antes de ela rodar.
+    const porta: typeof comEstudante = (id, fn, o) =>
+      comEstudante(
+        id,
+        async (tx) => {
+          const execute = tx.execute.bind(tx);
+          const espia = new Proxy(tx, {
+            get(alvo, prop, receptor) {
+              if (prop !== "execute") return Reflect.get(alvo, prop, receptor);
+              return async (consulta: { queryChunks?: unknown[] }) => {
+                if (
+                  JSON.stringify(consulta.queryChunks ?? []).includes(
+                    "decisao_de_proposta_de_fonte",
+                  )
+                ) {
+                  disparos += 1;
+                  nova = await semearProposta(t.env, fantasma, "da-corrida", {
+                    sessao: adminSessao,
+                    valor: "aprovada",
+                    motivo: "motivo da decisão da corrida",
+                  });
+                }
+                return (execute as (c: unknown) => Promise<unknown>)(consulta);
+              };
+            },
+          });
+          return fn(espia as typeof tx);
+        },
+        o,
+      );
+    const dados = await exportarDados(conta.usuarioId, { porta });
+    // Controle positivo do instrumento: o gancho disparou e a outra aba de fato criou e decidiu uma Proposta.
+    expect(disparos).toBeGreaterThan(0);
+    expect(nova).not.toBe("");
+    const propostas = (dados.tabelas.proposta_de_fonte ?? []).map((p) => p.id);
+    const decisoes = (dados.tabelas.decisao_de_proposta_de_fonte ?? []).map((d) => d.proposta_id);
+    expect(propostas).toContain(antiga);
+    // Toda decisão do arquivo tem a Proposta dela no arquivo.
+    for (const d of decisoes) expect(propostas).toContain(d);
+    expect(decisoes).not.toContain(nova);
   });
 
   it("Estudante sem Proposta recebe as duas listas vazias, sem erro (plano 05-07)", async () => {
