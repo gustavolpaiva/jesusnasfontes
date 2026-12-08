@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { algarismosEmVersalete } from "../../support/algarismos-em-versalete";
-import { prepararTela, TELAS } from "./telas";
+import { prepararTela, TELAS, test } from "./telas";
 
 // Rótulo em versalete verdadeiro (`text-label`, `font-variant-caps: small-caps`) deixa o algarismo
 // ilegível: na EB Garamond os algarismos de versalete se parecem com letras ("p. 101" sai "p. ioi"), e

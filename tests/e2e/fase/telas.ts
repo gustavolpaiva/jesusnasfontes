@@ -1,7 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Page, test as testeBase } from "@playwright/test";
+import pg from "pg";
 import { semearCitacoesDaVarredura, semearPropostasDaVarredura } from "../../support/citacao-e2e";
 import { esperarEstudoAssentado, usarVozImediata } from "../../support/estudo-assentado";
 import { falharFala, instalarFalaFalsa, VOZ_PT_BR } from "../../support/fala-falsa";
@@ -25,6 +26,7 @@ import {
   semearAdminParaTeste,
 } from "../../support/login-e2e";
 import {
+  conferirBancoDescartavel,
   limparPropostasSemeadas,
   type OpcoesDaSemente,
   type Semeadas,
@@ -76,19 +78,82 @@ function propostasDeGrauDaVarredura(): Promise<void> {
 // registrado, por ID, com leitura prévia do prefixo (aborta sem escrever se divergir). Os Estudantes são criados pelas funções
 // de suporte (convite / `semearAdminParaTeste`, e-mail @convite.example), nunca por insert direto em `auth."user"`.
 const propostasRegistradas: { prefixo: string; semeadas: Semeadas }[] = [];
+// Tudo o que ESTE processo já registrou, mesmo depois de limpo: é o que a medição de remanescentes confere.
+const jaRegistradas: { prefixo: string; semeadas: Semeadas }[] = [];
 
 async function semearERegistrar(opcoes: OpcoesDaSemente): Promise<Semeadas> {
   const semeadas = await semearPropostas(opcoes);
-  propostasRegistradas.push({ prefixo: opcoes.prefixo, semeadas });
+  const registro = { prefixo: opcoes.prefixo, semeadas };
+  propostasRegistradas.push(registro);
+  jaRegistradas.push(registro);
   return semeadas;
 }
 
-/** Apaga o que as telas `propostas-` semearam (só IDs registrados). Devolve quantas semeaduras limpou. */
+/** Apaga o que as telas `propostas-` semearam neste processo (só IDs registrados). Devolve quantas semeaduras limpou. */
 export async function limparPropostasDaVarredura(): Promise<number> {
   const lote = propostasRegistradas.splice(0);
   for (const { prefixo, semeadas } of lote) await limparPropostasSemeadas(prefixo, semeadas);
   return lote.length;
 }
+
+/**
+ * MEDE (só leitura, banco descartável) quantas linhas das semeaduras deste processo continuam no banco: por ID registrado e por
+ * prefixo (pega o que escapou do registro). Erro de conexão ou de consulta propaga: medir mal nunca vira zero.
+ */
+export async function contarRemanescentesDaVarredura(): Promise<{
+  propostas: number;
+  tarefas: number;
+}> {
+  const url = process.env.DATABASE_URL_OWNER;
+  conferirBancoDescartavel(url);
+  const ids = jaRegistradas.flatMap(({ semeadas: s }) =>
+    [...s.pendentes, ...s.aprovadas, ...s.recusadas].map((x) => x.id),
+  );
+  const tarefaIds = jaRegistradas.flatMap(({ semeadas: s }) =>
+    s.aprovadas.flatMap((x) => (x.tarefaId ? [x.tarefaId] : [])),
+  );
+  const prefixos = jaRegistradas.map((r) => r.prefixo);
+  if (prefixos.length === 0) return { propostas: 0, tarefas: 0 };
+  const cliente = new pg.Client({ connectionString: url });
+  await cliente.connect();
+  try {
+    const n = async (sql: string, args: unknown[]) =>
+      Number((await cliente.query<{ n: string }>(sql, args)).rows[0]?.n);
+    return {
+      propostas: await n(
+        "select count(*) as n from privado.proposta_de_fonte where id = any($1::uuid[]) or exists (select 1 from unnest($2::text[]) p where starts_with(titulo, p))",
+        [ids, prefixos],
+      ),
+      tarefas: await n(
+        "select count(*) as n from admin.tarefa_de_ficha where id = any($1::uuid[]) or exists (select 1 from unnest($2::text[]) p where starts_with(titulo, p))",
+        [tarefaIds, prefixos],
+      ),
+    };
+  } finally {
+    await cliente.end().catch(() => {});
+  }
+}
+
+/**
+ * O `test` de TODO consumidor de `TELAS` (nunca o de `@playwright/test`): uma fixture `auto` com escopo de worker. Quem semeia é o
+ * worker (`prepararTela` roda nele), então é o worker que limpa, ao terminar, e prova remanescentes = 0 pelo banco. Funciona com
+ * qualquer número de workers e processos, sem registro compartilhado.
+ */
+export const test = testeBase.extend<object, { limpezaDaVarredura: undefined }>({
+  limpezaDaVarredura: [
+    // biome-ignore lint/correctness/noEmptyPattern: o Playwright exige o padrão de desestruturação no primeiro argumento
+    async ({}, use) => {
+      await use(undefined);
+      await limparPropostasDaVarredura();
+      const resto = await contarRemanescentesDaVarredura();
+      expect(resto, "Propostas e tarefas da varredura que sobraram no banco").toEqual({
+        propostas: 0,
+        tarefas: 0,
+      });
+    },
+    { scope: "worker", auto: true },
+  ],
+});
 
 // Fila do Admin: um Estudante sintético e as três situações, UMA vez por processo. O prefixo é o que as telas procuram,
 // de modo que a asserção vale só para as linhas desta execução.

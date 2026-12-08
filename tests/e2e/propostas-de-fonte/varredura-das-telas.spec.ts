@@ -1,5 +1,7 @@
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import {
   andarAte,
   exigirFocoVisivel,
@@ -12,7 +14,13 @@ import {
   injetarLarguraDe400,
   medirReflow,
 } from "../../support/varredura-de-reflow";
-import { limparPropostasDaVarredura, prepararTela, TELAS } from "../fase/telas";
+import {
+  contarRemanescentesDaVarredura,
+  limparPropostasDaVarredura,
+  prepararTela,
+  TELAS,
+  test,
+} from "../fase/telas";
 
 // Varredura das telas da Fase 5 no projeto `computador` (plano 05-31): axe WCAG 2.1 AA, sem rolagem
 // horizontal, reflow em 320 px no passo 5 e teclado. Reusa `TELAS` e as funções de medição do
@@ -217,10 +225,32 @@ test("controle positivo: o axe acusa uma pagina com defeito sintetico", async ({
   );
 });
 
+test("todo consumidor de TELAS usa o test com teardown das sementes", () => {
+  const dir = path.resolve("tests/e2e/fase");
+  const consumidores = readdirSync(dir).filter((f) => f.endsWith(".spec.ts"));
+  const deTelas = consumidores.filter((f) =>
+    /\bTELAS\b/.test(readFileSync(path.join(dir, f), "utf8")),
+  );
+  expect(deTelas.length, "consumidores de TELAS encontrados").toBeGreaterThanOrEqual(5);
+  for (const f of deTelas) {
+    const fonte = readFileSync(path.join(dir, f), "utf8");
+    expect(fonte, `${f} importa test de @playwright/test (sem teardown)`).not.toMatch(
+      /import\s*\{[^}]*\btest\b[^}]*\}\s*from\s*"@playwright\/test"/,
+    );
+    expect(fonte, `${f} nao importa test de ./telas`).toMatch(
+      /import\s*\{[^}]*\btest\b[^}]*\}\s*from\s*"\.\/telas"/,
+    );
+  }
+});
+
 test("a varredura mediu cada tela e a limpeza apagou so o registrado", async () => {
   expect([...medidas].sort(), "telas medidas ate aqui").toEqual([...IDS_DA_FASE].sort());
   const limpas = await limparPropostasDaVarredura();
   expect(limpas, "semeaduras registradas e apagadas por ID").toBeGreaterThanOrEqual(1);
+  expect(await contarRemanescentesDaVarredura(), "remanescentes depois da limpeza").toEqual({
+    propostas: 0,
+    tarefas: 0,
+  });
 });
 
 test.afterAll(async () => {

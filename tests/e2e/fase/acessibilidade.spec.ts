@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
-import { prepararTela, TELAS } from "./telas";
+import { expect } from "@playwright/test";
+import { prepararTela, TELAS, test } from "./telas";
 
 // UI-01 e UI-02 (plano 01-19): toda tela e estado da fase passa no axe sem violações, nas larguras 320,
 // 360, 390 e 1280, claro e escuro (os projetos `varredura-*` do Playwright dão a largura e o esquema).

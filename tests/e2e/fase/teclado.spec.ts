@@ -1,5 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
-import { prepararTela, TELAS } from "./telas";
+import { expect, type Page } from "@playwright/test";
+import { prepararTela, TELAS, test } from "./telas";
 
 // UI-04 (plano 01-19): o percurso só com teclado. Tab segue a ordem visual, não tem armadilha, o foco é
 // sempre visível (contorno computado de pelo menos 2 px), o link de salto vem primeiro, e Esc fecha a

@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { prepararTela, TELAS } from "./telas";
+import { expect } from "@playwright/test";
+import { prepararTela, TELAS, test } from "./telas";
 
 // UI-03 (plano 01-19): em 320 px, com o passo 5 do tamanho do texto (o maior), nenhuma tela tem rolagem
 // horizontal, texto cortado nem ação fora da janela, e todo alvo de toque mede pelo menos 44 por 44 px

@@ -1,9 +1,9 @@
 import { mkdirSync } from "node:fs";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { esperarEstudoAssentado, usarVozImediata } from "../../support/estudo-assentado";
 import { esperarHidratado } from "../../support/hidratacao";
 import { convidarParaTeste, emailDeTeste, entrarPorLink, escrever } from "../../support/login-e2e";
-import { entrarComo, prepararTela, slugDeCapitulo, TELAS } from "./telas";
+import { entrarComo, prepararTela, slugDeCapitulo, TELAS, test } from "./telas";
 
 // UI-04 (plano 01-19): em escala de cinza o estado ainda se distingue. (1) Captura com o filtro nas telas
 // com mensagem de status, grade de capítulos e lista de convites, em `test-results/cinza/`. (2) Os pares
