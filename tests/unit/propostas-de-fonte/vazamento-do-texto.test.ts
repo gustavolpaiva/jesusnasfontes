@@ -38,6 +38,16 @@ describe("vazou: detector de vazamento por caixa e normalização", () => {
     expect(vazou("o gato a b c", "a-b")).toBe(false);
     expect(vazou("A-B", "a-b")).toBe(true);
   });
+  it("um `%` solto no texto não esconde o vazamento codificado depois dele (controle positivo)", () => {
+    expect(vazou("100% GET /?q=CANARIO-Cafe%CC%81-secreto", "CANARIO-Caf\u00e9-secreto")).toBe(
+      true,
+    );
+    expect(vazou("100% GET /?q=limpo", "CANARIO-Caf\u00e9-secreto")).toBe(false);
+  });
+  it("chave e valor legítimos de um objeto não se juntam num esqueleto só (controle negativo), e o valor vazado numa folha é acusado", () => {
+    expect(vazou({ motivo: "falha" }, "motivo-falha")).toBe(false);
+    expect(vazou({ erro: { detalhe: "motivo falha" } }, "motivo-falha")).toBe(true);
+  });
   it("não acusa o que não está lá, e nulo ou indefinido não quebram", () => {
     expect(vazou("nada a ver", "CANARIO-X")).toBe(false);
     expect(vazou(undefined, "CANARIO-X")).toBe(false);

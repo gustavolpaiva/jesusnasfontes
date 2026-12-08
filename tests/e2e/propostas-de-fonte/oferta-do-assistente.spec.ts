@@ -112,6 +112,11 @@ test.describe("oferta do Assistente ao formulário de Proposta", () => {
       }
     }
     expect(testados).toBe(CAMPOS.length * 2);
+    // Superfícies de lista (URL, título): a pergunta com espaço entre as letras e codificada também é acusada.
+    const espacada = marca.split("").join(" ");
+    expect(vazaEm(`Título ${espacada}`, marca)).toBe(true);
+    expect(vazaEm(`GET /x?q=${encodeURIComponent(marca).toUpperCase()}`, marca)).toBe(true);
+    expect(vazaEm("Título limpo", marca)).toBe(false);
     // As formas transformadas também: codificada e normalizada (a marca da pergunta tem só letras; a normalizada pede uma com separador).
     const comSeparador = "pergunta-qualquer-xyzabcdef";
     for (const campo of CAMPOS) {
@@ -220,10 +225,10 @@ test.describe("oferta do Assistente ao formulário de Proposta", () => {
 
     // 5. A pergunta não está em URL, título nem registro do servidor (minúsculas e codificada); nada saiu da máquina.
     expect(urls.length).toBeGreaterThan(5);
-    const decodificadas = urls.map((x) => decodeURIComponent(x).toLowerCase());
-    expect(decodificadas.some((x) => x.includes(pergunta))).toBe(false);
+    // Em QUALQUER forma (caixa, codificada, com separador entre as letras): `vazaEm`, com controle positivo no teste do detector.
+    expect(vazaEm(urls.join("\n"), pergunta)).toBe(false);
     expect(titulos.length).toBe(3);
-    expect(titulos.some((t) => t.toLowerCase().includes(pergunta))).toBe(false);
+    expect(vazaEm(titulos.join("\n"), pergunta)).toBe(false);
     // Em QUALQUER forma (caixa trocada, codificada, normalizada), com controle positivo sobre esta mesma superfície no teste abaixo.
     expect(procurarNoLogEmQualquerForma(pergunta)).toBe(false);
     const hosts = new Set(urls.filter((x) => /^https?:/.test(x)).map((x) => new URL(x).hostname));

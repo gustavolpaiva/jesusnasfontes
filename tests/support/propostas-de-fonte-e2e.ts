@@ -289,6 +289,19 @@ export async function limparPropostasSemeadas(
       ) {
         throw new Error("Recusado: o registro não bate com o prefixo; nada foi apagado.");
       }
+      // Toda tarefa de ficha VINCULADA às Propostas a apagar tem de estar no registro: uma aprovação que o teste não anotou (a asserção caiu
+      // antes) deixaria a tarefa órfã e sem o vínculo da evidência. Fora do registro, aborta sem apagar nada.
+      if (propostas.length > 0) {
+        const vinculadas = await cliente.query<{ id: string }>(
+          "select id::text as id from admin.tarefa_de_ficha where proposta_id = any($1::uuid[])",
+          [propostas],
+        );
+        if (vinculadas.rows.some((r) => !tarefas.includes(r.id))) {
+          throw new Error(
+            "Recusado: há tarefa de ficha vinculada às Propostas fora do registro; nada foi apagado.",
+          );
+        }
+      }
       await cliente.query("delete from admin.tarefa_de_ficha where id = any($1::uuid[])", [
         tarefas,
       ]);

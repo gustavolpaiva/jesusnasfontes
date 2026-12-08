@@ -231,9 +231,16 @@ async function paginaLimpa(page: Page, marcadores: string[]) {
       "[onerror],[onload],[onfocus],[onclick],[onmouseover],[ontoggle]",
     ).length;
     const javascript = document.querySelectorAll('a[href^="javascript:" i]').length;
+    // Esqueleto alfanumérico sem caixa nem acento (a mesma ideia de `vazou`, escrita aqui porque este código roda no navegador).
+    const esq = (t: string) =>
+      t
+        .normalize("NFKD")
+        .replace(/\p{M}/gu, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, "");
     const marcadorEmAtributo = Array.from(document.querySelectorAll("*")).some((e) =>
       Array.from(e.attributes).some(
-        (a) => a.name !== "value" && ms.some((m) => a.value.includes(m)),
+        (a) => a.name !== "value" && ms.some((m) => esq(a.value).includes(esq(m))),
       ),
     );
     const sobraHorizontal =

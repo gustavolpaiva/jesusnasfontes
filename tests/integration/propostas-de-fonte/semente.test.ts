@@ -410,6 +410,21 @@ describe.skipIf(emNeon())("Semente de Propostas de fonte (plano 05-14)", () => {
       expect(await situacoes(estudante)).toEqual({ pendente: 1, aprovada: 1, recusada: 1 });
     });
 
+    it("tarefa de ficha vinculada às Propostas e fora do registro aborta a limpeza sem apagar nada", async () => {
+      const estudante = await novoEstudante();
+      const meus = await semear(estudante, "Tarefa X");
+      const semTarefa = {
+        ...meus,
+        aprovadas: meus.aprovadas.map((a) => ({ ...a, tarefaId: null })),
+      };
+      await expect(limparPropostasSemeadas("Tarefa X", semTarefa, banco?.url)).rejects.toThrow(
+        /tarefa de ficha vinculada/,
+      );
+      expect(await situacoes(estudante)).toEqual({ pendente: 1, aprovada: 1, recusada: 1 });
+      await limparPropostasSemeadas("Tarefa X", meus, banco?.url);
+      expect(await situacoes(estudante)).toEqual({});
+    });
+
     it("registro vazio não apaga nada", async () => {
       const estudante = await novoEstudante();
       await semear(estudante, "Vazio M");

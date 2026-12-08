@@ -16,12 +16,25 @@ const esqueleto = (t: string): string =>
 /** Abaixo disto o esqueleto coincidiria com palavra comum: só a comparação por caixa, codificação e Unicode vale. */
 const MINIMO_DO_ESQUELETO = 8;
 
+/** Decodifica CADA sequência `%XX` válida por conta própria: um `%` solto ("100%") não abandona o resto do texto. */
 function decodificar(t: string): string {
-  try {
-    return decodeURIComponent(t);
-  } catch {
-    return t; // `%` solto: segue só com o bruto
+  return t.replace(/(?:%[0-9a-f]{2})+/gi, (corrida) => {
+    try {
+      return decodeURIComponent(corrida);
+    } catch {
+      return corrida; // bytes que não formam UTF-8 válido: fica o bruto
+    }
+  });
+}
+
+/** Cada texto de folha do valor serializável, separado (chave e valor de um JSON nunca se juntam num esqueleto só). */
+function folhas(saida: unknown, acc: string[] = []): string[] {
+  if (typeof saida === "string") acc.push(saida);
+  else if (Array.isArray(saida)) for (const x of saida) folhas(x, acc);
+  else if (saida && typeof saida === "object") {
+    for (const x of Object.values(saida)) folhas(x, acc);
   }
+  return acc;
 }
 
 /**
@@ -36,7 +49,11 @@ export function vazou(saida: unknown, valor: string): boolean {
   const procurados = [forma(valor), forma(escapado), forma(encodeURIComponent(valor))];
   if (alvos.some((alvo) => procurados.some((p) => p.length > 0 && alvo.includes(p)))) return true;
   const chave = esqueleto(valor);
-  return (
-    chave.length >= MINIMO_DO_ESQUELETO && alvos.some((alvo) => esqueleto(alvo).includes(chave))
-  );
+  if (chave.length < MINIMO_DO_ESQUELETO) return false;
+  // Texto puro: o esqueleto do texto inteiro (e do decodificado). Estrutura: o esqueleto de cada folha, nunca de chave com valor.
+  const unidades =
+    typeof saida === "string"
+      ? [texto, decodificar(texto)]
+      : folhas(saida).flatMap((f) => [f, decodificar(f)]);
+  return unidades.some((u) => esqueleto(u).includes(chave));
 }
