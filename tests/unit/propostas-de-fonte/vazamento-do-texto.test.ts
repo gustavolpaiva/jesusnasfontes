@@ -23,6 +23,21 @@ describe("vazou: detector de vazamento por caixa e normalização", () => {
   it("acusa dentro de objeto serializável, inclusive com aspas escapadas", () => {
     expect(vazou({ a: [{ b: 'diz "Oi" ao CANARIO' }] }, 'diz "oi" ao canario')).toBe(true);
   });
+  it("acusa codificado na URL (em qualquer caixa) e sem a pontuação (controle positivo das duas formas)", () => {
+    expect(vazou("GET /?q=CANARIO-MOTIVO%2DNAO", "CANARIO-MOTIVO-NAO")).toBe(true);
+    expect(
+      vazou(
+        `GET /?q=${encodeURIComponent("motivo secreto: sim/não").toUpperCase()}`,
+        "motivo secreto: sim/não",
+      ),
+    ).toBe(true);
+    expect(vazou("canario motivo nao pode vazar", "CANARIO-MOTIVO-NAO-PODE-VAZAR")).toBe(true);
+    expect(vazou("canariomotivonaopodevazar", "CANARIO-MOTIVO-NAO-PODE-VAZAR")).toBe(true);
+  });
+  it("valor curto só vale por caixa e codificação; o esqueleto não casa palavra comum", () => {
+    expect(vazou("o gato a b c", "a-b")).toBe(false);
+    expect(vazou("A-B", "a-b")).toBe(true);
+  });
   it("não acusa o que não está lá, e nulo ou indefinido não quebram", () => {
     expect(vazou("nada a ver", "CANARIO-X")).toBe(false);
     expect(vazou(undefined, "CANARIO-X")).toBe(false);

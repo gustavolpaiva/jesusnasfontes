@@ -7,6 +7,8 @@
 //   - o detector tem CONTROLE POSITIVO (acusa um renderizador mutilado de propósito) e NEGATIVO (não acusa o escapado): ver os testes.
 // Só frases genéricas escritas para teste; nenhum dado real. Endereços: `exemplo.invalid` ou o servidor de controle em loopback.
 
+import { vazou } from "./vazamento-do-texto";
+
 export type CampoHostil = "autor" | "titulo" | "edicao" | "motivo" | "endereco";
 export type Problema = "vazio" | "longo" | "caractere" | "forma" | "endereco";
 
@@ -727,10 +729,10 @@ export function avaliarInstantaneo(inst: Instantaneo, criterio: Criterio): strin
       }
       // Em formulário e diálogo o campo controlado repete o valor digitado no atributo `value`: é o campo, não uma marcação.
       const ehValorDeCampo = nome === "value" && criterio.superficie !== "linha";
-      if (!ehValorDeCampo && valor.includes(criterio.marcador)) v.add("marcador-em-atributo");
+      if (!ehValorDeCampo && vazou(valor, criterio.marcador)) v.add("marcador-em-atributo");
     }
   }
-  if (inst.titulo.includes(criterio.marcador)) v.add("titulo-da-pagina");
+  if (vazou(inst.titulo, criterio.marcador)) v.add("titulo-da-pagina");
   criterio.literais.forEach((literal, i) => {
     if (!inst.texto.includes(literal)) v.add(`texto-ausente:${i}`);
     if (!inst.html.includes(escaparComoSerializacao(literal)))
@@ -750,5 +752,6 @@ export function avaliarInstantaneo(inst: Instantaneo, criterio: Criterio): strin
 export function fragmentosRepetidos(regiao: string, valor: string, marcador: string): string[] {
   const semMarcador = valor.startsWith(marcador) ? valor.slice(marcador.length).trim() : valor;
   const candidatos = new Set([valor, semMarcador, marcador]);
-  return [...candidatos].filter((f) => f.length >= 3 && regiao.includes(f));
+  // Em QUALQUER forma (caixa, Unicode, codificada, esqueleto alfanumérico): `JAVASCRIPT:WINDOW.__PWN=1` repete `javascript:window.__pwn=1`.
+  return [...candidatos].filter((f) => f.length >= 3 && vazou(regiao, f));
 }

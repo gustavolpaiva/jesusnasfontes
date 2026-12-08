@@ -340,6 +340,24 @@ describe("fragmentosRepetidos (a mensagem de erro não repete o texto recusado)"
     // pedaço curto demais é ignorado (coincidiria com palavra comum)
     expect(fragmentosRepetidos("a b", "HOSTIL-51 a", "HOSTIL-51")).toEqual([]);
   });
+
+  it("acusa a repetição em outra caixa, codificada ou sem a pontuação (a classe 'detector só literal'; controle positivo de cada forma)", () => {
+    const valor = "HOSTIL-52 javascript:window.__pwn=1";
+    const marcador = "HOSTIL-52";
+    expect(fragmentosRepetidos("Erro: JAVASCRIPT:WINDOW.__PWN=1", valor, marcador)).toEqual([
+      "javascript:window.__pwn=1",
+    ]);
+    expect(
+      fragmentosRepetidos(`Erro: ${encodeURIComponent(valor).toLowerCase()}`, valor, marcador),
+    ).toContain(valor);
+    expect(fragmentosRepetidos("Erro: javascript window pwn 1", valor, marcador)).toEqual([
+      "javascript:window.__pwn=1",
+    ]);
+    expect(fragmentosRepetidos("Erro em hostil 52", valor, marcador)).toEqual([marcador]);
+    expect(fragmentosRepetidos("Use só letras e números neste campo.", valor, marcador)).toEqual(
+      [],
+    );
+  });
 });
 
 describe("escaparComoSerializacao", () => {
