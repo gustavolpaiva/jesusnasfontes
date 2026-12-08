@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { expect, type Page } from "@playwright/test";
@@ -18,10 +19,17 @@ import {
   emailDeTeste,
   entrarPorLink,
   escrever,
+  idDoUsuario,
   isolarIp,
   lerTexto,
   semearAdminParaTeste,
 } from "../../support/login-e2e";
+import {
+  limparPropostasSemeadas,
+  type OpcoesDaSemente,
+  type Semeadas,
+  semearPropostas,
+} from "../../support/propostas-de-fonte-e2e";
 import { semearRevisadaIaDaVarredura } from "../../support/revisada-ia-e2e";
 import { conferirParaTeste } from "../../support/verificar-ficha-teste";
 
@@ -61,6 +69,74 @@ let propostasDaVarredura: Promise<void> | undefined;
 function propostasDeGrauDaVarredura(): Promise<void> {
   propostasDaVarredura ??= fichasSemeadasDaVarredura().then((f) => semearPropostasDaVarredura(f));
   return propostasDaVarredura;
+}
+
+// As Propostas de fonte (plano 05-31). Toda semente passa por `semearPropostas`, que só escreve no banco descartável DESTA
+// execução (`conferirBancoDescartavel`, nunca Neon). Cada semeadura é REGISTRADA aqui; `limparPropostasDaVarredura` apaga só o
+// registrado, por ID, com leitura prévia do prefixo (aborta sem escrever se divergir). Os Estudantes são criados pelas funções
+// de suporte (convite / `semearAdminParaTeste`, e-mail @convite.example), nunca por insert direto em `auth."user"`.
+const propostasRegistradas: { prefixo: string; semeadas: Semeadas }[] = [];
+
+async function semearERegistrar(opcoes: OpcoesDaSemente): Promise<Semeadas> {
+  const semeadas = await semearPropostas(opcoes);
+  propostasRegistradas.push({ prefixo: opcoes.prefixo, semeadas });
+  return semeadas;
+}
+
+/** Apaga o que as telas `propostas-` semearam (só IDs registrados). Devolve quantas semeaduras limpou. */
+export async function limparPropostasDaVarredura(): Promise<number> {
+  const lote = propostasRegistradas.splice(0);
+  for (const { prefixo, semeadas } of lote) await limparPropostasSemeadas(prefixo, semeadas);
+  return lote.length;
+}
+
+// Fila do Admin: um Estudante sintético e as três situações, UMA vez por processo. O prefixo é o que as telas procuram,
+// de modo que a asserção vale só para as linhas desta execução.
+let propostasDeFonteDaVarredura: Promise<{ prefixo: string }> | undefined;
+function propostasDeFonteDaFase(): Promise<{ prefixo: string }> {
+  propostasDeFonteDaVarredura ??= (async () => {
+    const email = emailDeTeste("fila-propostas");
+    await semearAdminParaTeste(email);
+    const prefixo = `Fila ${randomBytes(4).toString("hex")}`;
+    await semearERegistrar({
+      estudanteId: await idDoUsuario(email),
+      prefixo,
+      pendentes: 1,
+      aprovadas: 1,
+      recusadas: 1,
+    });
+    return { prefixo };
+  })();
+  return propostasDeFonteDaVarredura;
+}
+
+// A fila é paginada e leva as Propostas de outras telas desta execução: avança por "Mostrar mais" até achar a linha PRÓPRIA
+// (pelo título com o prefixo semeado); sem achar em 30 páginas, reprova.
+async function acharNaFila(page: Page, titulo: string): Promise<void> {
+  const linha = page.getByRole("heading", { level: 2, name: titulo });
+  for (let i = 0; i < 30; i++) {
+    if ((await linha.count()) > 0) break;
+    const mais = page.locator('[data-slot="mais-propostas"]');
+    if ((await mais.count()) === 0) break;
+    const alvo = await mais.first().getAttribute("href");
+    expect(alvo, "link de mais propostas").toBeTruthy();
+    await page.goto(alvo as string);
+  }
+  await expect(linha).toBeVisible();
+}
+
+async function idDaContaQueEntrou(page: Page): Promise<string> {
+  await page.goto("/conta");
+  await h1(page, "Conta");
+  const email = ((await page.getByTestId("conta-email").textContent()) ?? "").trim();
+  expect(email.length, "e-mail da conta que entrou").toBeGreaterThan(0);
+  return idDoUsuario(email);
+}
+
+async function enviarPropostaVazia(page: Page): Promise<void> {
+  const botao = page.getByRole("button", { name: "Enviar proposta", exact: true });
+  await esperarHidratado(botao);
+  await botao.click();
 }
 
 // As fichas do painel de fichas do Admin (plano 02-18), UMA vez por processo, nos cinco estados: a verificada e a alterada
@@ -830,6 +906,171 @@ export const TELAS: Tela[] = [
       await gatilho.click();
       await expect(gatilho).toHaveAttribute("aria-expanded", "true");
       await expect(page.locator('[data-slot="aprovar-grau"]').first()).toBeVisible();
+    },
+  },
+  // Propostas de fonte (plano 05-31): formulário, minhas, fila do Admin e entrada.
+  {
+    id: "propostas-formulario",
+    quem: "estudante",
+    abrir: async (page) => {
+      await page.goto("/acervo/propor");
+      await h1(page, "Propor uma Fonte");
+    },
+  },
+  {
+    id: "propostas-formulario-com-erros",
+    quem: "estudante",
+    abrir: async (page) => {
+      await page.goto("/acervo/propor");
+      await h1(page, "Propor uma Fonte");
+      await enviarPropostaVazia(page);
+      await expect(page.getByText("Escreva o autor.")).toBeVisible();
+      await expect(page.getByText("Escreva o título.")).toBeVisible();
+      await expect(page.getByText("Escreva a edição.")).toBeVisible();
+      await expect(page.getByText("Escreva o motivo.")).toBeVisible();
+    },
+  },
+  {
+    id: "propostas-formulario-do-assistente",
+    quem: "estudante",
+    abrir: async (page) => {
+      await page.goto("/acervo/propor?origem=assistente");
+      await h1(page, "Propor uma Fonte");
+      await expect(
+        page.getByRole("status").filter({
+          hasText: "O Acervo ainda não tem Fonte sobre o assunto que você perguntou",
+        }),
+      ).toBeVisible();
+    },
+  },
+  {
+    id: "propostas-formulario-limite",
+    quem: "estudante",
+    abrir: async (page) => {
+      const estudanteId = await idDaContaQueEntrou(page);
+      const marca = randomBytes(4).toString("hex");
+      await semearERegistrar({
+        estudanteId,
+        prefixo: `Limite ${marca}`,
+        pendentes: 5,
+        aprovadas: 0,
+        recusadas: 0,
+      });
+      await page.goto("/acervo/propor");
+      await h1(page, "Propor uma Fonte");
+      const botao = page.getByRole("button", { name: "Enviar proposta", exact: true });
+      await esperarHidratado(botao);
+      await page.getByLabel("Autor", { exact: true }).fill(`Autor ${marca}`);
+      await page.getByLabel("Título", { exact: true }).fill(`Título ${marca}`);
+      await page.getByLabel("Edição", { exact: true }).fill(`Edição ${marca}`);
+      await page.getByLabel("Motivo").fill(`Motivo de teste ${marca} para a sexta proposta.`);
+      await botao.click();
+      await expect(
+        page.getByRole("status").filter({ hasText: "Você já tem 5 Propostas pendentes" }),
+      ).toBeVisible();
+    },
+  },
+  {
+    id: "propostas-minhas-vazia",
+    quem: "estudante",
+    abrir: async (page) => {
+      await page.goto("/acervo/propostas");
+      await h1(page, "Minhas propostas");
+      await expect(page.getByText("Você ainda não propôs nenhuma Fonte")).toBeVisible();
+    },
+  },
+  {
+    id: "propostas-minhas-cheia",
+    quem: "estudante",
+    cinza: true,
+    abrir: async (page) => {
+      const estudanteId = await idDaContaQueEntrou(page);
+      const marca = randomBytes(4).toString("hex");
+      await semearERegistrar({
+        estudanteId,
+        prefixo: `Cheia ${marca}`,
+        pendentes: 1,
+        aprovadas: 1,
+        recusadas: 1,
+      });
+      await page.goto("/acervo/propostas");
+      await h1(page, "Minhas propostas");
+      for (const situacao of ["pendente", "aprovada", "recusada"]) {
+        await expect(page.getByText(`Cheia ${marca} obra ${situacao} 1`)).toBeVisible();
+      }
+    },
+  },
+  {
+    id: "propostas-admin-pendentes",
+    quem: "admin",
+    cinza: true,
+    abrir: async (page) => {
+      const { prefixo } = await propostasDeFonteDaFase();
+      await page.goto("/admin/acervo/propostas");
+      await h1(page, "Propostas de fonte");
+      await acharNaFila(page, `${prefixo} obra pendente 1`);
+    },
+  },
+  {
+    id: "propostas-admin-aprovadas",
+    quem: "admin",
+    cinza: true,
+    abrir: async (page) => {
+      const { prefixo } = await propostasDeFonteDaFase();
+      await page.goto("/admin/acervo/propostas?filtro=aprovadas");
+      await h1(page, "Propostas de fonte");
+      await acharNaFila(page, `${prefixo} obra aprovada 1`);
+      await expect(page.getByText("Tarefa de ficha em rascunho").first()).toBeVisible();
+    },
+  },
+  {
+    id: "propostas-admin-recusadas",
+    quem: "admin",
+    cinza: true,
+    abrir: async (page) => {
+      const { prefixo } = await propostasDeFonteDaFase();
+      await page.goto("/admin/acervo/propostas?filtro=recusadas");
+      await h1(page, "Propostas de fonte");
+      await acharNaFila(page, `${prefixo} obra recusada 1`);
+      await expect(
+        page.locator('[data-slot="selo-de-situacao"]').filter({ hasText: "Recusada" }).first(),
+      ).toBeVisible();
+    },
+  },
+  {
+    id: "propostas-admin-dialogo",
+    quem: "admin",
+    abrir: async (page) => {
+      const { prefixo } = await propostasDeFonteDaFase();
+      await page.goto("/admin/acervo/propostas");
+      await h1(page, "Propostas de fonte");
+      await acharNaFila(page, `${prefixo} obra pendente 1`);
+      const recusar = page
+        .locator('[data-slot="proposta-da-fila"]')
+        .filter({ hasText: `${prefixo} obra pendente 1` })
+        .getByRole("button", { name: "Recusar", exact: true });
+      await esperarHidratado(recusar);
+      await recusar.click();
+      const dialogo = page.getByRole("alertdialog");
+      await expect(dialogo).toBeVisible();
+      await dialogo.getByLabel("Motivo da decisão").fill("ab");
+      await expect(
+        dialogo.getByText("Escreva o motivo, com pelo menos 3 caracteres."),
+      ).toBeVisible();
+    },
+  },
+  {
+    id: "propostas-admin-entrada",
+    quem: "admin",
+    abrir: async (page) => {
+      await propostasDeFonteDaFase();
+      await page.goto("/admin");
+      await h1(page, "Administração");
+      await expect(
+        page
+          .locator('[data-slot="areas-de-administracao"] li')
+          .filter({ hasText: "Propostas de fonte" }),
+      ).toBeVisible();
     },
   },
   {

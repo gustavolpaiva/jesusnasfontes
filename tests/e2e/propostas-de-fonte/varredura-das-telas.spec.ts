@@ -1,0 +1,225 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, type Page, test } from "@playwright/test";
+import {
+  andarAte,
+  exigirFocoVisivel,
+  exigirOrdemVisual,
+  type Foco,
+  foco,
+} from "../../support/teclado-e2e";
+import {
+  exigirSemReflow,
+  injetarLarguraDe400,
+  medirReflow,
+} from "../../support/varredura-de-reflow";
+import { limparPropostasDaVarredura, prepararTela, TELAS } from "../fase/telas";
+
+// Varredura das telas da Fase 5 no projeto `computador` (plano 05-31): axe WCAG 2.1 AA, sem rolagem
+// horizontal, reflow em 320 px no passo 5 e teclado. Reusa `TELAS` e as funções de medição do
+// repositório. Sem a marca `@varredura` — senão o `computador` ignora este spec. WebKit e aparelho
+// real ficam NÃO EXERCIDOS.
+
+test.describe.configure({ mode: "serial", timeout: 600_000 });
+
+const IDS_DA_FASE = [
+  "propostas-formulario",
+  "propostas-formulario-com-erros",
+  "propostas-formulario-do-assistente",
+  "propostas-formulario-limite",
+  "propostas-minhas-vazia",
+  "propostas-minhas-cheia",
+  "propostas-admin-pendentes",
+  "propostas-admin-aprovadas",
+  "propostas-admin-recusadas",
+  "propostas-admin-dialogo",
+  "propostas-admin-entrada",
+] as const;
+
+const LARGURAS = [360, 390, 768, 1280] as const;
+const MINIMO_DE_TELAS = IDS_DA_FASE.length;
+const medidas = new Set<string>();
+
+function telasDaFase() {
+  return TELAS.filter((t) => t.id.startsWith("propostas-"));
+}
+
+async function medirRolagem(page: Page): Promise<{ scrollWidth: number; clientWidth: number }> {
+  return page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    clientWidth: document.documentElement.clientWidth,
+  }));
+}
+
+// Cada `abrir` já espera o texto do estado e reprova se não chegou; aqui só se confere o que a tela mostra de comum.
+async function conferirTelaCarregou(page: Page, id: string): Promise<void> {
+  if (id === "propostas-admin-dialogo") {
+    await expect(page.getByRole("alertdialog")).toBeVisible();
+    return;
+  }
+  await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+}
+
+async function percorrerTeclado(page: Page, dialogo: boolean): Promise<Foco[]> {
+  if (!dialogo) {
+    await page.evaluate(() => {
+      window.scrollTo(0, 0);
+      const marca = document.createElement("span");
+      marca.tabIndex = -1;
+      document.body.prepend(marca);
+      marca.focus();
+      marca.remove();
+    });
+  }
+  const passos: Foco[] = [];
+  try {
+    await andarAte(
+      page,
+      (atual) => {
+        if (atual.tag === "body") return true;
+        if (atual.tag === "nextjs-portal") return false;
+        if (passos.length > 2 && atual.tag === passos[0]?.tag && atual.nome === passos[0]?.nome) {
+          return true;
+        }
+        passos.push(atual);
+        exigirFocoVisivel(atual);
+        return false;
+      },
+      { max: 100 },
+    );
+  } catch (erro) {
+    if (passos.length === 0) throw erro;
+  }
+  expect(passos.length, "o Tab percorreu algum elemento").toBeGreaterThan(0);
+  const agora = await foco(page);
+  if (agora.tag !== "nextjs-portal" && agora.tag !== "body") exigirFocoVisivel(agora);
+  if (dialogo) {
+    for (const p of passos) {
+      expect(p.noDialogo, `foco fora do diálogo em ${p.nome}`).toBe(true);
+    }
+  } else {
+    expect(passos[0]?.nome).toContain("Pular para o conteúdo");
+  }
+  // Diálogo: o foco cicla de propósito (começa em Cancelar e volta ao primeiro campo); ordem visual vale só para a página.
+  if (!dialogo) exigirOrdemVisual(passos);
+  return passos;
+}
+
+// biome-ignore lint/correctness/noEmptyPattern: o Playwright exige o padrão de desestruturação no primeiro argumento
+test.beforeEach(({}, info) => {
+  test.skip(
+    info.project.name !== "computador",
+    "NÃO EXERCIDO: a varredura da Fase 5 roda só no projeto computador",
+  );
+});
+
+test("as onze telas propostas- estao na lista unica", () => {
+  const ids = telasDaFase().map((t) => t.id);
+  expect(ids.length, `ids na lista: ${ids.join(",") || "(nenhuma)"}`).toBeGreaterThanOrEqual(
+    MINIMO_DE_TELAS,
+  );
+  for (const id of IDS_DA_FASE) {
+    expect(ids, `tela ${id} ausente de TELAS`).toContain(id);
+  }
+  expect(new Set(ids).size, "ids repetidos").toBe(ids.length);
+});
+
+for (const id of IDS_DA_FASE) {
+  test(`axe, rolagem, reflow e teclado: ${id}`, async ({ page, context, baseURL }) => {
+    const tela = telasDaFase().find((t) => t.id === id);
+    expect(tela, `tela ${id} ausente de TELAS`).toBeDefined();
+    if (!tela) return;
+    const url = baseURL ?? "http://localhost";
+    for (const largura of LARGURAS) {
+      await page.setViewportSize({ width: largura, height: 800 });
+      await prepararTela(page, tela);
+      await conferirTelaCarregou(page, tela.id);
+      const resultado = await new AxeBuilder({ page }).analyze();
+      expect(
+        resultado.passes.length,
+        `${tela.id} @${largura}: axe nao rodou regras de verdade`,
+      ).toBeGreaterThan(10);
+      expect(
+        resultado.violations.map(
+          (v) =>
+            `${v.id}: ${v.nodes.length} (${v.nodes
+              .slice(0, 3)
+              .map((n) => n.target.join(" "))
+              .join(" | ")})`,
+        ),
+        `${tela.id} @${largura}: violacoes axe`,
+      ).toEqual([]);
+      const rolagem = await medirRolagem(page);
+      expect(
+        rolagem.scrollWidth,
+        `${tela.id} @${largura}: rolagem horizontal ${rolagem.scrollWidth}>${rolagem.clientWidth}`,
+      ).toBeLessThanOrEqual(rolagem.clientWidth);
+    }
+    await context.addCookies([{ name: "escala-texto", value: "5", url }]);
+    await page.setViewportSize({ width: 320, height: 800 });
+    await prepararTela(page, tela);
+    await conferirTelaCarregou(page, tela.id);
+    await exigirSemReflow(page, tela.id);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await prepararTela(page, tela);
+    await conferirTelaCarregou(page, tela.id);
+    const dialogo = tela.id === "propostas-admin-dialogo";
+    await percorrerTeclado(page, dialogo);
+    if (dialogo) {
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("alertdialog")).toHaveCount(0);
+      const devolveu = await page.evaluate(() => {
+        const a = document.activeElement;
+        return {
+          botao: a?.tagName === "BUTTON" && (a.textContent ?? "").trim() === "Recusar",
+          naFila: !!a?.closest('[data-slot="proposta-da-fila"]'),
+        };
+      });
+      expect(devolveu, "Esc devolve o foco ao botao Recusar da fila").toEqual({
+        botao: true,
+        naFila: true,
+      });
+    }
+    medidas.add(tela.id);
+  });
+}
+
+test("controle positivo: largura de 400 px numa tela real e acusada pela rolagem e pelo reflow", async ({
+  page,
+}) => {
+  const tela = telasDaFase().find((t) => t.id === "propostas-formulario");
+  expect(tela, "propostas-formulario na lista").toBeDefined();
+  if (!tela) return;
+  await page.setViewportSize({ width: 360, height: 800 });
+  await prepararTela(page, tela);
+  await conferirTelaCarregou(page, tela.id);
+  const limpa = await medirRolagem(page);
+  expect(limpa.scrollWidth, "antes do defeito: sem rolagem").toBeLessThanOrEqual(limpa.clientWidth);
+  await injetarLarguraDe400(page);
+  const suja = await medirRolagem(page);
+  expect(suja.scrollWidth, "o defeito sintetico gera rolagem horizontal").toBeGreaterThan(
+    suja.clientWidth,
+  );
+  expect((await medirReflow(page)).sobraDaPagina, "o reflow mede a sobra").toBeGreaterThan(0);
+  await expect(exigirSemReflow(page, "defeito-sintetico")).rejects.toThrow();
+});
+
+test("controle positivo: o axe acusa uma pagina com defeito sintetico", async ({ page }) => {
+  await page.setContent(
+    '<!doctype html><html lang="pt-BR"><head><title>x</title></head><body><main><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw="><button></button><p style="color:#ccc;background:#fff">cinza claro</p></main></body></html>',
+  );
+  const r = await new AxeBuilder({ page }).analyze();
+  const ids = r.violations.map((v) => v.id);
+  expect(ids, "o axe tem de acusar imagem sem alt, botao sem nome e contraste").toEqual(
+    expect.arrayContaining(["image-alt", "button-name", "color-contrast"]),
+  );
+});
+
+test("a varredura mediu cada tela e a limpeza apagou so o registrado", async () => {
+  expect([...medidas].sort(), "telas medidas ate aqui").toEqual([...IDS_DA_FASE].sort());
+  const limpas = await limparPropostasDaVarredura();
+  expect(limpas, "semeaduras registradas e apagadas por ID").toBeGreaterThanOrEqual(1);
+});
+
+test.afterAll(async () => {
+  await limparPropostasDaVarredura();
+});
