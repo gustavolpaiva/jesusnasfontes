@@ -1,5 +1,5 @@
 import pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { obterPool } from "@/db/cliente";
 import { criarBancoPreparado, removerBancoDeExecucao } from "../../support/banco-local";
 import { aplicarEnvDeTeste } from "../../support/preparar-banco";
@@ -100,62 +100,66 @@ describe("catálogo: toda tabela de privado é protegida", () => {
     }
   });
 
-  it("controles: o mesmo veredito REPROVA cada mutante criado em banco descartável", async () => {
-    const { banco } = await criarBancoPreparado();
-    const c = new pg.Client({ connectionString: banco.url });
-    await c.connect();
-    try {
-      const ID = 'estudante_id uuid not null references auth."user"(id) on delete cascade';
-      const IDENT = "estudante_id = nullif(current_setting('app.estudante_id', true), '')::uuid";
-      const ADMIN =
-        "(select acervo.exigir_admin_mfa(nullif(current_setting('app.sessao_admin', true), '')::uuid)) is not null";
-      const mutantes: Array<[string, string[]]> = [
-        ["m_using_true", [`create policy dono on privado.m_using_true for all using (true)`]],
-        [
-          "m_insert_check_true",
+  it.skipIf(inject("alvoBanco") === "neon")(
+    "controles: o mesmo veredito REPROVA cada mutante criado em banco descartável",
+    async () => {
+      const { banco } = await criarBancoPreparado();
+      const c = new pg.Client({ connectionString: banco.url });
+      await c.connect();
+      try {
+        const ID = 'estudante_id uuid not null references auth."user"(id) on delete cascade';
+        const IDENT = "estudante_id = nullif(current_setting('app.estudante_id', true), '')::uuid";
+        const ADMIN =
+          "(select acervo.exigir_admin_mfa(nullif(current_setting('app.sessao_admin', true), '')::uuid)) is not null";
+        const mutantes: Array<[string, string[]]> = [
+          ["m_using_true", [`create policy dono on privado.m_using_true for all using (true)`]],
           [
-            `create policy dono_ve on privado.m_insert_check_true for select using (${IDENT})`,
-            `create policy envia on privado.m_insert_check_true for insert with check (true)`,
+            "m_insert_check_true",
+            [
+              `create policy dono_ve on privado.m_insert_check_true for select using (${IDENT})`,
+              `create policy envia on privado.m_insert_check_true for insert with check (true)`,
+            ],
           ],
-        ],
-        [
-          "m_update_sem_identidade",
           [
-            `create policy dono_ve on privado.m_update_sem_identidade for select using (${IDENT})`,
-            `create policy atualiza on privado.m_update_sem_identidade for update using (true)`,
+            "m_update_sem_identidade",
+            [
+              `create policy dono_ve on privado.m_update_sem_identidade for select using (${IDENT})`,
+              `create policy atualiza on privado.m_update_sem_identidade for update using (true)`,
+            ],
           ],
-        ],
-        [
-          "m_admin_le_fora_da_lista",
           [
-            `create policy dono_ve on privado.m_admin_le_fora_da_lista for select using (${IDENT})`,
-            `create policy admin_le on privado.m_admin_le_fora_da_lista for select using (${ADMIN})`,
+            "m_admin_le_fora_da_lista",
+            [
+              `create policy dono_ve on privado.m_admin_le_fora_da_lista for select using (${IDENT})`,
+              `create policy admin_le on privado.m_admin_le_fora_da_lista for select using (${ADMIN})`,
+            ],
           ],
-        ],
-        [
-          "m_sem_identidade",
-          [`create policy admin_le on privado.m_sem_identidade for select using (${ADMIN})`],
-        ],
-        ["m_sem_politica", []],
-      ];
-      for (const [nome, politicas] of mutantes) {
-        await c.query(`create table privado.${nome} (${ID})`);
-        await c.query(`alter table privado.${nome} enable row level security`);
-        for (const sql of politicas) await c.query(sql);
+          [
+            "m_sem_identidade",
+            [`create policy admin_le on privado.m_sem_identidade for select using (${ADMIN})`],
+          ],
+          ["m_sem_politica", []],
+        ];
+        for (const [nome, politicas] of mutantes) {
+          await c.query(`create table privado.${nome} (${ID})`);
+          await c.query(`alter table privado.${nome} enable row level security`);
+          for (const sql of politicas) await c.query(sql);
+        }
+        // Controle positivo no mesmo banco: a `proposta_de_fonte` REAL da Fase 5 (migração 0055) passa.
+        const r = await c.query<LinhaTabela>(SQL_TABELAS);
+        const por = new Map(r.rows.map((l) => [l.tabela, violacoesDePoliticas(l)]));
+        expect(por.get("proposta_de_fonte"), "forma legítima").toEqual([]);
+        expect(por.get("anotacao"), "tabela real").toEqual([]);
+        for (const [nome] of mutantes) {
+          expect(por.get(nome)?.length ?? 0, `mutante ${nome} deve reprovar`).toBeGreaterThan(0);
+        }
+      } finally {
+        await c.end().catch(() => {});
+        await removerBancoDeExecucao(banco.nome).catch(() => {});
       }
-      // Controle positivo no mesmo banco: a `proposta_de_fonte` REAL da Fase 5 (migração 0055) passa.
-      const r = await c.query<LinhaTabela>(SQL_TABELAS);
-      const por = new Map(r.rows.map((l) => [l.tabela, violacoesDePoliticas(l)]));
-      expect(por.get("proposta_de_fonte"), "forma legítima").toEqual([]);
-      expect(por.get("anotacao"), "tabela real").toEqual([]);
-      for (const [nome] of mutantes) {
-        expect(por.get(nome)?.length ?? 0, `mutante ${nome} deve reprovar`).toBeGreaterThan(0);
-      }
-    } finally {
-      await c.end().catch(() => {});
-      await removerBancoDeExecucao(banco.nome).catch(() => {});
-    }
-  }, 120_000);
+    },
+    120_000,
+  );
 
   it("papéis: nenhum ignora RLS, jnf_app não é dono e o Assistente não entra em privado", async () => {
     const papeis = await obterPool().query<{
