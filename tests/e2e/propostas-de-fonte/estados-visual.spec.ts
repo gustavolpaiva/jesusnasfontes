@@ -149,6 +149,10 @@ async function porLargura(page: Page, estado: string, o: Opcoes = {}): Promise<v
           await capturar(page, `${estado}-escuro-${largura}`);
         } finally {
           await page.emulateMedia({ colorScheme: "light" });
+          // A volta ao claro também anima (150 ms): a largura seguinte mediria o axe no meio da transição, com cores falsas.
+          await page.evaluate(() =>
+            Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))),
+          );
         }
       }
       if (o.extra) await o.extra(largura);
