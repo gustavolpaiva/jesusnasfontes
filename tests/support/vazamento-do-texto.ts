@@ -27,12 +27,16 @@ function decodificar(t: string): string {
   });
 }
 
-/** Cada texto de folha do valor serializável, separado (chave e valor de um JSON nunca se juntam num esqueleto só). */
+/** Cada chave e cada texto de folha do valor serializável, separados (chave e valor de um JSON nunca se juntam num esqueleto só). */
 function folhas(saida: unknown, acc: string[] = []): string[] {
   if (typeof saida === "string") acc.push(saida);
   else if (Array.isArray(saida)) for (const x of saida) folhas(x, acc);
   else if (saida && typeof saida === "object") {
-    for (const x of Object.values(saida)) folhas(x, acc);
+    // Cada CHAVE é uma unidade própria (vazamento pode estar no nome do campo), separada do valor.
+    for (const [k, x] of Object.entries(saida)) {
+      acc.push(k);
+      folhas(x, acc);
+    }
   }
   return acc;
 }

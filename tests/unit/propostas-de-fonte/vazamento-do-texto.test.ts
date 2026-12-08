@@ -48,6 +48,26 @@ describe("vazou: detector de vazamento por caixa e normalização", () => {
     expect(vazou({ motivo: "falha" }, "motivo-falha")).toBe(false);
     expect(vazou({ erro: { detalhe: "motivo falha" } }, "motivo-falha")).toBe(true);
   });
+  it("olha cada CHAVE em separado, em qualquer profundidade (Codex MEDIA, instrumentos delta 7beba44)", () => {
+    const v = "CANARIO-MOTIVO-SECRETO";
+    // chave com espaço no lugar do hífen
+    expect(vazou({ "CANARIO MOTIVO SECRETO": "falha" }, v)).toBe(true);
+    // chave aninhada
+    expect(vazou({ a: { b: { "canario motivo secreto": 1 } } }, v)).toBe(true);
+    // chave em array de objetos
+    expect(vazou({ itens: [{ ok: 1 }, { "Canario.Motivo.Secreto": "x" }] }, v)).toBe(true);
+    // chave codificada (URL) e com NFD
+    expect(vazou({ [encodeURIComponent("CANARIO MOTIVO SECRETO")]: "falha" }, v)).toBe(true);
+    expect(vazou([{ "Café Segredo Total": 1 }], "CAFÉ-SEGREDO-TOTAL")).toBe(true);
+    // chave com escape de JSON (aspas) e literal
+    expect(vazou({ 'diz "CANARIO-MOTIVO-SECRETO"': 1 }, v)).toBe(true);
+    expect(vazou({ [v]: 1 }, v)).toBe(true);
+    // controles negativos: valor sem canário; "falha" sozinho; chave + valor legítimos não se juntam
+    expect(vazou({ "outra chave": "falha" }, v)).toBe(false);
+    expect(vazou({ "CANARIO MOTIVO": "SECRETO" }, v)).toBe(false);
+    expect(vazou({ itens: [{ "motivo secreto": "x" }] }, v)).toBe(false);
+    expect(vazou({ a: "falha" }, "falha-falha")).toBe(false);
+  });
   it("não acusa o que não está lá, e nulo ou indefinido não quebram", () => {
     expect(vazou("nada a ver", "CANARIO-X")).toBe(false);
     expect(vazou(undefined, "CANARIO-X")).toBe(false);
