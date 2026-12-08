@@ -33,18 +33,20 @@ create table if not exists privado.proposta_de_fonte (
   origem text not null default 'formulario',
   -- A mesma obra do mesmo Estudante: minúsculas e espaços repetidos viram um, em CADA campo. As duas expressões ficam em colunas
   -- separadas e a unicidade é sobre as duas: juntar autor e título por um delimitador faria obras distintas colidirem ("A|B" + "C" e "A" + "B|C").
+  -- O espaço que importa é o do Unicode (`[\s\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]`: o `\s` do banco depende da localidade e deixaria passar EM SPACE e afins,
+  -- 05-33a banco r3): a chave colapsa todos eles em um e só então apara, e os tamanhos medem o texto aparado do mesmo jeito.
   -- A aplicação já grava o texto em NFC, com espaço colapsado e aparado (`campos.ts`), mas o banco não confia nela (05-33a, banco r2): a chave
   -- também aplica NFC, então "José" e "Jose" + U+0301 são a MESMA obra mesmo numa inserção direta. O que o JavaScript trata como espaço além
   -- do ASCII (NBSP e afins) já chega normalizado.
-  autor_normalizado text generated always as (lower(regexp_replace(btrim(normalize(autor, nfc)), '\s+', ' ', 'g'))) stored,
-  titulo_normalizado text generated always as (lower(regexp_replace(btrim(normalize(titulo, nfc)), '\s+', ' ', 'g'))) stored,
+  autor_normalizado text generated always as (lower(btrim(regexp_replace(normalize(autor, nfc), '[\s\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+', ' ', 'g')))) stored,
+  titulo_normalizado text generated always as (lower(btrim(regexp_replace(normalize(titulo, nfc), '[\s\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+', ' ', 'g')))) stored,
   constraint proposta_de_fonte_pk primary key (id),
   constraint proposta_de_fonte_estudante_fk foreign key (estudante_id) references auth."user" (id) on delete cascade,
   -- Tetos em pontos de código (os mesmos de `LIMITES` em `campos.ts`).
-  constraint proposta_de_fonte_autor_tamanho check (char_length(btrim(autor)) between 1 and 200),
-  constraint proposta_de_fonte_titulo_tamanho check (char_length(btrim(titulo)) between 1 and 300),
-  constraint proposta_de_fonte_edicao_tamanho check (char_length(btrim(edicao)) between 1 and 200),
-  constraint proposta_de_fonte_motivo_tamanho check (char_length(btrim(motivo)) between 1 and 1500),
+  constraint proposta_de_fonte_autor_tamanho check (char_length(regexp_replace(autor, '^[\s\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+|[\s\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+$', '', 'g')) between 1 and 200),
+  constraint proposta_de_fonte_titulo_tamanho check (char_length(regexp_replace(titulo, '^[\s\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+|[\s\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+$', '', 'g')) between 1 and 300),
+  constraint proposta_de_fonte_edicao_tamanho check (char_length(regexp_replace(edicao, '^[\s\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+|[\s\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+$', '', 'g')) between 1 and 200),
+  constraint proposta_de_fonte_motivo_tamanho check (char_length(regexp_replace(motivo, '^[\s\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+|[\s\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+$', '', 'g')) between 1 and 1500),
   -- Endereço: opcional, só sintaxe; http ou https com host, sem espaço e sem credencial embutida (nenhum `@` antes do fim da autoridade).
   constraint proposta_de_fonte_endereco_forma check (
     endereco is null or (
@@ -91,7 +93,7 @@ create table if not exists admin.decisao_de_proposta_de_fonte (
   -- Apagar a conta do Admin não apaga a decisão: `por` fica nulo (como em `admin.registro_verificacao`).
   constraint decisao_de_proposta_de_fonte_por_fk foreign key (por) references auth."user" (id) on delete set null,
   constraint decisao_de_proposta_de_fonte_valida check (decisao in ('aprovada', 'recusada')),
-  constraint decisao_de_proposta_de_fonte_motivo_tamanho check (char_length(btrim(motivo)) between 3 and 1000)
+  constraint decisao_de_proposta_de_fonte_motivo_tamanho check (char_length(regexp_replace(motivo, '^[\s\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+|[\s\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+$', '', 'g')) between 3 and 1000)
 );
 
 -- ───────────────────────── a tarefa de ficha ─────────────────────────
@@ -110,9 +112,9 @@ create table if not exists admin.tarefa_de_ficha (
   constraint tarefa_de_ficha_proposta_fk foreign key (proposta_id)
     references privado.proposta_de_fonte (id) on delete set null,
   constraint tarefa_de_ficha_proposta_unica unique (proposta_id),
-  constraint tarefa_de_ficha_autor_tamanho check (char_length(btrim(autor)) between 1 and 200),
-  constraint tarefa_de_ficha_titulo_tamanho check (char_length(btrim(titulo)) between 1 and 300),
-  constraint tarefa_de_ficha_edicao_tamanho check (char_length(btrim(edicao)) between 1 and 200),
+  constraint tarefa_de_ficha_autor_tamanho check (char_length(regexp_replace(autor, '^[\s\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+|[\s\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+$', '', 'g')) between 1 and 200),
+  constraint tarefa_de_ficha_titulo_tamanho check (char_length(regexp_replace(titulo, '^[\s\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+|[\s\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+$', '', 'g')) between 1 and 300),
+  constraint tarefa_de_ficha_edicao_tamanho check (char_length(regexp_replace(edicao, '^[\s\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+|[\s\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+$', '', 'g')) between 1 and 200),
   constraint tarefa_de_ficha_estado_unico check (estado = 'rascunho')
 );
 

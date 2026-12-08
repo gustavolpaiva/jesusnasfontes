@@ -382,6 +382,32 @@ describe.skipIf(emNeon())("Proposta de fonte: armazenamento, RLS e privilégios 
       expect(r?.restricao).toBe("proposta_de_fonte_duplicada");
     });
 
+    it("espaço do Unicode (EM SPACE, NBSP, ideográfico) nas pontas ou no meio não cria outra obra: a chave aparou e colapsou (05-33a, banco r3)", async () => {
+      const esp = randomUUID();
+      await dono.query(`insert into auth."user" (id, email, role) values ($1, $2, 'estudante')`, [
+        esp,
+        `esp-${esp.slice(0, 8)}@exemplo.invalid`,
+      ]);
+      await gravar(esp, { autor: "Autor Esp", titulo: "Obra Espaçada" });
+      for (const titulo of [
+        "\u2003Obra Espaçada",
+        "Obra\u2003Espaçada",
+        "Obra Espaçada\u3000",
+        "Obra\u00a0\u00a0Espaçada",
+      ]) {
+        const r = await erroAoGravar(esp, { autor: "Autor Esp", titulo });
+        expect(r?.codigo, JSON.stringify(titulo)).toBe("23505");
+      }
+    });
+
+    it("campo de uma linha só de espaço do Unicode é recusado pelo tamanho (23514), como o espaço comum (05-33a, banco r3)", async () => {
+      for (const campo of ["autor", "titulo", "edicao", "motivo"] as const) {
+        const r = await erroAoGravar(a, { [campo]: "\u2003\u3000\u00a0" });
+        expect(r?.codigo, campo).toBe("23514");
+        expect(r?.restricao, campo).toContain("tamanho");
+      }
+    });
+
     it("obras DISTINTAS cujo autor e título, juntos por um delimitador, dariam o mesmo texto são aceitas (sem colisão por concatenação)", async () => {
       await gravar(a, { autor: "A|B", titulo: "C" });
       expect(await erroAoGravar(a, { autor: "A", titulo: "B|C" })).toBeNull();

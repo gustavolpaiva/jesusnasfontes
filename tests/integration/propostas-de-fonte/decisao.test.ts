@@ -212,6 +212,13 @@ describe.skipIf(emNeon())("Proposta de fonte: decidir (0056)", () => {
       ["motivo vazio", "aprovada", ""],
       ["motivo só de espaço", "recusada", "     "],
       ["motivo nulo", "recusada", null],
+      ["motivo só de quebras de linha (05-33a, banco r3)", "recusada", "\n\n\n"],
+      [
+        "motivo só de espaços do Unicode (05-33a, banco r3)",
+        "aprovada",
+        "\u2003\u3000\u00a0\u2003",
+      ],
+      ["motivo de 2 letras entre quebras de linha", "aprovada", "\n\nab\n\n"],
       ["motivo de 1.001 caracteres", "aprovada", "x".repeat(1001)],
     ] as const)("%s leva 22023 e nada é gravado", async (_nome, decisao, motivo) => {
       const id = await semear(null);

@@ -27,7 +27,8 @@ begin
   if p_decisao is null or p_decisao not in ('aprovada', 'recusada') then
     raise exception 'decisão inválida' using errcode = '22023';
   end if;
-  v_motivo := btrim(coalesce(p_motivo, ''));
+  -- Apara o espaço do Unicode e as quebras de linha das pontas (`btrim` só tira o espaço comum: um motivo de três quebras de linha passava, 05-33a banco r3).
+  v_motivo := regexp_replace(coalesce(p_motivo, ''), '^[\s\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+|[\s\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+$', '', 'g');
   if char_length(v_motivo) < 3 or char_length(v_motivo) > 1000 then
     raise exception 'motivo fora do tamanho' using errcode = '22023';
   end if;
