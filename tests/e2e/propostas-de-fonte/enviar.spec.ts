@@ -9,7 +9,7 @@ import {
   mensagemDeCampo,
   TEXTO_DE_ORIENTACAO_PROVISORIO,
 } from "../../../src/modules/propostas-de-fonte/textos";
-import { procurarNoLog } from "../../support/captura-logs";
+import { procurarNoLog, procurarNoLogEmQualquerForma, vazaEm } from "../../support/captura-logs";
 import { esperarHidratado } from "../../support/hidratacao";
 import {
   contar,
@@ -48,7 +48,7 @@ const registros: { prefixo: string; semeadas: Semeadas }[] = [];
 // Propostas que o formulário criou: o teste as afirma por `registrarCriadas` (conta exata + IDs). A limpeza apaga só esses IDs; uma a mais, aborta.
 const registro: PropostasRegistradas = new Map();
 const registrarCriadas = (id: string, n: number, semeadas: readonly string[] = []) =>
-  registrarPropostasDoDono(registro, id, n, semeadas);
+  registrarPropostasDoDono(registro, id, n, semeadas, 0);
 
 test.afterAll(async () => {
   for (const r of registros) await limparPropostasSemeadas(r.prefixo, r.semeadas);
@@ -104,16 +104,10 @@ function vigiarUrls(page: Page): string[] {
 
 function semMarcadores(urls: string[], titulos: string[], marcas: string[]) {
   for (const m of marcas) {
-    expect(procurarNoLog(m), `log: ${m}`).toBe(false);
-    expect(procurarNoLog(encodeURIComponent(m)), `log codificado: ${m}`).toBe(false);
-    expect(
-      urls.map((u) => decodeURIComponent(u)).some((u) => u.includes(m)),
-      `url: ${m}`,
-    ).toBe(false);
-    expect(
-      titulos.some((t) => t.includes(m)),
-      `título: ${m}`,
-    ).toBe(false);
+    // Em QUALQUER forma (caixa trocada, codificada, normalizada), em log, URL e título; o controle positivo está no teste do instrumento.
+    expect(procurarNoLogEmQualquerForma(m), `log: ${m}`).toBe(false);
+    expect(vazaEm(urls.join("\n"), m), `url: ${m}`).toBe(false);
+    expect(vazaEm(titulos.join("\n"), m), `título: ${m}`).toBe(false);
   }
 }
 
@@ -207,6 +201,10 @@ test("o instrumento enxerga o que não deve: um texto numa URL APARECE no regist
   const m = marcador("controleurl");
   await page.goto(`${PAGINA}?controle=${m}`);
   await expect.poll(() => procurarNoLog(m)).toBe(true);
+  // O detector que vale nos outros testes enxerga o mesmo controle com a caixa trocada, e não acusa o que não está no registro.
+  expect(procurarNoLogEmQualquerForma(m.toUpperCase())).toBe(true);
+  expect(procurarNoLogEmQualquerForma(`${m}zzzz`)).toBe(false);
+  expect(vazaEm(`GET ${PAGINA}?controle=${m.toUpperCase()}`, m)).toBe(true);
 });
 
 test("campo obrigatório vazio: erro do campo, o resto preservado, nada gravado; completo, grava", async ({

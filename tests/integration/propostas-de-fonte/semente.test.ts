@@ -493,8 +493,8 @@ describe.skipIf(emNeon())("Semente de Propostas de fonte (plano 05-14)", () => {
       await semear(a, "Registro Q", 2);
       await semear(b, "Registro R", 1);
       const registro: PropostasRegistradas = new Map();
-      await registrarPropostasDoDono(registro, a, 2, [], banco?.url);
-      expect(registro.get(a)?.size).toBe(2);
+      await registrarPropostasDoDono(registro, a, 2, [], 0, banco?.url);
+      expect(registro.get(a)?.propostas.size).toBe(2);
       await limparPropostasRegistradas(registro, [a], banco?.url);
       expect(await situacoes(a)).toEqual({});
       expect(await situacoes(b)).toEqual({ pendente: 1 });
@@ -504,7 +504,7 @@ describe.skipIf(emNeon())("Semente de Propostas de fonte (plano 05-14)", () => {
       const a = await novoEstudante();
       await semear(a, "Registro S", 1);
       const registro: PropostasRegistradas = new Map();
-      await registrarPropostasDoDono(registro, a, 1, [], banco?.url);
+      await registrarPropostasDoDono(registro, a, 1, [], 0, banco?.url);
       await semear(a, "Registro T", 1); // criada por engano depois do registro
       await expect(limparPropostasRegistradas(registro, [a], banco?.url)).rejects.toThrow(
         /além das registradas/,
@@ -521,11 +521,39 @@ describe.skipIf(emNeon())("Semente de Propostas de fonte (plano 05-14)", () => {
       expect(await situacoes(a)).toEqual({ pendente: 1 });
     });
 
+    it("uma tarefa de ficha que o teste não afirmou aborta a limpeza sem apagar (e a afirmada é apagada)", async () => {
+      const a = await novoEstudante();
+      const meus = await semearPropostas({
+        urlDoDono: banco?.url,
+        estudanteId: a,
+        prefixo: "Registro W",
+        pendentes: 0,
+        aprovadas: 1,
+        recusadas: 0,
+      });
+      const registro: PropostasRegistradas = new Map();
+      await expect(registrarPropostasDoDono(registro, a, 1, [], 0, banco?.url)).rejects.toThrow(
+        /tarefa de ficha/,
+      );
+      await registrarPropostasDoDono(registro, a, 1, [], 1, banco?.url);
+      expect(registro.get(a)?.tarefas.size).toBe(1);
+      // Uma tarefa a mais para a mesma Proposta (regressão simulada): a limpeza recusa e a evidência fica.
+      registro.set(a, { propostas: registro.get(a)?.propostas ?? new Set(), tarefas: new Set() });
+      await expect(limparPropostasRegistradas(registro, [a], banco?.url)).rejects.toThrow(
+        /tarefa\(s\) de ficha além/,
+      );
+      expect(await situacoes(a)).toEqual({ aprovada: 1 });
+      await registrarPropostasDoDono(registro, a, 1, [], 1, banco?.url);
+      await limparPropostasRegistradas(registro, [a], banco?.url);
+      expect(await situacoes(a)).toEqual({});
+      expect(meus.aprovadas.length).toBe(1);
+    });
+
     it("o registro exige a quantidade que o teste afirma e respeita as semeadas excluídas", async () => {
       const a = await novoEstudante();
       const semeadas = await semear(a, "Registro V", 2);
       const registro: PropostasRegistradas = new Map();
-      await expect(registrarPropostasDoDono(registro, a, 3, [], banco?.url)).rejects.toThrow(
+      await expect(registrarPropostasDoDono(registro, a, 3, [], 0, banco?.url)).rejects.toThrow(
         /não bate/,
       );
       await registrarPropostasDoDono(
@@ -533,9 +561,10 @@ describe.skipIf(emNeon())("Semente de Propostas de fonte (plano 05-14)", () => {
         a,
         2,
         semeadas.pendentes.map((x) => x.id),
+        0,
         banco?.url,
       );
-      expect(registro.get(a)?.size).toBe(0);
+      expect(registro.get(a)?.propostas.size).toBe(0);
       await limparPropostasSemeadas("Registro V", semeadas, banco?.url);
       await limparPropostasRegistradas(registro, [a], banco?.url);
       expect(await situacoes(a)).toEqual({});

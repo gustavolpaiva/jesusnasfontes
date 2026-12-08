@@ -305,8 +305,8 @@ export async function limparPropostasSemeadas(
   }
 }
 
-/** Dono -> IDs das Propostas que o TESTE criou e afirmou (o teto exato da limpeza é o tamanho deste registro). */
-export type PropostasRegistradas = Map<string, Set<string>>;
+/** Dono -> IDs das Propostas e das tarefas de ficha que o TESTE criou e afirmou (o teto exato da limpeza é o tamanho deste registro). */
+export type PropostasRegistradas = Map<string, { propostas: Set<string>; tarefas: Set<string> }>;
 
 async function idsDoDono(cliente: pg.Client, dono: string): Promise<string[]> {
   const r = await cliente.query<{ id: string }>(
@@ -316,15 +316,25 @@ async function idsDoDono(cliente: pg.Client, dono: string): Promise<string[]> {
   return r.rows.map((x) => x.id);
 }
 
+async function tarefasDe(cliente: pg.Client, propostas: readonly string[]): Promise<string[]> {
+  const r = await cliente.query<{ id: string }>(
+    "select id::text as id from admin.tarefa_de_ficha where proposta_id = any($1::uuid[]) order by id",
+    [propostas],
+  );
+  return r.rows.map((x) => x.id);
+}
+
 /**
- * Lê as Propostas do dono, exige que sejam EXATAMENTE `esperadas` (o que o teste afirma) e registra os IDs para a limpeza. As de `excluir`
- * (as da semente, limpas por `limparPropostasSemeadas`) contam na afirmação mas não entram no registro. Chamar de novo troca o registro do dono.
+ * Lê as Propostas do dono, exige que sejam EXATAMENTE `esperadas` e que as tarefas de ficha delas sejam EXATAMENTE `tarefasEsperadas`
+ * (0 se omitido: só a aprovação cria tarefa), e registra os IDs de ambas para a limpeza. As de `excluir` (as da semente, limpas por
+ * `limparPropostasSemeadas`) contam na afirmação mas não entram no registro. Chamar de novo troca o registro do dono.
  */
 export async function registrarPropostasDoDono(
   registro: PropostasRegistradas,
   dono: string,
   esperadas: number,
   excluir: readonly string[] = [],
+  tarefasEsperadas = 0,
   urlDoDono?: string,
 ): Promise<void> {
   const url = urlDoDono ?? process.env.DATABASE_URL_OWNER;
@@ -342,15 +352,22 @@ export async function registrarPropostasDoDono(
     if (meus.length !== esperadas - excluir.length) {
       throw new Error("As Propostas semeadas não estão todas entre as do dono.");
     }
-    registro.set(dono, new Set(meus));
+    const tarefas = await tarefasDe(cliente, meus);
+    if (tarefas.length !== tarefasEsperadas) {
+      throw new Error(
+        `A tarefa de ficha do teste não bate: ${tarefas.length} no banco, ${tarefasEsperadas} afirmadas.`,
+      );
+    }
+    registro.set(dono, { propostas: new Set(meus), tarefas: new Set(tarefas) });
   } finally {
     await cliente.end().catch(() => {});
   }
 }
 
 /**
- * Limpeza por IDs REGISTRADOS, com teto exato: o dono de `donos` sem registro vale zero. Se o banco tem QUALQUER Proposta do dono fora do
- * registro (uma criada por engano, uma a mais), aborta SEM apagar nada, para a evidência da regressão não sumir com a limpeza.
+ * Limpeza por IDs REGISTRADOS, com teto exato: o dono de `donos` sem registro vale zero. Se o banco tem QUALQUER Proposta do dono, ou
+ * tarefa de ficha delas, fora do registro (uma criada por engano, uma a mais), aborta SEM apagar nada, para a evidência da regressão não
+ * sumir com a limpeza. Apaga exclusivamente os IDs registrados.
  */
 export async function limparPropostasRegistradas(
   registro: PropostasRegistradas,
@@ -362,35 +379,44 @@ export async function limparPropostasRegistradas(
   const todos = new Set([...donos, ...registro.keys()]);
   const cliente = await conectarNoDescartavel(url);
   try {
-    const alvos: string[] = [];
+    const propostas: string[] = [];
+    const tarefas: string[] = [];
     for (const dono of todos) {
       if (!UUID.test(dono)) throw new Error("Recusado: dono malformado; nada foi apagado.");
-      const registradas = registro.get(dono) ?? new Set<string>();
+      const registrado = registro.get(dono) ?? {
+        propostas: new Set<string>(),
+        tarefas: new Set<string>(),
+      };
       const atuais = await idsDoDono(cliente, dono);
-      const extras = atuais.filter((id) => !registradas.has(id));
+      const extras = atuais.filter((id) => !registrado.propostas.has(id));
       if (extras.length > 0) {
         throw new Error(
           `Limpeza abortada: ${extras.length} Proposta(s) do dono além das registradas; nada foi apagado.`,
         );
       }
-      alvos.push(...atuais);
+      const tarefasAtuais = await tarefasDe(cliente, atuais);
+      const tarefasExtras = tarefasAtuais.filter((id) => !registrado.tarefas.has(id));
+      if (tarefasExtras.length > 0) {
+        throw new Error(
+          `Limpeza abortada: ${tarefasExtras.length} tarefa(s) de ficha além das registradas; nada foi apagado.`,
+        );
+      }
+      propostas.push(...atuais);
+      tarefas.push(...tarefasAtuais);
     }
-    const tarefas = await cliente.query<{ id: string }>(
-      "select id::text as id from admin.tarefa_de_ficha where proposta_id = any($1::uuid[])",
-      [alvos],
-    );
-    conferirTetosDaSemente(alvos.length, tarefas.rows.length);
-    if (alvos.length === 0) return;
+    conferirTetosDaSemente(propostas.length, tarefas.length);
+    if (propostas.length === 0) return;
     await cliente.query("begin");
     try {
-      await cliente.query("delete from admin.tarefa_de_ficha where proposta_id = any($1::uuid[])", [
-        alvos,
-      ]);
-      const apagadas = await cliente.query(
-        "delete from privado.proposta_de_fonte where id = any($1::uuid[])",
-        [alvos],
+      const t = await cliente.query(
+        "delete from admin.tarefa_de_ficha where id = any($1::uuid[])",
+        [tarefas],
       );
-      if (apagadas.rowCount !== alvos.length) {
+      const p = await cliente.query(
+        "delete from privado.proposta_de_fonte where id = any($1::uuid[])",
+        [propostas],
+      );
+      if (t.rowCount !== tarefas.length || p.rowCount !== propostas.length) {
         throw new Error("Limpeza abortada: a contagem apagada não bate com o registro.");
       }
       await cliente.query("commit");

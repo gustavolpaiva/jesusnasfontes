@@ -12,18 +12,21 @@ import {
   ligarAssistenteDeTeste,
   tomarOEstadoDoAssistente,
 } from "../../support/assistente-ligado";
-import { procurarNoLog } from "../../support/captura-logs";
+import { procurarNoLog, procurarNoLogEmQualquerForma } from "../../support/captura-logs";
 import { esperarHidratado } from "../../support/hidratacao";
 import {
-  contar,
   convidarParaTeste,
   emailDeTeste,
   entrarPorLink,
-  escrever,
   idDoUsuario,
   lerTexto,
 } from "../../support/login-e2e";
-import { conferirBancoDescartavel } from "../../support/propostas-de-fonte-e2e";
+import {
+  conferirBancoDescartavel,
+  limparPropostasRegistradas,
+  type PropostasRegistradas,
+  registrarPropostasDoDono,
+} from "../../support/propostas-de-fonte-e2e";
 
 // A oferta do Assistente ao formulário de Proposta, ponta a ponta (plano 05-30; ROADMAP Fase 5 critério 1; ASST-04, PROP-01; AD5-10; T-05-78, T-05-79).
 // Percurso REAL com o motor FICTÍCIO em loopback (G10): pergunta sem Fonte -> estado `sem_fonte` -> convite "Propor uma Fonte" -> formulário com a
@@ -53,6 +56,7 @@ const letras = (n: number) =>
 
 const PREFIXO_DO_TITULO = "Obra da oferta";
 let donoId: string | undefined;
+const registro: PropostasRegistradas = new Map();
 
 async function capturar(page: Page, nome: string): Promise<void> {
   const pasta = process.env.JNF_CAPTURAS_DIR;
@@ -78,37 +82,11 @@ test.describe("oferta do Assistente ao formulário de Proposta", () => {
 
   test.afterAll(async () => {
     try {
-      // Limpeza SÓ do que a execução registrou: a Proposta do Estudante desta execução (teto 1), lida antes, conferindo dono e título,
-      // com busca estrita de 1 linha; divergiu = aborta sem escrever.
+      // Limpeza SÓ do que a execução registrou: a Proposta do Estudante desta execução, afirmada e registrada por ID depois do envio
+      // validado (teto exato 1). Sem registro, o Estudante vale zero Propostas; uma a mais, ou uma antes do registro, aborta sem apagar.
       if (donoId !== undefined) {
         conferirBancoDescartavel(process.env.DATABASE_URL_OWNER);
-        const n = await contar(
-          "select count(*) as n from privado.proposta_de_fonte where estudante_id = $1",
-          [donoId],
-        );
-        if (n > 1)
-          throw new Error("Recusado: mais de 1 Proposta do Estudante da execução; nada apagado.");
-        if (n === 1) {
-          const id = await lerTexto(
-            "select id::text as t from privado.proposta_de_fonte where estudante_id = $1",
-            [donoId],
-          );
-          const titulo = await lerTexto(
-            "select titulo as t from privado.proposta_de_fonte where id = $1::uuid",
-            [id],
-          );
-          const dono = await lerTexto(
-            "select estudante_id::text as t from privado.proposta_de_fonte where id = $1::uuid",
-            [id],
-          );
-          if (dono !== donoId || !titulo.startsWith(PREFIXO_DO_TITULO)) {
-            throw new Error("Recusado: a linha lida não bate com o registro; nada apagado.");
-          }
-          await escrever(
-            "delete from privado.proposta_de_fonte where id = $1::uuid and estudante_id = $2",
-            [id, donoId],
-          );
-        }
+        await limparPropostasRegistradas(registro, [donoId]);
       }
     } finally {
       // Também em falha: o Assistente volta a DESLIGADO (T-05-79).
@@ -155,6 +133,9 @@ test.describe("oferta do Assistente ao formulário de Proposta", () => {
     const controle = `controleoferta${letras(18)}`;
     await page.goto(`/acervo/busca?controle=${controle}`);
     await expect.poll(() => procurarNoLog(controle)).toBe(true);
+    // O detector do log também enxerga o controle com a caixa trocada e codificado (a mesma busca que vale a pergunta no fim).
+    expect(procurarNoLogEmQualquerForma(controle.toUpperCase())).toBe(true);
+    expect(procurarNoLogEmQualquerForma(`${controle}zzzz`)).toBe(false);
 
     // 1. A pergunta que o Acervo não cobre (marcador só de letras, desconhecido do Acervo).
     await page.goto("/assistente");
@@ -212,11 +193,7 @@ test.describe("oferta do Assistente ao formulário de Proposta", () => {
     await capturar(page, "enviada");
 
     // 4. O banco: UMA Proposta do Estudante, com origem `assistente`, textos exatos e nenhum campo com a pergunta.
-    expect(
-      await contar("select count(*) as n from privado.proposta_de_fonte where estudante_id = $1", [
-        dono,
-      ]),
-    ).toBe(1);
+    await registrarPropostasDoDono(registro, dono, 1);
     const lido = async (col: Campo) =>
       lerTexto(`select ${col} as t from privado.proposta_de_fonte where estudante_id = $1`, [dono]);
     const gravada: CamposDaProposta = {
@@ -238,8 +215,8 @@ test.describe("oferta do Assistente ao formulário de Proposta", () => {
     expect(decodificadas.some((x) => x.includes(pergunta))).toBe(false);
     expect(titulos.length).toBe(3);
     expect(titulos.some((t) => t.toLowerCase().includes(pergunta))).toBe(false);
-    expect(procurarNoLog(pergunta)).toBe(false);
-    expect(procurarNoLog(encodeURIComponent(pergunta))).toBe(false);
+    // Em QUALQUER forma (caixa trocada, codificada, normalizada), com controle positivo sobre esta mesma superfície no teste abaixo.
+    expect(procurarNoLogEmQualquerForma(pergunta)).toBe(false);
     const hosts = new Set(urls.filter((x) => /^https?:/.test(x)).map((x) => new URL(x).hostname));
     for (const h of hosts) expect(["127.0.0.1", "localhost", "[::1]"]).toContain(h);
   });

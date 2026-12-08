@@ -220,6 +220,7 @@ test("o percurso inteiro: o Estudante propõe, o Admin decide, o Estudante vê (
     await decidir(admin, um.titulo, "Aprovar", MOTIVO_APROVADA, MENSAGEM_APROVADA);
     expect(await db.tarefas()).toBe(1);
     expect(await db.rascunhos()).toBe(1);
+    await registrarPropostasDoDono(registro, donoA, 1, [], 1);
     const aprovadaNaFila = await acharNaFila(admin, "aprovadas", um.titulo);
     await expect(aprovadaNaFila).toHaveCount(1);
     await expect(aprovadaNaFila.getByText("Tarefa de ficha em rascunho")).toBeVisible();
@@ -240,7 +241,7 @@ test("o percurso inteiro: o Estudante propõe, o Admin decide, o Estudante vê (
 
     // 5) Segunda Proposta: pendente, depois recusada com motivo. A ordem e a contagem seguem as decisões.
     await propor(page, dois);
-    await registrarPropostasDoDono(registro, donoA, 2);
+    await registrarPropostasDoDono(registro, donoA, 2, [], 1);
     await page.goto(MINHAS);
     const itens = page.locator('[data-slot="proposta-minha"]').filter({ hasText: marca });
     await expect(itens).toHaveCount(2);
