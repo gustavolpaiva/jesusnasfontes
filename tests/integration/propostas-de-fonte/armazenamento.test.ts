@@ -496,6 +496,11 @@ describe.skipIf(emNeon())("Proposta de fonte: armazenamento, RLS e privilégios 
       expect(await tenta(ins, [outra, "talvez", "motivo de teste"])).toBe("23514");
       expect(await tenta(ins, [outra, "recusada", "ab"])).toBe("23514");
       expect(await tenta(ins, [outra, "recusada", "m".repeat(1001)])).toBe("23514");
+      // 05-33a, banco r4: o banco não confia na aplicação para o motivo da decisão (invisível e comprimento depois da NFC).
+      expect(await tenta(ins, [outra, "recusada", "\u200b\u200b\u200b"])).toBe("23514");
+      expect(await tenta(ins, [outra, "recusada", "\ufe0f\ufe0f\ufe0f"])).toBe("23514");
+      expect(await tenta(ins, [outra, "recusada", "e\u0301x"])).toBe("23514");
+      expect(await tenta(ins, [outra, "recusada", "\u2003\u3000\u00a0\u2003"])).toBe("23514");
     });
 
     it("a tarefa de ficha só existe em rascunho e uma vez por Proposta", async () => {

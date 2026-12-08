@@ -93,7 +93,9 @@ create table if not exists admin.decisao_de_proposta_de_fonte (
   -- Apagar a conta do Admin não apaga a decisão: `por` fica nulo (como em `admin.registro_verificacao`).
   constraint decisao_de_proposta_de_fonte_por_fk foreign key (por) references auth."user" (id) on delete set null,
   constraint decisao_de_proposta_de_fonte_valida check (decisao in ('aprovada', 'recusada')),
-  constraint decisao_de_proposta_de_fonte_motivo_tamanho check (char_length(regexp_replace(motivo, '^[\s\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+|[\s\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+$', '', 'g')) between 3 and 1000)
+  constraint decisao_de_proposta_de_fonte_motivo_tamanho check (char_length(normalize(regexp_replace(motivo, '^[\s\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+|[\s\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+$', '', 'g'), nfc)) between 3 and 1000),
+  -- O mesmo bloqueio de invisiveis do motivo da Proposta (so o motivo aceita quebra de linha): tres U+200B nao sao justificativa (05-33a banco r4).
+  constraint decisao_de_proposta_de_fonte_motivo_caractere check (motivo !~ '[\x01-\x09\x0b-\x1f\x7f-\x9f\u200b-\u200f\u2028\u2029\u202a-\u202e\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u2060-\u206f\u2800\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufff8\U000e0000-\U000e0fff]')
 );
 
 -- ───────────────────────── a tarefa de ficha ─────────────────────────

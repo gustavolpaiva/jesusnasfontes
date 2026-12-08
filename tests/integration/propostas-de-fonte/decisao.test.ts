@@ -213,6 +213,9 @@ describe.skipIf(emNeon())("Proposta de fonte: decidir (0056)", () => {
       ["motivo só de espaço", "recusada", "     "],
       ["motivo nulo", "recusada", null],
       ["motivo só de quebras de linha (05-33a, banco r3)", "recusada", "\n\n\n"],
+      ["motivo de três U+200B (05-33a, banco r4)", "recusada", "\u200b\u200b\u200b"],
+      ["motivo de três seletores de variação (05-33a, banco r4)", "recusada", "\ufe0f\ufe0f\ufe0f"],
+      ["motivo de três letras que a NFC reduz a duas (05-33a, banco r4)", "recusada", "e\u0301x"],
       [
         "motivo só de espaços do Unicode (05-33a, banco r3)",
         "aprovada",

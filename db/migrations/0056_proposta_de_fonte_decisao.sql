@@ -29,6 +29,11 @@ begin
   end if;
   -- Apara o espaço do Unicode e as quebras de linha das pontas (`btrim` só tira o espaço comum: um motivo de três quebras de linha passava, 05-33a banco r3).
   v_motivo := regexp_replace(coalesce(p_motivo, ''), '^[\s\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+|[\s\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+$', '', 'g');
+  -- Mesma conta do banco e da aplicacao: invisivel e recusado e o tamanho e medido DEPOIS da NFC (05-33a banco r4).
+  if v_motivo ~ '[\x01-\x09\x0b-\x1f\x7f-\x9f\u200b-\u200f\u2028\u2029\u202a-\u202e\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u2060-\u206f\u2800\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufff8\U000e0000-\U000e0fff]' then
+    raise exception 'motivo com caractere invisivel' using errcode = '22023';
+  end if;
+  v_motivo := normalize(v_motivo, nfc);
   if char_length(v_motivo) < 3 or char_length(v_motivo) > 1000 then
     raise exception 'motivo fora do tamanho' using errcode = '22023';
   end if;
