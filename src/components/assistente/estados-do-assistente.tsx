@@ -59,9 +59,15 @@ export const RAZAO_DA_COTA = `${COTA.titulo}.`;
 const ORDEM_DAS_TRADICOES: readonly Tradicao[] = ["catolica", "ortodoxa", "protestante"];
 
 /** Uma ação secundária de link (44 px), em coluna no celular e em linha a partir de 640 px. */
-function AcoesDeLink({ acoes }: { acoes: readonly { texto: string; href: string }[] }) {
+function AcoesDeLink({
+  acoes,
+  className = "flex flex-col items-start gap-2 sm:flex-row",
+}: {
+  acoes: readonly { texto: string; href: string }[];
+  className?: string;
+}) {
   return (
-    <div className="flex flex-col items-start gap-2 sm:flex-row">
+    <div className={className}>
       {acoes.map((acao) => (
         <Button key={`${acao.href}-${acao.texto}`} asChild variant="secondary">
           <Link href={acao.href}>{acao.texto}</Link>
@@ -353,15 +359,18 @@ export function EstadoSemFonte({ descartadas }: { descartadas: number }) {
         titulo={SEM_FONTE.titulo}
         descricao={SEM_FONTE.frase}
         acao={
-          <>
+          // O `EmptyContent` é uma linha (`flex`): sem este recipiente único os dois botões empilhados ficavam ao lado do
+          // convite, que esticava na altura deles (05-32, 390 px). Coluna até 767 e linha de 768 (UI-SPEC, oferta do Assistente).
+          <div className="flex flex-col items-start gap-2 md:flex-row">
             <AcoesDeLink
+              className="contents"
               acoes={[
                 { texto: SEM_FONTE.buscarAcervo, href: "/acervo" },
                 { texto: SEM_FONTE.buscarMapa, href: "/mapa" },
               ]}
             />
             <GanchoProporFonte />
-          </>
+          </div>
         }
       />
       {descartadas > 0 ? (
