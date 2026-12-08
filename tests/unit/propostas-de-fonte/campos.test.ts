@@ -10,6 +10,7 @@ import {
   lerProposta,
   ORIGENS,
 } from "@/modules/propostas-de-fonte/campos";
+import { vazou } from "../../support/vazamento-do-texto";
 
 const valida = {
   autor: "Autor de Teste",
@@ -288,7 +289,7 @@ describe("lerProposta: a recusa nunca repete o texto recusado (canário)", () =>
     for (const c of casos) {
       const r = lerProposta(c);
       expect(r.ok).toBe(false);
-      expect(JSON.stringify(r)).not.toContain(CANARIO);
+      expect(vazou(r, CANARIO)).toBe(false);
       expect(Object.keys(r).sort()).toEqual(["campo", "ok", "problema"]);
     }
   });
@@ -381,7 +382,7 @@ describe("lerDecisao (AD5-06)", () => {
     ]) {
       const r = lerDecisao(e);
       expect(r.ok).toBe(false);
-      expect(JSON.stringify(r)).not.toContain(C);
+      expect(vazou(r, C)).toBe(false);
     }
   });
 });
@@ -578,7 +579,7 @@ describe("lerProposta: caracteres invisíveis recusados por propriedade Unicode 
     const r = recusa(
       lerProposta({ ...valida, titulo: `xyz${String.fromCodePoint(cf[0] as number)}` }),
     );
-    expect(JSON.stringify(r)).not.toContain("xyz");
+    expect(vazou(r, "xyz")).toBe(false);
     expect(Object.keys(r).sort()).toEqual(["campo", "ok", "problema"]);
   });
 
