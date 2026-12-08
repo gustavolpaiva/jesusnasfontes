@@ -3,7 +3,7 @@ import { expect as esperar, type Locator, type Page, test } from "@playwright/te
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { mensagemDeCampo } from "../../../src/modules/propostas-de-fonte/textos";
-import { procurarNoLog } from "../../support/captura-logs";
+import { procurarNoLog, procurarNoLogEmQualquerForma, vazaEm } from "../../support/captura-logs";
 import { esperarHidratado } from "../../support/hidratacao";
 import { entrarComoAdmin } from "../../support/login-admin-e2e";
 import {
@@ -514,16 +514,11 @@ for (let n = 0; n < LOTES; n++) {
         "controle positivo: houve tráfego do Admin",
       ).toBeGreaterThan(5);
       for (const m of marcadores) {
-        const naUrl = [...vigia.urls, ...urlsDoAdmin.slice(urlsAntes)].some((u) =>
-          decodeURIComponent(u).includes(m),
-        );
+        // Em QUALQUER forma (caixa trocada, codificada, normalizada); o controle positivo está em "controle do log" mais abaixo.
+        const naUrl = vazaEm([...vigia.urls, ...urlsDoAdmin.slice(urlsAntes)].join("\n"), m);
         expect(naUrl, `${m} fora da URL`).toBe(false);
-        expect(
-          titulos.some((t) => t.includes(m)),
-          `${m} fora do título`,
-        ).toBe(false);
-        expect(procurarNoLog(m), `${m} fora do log`).toBe(false);
-        expect(procurarNoLog(encodeURIComponent(m)), `${m} fora do log (codificado)`).toBe(false);
+        expect(vazaEm(titulos.join("\n"), m), `${m} fora do título`).toBe(false);
+        expect(procurarNoLogEmQualquerForma(m), `${m} fora do log`).toBe(false);
       }
       titulosDoAdmin = titulosDoAdmin.concat(titulos);
 
@@ -722,6 +717,12 @@ test("controle do log: um marcador em URL aparece no log do servidor", async ({ 
   const m = `HOSTIL-controle-${randomBytes(6).toString("hex")}`;
   await page.goto(`${PROPOR}?controle=${m}`);
   await expect.poll(() => procurarNoLog(m)).toBe(true);
+  // O detector que vale nos outros testes enxerga o mesmo marcador com a caixa trocada, normalizado e codificado, e não acusa o ausente.
+  expect(procurarNoLogEmQualquerForma(m.toLowerCase())).toBe(true);
+  expect(procurarNoLogEmQualquerForma(m.toUpperCase())).toBe(true);
+  expect(procurarNoLogEmQualquerForma(`${m}zzzz`)).toBe(false);
+  expect(vazaEm(`GET /x?q=${encodeURIComponent(m).toLowerCase()}`, m)).toBe(true);
+  expect(vazaEm(`GET /x?q=${m.replaceAll("-", " ")}`, m)).toBe(true);
 });
 
 test("controle da limpeza: só apaga o que está no registro; a linha do mesmo dono fora dele sobrevive; ID trocado por outro aborta", async () => {

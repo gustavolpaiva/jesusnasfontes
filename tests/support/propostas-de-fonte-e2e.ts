@@ -428,3 +428,53 @@ export async function limparPropostasRegistradas(
     await cliente.end().catch(() => {});
   }
 }
+
+/**
+ * Vence o segundo fator de UM Admin de teste: lê (e trava) as linhas de `admin.sessao_mfa` das sessões dele, exige de 1 a `maximo`, e apaga
+ * EXCLUSIVAMENTE esses IDs lidos, na mesma transação, conferindo a quantidade apagada. Uma sessão nova da mesma conta criada depois da
+ * leitura não é tocada. Devolve quantas linhas venceram.
+ */
+export async function vencerSegundoFatorDe(
+  email: string,
+  maximo = 5,
+  urlDoDono?: string,
+): Promise<number> {
+  const url = urlDoDono ?? process.env.DATABASE_URL_OWNER;
+  conferirBancoDescartavel(url);
+  if (!Number.isInteger(maximo) || maximo < 1 || maximo > 5) {
+    throw new Error("Recusado: teto de sessões fora de 1 a 5.");
+  }
+  const cliente = await conectarNoDescartavel(url);
+  try {
+    await cliente.query("begin");
+    try {
+      const lidas = await cliente.query<{ id: string }>(
+        `select m.session_id::text as id from admin.sessao_mfa m
+           join auth.session s on s.id = m.session_id
+           join auth."user" u on u.id = s.user_id
+          where u.email = $1 order by m.session_id for update of m`,
+        [email.toLowerCase()],
+      );
+      const ids = lidas.rows.map((r) => r.id);
+      if (ids.length < 1 || ids.length > maximo) {
+        throw new Error(
+          `Recusado: ${ids.length} sessão(ões) de segundo fator do Admin; esperadas de 1 a ${maximo}; nada foi apagado.`,
+        );
+      }
+      const apagadas = await cliente.query(
+        "delete from admin.sessao_mfa where session_id = any($1::uuid[])",
+        [ids],
+      );
+      if (apagadas.rowCount !== ids.length) {
+        throw new Error("Recusado: a contagem apagada não bate com a lida; nada foi apagado.");
+      }
+      await cliente.query("commit");
+      return ids.length;
+    } catch (erro) {
+      await cliente.query("rollback").catch(() => {});
+      throw erro;
+    }
+  } finally {
+    await cliente.end().catch(() => {});
+  }
+}

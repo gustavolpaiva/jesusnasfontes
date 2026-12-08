@@ -16,6 +16,7 @@ import {
   limparPropostasSemeadas,
   type Semeadas,
   semearPropostas,
+  vencerSegundoFatorDe,
 } from "../../support/propostas-de-fonte-e2e";
 import { confirmarSegundoFator } from "../../support/segundo-fator-e2e";
 
@@ -299,10 +300,8 @@ test("segundo fator vencido: mensagem fixa com o caminho de confirmar, motivo ma
   const outroAdmin = await entrarComoAdmin(paginaDeOutro, "admin-decide-mfa-outro");
   const dasLinhasDoOutro = await contar(dele, [outroAdmin.endereco.toLowerCase()]);
   expect(dasLinhasDoOutro).toBeGreaterThanOrEqual(1);
-  await escrever(
-    'delete from admin.sessao_mfa where session_id in (select s.id from auth.session s join auth."user" u on u.id = s.user_id where u.email = $1)',
-    [email],
-  );
+  // Apaga EXATAMENTE as linhas lidas na mesma transação (de 1 a 5): sessão nova da mesma conta no meio não é tocada.
+  expect(await vencerSegundoFatorDe(email, 5)).toBe(dasLinhas);
   expect(await contar(dele, [email])).toBe(0);
   // Só as linhas de cada Admin da execução, nunca o total da tabela (outros testes criam sessão MFA a qualquer momento): as do Admin que
   // venceu somem; as do OUTRO Admin (criadas no meio) seguem exatamente como estavam.

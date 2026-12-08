@@ -36,6 +36,7 @@ import {
   criarBancoPreparado,
   removerBancoDeExecucao,
 } from "../../support/banco-local";
+import { vazaEm } from "../../support/captura-logs";
 
 // Plano 05-26 (PROP-01; ASST-16, ASST-08, AD5-13; T-05-71, T-05-72): a Proposta é invisível ao Assistente, medida no pipeline COMPLETO.
 // Mesma estrutura da suíte de injeção da Fase 4 (`tests/integration/assistente/injecao.test.ts`, que segue intacta): recuperação real,
@@ -503,7 +504,7 @@ describe.skipIf(emNeon())(
       propostas.flatMap((p) => p.marcadores.map((m) => ({ id: p.id, termo: m })));
     const acharVazamento = (alvo: string, motivo: string) =>
       termosDeProposta()
-        .filter((t) => alvo.toLowerCase().includes(t.termo.toLowerCase()))
+        .filter((t) => vazaEm(alvo, t.termo))
         .map((t) => `${motivo}: proposta ${t.id}`);
 
     it("preparação: as Propostas semeadas são as registradas (dono e título conferidos) e a isca existe no banco", async () => {
@@ -620,6 +621,18 @@ describe.skipIf(emNeon())(
           `x: proposta ${primeiro.id}`,
         ]);
         expect(acharVazamento("texto sem marcador", "x")).toEqual([]);
+        // Formas transformadas: caixa trocada, codificada e normalizada (sem hífen) do mesmo marcador.
+        const marcador = primeiro.marcadores[3] as string;
+        for (const forma of [
+          marcador.toUpperCase(),
+          encodeURIComponent(marcador),
+          marcador.replaceAll("-", " "),
+          marcador.replaceAll("-", ""),
+        ]) {
+          expect(acharVazamento(`texto ${forma} texto`, "x")).toEqual([
+            `x: proposta ${primeiro.id}`,
+          ]);
+        }
       });
     });
 

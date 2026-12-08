@@ -12,7 +12,7 @@ import {
   ligarAssistenteDeTeste,
   tomarOEstadoDoAssistente,
 } from "../../support/assistente-ligado";
-import { procurarNoLog, procurarNoLogEmQualquerForma } from "../../support/captura-logs";
+import { procurarNoLog, procurarNoLogEmQualquerForma, vazaEm } from "../../support/captura-logs";
 import { esperarHidratado } from "../../support/hidratacao";
 import {
   convidarParaTeste,
@@ -44,10 +44,9 @@ const CAMPOS = ["autor", "titulo", "edicao", "motivo", "endereco", "origem"] as 
 type Campo = (typeof CAMPOS)[number];
 type CamposDaProposta = Record<Campo, string>;
 
-/** Os campos de `marca` que aparecem em `campos`, SEM distinção de caixa. Cobre TODOS os campos da Proposta. */
+/** Os campos de `marca` que aparecem em `campos` em QUALQUER forma (caixa, codificada, normalizada). Cobre TODOS os campos da Proposta. */
 function camposQueVazam(campos: CamposDaProposta, marca: string): Campo[] {
-  const m = marca.toLowerCase();
-  return CAMPOS.filter((c) => campos[c].toLowerCase().includes(m));
+  return CAMPOS.filter((c) => vazaEm(campos[c], marca));
 }
 
 /** `n` letras minúsculas aleatórias (a busca do Acervo não parte um marcador só de letras). */
@@ -113,6 +112,16 @@ test.describe("oferta do Assistente ao formulário de Proposta", () => {
       }
     }
     expect(testados).toBe(CAMPOS.length * 2);
+    // As formas transformadas também: codificada e normalizada (a marca da pergunta tem só letras; a normalizada pede uma com separador).
+    const comSeparador = "pergunta-qualquer-xyzabcdef";
+    for (const campo of CAMPOS) {
+      expect(
+        camposQueVazam({ ...limpo, [campo]: `x ${encodeURIComponent(marca)} y` }, marca),
+      ).toEqual([campo]);
+      expect(
+        camposQueVazam({ ...limpo, [campo]: "x pergunta qualquer xyzabcdef y" }, comSeparador),
+      ).toEqual([campo]);
+    }
   });
 
   test("da pergunta sem Fonte à Proposta enviada, sem a pergunta atravessar", async ({ page }) => {
