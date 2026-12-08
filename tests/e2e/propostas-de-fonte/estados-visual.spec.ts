@@ -74,7 +74,20 @@ async function capturar(page: Page, nome: string): Promise<void> {
   await page.screenshot({ path: path.join(PASTA, `05-32-${nome}.png`), fullPage: true });
 }
 
+/** Espera as animações finitas (transições de 150 ms, fade do diálogo): lido no meio delas, o contraste é medido falso. */
+async function esperarAnimacoes(page: Page): Promise<void> {
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().iterations !== Number.POSITIVE_INFINITY)
+        .map((a) => a.finished.catch(() => undefined)),
+    ),
+  );
+}
+
 async function semViolacaoSeria(page: Page): Promise<void> {
+  await esperarAnimacoes(page);
   const { violations } = await new AxeBuilder({ page }).analyze();
   expect(violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
 }
