@@ -12,6 +12,7 @@ const COM_DIALOGO = new Set([
   "menu-aberto-admin",
   "conta-dialogo-apagar",
   "admin-ficha-dialogo",
+  "propostas-admin-dialogo",
 ]);
 // 100: a página de créditos tem 77 paradas com os "Usado em" do Acervo (plano 02-22); com 70 ela não era
 // percorrida até o fim.

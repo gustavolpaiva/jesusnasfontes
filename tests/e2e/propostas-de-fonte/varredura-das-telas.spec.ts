@@ -71,24 +71,27 @@ async function percorrerTeclado(page: Page, dialogo: boolean): Promise<Foco[]> {
     });
   }
   const passos: Foco[] = [];
-  try {
-    await andarAte(
-      page,
-      (atual) => {
-        if (atual.tag === "body") return true;
-        if (atual.tag === "nextjs-portal") return false;
-        if (passos.length > 2 && atual.tag === passos[0]?.tag && atual.nome === passos[0]?.nome) {
-          return true;
-        }
-        passos.push(atual);
-        exigirFocoVisivel(atual);
-        return false;
-      },
-      { max: 100 },
-    );
-  } catch (erro) {
-    if (passos.length === 0) throw erro;
-  }
+  // Sem engolir o erro de esgotamento: se o Tab não fecha o ciclo em 100 passos, a varredura reprova.
+  await andarAte(
+    page,
+    (atual) => {
+      if (atual.tag === "body") return true;
+      if (atual.tag === "nextjs-portal") return false;
+      const anterior = passos.at(-1);
+      // Sem armadilha: cada Tab leva a OUTRO elemento.
+      expect(
+        `${atual.tag}:${atual.nome}:${atual.x}:${atual.y}`,
+        `Tab ${passos.length + 1} ficou no mesmo elemento (${atual.nome})`,
+      ).not.toBe(anterior && `${anterior.tag}:${anterior.nome}:${anterior.x}:${anterior.y}`);
+      if (passos.length > 2 && atual.tag === passos[0]?.tag && atual.nome === passos[0]?.nome) {
+        return true;
+      }
+      passos.push(atual);
+      exigirFocoVisivel(atual);
+      return false;
+    },
+    { max: 100 },
+  );
   expect(passos.length, "o Tab percorreu algum elemento").toBeGreaterThan(0);
   const agora = await foco(page);
   if (agora.tag !== "nextjs-portal" && agora.tag !== "body") exigirFocoVisivel(agora);
