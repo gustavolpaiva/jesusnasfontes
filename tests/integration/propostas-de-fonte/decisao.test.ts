@@ -214,6 +214,7 @@ describe.skipIf(emNeon())("Proposta de fonte: decidir (0056)", () => {
       ["motivo nulo", "recusada", null],
       ["motivo só de quebras de linha (05-33a, banco r3)", "recusada", "\n\n\n"],
       ["motivo de três U+200B (05-33a, banco r4)", "recusada", "\u200b\u200b\u200b"],
+      ["motivo de três U+1BCA0 (05-33a, banco r5)", "recusada", "\u{1bca0}\u{1bca0}\u{1bca0}"],
       ["motivo de três seletores de variação (05-33a, banco r4)", "recusada", "\ufe0f\ufe0f\ufe0f"],
       ["motivo de três letras que a NFC reduz a duas (05-33a, banco r4)", "recusada", "e\u0301x"],
       [

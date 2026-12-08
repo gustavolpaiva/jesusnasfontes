@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { LIMITES } from "@/modules/propostas-de-fonte/campos";
@@ -340,6 +342,8 @@ describe.skipIf(emNeon())("Proposta de fonte: armazenamento, RLS e privilégios 
       ["junta-palavras", "\u2060"],
       ["hífen condicional", "\u00ad"],
       ["preenchimento hangul", "\u3164"],
+      ["formato do plano suplementar", "\u{1bca0}"],
+      ["sinal numerico arabe", "\u0600"],
     ];
     const CAMPOS_DE_TEXTO = ["autor", "titulo", "edicao", "motivo"] as const;
     for (const campo of CAMPOS_DE_TEXTO) {
@@ -349,6 +353,31 @@ describe.skipIf(emNeon())("Proposta de fonte: armazenamento, RLS e privilégios 
         expect(r?.restricao).toContain("caractere");
       });
     }
+    it("o check do banco cobre TODO caractere Cf, Zl, Zp e Default_Ignorable do Unicode do Node (05-33a, banco r5: lista a mao deixava U+1BCA0 passar)", async () => {
+      const migracao = readFileSync(
+        path.join(process.cwd(), "db", "migrations", "0055_proposta_de_fonte.sql"),
+        "utf-8",
+      );
+      const classe = /autor !~ '(\[[^']*\])'/.exec(migracao)?.[1];
+      expect(classe).toBeTruthy();
+      const alvo = /^[\p{Cf}\p{Default_Ignorable_Code_Point}\p{Zl}\p{Zp}]$/u;
+      const cps: number[] = [];
+      for (let cp = 0x80; cp <= 0x10ffff; cp++) {
+        if (cp >= 0xd800 && cp <= 0xdfff) continue;
+        if (alvo.test(String.fromCodePoint(cp))) cps.push(cp);
+      }
+      // Controle positivo do instrumento: a varredura achou a propriedade e o caso que escapou.
+      expect(cps).toContain(0x1bca0);
+      expect(cps.length).toBeGreaterThan(100);
+      const livres = await dono.query<{ cp: number }>(
+        "select cp from unnest($1::int[]) as cp where chr(cp) !~ $2",
+        [cps, classe],
+      );
+      expect(livres.rows.map((l) => l.cp.toString(16))).toEqual([]);
+      // Controle negativo: letra comum NAO casa a classe.
+      const comum = await dono.query("select 1 where chr(233) ~ $1", [classe]);
+      expect(comum.rowCount).toBe(0);
+    });
     it("o endereço também recusa caractere invisível", async () => {
       expect((await erroAoGravar(a, { endereco: "https://exemplo.invalid/\u200bx" }))?.codigo).toBe(
         "23514",
