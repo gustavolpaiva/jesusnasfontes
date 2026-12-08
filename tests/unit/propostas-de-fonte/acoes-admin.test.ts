@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { vazou } from "../../support/vazamento-do-texto";
 
 // Plano 05-12 (PROP-03, PROP-04; T-05-35 a T-05-37): a Server Action do Admin que decide uma Proposta. A guarda vem ANTES de tudo
 // (Admin com segundo fator), o segundo fator vencido devolve resultado (nunca redirecionamento mudo), o corpo inválido não chega ao
@@ -142,7 +143,7 @@ describe("sem Admin: nada acontece", () => {
     const r = (await decidirPropostaAction(pedido({ motivo: CANARIO }))) as Record<string, unknown>;
     expect(r).toMatchObject({ ok: false, motivo: "segundo-fator" });
     expect(typeof r.mensagem).toBe("string");
-    expect(JSON.stringify(r)).not.toContain(CANARIO);
+    expect(vazou(JSON.stringify(r), CANARIO)).toBe(false);
     expect(decidirProposta).not.toHaveBeenCalled();
     expect(comAdmin).not.toHaveBeenCalled();
     expect(revalidatePath).not.toHaveBeenCalled();
@@ -191,8 +192,8 @@ describe("com Admin válido", () => {
       const r = await decidirPropostaAction(pedido({ motivo: `${CANARIO} ok` }));
       expect(r).toEqual({ ok: false, motivo });
       expect(revalidatePath).not.toHaveBeenCalled();
-      expect(JSON.stringify(r)).not.toContain(CANARIO);
-      expect(JSON.stringify(espia.mock.calls)).not.toContain(CANARIO);
+      expect(vazou(JSON.stringify(r), CANARIO)).toBe(false);
+      expect(vazou(JSON.stringify(espia.mock.calls), CANARIO)).toBe(false);
       espia.mockRestore();
     });
   }

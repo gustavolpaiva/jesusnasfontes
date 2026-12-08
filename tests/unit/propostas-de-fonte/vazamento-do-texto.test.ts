@@ -1,0 +1,31 @@
+import { describe, expect, it } from "vitest";
+import { vazou } from "../../support/vazamento-do-texto";
+
+// Plano 05-33a (módulo r3): o detector de vazamento dos testes do módulo compara sem caixa e em NFC, e tem controle positivo de cada
+// transformação (um detector que nunca acusa não prova que nada vazou).
+
+describe("vazou: detector de vazamento por caixa e normalização", () => {
+  it("acusa a forma literal", () => {
+    expect(
+      vazou("falha com CANARIO-MOTIVO-NAO-PODE-VAZAR agora", "CANARIO-MOTIVO-NAO-PODE-VAZAR"),
+    ).toBe(true);
+  });
+  it("acusa a outra caixa (controle positivo da caixa)", () => {
+    expect(vazou("falha com canario-motivo-nao-pode-vazar", "CANARIO-MOTIVO-NAO-PODE-VAZAR")).toBe(
+      true,
+    );
+  });
+  it("acusa a outra forma Unicode: NFD no texto, NFC no valor, e o inverso (controle positivo da normalização)", () => {
+    expect(vazou("Cafe\u0301", "Caf\u00e9")).toBe(true);
+    expect(vazou("Caf\u00e9", "Cafe\u0301")).toBe(true);
+    expect(vazou("CAFE\u0301", "caf\u00e9")).toBe(true);
+  });
+  it("acusa dentro de objeto serializável, inclusive com aspas escapadas", () => {
+    expect(vazou({ a: [{ b: 'diz "Oi" ao CANARIO' }] }, 'diz "oi" ao canario')).toBe(true);
+  });
+  it("não acusa o que não está lá, e nulo ou indefinido não quebram", () => {
+    expect(vazou("nada a ver", "CANARIO-X")).toBe(false);
+    expect(vazou(undefined, "CANARIO-X")).toBe(false);
+    expect(vazou(null, "CANARIO-X")).toBe(false);
+  });
+});

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { ErroDeBanco } from "@/db/erro-banco";
 import { traduzirErroDeEnvio } from "@/modules/propostas-de-fonte/enviar";
+import { vazou } from "../../support/vazamento-do-texto";
 
 // Plano 05-09, tarefa 1 (PROP-01; AD5-01, AD5-08; T-05-27): o erro do banco vira UMA de quatro palavras, lida só de `code` e
 // `constraint` (no erro e na cadeia `cause`). A tradução nunca lê `message`, `detail` nem `query`. Texto de teste genérico.
@@ -96,7 +97,7 @@ describe("traduzirErroDeEnvio", () => {
       erro("99999"),
       new Error(CANARIO),
     ]) {
-      expect(String(traduzirErroDeEnvio(v))).not.toContain(CANARIO);
+      expect(vazou(String(traduzirErroDeEnvio(v)), CANARIO)).toBe(false);
     }
     expect(["limite", "duplicada", "invalida", "falha"]).toContain(r);
   });

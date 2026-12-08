@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { vazou } from "../../support/vazamento-do-texto";
 
 // Plano 05-10 (PROP-01, PROP-02; T-05-29 a T-05-31): a Server Action de envio da Proposta. A guarda vem antes de tudo, o dono é o da
 // sessão, o retorno é um dos cinco resultados fechados e o texto recebido nunca vai a log, retorno nem URL.
@@ -108,12 +109,12 @@ describe("falha inesperada", () => {
     enviarProposta.mockRejectedValue(erro);
     const r = await enviarPropostaAction({ ...corpo });
     expect(r).toEqual({ ok: false, motivo: "falha" });
-    expect(JSON.stringify(r)).not.toContain(MARCADOR);
+    expect(vazou(JSON.stringify(r), MARCADOR)).toBe(false);
     expect(registrarErro).toHaveBeenCalledTimes(1);
     expect(registrarErro).toHaveBeenCalledWith("proposta-acao-enviar", erro);
-    expect(JSON.stringify(registrarErro.mock.calls)).not.toContain(MARCADOR);
+    expect(vazou(JSON.stringify(registrarErro.mock.calls), MARCADOR)).toBe(false);
     for (const c of consoles) {
-      expect(JSON.stringify(c.mock.calls)).not.toContain(MARCADOR);
+      expect(vazou(JSON.stringify(c.mock.calls), MARCADOR)).toBe(false);
       c.mockRestore();
     }
     expect(revalidatePath).not.toHaveBeenCalled();

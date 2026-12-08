@@ -11,6 +11,7 @@ import {
   removerBancoDeExecucao,
 } from "../../support/banco-local";
 import { type CasoDeSessao, criarSessaoDeTeste } from "../../support/sessao-admin-banco";
+import { vazou } from "../../support/vazamento-do-texto";
 
 // Plano 05-13 (PROP-05; AD5-02, AD5-06, AD5-07; T-05-38, T-05-39): `listarMinhasPropostas` sobre `comEstudante` e o banco real.
 // Isolamento entre Estudantes, as três situações derivadas, ordem, paginação por cursor, forma exata do item (nada do Admin que decidiu,
@@ -377,7 +378,7 @@ describe.skipIf(emNeon())("listarMinhasPropostas contra o banco descartável (00
         );
         expect(erro).toBeInstanceOf(Error);
         expect((erro as Error).message).toBe("cursor inválido");
-        expect(String((erro as Error).message)).not.toContain(CANARIO);
+        expect(vazou(String((erro as Error).message), CANARIO)).toBe(false);
         // a recusa acontece antes de a porta do banco ser pedida
         expect(contagemDePortas).toBe(antes);
       });

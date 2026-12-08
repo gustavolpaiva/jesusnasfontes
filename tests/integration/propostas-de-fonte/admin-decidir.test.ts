@@ -12,6 +12,7 @@ import {
   removerBancoDeExecucao,
 } from "../../support/banco-local";
 import { type CasoDeSessao, criarSessaoDeTeste } from "../../support/sessao-admin-banco";
+import { vazou } from "../../support/vazamento-do-texto";
 
 // Plano 05-12 (PROP-03, PROP-04; AD5-02, AD5-03, AD5-06; T-05-35 a T-05-37): `decidirProposta` sobre `comAdmin` e a função do banco
 // `admin.decidir_proposta_de_fonte` (migração 0056). Banco descartável SÓ deste arquivo; fora do Neon. Texto de teste genérico.
@@ -222,8 +223,8 @@ describe.skipIf(emNeon())("decidirProposta (plano 05-12)", () => {
       expect(espia).toHaveBeenCalledTimes(1);
       const saida = JSON.stringify(espia.mock.calls);
       expect(saida).toContain("proposta-decidir");
-      expect(saida).not.toContain(CANARIO);
-      expect(JSON.stringify(r)).not.toContain(CANARIO);
+      expect(vazou(saida, CANARIO)).toBe(false);
+      expect(vazou(JSON.stringify(r), CANARIO)).toBe(false);
     });
 
     it("nenhum resultado de recusa carrega o motivo digitado", async () => {
@@ -232,7 +233,7 @@ describe.skipIf(emNeon())("decidirProposta (plano 05-12)", () => {
       const repetida = await decidirProposta(admin, corpo(id, "recusada", CANARIO), {
         porta: comAdmin,
       });
-      expect(JSON.stringify(repetida)).not.toContain(CANARIO);
+      expect(vazou(JSON.stringify(repetida), CANARIO)).toBe(false);
     });
 
     it("falha de chave estrangeira (23503) devolve inexistente", async () => {

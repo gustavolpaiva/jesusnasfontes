@@ -12,6 +12,7 @@ import {
   removerBancoDeExecucao,
 } from "../../support/banco-local";
 import { type CasoDeSessao, criarSessaoDeTeste } from "../../support/sessao-admin-banco";
+import { vazou } from "../../support/vazamento-do-texto";
 
 // Plano 05-09, tarefa 2 (PROP-01; AD5-01, AD5-08, AD5-10; T-05-26 a T-05-28): `enviarProposta` sobre `comEstudante` e o banco real.
 // Cinco resultados provados, entrada inválida sem gravar, o dono da linha vem do argumento, injeção por texto não vira SQL e o texto da
@@ -196,7 +197,7 @@ describe.skipIf(emNeon())("enviarProposta contra o banco descartável (0055 a 00
       const a = await novoEstudante();
       const r = await enviar(a, { motivo: `${CANARIO_DO_TEXTO}\u0007` });
       expect(r).toMatchObject({ ok: false, motivo: "invalida", campo: "motivo" });
-      expect(JSON.stringify(r)).not.toContain(CANARIO_DO_TEXTO);
+      expect(vazou(JSON.stringify(r), CANARIO_DO_TEXTO)).toBe(false);
     });
   });
 
@@ -259,8 +260,8 @@ describe.skipIf(emNeon())("enviarProposta contra o banco descartável (0055 a 00
       });
       expect(r).toEqual({ ok: false, motivo: "falha" });
       const saida = JSON.stringify([r, console_.mock.calls]);
-      expect(saida).not.toContain(CANARIO_DO_ERRO);
-      expect(saida).not.toContain(CANARIO_DO_TEXTO);
+      expect(vazou(saida, CANARIO_DO_ERRO)).toBe(false);
+      expect(vazou(saida, CANARIO_DO_TEXTO)).toBe(false);
       // controle positivo: o registro existiu e só tem contexto, código e classe
       expect(console_).toHaveBeenCalledTimes(1);
       expect(JSON.parse(String(console_.mock.calls[0]?.[0]))).toEqual({
@@ -275,7 +276,7 @@ describe.skipIf(emNeon())("enviarProposta contra o banco descartável (0055 a 00
       const console_ = vi.spyOn(console, "error").mockImplementation(() => {});
       const r = await enviarProposta(`nao-e-uuid-${CANARIO_DO_ERRO}`, corpo(), { porta });
       expect(r).toEqual({ ok: false, motivo: "falha" });
-      expect(JSON.stringify([r, console_.mock.calls])).not.toContain(CANARIO_DO_ERRO);
+      expect(vazou(JSON.stringify([r, console_.mock.calls]), CANARIO_DO_ERRO)).toBe(false);
     });
   });
 
