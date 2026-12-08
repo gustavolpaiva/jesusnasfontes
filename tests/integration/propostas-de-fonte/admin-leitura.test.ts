@@ -56,6 +56,8 @@ describe.skipIf(emNeon())("a leitura do Admin sobre as Propostas (plano 05-11)",
   };
   /** Semeia uma Proposta; `minutos` dá a data de criação (instante fixo mais N minutos). */
   const usos = new Map<string, number>();
+  /** IDs das Propostas criadas por ESTE caso (a limpeza apaga só estes, com teto exato; nunca "tudo que há no banco"). */
+  const semeadas: string[] = [];
   const semear = async (estudanteId: string, minutos: number, titulo?: string) => {
     seq += 1;
     // O banco limita as pendentes por Estudante (0057): depois de 4, a Proposta sai em nome de outro Estudante.
@@ -69,7 +71,9 @@ describe.skipIf(emNeon())("a leitura do Admin sobre as Propostas (plano 05-11)",
        returning id`,
       [estudanteId, String(minutos), titulo ?? `Título ${seq}`],
     );
-    return (r.rows[0] as { id: string }).id;
+    const id = (r.rows[0] as { id: string }).id;
+    semeadas.push(id);
+    return id;
   };
   const decidir = async (
     id: string,
@@ -92,8 +96,12 @@ describe.skipIf(emNeon())("a leitura do Admin sobre as Propostas (plano 05-11)",
   };
   const limpar = async () => {
     usos.clear();
-    await dono.query(`delete from ${TAREFA}`);
-    await dono.query(`delete from ${PROPOSTA}`);
+    const ids = semeadas.splice(0);
+    if (ids.length === 0) return;
+    await dono.query(`delete from ${TAREFA} where proposta_id = any($1::uuid[])`, [ids]);
+    const apagadas = await dono.query(`delete from ${PROPOSTA} where id = any($1::uuid[])`, [ids]);
+    // Teto exato: apagou as que registrou, nem mais nem menos (a decisão sai em cascata junto).
+    expect(apagadas.rowCount).toBe(ids.length);
   };
 
   beforeAll(async () => {
@@ -291,7 +299,10 @@ describe.skipIf(emNeon())("a leitura do Admin sobre as Propostas (plano 05-11)",
         expect(Array.isArray(r.itens)).toBe(true);
       }
       // A tabela segue de pé.
-      const n = await dono.query<{ n: number }>(`select count(*)::int as n from ${PROPOSTA}`);
+      const n = await dono.query<{ n: number }>(
+        `select count(*)::int as n from ${PROPOSTA} where id = any($1::uuid[])`,
+        [semeadas],
+      );
       expect(n.rows[0]?.n).toBe(21);
     });
 
@@ -395,11 +406,12 @@ describe.skipIf(emNeon())("a leitura do Admin sobre as Propostas (plano 05-11)",
 
     it("endereço ausente vem nulo", async () => {
       const e = await novoEstudante();
-      await dono.query(
+      const sem = await dono.query<{ id: string }>(
         `insert into ${PROPOSTA} (estudante_id, autor, titulo, edicao, motivo)
-         values ($1, 'A', 'T', 'E', 'M')`,
+         values ($1, 'A', 'T', 'E', 'M') returning id`,
         [e.id],
       );
+      semeadas.push((sem.rows[0] as { id: string }).id);
       const p = await lerFilaComSessao(admin, "pendentes", null, { porta });
       expect(p.itens[0]?.endereco).toBeNull();
       expect(p.itens[0]?.origem).toBe("formulario");

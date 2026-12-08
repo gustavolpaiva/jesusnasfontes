@@ -210,6 +210,29 @@ describe("lerProposta: forma estrita (PROP-02)", () => {
     });
     expect(recusa(lerProposta(o)).problema).toBe("forma");
   });
+  it("getter que devolve texto válido também é recusado: o acessor não chega a executar (05-33a, módulo r1)", () => {
+    let chamadas = 0;
+    const o = { ...valida };
+    Object.defineProperty(o, "autor", {
+      enumerable: true,
+      get() {
+        chamadas += 1;
+        return "Autor";
+      },
+    });
+    expect(recusa(lerProposta(o))).toMatchObject({ campo: "forma", problema: "forma" });
+    expect(chamadas).toBe(0);
+    const d = { ...valida };
+    Object.defineProperty(d, "motivo", {
+      enumerable: true,
+      get() {
+        chamadas += 1;
+        return "Motivo";
+      },
+    });
+    expect(recusa(lerProposta(d)).problema).toBe("forma");
+    expect(chamadas).toBe(0);
+  });
   it("origem desconhecida é recusada (o banco só aceita a lista fechada)", () => {
     expect(recusa(lerProposta({ ...valida, origem: "outra" }))).toMatchObject({
       campo: "origem",
@@ -579,6 +602,32 @@ describe("lerProposta: caracteres invisíveis recusados por propriedade Unicode 
       const antes = Array.from(c).some(proibido);
       const depois = Array.from(n).some(proibido);
       if (antes !== depois) falhas.push(hex(cp));
+    }
+    expect(falhas.slice(0, 20)).toEqual([]);
+  });
+
+  it("todo caractere da propriedade Default_Ignorable_Code_Point é recusado, inclusive os seletores de variação (05-33a, módulo r1)", () => {
+    const di = /^\p{Default_Ignorable_Code_Point}$/u;
+    const todos: number[] = [];
+    for (let cp = 0; cp <= 0x10ffff; cp++) {
+      if (cp >= 0xd800 && cp <= 0xdfff) continue;
+      if (di.test(String.fromCodePoint(cp))) todos.push(cp);
+    }
+    // Controle positivo do instrumento: a varredura achou a propriedade, e achou os seletores que a lista de classes deixava passar.
+    expect(todos).toContain(0xfe0f);
+    expect(todos).toContain(0xe0100);
+    expect(todos.length).toBeGreaterThan(100);
+    const falhas: string[] = [];
+    for (const cp of todos) {
+      if (cp === 0x0a || cp === 0x0d) continue;
+      const c = String.fromCodePoint(cp);
+      for (const campo of ["autor", "titulo", "edicao", "motivo"] as const) {
+        const r = lerProposta({ ...valida, [campo]: `a${c}b` });
+        if (!(r.ok === false && r.problema === "caractere")) falhas.push(`${hex(cp)} ${campo}`);
+      }
+      // Sozinho no campo, o invisível também não vira "texto".
+      const so = lerProposta({ ...valida, autor: c });
+      if (so.ok) falhas.push(`${hex(cp)} sozinho`);
     }
     expect(falhas.slice(0, 20)).toEqual([]);
   });

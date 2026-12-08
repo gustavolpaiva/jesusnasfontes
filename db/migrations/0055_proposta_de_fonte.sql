@@ -56,17 +56,18 @@ create table if not exists privado.proposta_de_fonte (
   ),
   constraint proposta_de_fonte_origem_valida check (origem in ('formulario', 'assistente')),
   -- Defesa em profundidade: o banco não confia na aplicação. Controles, largura zero e marcas direcionais, separadores de linha e de
-  -- parágrafo, bidirecionais, BOM e marcas de etiqueta (a lista de `campos.ts`). Só o motivo aceita quebra de linha (U+000A).
+  -- parágrafo, bidirecionais, BOM, marcas de etiqueta e a propriedade Default_Ignorable_Code_Point (inclui os seletores de variação
+  -- U+FE00 a U+FE0F e U+E0100 a U+E01EF; 05-33a, módulo r1), como `campos.ts`. Só o motivo aceita quebra de linha (U+000A).
   constraint proposta_de_fonte_autor_caractere check (
-    autor !~ '[\x01-\x1f\x7f-\x9f\u200b-\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069\ufeff\U000e0000-\U000e007f]'),
+    autor !~ '[\x01-\x1f\x7f-\x9f\u200b-\u200f\u2028\u2029\u202a-\u202e\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u2060-\u206f\u2800\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufff8\U000e0000-\U000e0fff]'),
   constraint proposta_de_fonte_titulo_caractere check (
-    titulo !~ '[\x01-\x1f\x7f-\x9f\u200b-\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069\ufeff\U000e0000-\U000e007f]'),
+    titulo !~ '[\x01-\x1f\x7f-\x9f\u200b-\u200f\u2028\u2029\u202a-\u202e\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u2060-\u206f\u2800\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufff8\U000e0000-\U000e0fff]'),
   constraint proposta_de_fonte_edicao_caractere check (
-    edicao !~ '[\x01-\x1f\x7f-\x9f\u200b-\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069\ufeff\U000e0000-\U000e007f]'),
+    edicao !~ '[\x01-\x1f\x7f-\x9f\u200b-\u200f\u2028\u2029\u202a-\u202e\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u2060-\u206f\u2800\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufff8\U000e0000-\U000e0fff]'),
   constraint proposta_de_fonte_endereco_caractere check (
-    endereco is null or endereco !~ '[\x01-\x1f\x7f-\x9f\u200b-\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069\ufeff\U000e0000-\U000e007f]'),
+    endereco is null or endereco !~ '[\x01-\x1f\x7f-\x9f\u200b-\u200f\u2028\u2029\u202a-\u202e\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u2060-\u206f\u2800\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufff8\U000e0000-\U000e0fff]'),
   constraint proposta_de_fonte_motivo_caractere check (
-    motivo !~ '[\x01-\x09\x0b-\x1f\x7f-\x9f\u200b-\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069\ufeff\U000e0000-\U000e007f]'),
+    motivo !~ '[\x01-\x09\x0b-\x1f\x7f-\x9f\u200b-\u200f\u2028\u2029\u202a-\u202e\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u2060-\u206f\u2800\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufff8\U000e0000-\U000e0fff]'),
   constraint proposta_de_fonte_duplicada unique (estudante_id, autor_normalizado, titulo_normalizado)
 );
 

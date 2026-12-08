@@ -335,6 +335,11 @@ describe.skipIf(emNeon())("Proposta de fonte: armazenamento, RLS e privilégios 
       ["isolado bidirecional", "\u2067"],
       ["BOM", "\ufeff"],
       ["marca de etiqueta", "\u{e0041}"],
+      ["seletor de variação", "\ufe0f"],
+      ["seletor de variação do suplemento", "\u{e0100}"],
+      ["junta-palavras", "\u2060"],
+      ["hífen condicional", "\u00ad"],
+      ["preenchimento hangul", "\u3164"],
     ];
     const CAMPOS_DE_TEXTO = ["autor", "titulo", "edicao", "motivo"] as const;
     for (const campo of CAMPOS_DE_TEXTO) {

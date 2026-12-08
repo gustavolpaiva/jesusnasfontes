@@ -49,10 +49,13 @@ export type DecisaoLida = {
  * direcionais, bidirecionais, junta-palavras, BOM, marcas de etiqueta), Zl e Zp (separadores de linha e parágrafo), Co
  * (uso privado), Cn (não atribuído, inclui não-caracteres) e Cs (substituto solto, UTF-16 inválido). Mais os
  * preenchimentos que são letra ou marca mas não desenham nada: U+034F, U+115F, U+1160, U+17B4, U+17B5, U+180E, U+2800
- * (braille em branco), U+3164 e U+FFA0. Espaços comuns (Zs) não entram: são colapsados em U+0020 adiante.
+ * (braille em branco), U+3164 e U+FFA0. Mais a propriedade `Default_Ignorable_Code_Point`, que o Unicode define para "não desenha
+ * nada" e que inclui os seletores de variação (U+FE00 a U+FE0F, U+E0100 a U+E01EF; categoria Mn, fora das classes acima: um deles
+ * sozinho passava como texto e dois títulos visualmente iguais geravam chaves de duplicata diferentes; 05-33a, módulo r1). Espaços
+ * comuns (Zs) não entram: são colapsados em U+0020 adiante.
  */
 const CARACTERE_PROIBIDO =
-  /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Co}\p{Cn}\p{Cs}\u115F\u1160\u17B4\u17B5\u180E\u2800\u3164\uFFA0]|\u034F/u;
+  /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Co}\p{Cn}\p{Cs}\p{Default_Ignorable_Code_Point}\u115F\u1160\u17B4\u17B5\u180E\u2800\u3164\uFFA0]|\u034F/u;
 
 const recusar = (campo: string, problema: Problema): Recusa => ({ ok: false, campo, problema });
 
@@ -117,7 +120,10 @@ function lerChaves(
   const copia: Record<string, unknown> = Object.create(null);
   for (const k of Object.keys(bruto)) {
     if (!permitidas.includes(k)) return recusar("forma", "forma");
-    copia[k] = bruto[k];
+    // Só propriedade de dado: um acessor (`get`) executaria código do chamador ao ser lido (05-33a, módulo r1).
+    const d = Object.getOwnPropertyDescriptor(bruto, k);
+    if (d === undefined || !("value" in d)) return recusar("forma", "forma");
+    copia[k] = d.value;
   }
   return { ok: true, valor: copia };
 }
