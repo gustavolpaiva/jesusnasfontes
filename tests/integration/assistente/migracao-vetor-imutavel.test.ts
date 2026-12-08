@@ -199,7 +199,14 @@ describe.skipIf(emNeon())(
 
         // ── as migrações reais: só a 0054 está pendente, e o executor termina sem erro de checksum ──
         const depois = await executarMigracoes({ url, ambiente: "dev", aviso });
-        expect(depois.aplicadas).toEqual([NOME_0054]);
+        // A 0054 é aplicada, sem erro de checksum, e NADA anterior a ela é reaplicado; as posteriores
+        // (derivadas do diretório, não de lista à mão) vêm depois, em ordem.
+        const reais = readdirSync(PASTA_REAL)
+          .filter((n) => /^\d{4}_.+\.sql$/.test(n))
+          .sort();
+        expect(depois.aplicadas).toEqual(reais.filter((n) => n >= NOME_0054));
+        expect(depois.aplicadas[0]).toBe(NOME_0054);
+        expect(depois.aplicadas.filter((n) => n < NOME_0054)).toEqual([]);
         expect(await buscar()).toEqual([CORRENTE]);
 
         // Idempotência do executor: nada mais pendente.
