@@ -304,3 +304,101 @@ export async function limparPropostasSemeadas(
     await cliente.end().catch(() => {});
   }
 }
+
+/** Dono -> IDs das Propostas que o TESTE criou e afirmou (o teto exato da limpeza é o tamanho deste registro). */
+export type PropostasRegistradas = Map<string, Set<string>>;
+
+async function idsDoDono(cliente: pg.Client, dono: string): Promise<string[]> {
+  const r = await cliente.query<{ id: string }>(
+    "select id::text as id from privado.proposta_de_fonte where estudante_id = $1::uuid order by id",
+    [dono],
+  );
+  return r.rows.map((x) => x.id);
+}
+
+/**
+ * Lê as Propostas do dono, exige que sejam EXATAMENTE `esperadas` (o que o teste afirma) e registra os IDs para a limpeza. As de `excluir`
+ * (as da semente, limpas por `limparPropostasSemeadas`) contam na afirmação mas não entram no registro. Chamar de novo troca o registro do dono.
+ */
+export async function registrarPropostasDoDono(
+  registro: PropostasRegistradas,
+  dono: string,
+  esperadas: number,
+  excluir: readonly string[] = [],
+  urlDoDono?: string,
+): Promise<void> {
+  const url = urlDoDono ?? process.env.DATABASE_URL_OWNER;
+  conferirBancoDescartavel(url);
+  if (!UUID.test(dono)) throw new Error("Recusado: dono malformado.");
+  const cliente = await conectarNoDescartavel(url);
+  try {
+    const ids = await idsDoDono(cliente, dono);
+    if (ids.length !== esperadas) {
+      throw new Error(
+        `A Proposta do teste não bate: ${ids.length} no banco, ${esperadas} afirmadas.`,
+      );
+    }
+    const meus = ids.filter((id) => !excluir.includes(id));
+    if (meus.length !== esperadas - excluir.length) {
+      throw new Error("As Propostas semeadas não estão todas entre as do dono.");
+    }
+    registro.set(dono, new Set(meus));
+  } finally {
+    await cliente.end().catch(() => {});
+  }
+}
+
+/**
+ * Limpeza por IDs REGISTRADOS, com teto exato: o dono de `donos` sem registro vale zero. Se o banco tem QUALQUER Proposta do dono fora do
+ * registro (uma criada por engano, uma a mais), aborta SEM apagar nada, para a evidência da regressão não sumir com a limpeza.
+ */
+export async function limparPropostasRegistradas(
+  registro: PropostasRegistradas,
+  donos: readonly string[],
+  urlDoDono?: string,
+): Promise<void> {
+  const url = urlDoDono ?? process.env.DATABASE_URL_OWNER;
+  conferirBancoDescartavel(url);
+  const todos = new Set([...donos, ...registro.keys()]);
+  const cliente = await conectarNoDescartavel(url);
+  try {
+    const alvos: string[] = [];
+    for (const dono of todos) {
+      if (!UUID.test(dono)) throw new Error("Recusado: dono malformado; nada foi apagado.");
+      const registradas = registro.get(dono) ?? new Set<string>();
+      const atuais = await idsDoDono(cliente, dono);
+      const extras = atuais.filter((id) => !registradas.has(id));
+      if (extras.length > 0) {
+        throw new Error(
+          `Limpeza abortada: ${extras.length} Proposta(s) do dono além das registradas; nada foi apagado.`,
+        );
+      }
+      alvos.push(...atuais);
+    }
+    const tarefas = await cliente.query<{ id: string }>(
+      "select id::text as id from admin.tarefa_de_ficha where proposta_id = any($1::uuid[])",
+      [alvos],
+    );
+    conferirTetosDaSemente(alvos.length, tarefas.rows.length);
+    if (alvos.length === 0) return;
+    await cliente.query("begin");
+    try {
+      await cliente.query("delete from admin.tarefa_de_ficha where proposta_id = any($1::uuid[])", [
+        alvos,
+      ]);
+      const apagadas = await cliente.query(
+        "delete from privado.proposta_de_fonte where id = any($1::uuid[])",
+        [alvos],
+      );
+      if (apagadas.rowCount !== alvos.length) {
+        throw new Error("Limpeza abortada: a contagem apagada não bate com o registro.");
+      }
+      await cliente.query("commit");
+    } catch (erro) {
+      await cliente.query("rollback").catch(() => {});
+      throw erro;
+    }
+  } finally {
+    await cliente.end().catch(() => {});
+  }
+}

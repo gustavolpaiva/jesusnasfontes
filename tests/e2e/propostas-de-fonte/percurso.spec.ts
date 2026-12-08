@@ -13,7 +13,9 @@ import {
 } from "../../support/login-e2e";
 import {
   conferirBancoDescartavel,
-  conferirTetosDaSemente,
+  limparPropostasRegistradas,
+  type PropostasRegistradas,
+  registrarPropostasDoDono,
 } from "../../support/propostas-de-fonte-e2e";
 
 // O PERCURSO INTEIRO da Proposta de fonte (plano 05-19; TRACER 3/3 (b); PROP-01, PROP-03, PROP-04, PROP-05; T-05-54, T-05-55). É o teste que
@@ -50,21 +52,13 @@ const MOTIVO_RECUSADA = `Percurso decisao recusada ${marca}: já há uma ediçã
 
 const donos: string[] = [];
 
+// Só o que esta execução criou: o percurso afirma cada Proposta que o formulário gerou (`registrarPropostasDoDono`: conta exata + IDs).
+// A limpeza apaga só esses IDs (e as tarefas de ficha delas), no banco descartável e sob o teto do helper; uma Proposta a mais, aborta.
+const registro: PropostasRegistradas = new Map();
+
 test.afterAll(async () => {
-  // Só o que esta execução criou, por ID de dono, no banco descartável e sob o teto do helper (passou do teto, aborta sem apagar).
   conferirBancoDescartavel(process.env.DATABASE_URL_OWNER);
-  for (const id of donos) {
-    const alvos = await contar(
-      "select count(*) as n from privado.proposta_de_fonte where estudante_id = $1",
-      [id],
-    );
-    conferirTetosDaSemente(alvos, alvos);
-    await escrever(
-      "delete from admin.tarefa_de_ficha where proposta_id in (select id from privado.proposta_de_fonte where estudante_id = $1)",
-      [id],
-    );
-    await escrever("delete from privado.proposta_de_fonte where estudante_id = $1", [id]);
-  }
+  await limparPropostasRegistradas(registro, donos);
 });
 
 const linhaDaFila = (page: Page, t: string) =>
@@ -196,6 +190,7 @@ test("o percurso inteiro: o Estudante propõe, o Admin decide, o Estudante vê (
 
     // 1) O Estudante propõe a primeira e a vê Pendente, com os textos que digitou.
     await propor(page, um);
+    await registrarPropostasDoDono(registro, donoA, 1);
     await page.getByRole("link", { name: "Ver minhas propostas" }).click();
     await expect(page).toHaveURL(/\/acervo\/propostas$/);
     const m1 = minha(page, um.titulo);
@@ -245,6 +240,7 @@ test("o percurso inteiro: o Estudante propõe, o Admin decide, o Estudante vê (
 
     // 5) Segunda Proposta: pendente, depois recusada com motivo. A ordem e a contagem seguem as decisões.
     await propor(page, dois);
+    await registrarPropostasDoDono(registro, donoA, 2);
     await page.goto(MINHAS);
     const itens = page.locator('[data-slot="proposta-minha"]').filter({ hasText: marca });
     await expect(itens).toHaveCount(2);

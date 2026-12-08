@@ -16,14 +16,15 @@ import {
   convidarParaTeste,
   emailDeTeste,
   entrarPorLink,
-  escrever,
   idDoUsuario,
   lerTexto,
 } from "../../support/login-e2e";
 import {
   conferirBancoDescartavel,
-  conferirTetosDaSemente,
+  limparPropostasRegistradas,
   limparPropostasSemeadas,
+  type PropostasRegistradas,
+  registrarPropostasDoDono,
   type Semeadas,
   semearPropostas,
 } from "../../support/propostas-de-fonte-e2e";
@@ -44,19 +45,15 @@ const semPalavra = (t: string) => t.replace(/^\S+\.\s+/, "");
 const donos: string[] = [];
 const registros: { prefixo: string; semeadas: Semeadas }[] = [];
 
+// Propostas que o formulário criou: o teste as afirma por `registrarCriadas` (conta exata + IDs). A limpeza apaga só esses IDs; uma a mais, aborta.
+const registro: PropostasRegistradas = new Map();
+const registrarCriadas = (id: string, n: number, semeadas: readonly string[] = []) =>
+  registrarPropostasDoDono(registro, id, n, semeadas);
+
 test.afterAll(async () => {
   for (const r of registros) await limparPropostasSemeadas(r.prefixo, r.semeadas);
-  // As Propostas que o próprio formulário criou: só as dos Estudantes de teste desta execução, por ID de dono.
-  // O mesmo padrão da semente: só o banco descartável desta execução e o teto de alvos do helper; passou do teto, aborta sem apagar.
   conferirBancoDescartavel(process.env.DATABASE_URL_OWNER);
-  for (const id of donos) {
-    const alvos = await contar(
-      "select count(*) as n from privado.proposta_de_fonte where estudante_id = $1",
-      [id],
-    );
-    conferirTetosDaSemente(alvos, 0);
-    await escrever("delete from privado.proposta_de_fonte where estudante_id = $1", [id]);
-  }
+  await limparPropostasRegistradas(registro, donos);
 });
 
 /** Um Estudante de teste novo, já logado numa página nova; o id dele entra na limpeza. */
@@ -177,7 +174,7 @@ test("o Estudante propõe: a Proposta fica pendente, dele, com os textos digitad
   await expect(page.getByText(v.motivo)).toHaveCount(0);
 
   // O banco: UMA Proposta deste Estudante, pendente, com os textos exatos e origem `formulario`.
-  expect(await contarDe(id)).toBe(1);
+  await registrarCriadas(id, 1);
   const lido = (coluna: string) =>
     lerTexto(`select ${coluna} as t from privado.proposta_de_fonte where estudante_id = $1`, [id]);
   expect(await lido("autor")).toBe(v.autor);
@@ -236,7 +233,7 @@ test("campo obrigatório vazio: erro do campo, o resto preservado, nada gravado;
   await campo(page, "Motivo").fill(v.motivo);
   await botao(page).click();
   await expect(page.getByRole("heading", { level: 2, name: "Proposta enviada" })).toBeVisible();
-  expect(await contarDe(id)).toBe(1);
+  await registrarCriadas(id, 1);
 });
 
 test("vários campos vazios: resumo de erros com o foco, um link por campo, nada gravado", async ({
@@ -288,7 +285,7 @@ test("recusa do servidor por campo (caractere proibido, endereço inválido): er
   await campo(page, "Endereço (opcional)").fill("");
   await botao(page).click();
   await expect(page.getByRole("heading", { level: 2, name: "Proposta enviada" })).toBeVisible();
-  expect(await contarDe(id)).toBe(1);
+  await registrarCriadas(id, 1);
   expect(
     await lerTexto(
       "select coalesce(endereco, 'NULO') as t from privado.proposta_de_fonte where estudante_id = $1",
@@ -486,7 +483,7 @@ test('"Propor outra" reinicia TODO o estado: nenhum aviso, erro ou contador da e
   // Envia e reinicia.
   await botao(page).click();
   await expect(page.getByRole("heading", { level: 2, name: "Proposta enviada" })).toBeVisible();
-  expect(await contarDe(id)).toBe(1);
+  await registrarCriadas(id, 1);
   await page.getByRole("button", { name: "Propor outra" }).click();
   // Tudo vazio e sem resíduo: sem aviso de limite, sem erro, contadores em zero, sem aviso de envio, botão pronto.
   for (const { nome, id: campoId, teto } of CAMPOS_COM_TETO) {
@@ -517,7 +514,7 @@ test("o servidor aceita o teto em pontos de código que a tela deixa digitar", a
   });
   await botao(page).click();
   await expect(page.getByRole("heading", { level: 2, name: "Proposta enviada" })).toBeVisible();
-  expect(await contarDe(id)).toBe(1);
+  await registrarCriadas(id, 1);
   expect(
     await lerTexto(
       "select char_length(autor)::text as t from privado.proposta_de_fonte where estudante_id = $1",
@@ -557,7 +554,7 @@ test("?origem=assistente: faixa sem a pergunta, a Proposta grava `assistente`; o
   await preencher(page, v);
   await botao(page).click();
   await expect(page.getByRole("heading", { level: 2, name: "Proposta enviada" })).toBeVisible();
-  expect(await contarDe(id)).toBe(1);
+  await registrarCriadas(id, 1);
   expect(
     await lerTexto("select origem as t from privado.proposta_de_fonte where estudante_id = $1", [
       id,
@@ -577,7 +574,7 @@ test("os resultados da ação: duplicada e limite mostram a mensagem fixa, mant�
   await preencher(page, v);
   await botao(page).click();
   await expect(page.getByRole("heading", { level: 2, name: "Proposta enviada" })).toBeVisible();
-  expect(await contarDe(id)).toBe(1);
+  await registrarCriadas(id, 1);
 
   // "Propor outra" volta ao formulário vazio; a MESMA obra (autor e título) é duplicada.
   await page.getByRole("button", { name: "Propor outra" }).click();
@@ -600,13 +597,13 @@ test("os resultados da ação: duplicada e limite mostram a mensagem fixa, mant�
   );
   await expect(campo(page, "Edição")).toHaveValue(outraEdicao);
   await expect(botao(page)).toBeEnabled();
-  expect(await contarDe(id)).toBe(1);
+  await registrarCriadas(id, 1);
 
   // Controle positivo da duplicada: outro título passa.
   await campo(page, "Título").fill(marcador("titulooutro"));
   await botao(page).click();
   await expect(page.getByRole("heading", { level: 2, name: "Proposta enviada" })).toBeVisible();
-  expect(await contarDe(id)).toBe(2);
+  await registrarCriadas(id, 2);
 });
 
 test("teto de pendentes: com o Estudante no limite o aviso aparece e nada grava; com uma vaga a menos, grava", async ({
@@ -628,12 +625,13 @@ test("teto de pendentes: com o Estudante no limite o aviso aparece e nada grava;
     recusadas: 0,
   });
   registros.push({ prefixo, semeadas: quase });
+  const idsDaSemente = quase.pendentes.map((x) => x.id);
   await abrir(page);
   const ultimo = valido("f");
   await preencher(page, ultimo);
   await botao(page).click();
   await expect(page.getByRole("heading", { level: 2, name: "Proposta enviada" })).toBeVisible();
-  expect(await contarDe(id)).toBe(limite);
+  await registrarCriadas(id, limite, idsDaSemente);
 
   // Agora no limite: o próximo é recusado com o aviso fixo, o texto fica e o botão volta.
   await page.getByRole("button", { name: "Propor outra" }).click();
@@ -645,7 +643,7 @@ test("teto de pendentes: com o Estudante no limite o aviso aparece e nada grava;
   await expect(aviso.getByRole("link", { name: "Ver minhas propostas" })).toBeVisible();
   await expect(campo(page, "Motivo")).toHaveValue(v.motivo);
   await expect(botao(page)).toBeEnabled();
-  expect(await contarDe(id)).toBe(limite);
+  await registrarCriadas(id, limite, idsDaSemente);
 });
 
 test("erro de rede no envio: mensagem fixa de falha, texto preservado, botão volta; nada gravado", async ({
@@ -669,7 +667,7 @@ test("erro de rede no envio: mensagem fixa de falha, texto preservado, botão vo
   await page.unroute("**/acervo/propor");
   await botao(page).click();
   await expect(page.getByRole("heading", { level: 2, name: "Proposta enviada" })).toBeVisible();
-  expect(await contarDe(id)).toBe(1);
+  await registrarCriadas(id, 1);
 });
 
 test("enviar antes de hidratar não põe o texto na URL: o botão vale só depois; Enter num campo não envia", async ({

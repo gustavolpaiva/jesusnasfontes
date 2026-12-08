@@ -9,7 +9,10 @@ import {
 import {
   conferirBancoDescartavel,
   conferirTetosDaSemente,
+  limparPropostasRegistradas,
   limparPropostasSemeadas,
+  type PropostasRegistradas,
+  registrarPropostasDoDono,
   semearPropostas,
 } from "../../support/propostas-de-fonte-e2e";
 
@@ -471,6 +474,72 @@ describe.skipIf(emNeon())("Semente de Propostas de fonte (plano 05-14)", () => {
         );
       },
     );
+  });
+
+  describe("limparPropostasRegistradas (teto exato: o que o teste registrou, nada além)", () => {
+    const semear = (estudanteId: string, prefixo: string, pendentes: number) =>
+      semearPropostas({
+        urlDoDono: banco?.url,
+        estudanteId,
+        prefixo,
+        pendentes,
+        aprovadas: 0,
+        recusadas: 0,
+      });
+
+    it("apaga exatamente as registradas, e só as do dono registrado", async () => {
+      const a = await novoEstudante();
+      const b = await novoEstudante();
+      await semear(a, "Registro Q", 2);
+      await semear(b, "Registro R", 1);
+      const registro: PropostasRegistradas = new Map();
+      await registrarPropostasDoDono(registro, a, 2, [], banco?.url);
+      expect(registro.get(a)?.size).toBe(2);
+      await limparPropostasRegistradas(registro, [a], banco?.url);
+      expect(await situacoes(a)).toEqual({});
+      expect(await situacoes(b)).toEqual({ pendente: 1 });
+    });
+
+    it("uma Proposta a mais que as registradas aborta SEM apagar nada (a evidência fica)", async () => {
+      const a = await novoEstudante();
+      await semear(a, "Registro S", 1);
+      const registro: PropostasRegistradas = new Map();
+      await registrarPropostasDoDono(registro, a, 1, [], banco?.url);
+      await semear(a, "Registro T", 1); // criada por engano depois do registro
+      await expect(limparPropostasRegistradas(registro, [a], banco?.url)).rejects.toThrow(
+        /além das registradas/,
+      );
+      expect(await situacoes(a)).toEqual({ pendente: 2 });
+    });
+
+    it("dono sem registro vale zero: qualquer Proposta dele aborta a limpeza", async () => {
+      const a = await novoEstudante();
+      await semear(a, "Registro U", 1);
+      await expect(limparPropostasRegistradas(new Map(), [a], banco?.url)).rejects.toThrow(
+        /além das registradas/,
+      );
+      expect(await situacoes(a)).toEqual({ pendente: 1 });
+    });
+
+    it("o registro exige a quantidade que o teste afirma e respeita as semeadas excluídas", async () => {
+      const a = await novoEstudante();
+      const semeadas = await semear(a, "Registro V", 2);
+      const registro: PropostasRegistradas = new Map();
+      await expect(registrarPropostasDoDono(registro, a, 3, [], banco?.url)).rejects.toThrow(
+        /não bate/,
+      );
+      await registrarPropostasDoDono(
+        registro,
+        a,
+        2,
+        semeadas.pendentes.map((x) => x.id),
+        banco?.url,
+      );
+      expect(registro.get(a)?.size).toBe(0);
+      await limparPropostasSemeadas("Registro V", semeadas, banco?.url);
+      await limparPropostasRegistradas(registro, [a], banco?.url);
+      expect(await situacoes(a)).toEqual({});
+    });
   });
 
   describe("posse do banco", () => {

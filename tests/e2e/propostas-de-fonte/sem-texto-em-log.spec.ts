@@ -139,20 +139,53 @@ async function preencher(
   if (v.endereco !== undefined) await campo(page, "Endereço (opcional)").fill(v.endereco);
 }
 
-type Vigia = { urls: string[]; titulos: string[]; corpos: string[]; falhas: { ligada: boolean } };
+type Vigia = {
+  urls: string[];
+  titulos: string[];
+  corpos: string[];
+  falhas: { ligada: boolean };
+  /** Uma leitura por resposta de erro (POST ou status de erro) vista: `esperarCorpos` as aguarda TODAS e não engole falha. */
+  leituras: Promise<void>[];
+  /** Quantas respostas de erro o navegador viu (contada no ato, antes da leitura do corpo). */
+  vistas: { n: number };
+  /** Respostas cujo corpo não pôde ser lido: medição incompleta, nunca silêncio. */
+  naoLidas: string[];
+};
+const PRAZO_DA_LEITURA_DO_CORPO = 15_000;
 function vigiar(page: Page): Vigia {
-  const vigia: Vigia = { urls: [], titulos: [], corpos: [], falhas: { ligada: false } };
+  const vigia: Vigia = {
+    urls: [],
+    titulos: [],
+    corpos: [],
+    falhas: { ligada: false },
+    leituras: [],
+    vistas: { n: 0 },
+    naoLidas: [],
+  };
   page.on("request", (r) => vigia.urls.push(r.url()));
   page.on("framenavigated", (f) => vigia.urls.push(f.url()));
   // Corpo de erro: toda resposta de POST (a Server Action) enquanto um caminho de falha roda, e toda resposta com status de erro.
-  page.on("response", async (r) => {
+  page.on("response", (r) => {
     if (!vigia.falhas.ligada && r.status() < 400) return;
     if (r.request().method() !== "POST" && r.status() < 400) return;
-    try {
-      vigia.corpos.push(await r.text());
-    } catch {
-      // corpo de fluxo (RSC) que não fecha: a URL e o log seguem observados
-    }
+    vigia.vistas.n += 1;
+    const leitura = Promise.race([
+      r.text(),
+      new Promise<never>((_, rejeitar) =>
+        setTimeout(
+          () => rejeitar(new Error("prazo da leitura do corpo")),
+          PRAZO_DA_LEITURA_DO_CORPO,
+        ),
+      ),
+    ]).then(
+      (texto) => {
+        vigia.corpos.push(texto);
+      },
+      (erro: unknown) => {
+        vigia.naoLidas.push(`${r.status()} ${erro instanceof Error ? erro.message : "erro"}`);
+      },
+    );
+    vigia.leituras.push(leitura);
   });
   return vigia;
 }
@@ -177,6 +210,15 @@ async function registrarCriada(dono: string, titulo: string): Promise<void> {
     [dono, titulo],
   );
   criadas.push({ id, dono, titulo });
+}
+
+/** Espera TODAS as leituras de corpo em curso e exige que cada resposta de erro vista tenha sido lida (nenhuma engolida, nenhuma pendente). */
+async function esperarCorpos(vigias: Vigia[]): Promise<void> {
+  await Promise.all(vigias.flatMap((v) => v.leituras));
+  for (const v of vigias) {
+    expect(v.naoLidas, "nenhum corpo de resposta ficou sem leitura").toEqual([]);
+    expect(v.corpos.length, "cada resposta de erro vista teve o corpo lido").toBe(v.vistas.n);
+  }
 }
 
 /** Coleta o que há de observável agora (log lido do disco, URLs, títulos, corpos de erro) e devolve os vazamentos. */
@@ -305,6 +347,7 @@ test("o percurso inteiro (enviar, ler, decidir, ler a decisão) e os caminhos de
     expect(vigiaAdmin.urls.length).toBeGreaterThan(5);
     expect(vigia.titulos.length).toBeGreaterThanOrEqual(3);
     expect(vigiaAdmin.titulos.length).toBeGreaterThanOrEqual(2);
+    await esperarCorpos([vigia, vigiaAdmin]);
     expect(varrer([vigia, vigiaAdmin], campos), "percurso feliz").toEqual([]);
 
     // 5. Caminhos de falha: erro de validação (campo vazio), caractere recusado (bidirecional, por escape) e limite.
@@ -371,10 +414,10 @@ test("o percurso inteiro (enviar, ler, decidir, ler a decisão) e os caminhos de
         ),
       ),
     };
-    expect(
-      vigia.corpos.length,
-      "o corpo das respostas de falha foi coletado",
-    ).toBeGreaterThanOrEqual(2); // o campo vazio é barrado na própria tela (sem POST); caractere e limite vão ao servidor
+    await esperarCorpos([vigia, vigiaAdmin]);
+    // O campo vazio é barrado na própria tela (sem POST); caractere e limite vão ao servidor: DUAS respostas de erro, exatamente.
+    expect(vigia.vistas.n, "respostas de falha vistas no Estudante").toBe(2);
+    expect(vigia.corpos.length, "corpos de falha lidos no Estudante").toBe(2);
     expect(varrer([vigia, vigiaAdmin], camposFalha), "caminhos de falha").toEqual([]);
   } finally {
     await contexto.close();
