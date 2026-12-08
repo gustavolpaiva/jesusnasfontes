@@ -364,6 +364,19 @@ describe.skipIf(emNeon())("Proposta de fonte: armazenamento, RLS e privilégios 
       expect(r?.restricao).toBe("proposta_de_fonte_duplicada");
     });
 
+    it("a mesma obra em formas Unicode canonicamente equivalentes (NFC e NFD) viola proposta_de_fonte_duplicada, mesmo em inserção direta (05-33a, banco r2)", async () => {
+      // Estudante próprio: o `a` do arquivo já carrega pendentes de outros casos e o limite (0057) entraria antes da duplicata.
+      const nfc = randomUUID();
+      await dono.query(`insert into auth."user" (id, email, role) values ($1, $2, 'estudante')`, [
+        nfc,
+        `nfc-${nfc.slice(0, 8)}@exemplo.invalid`,
+      ]);
+      await gravar(nfc, { autor: "Autor NFC", titulo: "Jos\u00e9 em NFC" });
+      const r = await erroAoGravar(nfc, { autor: "Autor NFC", titulo: "Jose\u0301 em NFC" });
+      expect(r?.codigo).toBe("23505");
+      expect(r?.restricao).toBe("proposta_de_fonte_duplicada");
+    });
+
     it("obras DISTINTAS cujo autor e título, juntos por um delimitador, dariam o mesmo texto são aceitas (sem colisão por concatenação)", async () => {
       await gravar(a, { autor: "A|B", titulo: "C" });
       expect(await erroAoGravar(a, { autor: "A", titulo: "B|C" })).toBeNull();

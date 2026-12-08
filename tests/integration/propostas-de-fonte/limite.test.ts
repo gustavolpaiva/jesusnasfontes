@@ -237,6 +237,29 @@ describe.skipIf(emNeon())("limite de Propostas pendentes por Estudante (0057)", 
       return { resultado, bloqueadaAntes };
     }
 
+    it("fora de READ COMMITTED a inserção é recusada (0A000): o retrato antigo contaria cinco e aceitaria a sexta (05-33a, MÉDIA da r2 do banco)", async () => {
+      for (const nivel of ["repeatable read", "serializable"]) {
+        // Um Estudante novo por nível: nada é apagado para voltar ao estado de partida.
+        const a = await novoEstudante();
+        await semear(a, LIMITE_DE_PENDENTES - 1);
+        // O retrato é tomado ANTES da inserção da outra conexão (uma leitura abre o retrato); sem a recusa, a contagem seria de 4.
+        await c1.query(`begin isolation level ${nivel}`);
+        let erro: { code?: string } | undefined;
+        try {
+          await c1.query("select set_config('app.estudante_id', $1, true)", [a]);
+          await c1.query(`select count(*) from ${PROPOSTA}`);
+          expect(await inserir(c2, a)).toEqual({ ok: true });
+          await c1.query(INSERIR, [a, `Título ${randomUUID()}`]);
+        } catch (e) {
+          erro = e as { code?: string };
+        } finally {
+          await c1.query("rollback");
+        }
+        expect(erro?.code, nivel).toBe("0A000");
+        expect(await contar(a), nivel).toBe(LIMITE_DE_PENDENTES);
+      }
+    });
+
     it("determinística: com 4 pendentes e duas transações sobrepostas, a segunda ESPERA a trava por Estudante e é recusada ao ver a quinta", async () => {
       const a = await novoEstudante();
       await semear(a, LIMITE_DE_PENDENTES - 1);

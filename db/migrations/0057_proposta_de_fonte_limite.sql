@@ -34,6 +34,13 @@ as $f$
 declare
   pendentes integer;
 begin
+  -- Só vale em READ COMMITTED (mesma decisão da 0019): em REPEATABLE READ ou SERIALIZABLE o retrato da transação é anterior à espera pela
+  -- trava, e a contagem veria as pendentes de antes da inserção que acabou de confirmar (seis pendentes em vez de cinco). Recusar é mais
+  -- simples de provar do que reler; nenhum caminho do produto insere Proposta fora do nível padrão.
+  if current_setting('transaction_isolation') <> 'read committed' then
+    raise exception using errcode = '0A000',
+      message = 'limite de propostas pendentes: esta escrita exige READ COMMITTED';
+  end if;
   -- A trava vem ANTES da contagem; a contagem é uma instrução nova (READ COMMITTED), então enxerga o que a transação anterior confirmou.
   perform pg_advisory_xact_lock(hashtext('proposta_de_fonte_limite'), hashtext(new.estudante_id::text));
   select count(*)::integer into pendentes

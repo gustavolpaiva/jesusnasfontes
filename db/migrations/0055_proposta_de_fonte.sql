@@ -33,10 +33,11 @@ create table if not exists privado.proposta_de_fonte (
   origem text not null default 'formulario',
   -- A mesma obra do mesmo Estudante: minúsculas e espaços repetidos viram um, em CADA campo. As duas expressões ficam em colunas
   -- separadas e a unicidade é sobre as duas: juntar autor e título por um delimitador faria obras distintas colidirem ("A|B" + "C" e "A" + "B|C").
-  -- A aplicação já grava o texto com espaço colapsado e aparado (`campos.ts`: NFC, `\s+` vira um espaço, trim); aqui só a caixa e o espaço
-  -- repetido entram na chave, e o que o JavaScript trata como espaço além do ASCII (NBSP e afins) já chega normalizado.
-  autor_normalizado text generated always as (lower(regexp_replace(btrim(autor), '\s+', ' ', 'g'))) stored,
-  titulo_normalizado text generated always as (lower(regexp_replace(btrim(titulo), '\s+', ' ', 'g'))) stored,
+  -- A aplicação já grava o texto em NFC, com espaço colapsado e aparado (`campos.ts`), mas o banco não confia nela (05-33a, banco r2): a chave
+  -- também aplica NFC, então "José" e "Jose" + U+0301 são a MESMA obra mesmo numa inserção direta. O que o JavaScript trata como espaço além
+  -- do ASCII (NBSP e afins) já chega normalizado.
+  autor_normalizado text generated always as (lower(regexp_replace(btrim(normalize(autor, nfc)), '\s+', ' ', 'g'))) stored,
+  titulo_normalizado text generated always as (lower(regexp_replace(btrim(normalize(titulo, nfc)), '\s+', ' ', 'g'))) stored,
   constraint proposta_de_fonte_pk primary key (id),
   constraint proposta_de_fonte_estudante_fk foreign key (estudante_id) references auth."user" (id) on delete cascade,
   -- Tetos em pontos de código (os mesmos de `LIMITES` em `campos.ts`).
