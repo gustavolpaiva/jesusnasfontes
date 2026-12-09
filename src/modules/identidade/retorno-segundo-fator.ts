@@ -13,7 +13,14 @@ export const ROTAS_DE_RETORNO: readonly string[] = [
   "/admin/assistente",
   "/admin/acervo/propostas",
   "/admin/retornos",
+  "/admin/cadastro-aberto",
+  "/admin/cadastros",
 ];
+
+/** A moderação de cadastros também volta com o filtro que o Admin via: só os três valores conhecidos, a consulta inteira (plano 06-31). */
+const FILTROS_DOS_CADASTROS: readonly string[] = ["aguardando", "aprovadas", "recusadas"].map(
+  (f) => `/admin/cadastros?filtro=${f}`,
+);
 
 export const DESTINO_PADRAO = "/admin";
 
@@ -24,7 +31,7 @@ const RESTO = /^[a-z0-9][a-z0-9._~-]{0,159}$/;
 /** O caminho de retorno se for aceito; `null` caso contrário (nunca lança). */
 export function retornoSeguro(valor: unknown): string | null {
   if (typeof valor !== "string" || valor.length === 0 || valor.length > 200) return null;
-  if (ROTAS_DE_RETORNO.includes(valor)) return valor;
+  if (ROTAS_DE_RETORNO.includes(valor) || FILTROS_DOS_CADASTROS.includes(valor)) return valor;
   const prefixo = PREFIXOS_DE_RETORNO.find((p) => valor.startsWith(p));
   if (!prefixo) return null;
   const resto = valor.slice(prefixo.length);

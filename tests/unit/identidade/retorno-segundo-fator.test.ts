@@ -84,6 +84,48 @@ describe("fila de retornos do Admin (plano 06-17)", () => {
   });
 });
 
+describe("chave do cadastro aberto e moderação (plano 06-31)", () => {
+  it("controle positivo: as duas telas voltam, a moderação também com cada filtro conhecido", () => {
+    for (const v of [
+      "/admin/cadastro-aberto",
+      "/admin/cadastros",
+      "/admin/cadastros?filtro=aguardando",
+      "/admin/cadastros?filtro=aprovadas",
+      "/admin/cadastros?filtro=recusadas",
+    ]) {
+      expect(retornoSeguro(v)).toBe(v);
+      expect(destinoDepoisDoSegundoFator(v)).toBe(v);
+    }
+    expect(
+      enderecoDoSegundoFator("/admin/segundo-fator", "/admin/cadastros?filtro=aprovadas"),
+    ).toBe(
+      `/admin/segundo-fator?retorno=${encodeURIComponent("/admin/cadastros?filtro=aprovadas")}`,
+    );
+  });
+
+  it.each([
+    ["convites por volta escondida", "/admin/cadastros/../convites"],
+    ["subcaminho de cadastros", "/admin/cadastros/x"],
+    ["barra final de cadastros", "/admin/cadastros/"],
+    ["filtro desconhecido", "/admin/cadastros?filtro=todos"],
+    ["filtro vazio", "/admin/cadastros?filtro="],
+    ["filtro com resto", "/admin/cadastros?filtro=aprovadas&ver=1"],
+    ["filtro com prefixo extra", "/admin/cadastros?x=1&filtro=aprovadas"],
+    ["filtro em maiúsculas", "/admin/cadastros?filtro=APROVADAS"],
+    ["âncora", "/admin/cadastros?filtro=aprovadas#x"],
+    ["chave com barra final", "/admin/cadastro-aberto/"],
+    ["chave com consulta", "/admin/cadastro-aberto?filtro=aprovadas"],
+    ["chave com subcaminho", "/admin/cadastro-aberto/x"],
+    ["prefixo parecido", "/admin/cadastro-abertox"],
+    ["externo", "https://externo.invalid/admin/cadastro-aberto"],
+    ["externo com filtro", "https://externo.invalid/admin/cadastros?filtro=aprovadas"],
+    ["barra dupla", "//admin/cadastros"],
+  ])("recusa %s", (_nome, valor) => {
+    expect(retornoSeguro(valor)).toBeNull();
+    expect(destinoDepoisDoSegundoFator(valor)).toBe(DESTINO_PADRAO);
+  });
+});
+
 describe("rotas exatas (plano 02-21)", () => {
   it("a lista de graus propostos, a fila de revisão do Mapa e o painel do Assistente são aceitos, e só eles", () => {
     expect(ROTAS_DE_RETORNO).toEqual([
@@ -92,6 +134,8 @@ describe("rotas exatas (plano 02-21)", () => {
       "/admin/assistente",
       "/admin/acervo/propostas",
       "/admin/retornos",
+      "/admin/cadastro-aberto",
+      "/admin/cadastros",
     ]);
     expect(retornoSeguro("/admin/assistente")).toBe("/admin/assistente");
     expect(retornoSeguro("/admin/acervo/propostas")).toBe("/admin/acervo/propostas");
