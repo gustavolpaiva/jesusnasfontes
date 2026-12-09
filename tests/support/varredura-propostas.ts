@@ -13,10 +13,25 @@ export const ALVOS: string[] = [
   "src/app/(estudante)/(leitura)/acervo/propostas/**",
   "src/app/(admin)/admin/acervo/propostas/**",
   "src/components/propostas-de-fonte/**",
+  // Fase 6 (plano 06-19, AD6-08, RET-08): o texto do retorno do Estudante é tão não confiável quanto o da Proposta.
+  "src/modules/retornos/**",
+  "src/app/(estudante)/retornos/**",
+  "src/app/(admin)/admin/retornos/**",
 ];
 
 /** Única exceção declarada: `new URL(` (análise de sintaxe local, sem rede) neste arquivo. */
 const ARQUIVO_COM_URL = "src/modules/propostas-de-fonte/campos.ts";
+
+/**
+ * Segunda exceção declarada (plano 06-19): o identificador `FormData` (regra `arquivo/api`) nestes três arquivos do retorno. Eles só
+ * LEEM o envelope do formulário de texto (`new FormData(form)` no cliente; `instanceof FormData` nas Server Actions, que recusam valor
+ * que não seja texto). Nenhuma outra regra de arquivo é afrouxada neles; em qualquer outro arquivo o `FormData` continua acusado.
+ */
+const ARQUIVOS_COM_FORMDATA = new Set([
+  "src/app/(estudante)/retornos/enviar/formulario-retorno.tsx",
+  "src/modules/retornos/acoes.ts",
+  "src/modules/retornos/acoes-admin.ts",
+]);
 
 // Regras nomeadas, por categoria.
 const REDE_FETCH = "rede/fetch";
@@ -173,6 +188,8 @@ function violacoesDe(arquivo: string, fonte: string): Set<string> {
   };
 
   const visitar = (no: ts.Node): void => {
+    // exceção declarada (06-19): `FormData` nos três arquivos de fronteira do retorno; `File`, `Blob`, type="file" etc. seguem acusados
+    if (ts.isIdentifier(no) && no.text === "FormData" && ARQUIVOS_COM_FORMDATA.has(arquivo)) return;
     // identificadores proibidos (propriedade, chamada, `new`, tipo, nome de atributo JSX)
     if (ts.isIdentifier(no)) {
       const regra = IDENTIFICADORES[no.text];

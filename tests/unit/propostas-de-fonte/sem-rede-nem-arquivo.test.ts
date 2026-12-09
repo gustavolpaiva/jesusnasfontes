@@ -285,6 +285,9 @@ export const aviso = "nunca chame fetch(", ola = \`sem rede: window.open(enderec
       "src/app/(estudante)/(leitura)/acervo/propostas/**",
       "src/app/(admin)/admin/acervo/propostas/**",
       "src/components/propostas-de-fonte/**",
+      "src/modules/retornos/**",
+      "src/app/(estudante)/retornos/**",
+      "src/app/(admin)/admin/retornos/**",
     ]);
   });
 
