@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import pg from "pg";
+import ts from "typescript";
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
 import {
   type BancoDeExecucao,
@@ -369,11 +370,21 @@ const PADROES_QUE_LIGAM_NO_CONTEXTO_DA_CHAVE: RegExp[] = [
 ];
 /** Alvo interpolado: a constante que guarda o nome da tabela da chave e é usada como alvo de escrita (`update ${CONFIG} set ...`). */
 function escreveEmAlvoInterpolado(texto: string): boolean {
-  const nomes = [
-    ...texto.matchAll(
-      /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=;\n]+)?=\s*[^;\n]*cadastro_aberto_config/gi,
-    ),
-  ].map((m) => (m[1] ?? "").replace(/\$/g, "\\$"));
+  // Constantes pelo AST (06-47 r4): anotação de tipo em várias linhas, `as const`, `satisfies` e qualquer quebra de linha não a escondem.
+  const nomes: string[] = [];
+  const arquivo = ts.createSourceFile("x.ts", texto, ts.ScriptTarget.Latest, true);
+  const ir = (n: ts.Node) => {
+    if (
+      ts.isVariableDeclaration(n) &&
+      ts.isIdentifier(n.name) &&
+      n.initializer &&
+      /cadastro_aberto_config/i.test(n.initializer.getText())
+    ) {
+      nomes.push(n.name.text.replace(/\$/g, "\\$"));
+    }
+    ts.forEachChild(n, ir);
+  };
+  ir(arquivo);
   return nomes.some((n) =>
     new RegExp(
       `\\b(update|insert\\s+into|delete\\s+from|truncate(\\s+table)?)\\s+(only\\s+)?\\$\\{\\s*${n}\\s*\\}`,
@@ -466,6 +477,10 @@ describe("Nenhum outro caminho liga a chave nos testes (Task 2)", () => {
         // r3: constante com anotação de tipo.
         "const CONFIG: string = 'admin.cadastro_aberto_config'; await dono.query(`delete from ${CONFIG}`);",
         "const CONFIG: Readonly<string> = 'admin.cadastro_aberto_config'; await dono.query(`truncate ${CONFIG}`);",
+        // r4: anotação de tipo em várias linhas, `as const`, `satisfies`, inicializador em outra linha.
+        "const CONFIG: Readonly<\n  string\n> = 'admin.cadastro_aberto_config'; await dono.query(`truncate ${CONFIG}`);",
+        "const CONFIG = 'admin.cadastro_aberto_config' as const; await dono.query(`delete from ${CONFIG}`);",
+        "const CONFIG =\n  'admin.cadastro_aberto_config' satisfies string; await dono.query(`update ${CONFIG} set aberto = 't'`);",
       ];
       for (const [i, texto] of escritas.entries()) {
         const nome = join(raiz, "integration", `escrita${i}.test.ts`);

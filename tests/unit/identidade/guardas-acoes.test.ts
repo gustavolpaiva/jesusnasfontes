@@ -64,11 +64,8 @@ const temExport = (no: ts.Node) =>
 /** Só CHAMADAS reais contam: comentário, string e referência sem parênteses não são guarda (06-47 r2, ALTA). Devolve "nome(" por chamada. */
 function chamadasDe(no: ts.Node): string {
   const nomes: string[] = [];
-  const ehFuncao = (n: ts.Node) =>
-    ts.isArrowFunction(n) ||
-    ts.isFunctionExpression(n) ||
-    ts.isFunctionDeclaration(n) ||
-    ts.isMethodDeclaration(n);
+  // Toda forma de função executável sob demanda: arrow, expressão, declaração, método, acessor (get/set) e construtor (06-47 r4).
+  const ehFuncao = (n: ts.Node) => ts.isFunctionLike(n) || ts.isClassLike(n);
   // `(async () => { ... })()`: a função é o alvo da chamada e roda dentro do corpo.
   const invocadaNaHora = (n: ts.Node): boolean => {
     let pai = n.parent;
@@ -283,6 +280,13 @@ describe("guarda das Server Actions", () => {
     const comoCallback = `${base}export async function d() { [1].map(async () => { await exigirAdmin(); }); return 1; }`;
     const aninhadaDeclarada = `${base}export async function d() { async function v() { await exigirAdmin(); } return 1; }`;
     for (const f of [aninhadaMorta, comoCallback, aninhadaDeclarada]) {
+      expect(acoesSemGuarda(f, new Set(), ADMIN)).toEqual(["d"]);
+    }
+    const comGetter = `${base}export async function d() { const o = { get validar() { exigirAdmin(); return true; } }; return 1; }`;
+    const comSetter = `${base}export async function d() { const o = { set validar(v: number) { exigirAdmin(); } }; return 1; }`;
+    const comMetodo = `${base}export async function d() { const o = { validar() { exigirAdmin(); } }; return 1; }`;
+    const comClasse = `${base}export async function d() { class C { constructor() { exigirAdmin(); } m() { exigirAdmin(); } } return 1; }`;
+    for (const f of [comGetter, comSetter, comMetodo, comClasse]) {
       expect(acoesSemGuarda(f, new Set(), ADMIN)).toEqual(["d"]);
     }
     const naHora = `${base}export async function d() { await (async () => { await exigirAdmin(); })(); return 1; }`;
