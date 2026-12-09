@@ -36,7 +36,7 @@ import {
 
 // O diálogo de decisão da fila de Retornos (RET-05; AD6-03, AD6-35; UI-SPEC Tela 3). Nenhuma lógica de permissão aqui: a guarda é a da
 // ação e a do banco. O motivo digitado fica só no estado do componente: nunca vai à URL, a registro ou a armazenamento. O contador
-// e a validação usam as funções do módulo (`normalizarTexto`, `lerDecisaoDeRetorno`): medem como o banco mede. Não importa nada do Assistente.
+// e a validação usam as funções do módulo (`normalizarTexto`, `lerDecisaoDeRetorno`): medem como o banco mede. Não importa nada do módulo de IA.
 
 type Decisao = "acatado" | "recusado";
 const VERBO: Record<Decisao, "Acatar" | "Recusar"> = { acatado: "Acatar", recusado: "Recusar" };

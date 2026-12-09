@@ -82,7 +82,7 @@ export default async function PaginaAdministracao() {
     ),
   ]);
   // As três áreas novas (plano 06-41; RET-04, ABRE-02, ABRE-05): mesmas regras das outras — leitura que falha deixa a linha sem
-  // contagem e o link segue valendo; o estado da chave em palavras, como o Assistente (nunca "Desligado" por falha de leitura).
+  // contagem e o link segue valendo; o estado da chave em palavras, como o painel da IA (nunca "Desligado" por falha de leitura).
   const [retornosPendentes, cadastrosAguardando, chaveDoCadastro] = await Promise.all([
     contar(contarRetornosPendentes, (n) =>
       n === 0 ? "Nenhum retorno pendente" : plural(n, "retorno pendente", "retornos pendentes"),
