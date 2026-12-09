@@ -5,7 +5,6 @@ import { StatusMessage } from "@/components/estado/status-message";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
-import { semQueda, textoDe } from "@/lib/sem-queda";
 import {
   entrarComCodigo,
   type ResultadoCodigo,
@@ -20,16 +19,6 @@ const ERROS_DO_CODIGO = {
   limite: "Muitas tentativas em pouco tempo. Espere um minuto e tente de novo.",
   falha: "Não conseguimos entrar agora. Confira sua conexão e tente de novo.",
 } as const;
-
-// A conexão que cai vira o `falha` do servidor, com o código digitado (06-47.2); no reenvio a contagem não recomeça (a rodada não anda).
-const entrarSemQueda = semQueda<ResultadoCodigo>(entrarComCodigo, (_anterior, dados) => ({
-  codigoDigitado: textoDe(dados, "codigo").replace(/\s/g, ""),
-  resultado: "falha",
-}));
-const reenviarSemQueda = semQueda<ResultadoReenvio>(reenviarAcesso, (anterior) => ({
-  rodada: anterior.rodada,
-  resultado: "falha",
-}));
 
 const INICIAL_CODIGO: ResultadoCodigo = { codigoDigitado: "" };
 const INICIAL_REENVIO: ResultadoReenvio = { rodada: 0 };
@@ -47,8 +36,8 @@ function useEspera(reinicio: number) {
 }
 
 export function FormularioCodigo({ email }: { email: string }) {
-  const [estado, acao, pendente] = useActionState(entrarSemQueda, INICIAL_CODIGO);
-  const [reenvio, acaoReenvio, reenviando] = useActionState(reenviarSemQueda, INICIAL_REENVIO);
+  const [estado, acao, pendente] = useActionState(entrarComCodigo, INICIAL_CODIGO);
+  const [reenvio, acaoReenvio, reenviando] = useActionState(reenviarAcesso, INICIAL_REENVIO);
   const [codigo, setCodigo] = useState("");
   const restante = useEspera(reenvio.rodada);
   const aberto = restante === ESPERA_SEGUNDOS;

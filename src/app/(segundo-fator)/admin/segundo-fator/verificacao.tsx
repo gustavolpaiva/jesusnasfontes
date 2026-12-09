@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
-import { semQueda } from "@/lib/sem-queda";
 import {
   type ResultadoSegundoFator,
   usarCodigoDeRecuperacao,
@@ -16,16 +15,11 @@ import { mensagemDoResultado } from "./mensagem";
 
 const INICIAL: ResultadoSegundoFator = {};
 
-// A conexão que cai vira o `falha` do servidor, não a fronteira de erro (06-47.2).
-const aoFalhar = (): ResultadoSegundoFator => ({ resultado: "falha" });
-const verificarSemQueda = semQueda(verificarSegundoFator, aoFalhar);
-const recuperarSemQueda = semQueda(usarCodigoDeRecuperacao, aoFalhar);
-
 export function Verificacao({ retorno = null }: { retorno?: string | null }) {
   const [recuperacao, setRecuperacao] = useState(false);
   const [codigo, setCodigo] = useState("");
-  const [estadoApp, acaoApp, pendenteApp] = useActionState(verificarSemQueda, INICIAL);
-  const [estadoRec, acaoRec, pendenteRec] = useActionState(recuperarSemQueda, INICIAL);
+  const [estadoApp, acaoApp, pendenteApp] = useActionState(verificarSegundoFator, INICIAL);
+  const [estadoRec, acaoRec, pendenteRec] = useActionState(usarCodigoDeRecuperacao, INICIAL);
   const erro = mensagemDoResultado(
     recuperacao ? estadoRec : estadoApp,
     recuperacao ? "recuperacao" : "aplicativo",
