@@ -304,6 +304,12 @@ begin
     raise exception using errcode = '42501',
       message = 'privilegio fora da matriz: objeto admin.convite, papel jnf_app com update de tabela (so por coluna)';
   end if;
+  -- `truncate` ignora gatilho e política de linha: a aplicação nunca o tem aqui (nem references, trigger ou maintain).
+  if has_table_privilege('jnf_app', tabela, 'truncate,references,trigger' || manutencao)
+     or has_any_column_privilege('jnf_app', tabela, 'references') then
+    raise exception using errcode = '42501',
+      message = 'privilegio fora da matriz: objeto admin.convite, papel jnf_app com truncate, references, trigger ou manutencao';
+  end if;
   foreach coluna in array array['moderado_em', 'moderado_por', 'motivo_moderacao'] loop
     if has_column_privilege('jnf_app', tabela, coluna, 'update,references') then
       raise exception using errcode = '42501',

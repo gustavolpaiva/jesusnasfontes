@@ -207,6 +207,32 @@ describe.skipIf(emNeon())("migração 0062: idempotência e autoverificação", 
       desfazer: () => `revoke update on ${CONVITE} from jnf_app; ${GRANT_PADRAO}`,
       cita: /papel jnf_app com update de tabela/,
     },
+    // 06-47 (achado MEDIA do revisor, fatia banco-cadastro r1): a autoverificação só olhava `update` e repasse do `jnf_app`;
+    // `truncate` ignora o gatilho e a política de linha e apagaria todos os convites.
+    {
+      nome: "`jnf_app` ganha truncate no convite",
+      conceder: () => `grant truncate on ${CONVITE} to jnf_app`,
+      desfazer: () => `revoke truncate on ${CONVITE} from jnf_app`,
+      cita: /papel jnf_app com truncate, references, trigger ou manutencao/,
+    },
+    {
+      nome: "`jnf_app` ganha trigger no convite",
+      conceder: () => `grant trigger on ${CONVITE} to jnf_app`,
+      desfazer: () => `revoke trigger on ${CONVITE} from jnf_app`,
+      cita: /papel jnf_app com truncate, references, trigger ou manutencao/,
+    },
+    {
+      nome: "`jnf_app` ganha references na tabela do convite",
+      conceder: () => `grant references on ${CONVITE} to jnf_app`,
+      desfazer: () => `revoke references on ${CONVITE} from jnf_app`,
+      cita: /papel jnf_app com truncate, references, trigger ou manutencao/,
+    },
+    {
+      nome: "`jnf_app` ganha references só numa coluna do convite",
+      conceder: () => `grant references (email_norm) on ${CONVITE} to jnf_app`,
+      desfazer: () => `revoke references (email_norm) on ${CONVITE} from jnf_app`,
+      cita: /papel jnf_app com truncate, references, trigger ou manutencao/,
+    },
     {
       nome: "`jnf_app` perde o update em `moderacao` (a transição legítima quebraria)",
       conceder: () => `revoke update (moderacao) on ${CONVITE} from jnf_app`,
