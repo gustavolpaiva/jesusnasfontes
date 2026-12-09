@@ -64,13 +64,8 @@ test("chave fechada: /cadastro é a mesma 404 de qualquer endereço inexistente"
   page,
 }) => {
   const cadastro = await page.goto("/cadastro");
-  // debt: o status é 200 com a tela de 404 (o `loading.tsx` do grupo já mandou o primeiro byte); o corpo é o mesmo. Registrado, não escondido.
-  test.info().annotations.push({
-    type: "debt",
-    description: `status de /cadastro fechado: ${cadastro?.status()}`,
-  });
-  expect([200, 404]).toContain(cadastro?.status());
-  // O 404 chega depois do "Carregando…" do grupo (a causa do status 200): espera a tela final antes de ler.
+  // 06-47: o status também é 404, não só o corpo (sem `loading.tsx` acima da página, `notFound()` ainda muda o status).
+  expect(cadastro?.status()).toBe(404);
   await page.getByRole("heading", { level: 1, name: "Página não encontrada" }).waitFor();
   const textoCadastro = await page.locator("body").innerText();
   const outro = await page.goto(`/${PREFIXO}-nao-existe`);

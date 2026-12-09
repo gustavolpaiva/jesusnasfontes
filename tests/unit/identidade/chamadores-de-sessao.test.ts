@@ -37,7 +37,11 @@ const ROTAS_PUBLICAS = new Map<string, string>([
   ],
   ["app/(publico)/privacidade/page.tsx", "aviso público: texto puro do aviso"],
   ["app/(publico)/creditos/page.tsx", "créditos públicos; só os slugs das Fontes publicadas"],
-  ["app/(publico)/cadastro/page.tsx", "cadastro aberto: notFound() com a chave fechada (06-36)"],
+  ["app/(cadastro-publico)/layout.tsx", "casca do cadastro aberto; nenhum dado"],
+  [
+    "app/(cadastro-publico)/cadastro/page.tsx",
+    "cadastro aberto: notFound() com a chave fechada (06-36)",
+  ],
   ["app/casca-teste/page.tsx", "só desenvolvimento e teste; notFound() em produção"],
   ["app/api/ambiente/route.ts", "devolve só o rótulo do ambiente do banco"],
   ["app/api/cron/purga-assistente/route.ts", "cron: exige Bearer CRON_SECRET (503 sem segredo)"],

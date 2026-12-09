@@ -10,9 +10,8 @@ import { FormularioCadastro } from "./formulario-cadastro";
 // a resposta é a mesma de qualquer endereço inexistente. Nada aqui diz à tela pública que a chave existe.
 export const dynamic = "force-dynamic";
 
-// debt: o `loading.tsx` do grupo `(publico)` manda o primeiro byte (status 200) antes de o corpo da página rodar, então `notFound()` aqui
-// devolve a tela de 404 com status 200 (medido no e2e do 06-36; `generateMetadata` com `notFound()` não muda isso). O corpo é idêntico ao
-// de um endereço inexistente, mas o STATUS ainda distingue. Fechar exige tocar o `proxy.ts` ou o layout/loading do grupo (fora do 06-36).
+// A página mora no grupo `(cadastro-publico)`, sem `loading.tsx`: com um carregando acima, o primeiro byte (status 200) sai antes de
+// `notFound()` e o STATUS distinguiria o cadastro fechado de um endereço inexistente (achado do Codex no 06-47). O e2e exige 404.
 export default async function PaginaCadastro() {
   if (!(await cadastroAberto())) notFound();
   return (
