@@ -75,6 +75,13 @@ export const convite = administracao.table("convite", {
   criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
   aceitoEm: timestamp("aceito_em", { withTimezone: true }),
   revogadoEm: timestamp("revogado_em", { withTimezone: true }),
+  // Migração 0062 (cadastro aberto): `origem` admin|aberto e a moderação. As linhas antigas são admin/aprovada. As três últimas só a função
+  // `admin.moderar_cadastro` escreve (a aplicação não tem UPDATE nelas).
+  origem: text("origem").notNull().default("admin"),
+  moderacao: text("moderacao").notNull().default("aprovada"),
+  moderadoEm: timestamp("moderado_em", { withTimezone: true }),
+  moderadoPor: uuid("moderado_por").references(() => usuario.id, { onDelete: "set null" }),
+  motivoModeracao: text("motivo_moderacao"),
 });
 
 export const sessaoMfa = administracao.table("sessao_mfa", {

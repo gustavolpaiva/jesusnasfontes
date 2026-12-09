@@ -43,6 +43,7 @@ const SET_NULL_ESPERADO = new Set([
   "admin.decisao_de_retorno.por",
   "admin.cadastro_aberto_config.por",
   "admin.cadastro_aberto_historico.por",
+  "admin.convite.moderado_por",
 ]);
 
 describe("catálogo: exportar e apagar a conta cobrem toda tabela", () => {
