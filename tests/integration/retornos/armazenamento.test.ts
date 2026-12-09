@@ -238,6 +238,23 @@ describe.skipIf(emNeon())("Retorno: armazenamento, RLS e privilégios (0058)", (
       ).toBe("23514");
     });
 
+    it("o teto vale DEPOIS da normalização NFC (06-47: U+0344 vira dois pontos de código)", async () => {
+      const unico = await novoEstudante("nfc-teto");
+      // U+0344 decompõe em U+0308 U+0301 na NFC: 751 viram 1.502 pontos de código, acima do teto de 1.500.
+      const texto = "̈́".repeat(751);
+      expect(texto.normalize("NFC").length).toBeGreaterThan(LIMITES.texto);
+      const longo = await erroAoGravar(unico, { texto });
+      expect(longo?.codigo).toBe("23514");
+      expect(longo?.restricao).toBe("retorno_texto_tamanho");
+      const ref = "̈́".repeat(101);
+      expect(Array.from(ref.normalize("NFC")).length).toBeGreaterThan(LIMITES.referencia);
+      const refLonga = await erroAoGravar(unico, { referencia: ref });
+      expect(refLonga?.codigo).toBe("23514");
+      expect(refLonga?.restricao).toBe("retorno_referencia_tamanho");
+      // Controle positivo: no teto exato depois da NFC passa.
+      expect(await erroAoGravar(unico, { texto: "̈́".repeat(750) })).toBeNull();
+    });
+
     it.each([
       ["tipo fora da lista", { tipo: "outro" }, "retorno_tipo_valido"],
       ["alvo fora da lista", { alvo: "pagina" }, "retorno_alvo_valido"],

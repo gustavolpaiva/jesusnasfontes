@@ -32,9 +32,9 @@ create table if not exists privado.retorno (
   constraint retorno_tipo_valido check (tipo in ('ajuste', 'correcao', 'melhoria')),
   constraint retorno_alvo_valido check (alvo in ('site', 'passagem', 'ficha', 'mapa')),
   constraint retorno_origem_valida check (origem in ('formulario')),
-  -- Tetos em pontos de código, sobre o texto aparado do mesmo jeito (os mesmos de `LIMITES` em `campos.ts`).
-  constraint retorno_texto_tamanho check (char_length(regexp_replace(texto, '^[\s\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+|[\s\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+$', '', 'g')) between 1 and 1500),
-  constraint retorno_referencia_tamanho check (referencia is null or char_length(regexp_replace(referencia, '^[\s\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+|[\s\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+$', '', 'g')) between 1 and 200),
+  -- Tetos em pontos de código, sobre o texto aparado e em NFC (06-47: U+0344 dobra na NFC) (os mesmos de `LIMITES` em `campos.ts`).
+  constraint retorno_texto_tamanho check (char_length(normalize(regexp_replace(texto, '^[\s\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+|[\s\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+$', '', 'g'), nfc)) between 1 and 1500),
+  constraint retorno_referencia_tamanho check (referencia is null or char_length(normalize(regexp_replace(referencia, '^[\s\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+|[\s\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+$', '', 'g'), nfc)) between 1 and 200),
   -- Defesa em profundidade: a MESMA classe de invisíveis da Proposta (0055). Só o texto aceita quebra de linha (U+000A); a referência é de uma linha só.
   constraint retorno_texto_caractere check (
     texto !~ '[\x01-\x09\x0b-\x1f\x7f-\x9f\u00ad\u034f\u0600-\u0605\u061c\u06dd\u070f\u0890-\u0891\u08e2\u115f-\u1160\u17b4-\u17b5\u180b-\u180f\u200b-\u200f\u2028-\u202e\u2060-\u206f\u2800\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufffb\U000110bd\U000110cd\U00013430-\U0001343f\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0000-\U000e0fff]'),
