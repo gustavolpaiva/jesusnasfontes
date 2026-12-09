@@ -71,7 +71,10 @@ test("Admin vê a chave fechada, o texto jurídico não liberado, Ligar desabili
   await expect(page.getByRole("heading", { level: 1, name: "Cadastro aberto" })).toBeVisible();
   await expect(page.getByText("Cadastro aberto: não")).toBeVisible();
   await expect(page.getByText("Texto jurídico liberado: não")).toBeVisible();
-  await expect(page.getByText("Desligado. Nunca foi ligado.")).toBeVisible();
+  // "Nunca foi ligado" só vale com o histórico vazio na partida: outra spec do mesmo banco (historico-da-chave) liga e desliga antes.
+  if (historicoNoInicio === 0)
+    await expect(page.getByText("Desligado. Nunca foi ligado.")).toBeVisible();
+  else await expect(page.getByText(/^Desligado desde /)).toBeVisible();
   await expect(page.getByText("Texto jurídico não liberado.")).toBeVisible();
 
   const ligar = page.locator('[data-slot="ligar-chave"]');
