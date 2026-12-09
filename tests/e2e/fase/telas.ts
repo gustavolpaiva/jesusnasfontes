@@ -206,6 +206,9 @@ async function semearERegistrarRetornos(
 
 /** Apaga o que as telas `retornos-` semearam neste processo (só IDs registrados). Devolve quantas semeaduras limpou. */
 export async function limparRetornosDaVarredura(): Promise<number> {
+  // A semente memoizada morre junto com as linhas: outra spec do MESMO processo (fase/algarismos depois de cadastro-aberto) não pode
+  // reaproveitar um prefixo já apagado (rodada 06-48: "FilaRet ... retorno pendente 1" não achada).
+  retornosDaVarredura = undefined;
   const lote = retornosRegistrados.splice(0);
   for (const { prefixo, semeados } of lote) await limparRetornosPorPrefixo(prefixo, semeados);
   return lote.length;
@@ -249,6 +252,7 @@ export async function limparCadastroAbertoDaVarredura(): Promise<{
   usuarios: number;
   verificacoes: number;
 }> {
+  cadastrosDaVarredura = undefined;
   return limparCadastroAberto(PREFIXO_CADASTRO);
 }
 
