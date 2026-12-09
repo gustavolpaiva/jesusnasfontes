@@ -124,6 +124,27 @@ async function moverParaAnaliseDoAdmin(emailNorm: string): Promise<void> {
     .where(eq(convite.emailNorm, emailNorm))
     .limit(1);
   if (antes[0]?.origem !== "aberto" || antes[0].moderacao !== "aguardando_email") return;
+  try {
+    await passarParaAFila(emailNorm);
+  } catch (erro) {
+    // Fila cheia (06-47.1): o gatilho da 0063 recusa com P0001 a transição que levaria a fila a 201. A confirmação do e-mail NÃO falha e a
+    // resposta ao visitante é a mesma (ABRE-06): o convite fica `aguardando_email`, que a tela de análise trata como `aguardando_admin`,
+    // e a próxima entrada tenta de novo quando houver vaga. [AUTO-DECISION] sem dado novo, sem log (recusa esperada, só o SQLSTATE importa).
+    if (!recusaDaFilaCheia(erro)) throw erro;
+  }
+}
+
+function recusaDaFilaCheia(erro: unknown): boolean {
+  let atual: unknown = erro;
+  for (let i = 0; i < 5 && atual !== null && typeof atual === "object"; i++) {
+    if ((atual as { code?: unknown }).code === "P0001") return true;
+    atual = (atual as { cause?: unknown }).cause;
+  }
+  return false;
+}
+
+async function passarParaAFila(emailNorm: string): Promise<void> {
+  const db = obterDb();
   await db.transaction(async (tx) => {
     await tx
       .select({ id: usuario.id })

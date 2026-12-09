@@ -27,6 +27,8 @@ const ARQUIVO = path.join(
 const FN = "admin.limite_do_cadastro_aberto()";
 const CONVITE = "admin.convite";
 const GATILHO = "limite_do_cadastro_aberto";
+const FN2 = "admin.limite_da_fila_do_cadastro_aberto()";
+const GATILHO2 = "limite_da_fila_do_cadastro_aberto";
 
 function blocoDeAutoverificacao(texto: string): string {
   const i = texto.lastIndexOf("do $$");
@@ -39,6 +41,11 @@ const FOTO = `
          pg_get_functiondef(p.oid) || '|' || p.proowner::regrole::text || '|' || coalesce(p.proacl::text, '') || '|'
            || coalesce(p.proconfig::text, '') || '|' || p.prosecdef::text as valor
     from pg_proc p where p.oid = to_regprocedure('${FN}')
+  union all
+  select 'funcao', p.oid::regprocedure::text,
+         pg_get_functiondef(p.oid) || '|' || p.proowner::regrole::text || '|' || coalesce(p.proacl::text, '') || '|'
+           || coalesce(p.proconfig::text, '') || '|' || p.prosecdef::text
+    from pg_proc p where p.oid = to_regprocedure('${FN2}')
   union all
   select 'gatilho', t.tgname::text, pg_get_triggerdef(t.oid) || '|' || t.tgenabled::text
     from pg_trigger t where t.tgrelid = '${CONVITE}'::regclass and not t.tgisinternal
@@ -105,7 +112,8 @@ describe.skipIf(emNeon())("migração 0063: idempotência e autoverificação", 
       .slice(0, texto.lastIndexOf("do $$"))
       .replace(/^\s*--.*$/gm, "")
       .replace(/^\s*(?:revoke|grant)\b[^;]*;/gim, "")
-      .replace(/before insert on/gi, "before insert_on");
+      .replace(/before insert on/gi, "before insert_on")
+      .replace(/before update on/gi, "before update_on");
     expect(semComentario).not.toMatch(/create\s+schema/i);
     expect(semComentario).not.toMatch(/create\s+extension/i);
     expect(semComentario).not.toMatch(/create\s+table/i);
@@ -116,7 +124,8 @@ describe.skipIf(emNeon())("migração 0063: idempotência e autoverificação", 
 
   it("aplicar duas vezes seguidas não muda nada (função, dono, privilégios e gatilho)", async () => {
     const antes = (await dono.query(FOTO)).rows;
-    expect(antes.filter((l) => l.tipo === "funcao")).toHaveLength(1);
+    expect(antes.filter((l) => l.tipo === "funcao")).toHaveLength(2);
+    expect(antes.filter((l) => l.tipo === "gatilho").map((l) => l.nome)).toContain(GATILHO2);
     expect(antes.filter((l) => l.tipo === "gatilho").map((l) => l.nome)).toContain(GATILHO);
     await aplicar(texto);
     await aplicar(texto);
@@ -166,6 +175,18 @@ describe.skipIf(emNeon())("migração 0063: idempotência e autoverificação", 
       cita: /papel jnf_app e dono da funcao/,
     },
     {
+      nome: "`jnf_app` ganha EXECUTE na função do gatilho da fila (06-47.1)",
+      conceder: () => `grant execute on function ${FN2} to jnf_app`,
+      desfazer: () => `revoke all on function ${FN2} from jnf_app`,
+      cita: /papel jnf_app tem privilegio na funcao admin\.limite_da_fila_do_cadastro_aberto/,
+    },
+    {
+      nome: "o gatilho da fila é desligado (06-47.1)",
+      conceder: () => `alter table ${CONVITE} disable trigger ${GATILHO2}`,
+      desfazer: () => `alter table ${CONVITE} enable trigger ${GATILHO2}`,
+      cita: /gatilho limite_da_fila_do_cadastro_aberto de admin\.convite esta desligado/,
+    },
+    {
       nome: "o gatilho é desligado",
       conceder: () => `alter table ${CONVITE} disable trigger ${GATILHO}`,
       desfazer: () => `alter table ${CONVITE} enable trigger ${GATILHO}`,
@@ -203,6 +224,18 @@ describe.skipIf(emNeon())("migração 0063: idempotência e autoverificação", 
       [
         `drop trigger ${GATILHO} on ${CONVITE}; create trigger ${GATILHO} after insert on ${CONVITE} for each row when (new.origem = 'aberto') execute function ${FN}`,
         /nao e before insert for each row/,
+      ],
+      [
+        `drop trigger ${GATILHO2} on ${CONVITE}`,
+        /gatilho limite_da_fila_do_cadastro_aberto nao existe/,
+      ],
+      [
+        `drop trigger ${GATILHO2} on ${CONVITE}; create trigger ${GATILHO2} before update on ${CONVITE} for each row execute function ${FN2}`,
+        /perdeu a condicao de transicao para a fila/,
+      ],
+      [
+        `drop trigger ${GATILHO2} on ${CONVITE}; create trigger ${GATILHO2} before insert or update on ${CONVITE} for each row when (new.moderacao = 'aguardando_admin' and new.origem = 'aberto') execute function ${FN2}`,
+        /nao e before update for each row/,
       ],
     ];
     for (const [sabotagem, cita] of cenarios) {

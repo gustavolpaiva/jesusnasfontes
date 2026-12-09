@@ -273,6 +273,142 @@ describe.skipIf(emNeon())("Cadastro aberto: chave e tetos no banco (0063)", () =
     });
   });
 
+  describe("transição para a fila: o teto de 200 vale também na confirmação do e-mail (06-47.1, achado P2 da revisão)", () => {
+    const ontem = `(${DIA_BRASILIA}) - interval '1 day'`;
+
+    /** Semeia, como DONO, `n` convites já em `aguardando_admin` (a fila), criados ontem para não pesar no teto do dia. */
+    const semearFila = (n: number) =>
+      dono.query(
+        `insert into ${CONVITE} (email_norm, estado, origem, moderacao, criado_em)
+         select 'fila-' || g || '-' || gen_random_uuid() || '@exemplo.invalid', 'aceito', 'aberto', 'aguardando_admin', ${ontem}
+           from generate_series(1, $1::int) g`,
+        [n],
+      );
+    /** Um convite esperando o e-mail, semeado como dono; devolve o endereço. */
+    const esperandoEmail = async () => {
+      const e = email();
+      await dono.query(
+        `insert into ${CONVITE} (email_norm, estado, origem, moderacao, criado_em)
+         values ($1, 'pendente', 'aberto', 'aguardando_email', ${ontem})`,
+        [e],
+      );
+      return e;
+    };
+    const naFila = async () =>
+      Number(
+        (
+          await dono.query<{ n: string }>(
+            `select count(*) as n from ${CONVITE}
+              where origem = 'aberto' and moderacao = 'aguardando_admin' and estado in ('pendente', 'aceito')`,
+          )
+        ).rows[0]?.n,
+      );
+    const moderacaoDe = async (e: string) =>
+      (
+        await dono.query<{ moderacao: string }>(
+          `select moderacao from ${CONVITE} where email_norm = $1`,
+          [e],
+        )
+      ).rows[0]?.moderacao;
+
+    /** O que o módulo faz ao confirmar o e-mail: `aguardando_email` -> `aguardando_admin`, como `jnf_app`, em transação própria. */
+    async function confirmar(
+      cliente: pg.Client,
+      endereco: string,
+      segura = 0,
+    ): Promise<Falha | null> {
+      await cliente.query("begin");
+      try {
+        await cliente.query(
+          `update ${CONVITE} set moderacao = 'aguardando_admin', estado = 'aceito'
+            where email_norm = $1 and origem = 'aberto' and moderacao = 'aguardando_email'`,
+          [endereco],
+        );
+        if (segura > 0) await cliente.query("select pg_sleep($1)", [segura]);
+        await cliente.query("commit");
+        return null;
+      } catch (erro) {
+        await cliente.query("rollback");
+        return falhaDe(erro);
+      }
+    }
+
+    it("199 na fila e 2 esperando o e-mail: o primeiro a confirmar entra (200), o segundo é `P0001` e fica esperando o e-mail", async () => {
+      await semearFila(199);
+      const a = await esperandoEmail();
+      const b = await esperandoEmail();
+      expect(await confirmar(app, a)).toBeNull();
+      expect(await confirmar(app, b)).toEqual({
+        codigo: "P0001",
+        constraint: "limite_do_cadastro_aberto",
+      });
+      expect(await naFila()).toBe(200);
+      expect(await moderacaoDe(b)).toBe("aguardando_email");
+    });
+
+    it("controle negativo: com 198 na fila, os dois confirmam e a fila chega a 200; com 200, o 201º recusa", async () => {
+      await semearFila(198);
+      const a = await esperandoEmail();
+      const b = await esperandoEmail();
+      expect(await confirmar(app, a)).toBeNull();
+      expect(await confirmar(app, b)).toBeNull();
+      expect(await naFila()).toBe(200);
+      const c = await esperandoEmail();
+      expect(await confirmar(app, c)).toMatchObject({ codigo: "P0001" });
+      expect(await naFila()).toBe(200);
+    });
+
+    it("revogado não ocupa vaga na fila: com 200 e 1 revogado, a confirmação passa", async () => {
+      await semearFila(200);
+      await dono.query(
+        `update ${CONVITE} set estado = 'revogado', revogado_em = now()
+          where id = (select id from ${CONVITE} where origem = 'aberto' and moderacao = 'aguardando_admin' limit 1)`,
+      );
+      const a = await esperandoEmail();
+      expect(await confirmar(app, a)).toBeNull();
+    });
+
+    it("o dono (migração, semente) não passa pelo teto, como nas outras guardas", async () => {
+      await semearFila(200);
+      const a = await esperandoEmail();
+      await dono.query(`update ${CONVITE} set moderacao = 'aguardando_admin' where email_norm = $1`, [
+        a,
+      ]);
+      expect(await naFila()).toBe(201);
+    });
+
+    it("199 na fila e dois confirmando AO MESMO TEMPO: exatamente 1 passa e 1 é `P0001`, em 20 rodadas", async () => {
+      for (let i = 0; i < 20; i++) {
+        await dono.query(`delete from ${CONVITE}`);
+        await semearFila(199);
+        const a = await esperandoEmail();
+        const b = await esperandoEmail();
+        const [x, y] = await Promise.all([confirmar(app, a, 0.05), confirmar(app2, b, 0.05)]);
+        const falhas = [x, y].filter((r) => r !== null);
+        expect(falhas, `rodada ${i}`).toEqual([
+          { codigo: "P0001", constraint: "limite_do_cadastro_aberto" },
+        ]);
+        expect(await naFila(), `rodada ${i}`).toBe(200);
+      }
+    });
+
+    it("cadastro novo e confirmação disputam a mesma vaga (mesma trava): 199 na fila, o total nunca passa de 200", async () => {
+      await comChave(async () => {
+        for (let i = 0; i < 10; i++) {
+          await dono.query(`delete from ${CONVITE}`);
+          await semearFila(199);
+          const b = await esperandoEmail();
+          const [x, y] = await Promise.all([confirmar(app, b, 0.05), abrir(app2, email(), 0.05)]);
+          expect(
+            [x, y].every((r) => r === null || r.codigo === "P0001"),
+            `rodada ${i}`,
+          ).toBe(true);
+          expect(await naFila(), `rodada ${i}`).toBeLessThanOrEqual(200);
+        }
+      });
+    });
+  });
+
   describe("corrida (T-06-50)", () => {
     it("49 hoje e dois inserts simultâneos: exatamente 1 ok e 1 `P0001`, em 20 rodadas", async () => {
       await comChave(async () => {

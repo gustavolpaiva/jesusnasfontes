@@ -163,6 +163,58 @@ describe.skipIf(emNeon())("Convite e moderação do cadastro aberto (plano 06-29
       expect(await verificado(e)).toBe(true);
     });
 
+    describe("fila cheia (06-47.1)", () => {
+      const semearFila = (qtd: number) =>
+        dono.query(
+          `insert into admin.convite (email_norm, estado, origem, moderacao, criado_em)
+           select 'fila-' || g || '-' || gen_random_uuid() || '@teste.invalid', 'aceito', 'aberto', 'aguardando_admin', now() - interval '3 days'
+             from generate_series(1, $1::int) g`,
+          [qtd],
+        );
+      const naFila = async () =>
+        Number(
+          (
+            await dono.query<{ n: string }>(
+              "select count(*) n from admin.convite where origem = 'aberto' and moderacao = 'aguardando_admin' and estado in ('pendente', 'aceito')",
+            )
+          ).rows[0]?.n,
+        );
+      const limpar = () => dono.query("delete from admin.convite where email_norm like '%@teste.invalid'");
+
+      it("200 na fila: aceitarConvite NÃO lança, o convite fica aguardando_email/aceito e a situação é a mesma (em análise)", async () => {
+        await limpar();
+        await semearFila(200);
+        const e = novo();
+        await semearAberto(e);
+        await expect(aceitarConvite(e)).resolves.toBeUndefined();
+        const l = await linha(e);
+        expect(l?.moderacao).toBe("aguardando_email");
+        expect(l?.estado).toBe("aceito");
+        expect(await naFila()).toBe(200);
+        expect(await situacaoDoConvite(e)).toEqual({ ativo: true, emAnalise: true });
+        expect(await conviteAtivo(e)).toBe(true);
+        // Abriu vaga: a próxima entrada passa o convite para a fila (auto-cura).
+        await dono.query(
+          "update admin.convite set estado = 'revogado', revogado_em = now() where id = (select id from admin.convite where moderacao = 'aguardando_admin' limit 1)",
+        );
+        await aceitarConvite(e);
+        expect((await linha(e))?.moderacao).toBe("aguardando_admin");
+        await limpar();
+      });
+
+      it("199 na fila e duas entradas ao mesmo tempo: nenhuma lança e a fila para em 200", async () => {
+        await limpar();
+        await semearFila(199);
+        const a = novo();
+        const b = novo();
+        await semearAberto(a);
+        await semearAberto(b);
+        await expect(Promise.all([aceitarConvite(a), aceitarConvite(b)])).resolves.toBeDefined();
+        expect(await naFila()).toBe(200);
+        await limpar();
+      });
+    });
+
     it("chamado de novo não muda nada", async () => {
       const e = novo();
       await semearAberto(e);
