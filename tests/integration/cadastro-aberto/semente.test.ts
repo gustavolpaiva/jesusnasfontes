@@ -242,6 +242,10 @@ describe.skipIf(emNeon())("Apoio do cadastro aberto (plano 06-34)", () => {
       await dono.query(
         `insert into auth."user" (email, role) values ('limpa-um-fora@exemplo.com', 'estudante')`,
       );
+      // 06-47 (achado MEDIA do Codex): o CONVITE do Admin com o mesmo prefixo também é alheio e sobrevive.
+      await dono.query(
+        `insert into admin.convite (email_norm, estado) values ('limpa-um-admin@exemplo.invalid', 'aceito')`,
+      );
       const um = (
         await dono.query<{ id: string }>(
           `select id from auth."user" where email = 'limpa-um-fila-1@exemplo.invalid'`,
@@ -264,6 +268,11 @@ describe.skipIf(emNeon())("Apoio do cadastro aberto (plano 06-34)", () => {
       expect(
         await n(
           `select count(*)::int as n from auth."user" where email = 'limpa-um-admin@exemplo.invalid'`,
+        ),
+      ).toBe(1);
+      expect(
+        await n(
+          `select count(*)::int as n from admin.convite where email_norm = 'limpa-um-admin@exemplo.invalid'`,
         ),
       ).toBe(1);
       expect(
@@ -294,6 +303,9 @@ describe.skipIf(emNeon())("Apoio do cadastro aberto (plano 06-34)", () => {
       });
       await dono.query(
         `delete from auth."user" where email in ('limpa-um-admin@exemplo.invalid', 'limpa-um-fora@exemplo.com')`,
+      );
+      await dono.query(
+        `delete from admin.convite where email_norm = 'limpa-um-admin@exemplo.invalid'`,
       );
       await dono.query(`delete from auth.verification where identifier like '%limpa-dois-1%'`);
       await limparCadastroAberto("limpa-dois", { urlDoDono: url() });
@@ -340,11 +352,23 @@ const ANTERIORES = new Set(
     "cadastrar.test.ts",
   ].map((f) => `integration/cadastro-aberto/${f}`),
 );
+// 06-47 (achado MEDIA do Codex): os padrões olhavam o VALOR (`true`, `$`), e `'t'`, `'true'`, `1`, `not aberto` passavam. Agora a ESCRITA na
+// tabela da chave basta, qualquer que seja o valor: DML na tabela, atribuição `set <coluna> =` e a função de ligar.
 const PADROES_QUE_LIGAM: RegExp[] = [
   /alterar_cadastro_aberto\s*\(/i,
+  /\b(update|insert\s+into|delete\s+from|truncate(\s+table)?)\s+(only\s+)?("?admin"?\s*\.\s*)?"?cadastro_aberto_config\b/i,
   /texto_juridico_liberado\s*=\s*(true|\$)/i,
   /\baberto\s*=\s*true\b/i,
 ];
+// `aberto` é nome comum de coluna em outras tabelas: a atribuição só conta no arquivo que cita a chave (`cadastro_aberto`).
+const PADROES_QUE_LIGAM_NO_CONTEXTO_DA_CHAVE: RegExp[] = [
+  /\bset\s+[^;]*?\b(aberto|texto_juridico_liberado)\s*=/i,
+  /\bon\s+conflict\b[^;]*\bdo\s+update\b[^;]*\b(aberto|texto_juridico_liberado)\b/i,
+];
+const liga = (texto: string) =>
+  PADROES_QUE_LIGAM.some((p) => p.test(texto)) ||
+  (/cadastro_aberto/i.test(texto) &&
+    PADROES_QUE_LIGAM_NO_CONTEXTO_DA_CHAVE.some((p) => p.test(texto)));
 
 function arquivosDeTeste(raiz: string): string[] {
   const achados: string[] = [];
@@ -369,7 +393,7 @@ function varrerCaminhosQueLigamAChave(raiz: string): string[] {
     const rel = relative(raiz, arquivo).split(sep).join("/");
     if (rel === APOIO || rel === ESTE) continue;
     const texto = readFileSync(arquivo, "utf8");
-    if (!PADROES_QUE_LIGAM.some((p) => p.test(texto))) continue;
+    if (!liga(texto)) continue;
     if (!ANTERIORES.has(rel)) {
       problemas.push(`${rel}: liga a chave por fora do apoio e fora da lista fechada`);
     } else if (
@@ -410,6 +434,29 @@ describe("Nenhum outro caminho liga a chave nos testes (Task 2)", () => {
       writeFileSync(join(raiz, "integration", "novo2.test.ts"), `${liberar}\n`);
       expect(varrerCaminhosQueLigamAChave(raiz)).toHaveLength(1);
       rmSync(join(raiz, "integration", "novo2.test.ts"));
+
+      // 06-47: a escrita direta na tabela da chave reprova qualquer que seja o valor (literal `'t'`, `1`, `not aberto`, constante).
+      const escritas = [
+        `await dono.query("update admin.cadastro_aberto_config set aberto = 't', texto_juridico_liberado = 't'");`,
+        `await dono.query("update admin.cadastro_aberto_config set aberto = 1");`,
+        `await dono.query('update "admin"."cadastro_aberto_config" set aberto = not aberto');`,
+        "const T = 'admin.cadastro_aberto_config'; await dono.query(`update ${T} set aberto = 'yes'`);",
+        `await dono.query("insert into admin.cadastro_aberto_config (aberto) values ('t') on conflict (id) do update set aberto = excluded.aberto");`,
+        `await dono.query("delete from admin.cadastro_aberto_config");`,
+      ];
+      for (const [i, texto] of escritas.entries()) {
+        const nome = join(raiz, "integration", `escrita${i}.test.ts`);
+        writeFileSync(nome, `${texto}\n`);
+        expect(varrerCaminhosQueLigamAChave(raiz), texto).toHaveLength(1);
+        rmSync(nome);
+      }
+      // Controle negativo: LER a tabela da chave não é ligar.
+      writeFileSync(
+        join(raiz, "integration", "le.test.ts"),
+        `await dono.query("select aberto from admin.cadastro_aberto_config");\n`,
+      );
+      expect(varrerCaminhosQueLigamAChave(raiz)).toEqual([]);
+      rmSync(join(raiz, "integration", "le.test.ts"));
 
       // Da lista fechada, mas sem banco descartável próprio nem desfazer: também reprova.
       writeFileSync(join(raiz, "integration", "cadastro-aberto", "chave.test.ts"), `${chamada}\n`);

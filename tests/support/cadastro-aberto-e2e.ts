@@ -379,7 +379,10 @@ export async function limparCadastroAberto(
         [p, DOMINIO],
       );
       const convites = await cliente.query<{ id: string }>(
-        `select id from admin.convite where starts_with(email_norm, $1) and right(email_norm, ${DOMINIO.length}) = $2`,
+        // Convite de endereço que tem conta de Admin nunca é desta execução (06-47): fica, como a própria conta.
+        `select c.id from admin.convite c
+          where starts_with(c.email_norm, $1) and right(c.email_norm, ${DOMINIO.length}) = $2
+            and not exists (select 1 from auth."user" u where u.email = c.email_norm and u.role <> 'estudante')`,
         [p, DOMINIO],
       );
       if (contas.rows.length > TETO_DE_CADASTROS || convites.rows.length > TETO_DE_CADASTROS) {
