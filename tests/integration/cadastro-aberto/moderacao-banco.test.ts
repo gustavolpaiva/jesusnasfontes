@@ -275,30 +275,37 @@ describe.skipIf(emNeon())("Cadastro aberto: moderação no convite (0062)", () =
 
     it("INSERT pela aplicação: `aberto`/`aguardando_email` passa; `aberto`/`aprovada`, `aberto`/`aguardando_admin` e `moderado_por` preenchido: 42501", async () => {
       const ok = email();
-      expect(
-        await tentar(
+      // A 0063 recusa todo insert `aberto` pela aplicação com a chave fechada (42501). Este caso mede só o
+      // gatilho da 0062; por isso o gatilho do limite fica desligado aqui e volta no `finally`.
+      await dono.query(`alter table ${CONVITE} disable trigger limite_do_cadastro_aberto`);
+      try {
+        expect(
+          await tentar(
+            app,
+            `insert into ${CONVITE} (email_norm, estado, origem, moderacao) values ($1, 'pendente', 'aberto', 'aguardando_email')`,
+            [ok],
+          ),
+        ).toBeNull();
+        for (const [origem, moderacao] of [
+          ["aberto", "aprovada"],
+          ["aberto", "aguardando_admin"],
+        ]) {
+          const f = await tentar(
+            app,
+            `insert into ${CONVITE} (email_norm, estado, origem, moderacao) values ($1, 'pendente', $2, $3)`,
+            [email(), origem, moderacao],
+          );
+          expect(f?.codigo, `${origem}/${moderacao}`).toBe("42501");
+        }
+        const g = await tentar(
           app,
-          `insert into ${CONVITE} (email_norm, estado, origem, moderacao) values ($1, 'pendente', 'aberto', 'aguardando_email')`,
-          [ok],
-        ),
-      ).toBeNull();
-      for (const [origem, moderacao] of [
-        ["aberto", "aprovada"],
-        ["aberto", "aguardando_admin"],
-      ]) {
-        const f = await tentar(
-          app,
-          `insert into ${CONVITE} (email_norm, estado, origem, moderacao) values ($1, 'pendente', $2, $3)`,
-          [email(), origem, moderacao],
+          `insert into ${CONVITE} (email_norm, estado, origem, moderacao, moderado_por) values ($1, 'pendente', 'admin', 'aprovada', $2)`,
+          [email(), sessoes.estudante.usuarioId],
         );
-        expect(f?.codigo, `${origem}/${moderacao}`).toBe("42501");
+        expect(g?.codigo).toBe("42501");
+      } finally {
+        await dono.query(`alter table ${CONVITE} enable trigger limite_do_cadastro_aberto`);
       }
-      const g = await tentar(
-        app,
-        `insert into ${CONVITE} (email_norm, estado, origem, moderacao, moderado_por) values ($1, 'pendente', 'admin', 'aprovada', $2)`,
-        [email(), sessoes.estudante.usuarioId],
-      );
-      expect(g?.codigo).toBe("42501");
     });
 
     it("reabertura: `aberto` revogado volta como `pendente`/`admin`/`aprovada` (ok); `pendente` mantendo `aberto`: 42501", async () => {

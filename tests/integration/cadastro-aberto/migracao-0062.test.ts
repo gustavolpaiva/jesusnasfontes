@@ -140,6 +140,8 @@ describe.skipIf(emNeon())("migração 0062: idempotência e autoverificação", 
     try {
       // Volta ao estado de antes da 0062 dentro da transação: sem gatilho e sem as cinco colunas.
       await dono.query(`drop trigger guarda_moderacao on ${CONVITE}`);
+      // O gatilho da 0063 depende da coluna `origem`; sai junto (a transação é desfeita no fim).
+      await dono.query(`drop trigger if exists limite_do_cadastro_aberto on ${CONVITE}`);
       await dono.query(
         `alter table ${CONVITE} drop column origem, drop column moderacao, drop column moderado_em, drop column moderado_por, drop column motivo_moderacao`,
       );
@@ -171,7 +173,10 @@ describe.skipIf(emNeon())("migração 0062: idempotência e autoverificação", 
   it("aplicar duas vezes seguidas não muda nada (funções, dono, privilégios, colunas, restrições e gatilho)", async () => {
     const antes = (await dono.query(FOTO)).rows;
     expect(antes.filter((l) => l.tipo === "funcao")).toHaveLength(2);
-    expect(antes.filter((l) => l.tipo === "gatilho")).toHaveLength(1);
+    // Só o gatilho da 0062: a 0063 (limite do cadastro aberto) acrescenta outro em `admin.convite`.
+    expect(antes.filter((l) => l.tipo === "gatilho" && l.nome === "guarda_moderacao")).toHaveLength(
+      1,
+    );
     expect(antes.filter((l) => l.tipo === "restricao").length).toBeGreaterThanOrEqual(7);
     await aplicar(texto);
     await aplicar(texto);
