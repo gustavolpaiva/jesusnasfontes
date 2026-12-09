@@ -16,6 +16,10 @@ const PUBLICAS = new Map([
     "modules/identidade/entrada.ts",
     new Set(["pedirEntrada", "reenviarAcesso", "entrarComCodigo", "confirmarEntrada", "sair"]),
   ],
+  // Cadastro aberto (06-36): pública porque quem pede conta ainda não tem sessão. Protegida pela chave (`notFound()` antes de tudo
+  // quando fechada), pelos limites por rede e por e-mail em `cadastrar`, pelo gatilho 0063 no banco e pela resposta única (sem
+  // oráculo de enumeração). Nenhuma outra ação do módulo é pública: uma segunda exportação sem guarda reprova o teste.
+  ["modules/identidade/cadastro-aberto/acoes.ts", new Set(["pedirCadastro"])],
 ]);
 
 function acoesSemGuarda(fonte: string, publicas: Set<string> = new Set()): string[] {
@@ -66,6 +70,18 @@ describe("guarda das Server Actions", () => {
     expect(acoesSemGuarda(com)).toEqual([]);
     expect(acoesSemGuarda(indireta)).toEqual([]);
     expect(acoesSemGuarda(sem, new Set(["apagar"]))).toEqual([]);
+  });
+
+  it("cadastro aberto: só pedirCadastro é pública; uma segunda ação sem guarda no mesmo arquivo reprova (controle positivo)", () => {
+    const real = readFileSync(
+      join(process.cwd(), "src/modules/identidade/cadastro-aberto/acoes.ts"),
+      "utf8",
+    );
+    const publicas = PUBLICAS.get("modules/identidade/cadastro-aberto/acoes.ts") ?? new Set();
+    expect([...publicas]).toEqual(["pedirCadastro"]);
+    expect(acoesSemGuarda(real, publicas)).toEqual([]);
+    const comSegunda = `${real}\nexport async function apagarTudo() { return 1; }\n`;
+    expect(acoesSemGuarda(comSegunda, publicas)).toEqual(["apagarTudo"]);
   });
 
   it("toda ação exportada de todo arquivo 'use server' tem guarda ou está na lista fechada de entrada", () => {
