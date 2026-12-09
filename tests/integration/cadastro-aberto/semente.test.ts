@@ -371,7 +371,7 @@ const PADROES_QUE_LIGAM_NO_CONTEXTO_DA_CHAVE: RegExp[] = [
 function escreveEmAlvoInterpolado(texto: string): boolean {
   const nomes = [
     ...texto.matchAll(
-      /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*[^;\n]*cadastro_aberto_config/gi,
+      /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=;\n]+)?=\s*[^;\n]*cadastro_aberto_config/gi,
     ),
   ].map((m) => (m[1] ?? "").replace(/\$/g, "\\$"));
   return nomes.some((n) =>
@@ -463,6 +463,9 @@ describe("Nenhum outro caminho liga a chave nos testes (Task 2)", () => {
         // 06-47 r2: alvo interpolado com atribuição em tupla, e alvo interpolado sem atribuição reconhecível.
         "const CONFIG = 'admin.cadastro_aberto_config'; await dono.query(`update ${CONFIG} set (aberto, texto_juridico_liberado) = (true, true)`);",
         "const CONFIG = 'admin.cadastro_aberto_config'; await dono.query(`update ${CONFIG} set aberto = (select true)`);",
+        // r3: constante com anotação de tipo.
+        "const CONFIG: string = 'admin.cadastro_aberto_config'; await dono.query(`delete from ${CONFIG}`);",
+        "const CONFIG: Readonly<string> = 'admin.cadastro_aberto_config'; await dono.query(`truncate ${CONFIG}`);",
       ];
       for (const [i, texto] of escritas.entries()) {
         const nome = join(raiz, "integration", `escrita${i}.test.ts`);

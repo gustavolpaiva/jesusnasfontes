@@ -64,7 +64,24 @@ const temExport = (no: ts.Node) =>
 /** Só CHAMADAS reais contam: comentário, string e referência sem parênteses não são guarda (06-47 r2, ALTA). Devolve "nome(" por chamada. */
 function chamadasDe(no: ts.Node): string {
   const nomes: string[] = [];
+  const ehFuncao = (n: ts.Node) =>
+    ts.isArrowFunction(n) ||
+    ts.isFunctionExpression(n) ||
+    ts.isFunctionDeclaration(n) ||
+    ts.isMethodDeclaration(n);
+  // `(async () => { ... })()`: a função é o alvo da chamada e roda dentro do corpo.
+  const invocadaNaHora = (n: ts.Node): boolean => {
+    let pai = n.parent;
+    while (pai && ts.isParenthesizedExpression(pai)) pai = pai.parent;
+    if (!pai || !ts.isCallExpression(pai)) return false;
+    let alvo: ts.Node = pai.expression;
+    while (ts.isParenthesizedExpression(alvo)) alvo = alvo.expression;
+    return alvo === n;
+  };
   const ir = (n: ts.Node) => {
+    // Função aninhada só executa se alguém a chama: a guarda dentro dela (declarada e não usada, ou passada como callback) não conta
+    // (06-47 r3, ALTA).
+    if (n !== no && ehFuncao(n) && !invocadaNaHora(n)) return;
     if (ts.isCallExpression(n) && ts.isIdentifier(n.expression))
       nomes.push(`${n.expression.text}(`);
     ts.forEachChild(n, ir);
@@ -261,6 +278,15 @@ describe("guarda das Server Actions", () => {
     for (const f of [emComentario, emString, semChamar]) {
       expect(acoesSemGuarda(f, new Set(), ADMIN)).toEqual(["d"]);
     }
+    // r3: guarda dentro de função aninhada que ninguém chama (ou só passada como callback) não é guarda; função invocada na hora é.
+    const aninhadaMorta = `${base}export async function d() { const validar = async () => { await exigirAdmin(); }; return 1; }`;
+    const comoCallback = `${base}export async function d() { [1].map(async () => { await exigirAdmin(); }); return 1; }`;
+    const aninhadaDeclarada = `${base}export async function d() { async function v() { await exigirAdmin(); } return 1; }`;
+    for (const f of [aninhadaMorta, comoCallback, aninhadaDeclarada]) {
+      expect(acoesSemGuarda(f, new Set(), ADMIN)).toEqual(["d"]);
+    }
+    const naHora = `${base}export async function d() { await (async () => { await exigirAdmin(); })(); return 1; }`;
+    expect(acoesSemGuarda(naHora, new Set(), ADMIN)).toEqual([]);
     // Diretiva depois de comentário continua sendo diretiva; texto em string/comentário ou depois de import não é.
     expect(ehUseServer(`// x\n/* y */\n"use server";\nexport const a = 1;`)).toBe(true);
     expect(ehUseServer(`import x from "y";\n"use server";`)).toBe(false);
