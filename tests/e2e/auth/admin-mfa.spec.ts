@@ -371,8 +371,13 @@ const PUBLICAS = new Set([
   // 04-38: o cron da retenção do Assistente (04-21b) não tem sessão: fecha por `Authorization: Bearer <CRON_SECRET>` (503 sem o segredo
   // configurado, 401 com segredo errado), provado em `tests/unit/assistente/purga*.test.ts`. Não é rota de Admin.
   "/api/cron/purga-assistente",
+  // 06-36: o pedido de cadastro aberto não tem sessão por desenho (quem pede ainda não tem conta); com a chave fechada responde 404 de
+  // verdade (26129a4/2fe344f), provado em `tests/e2e/cadastro-aberto/cadastro.spec.ts`.
+  "/cadastro",
 ]);
-const ISENTAS = new Set(["/admin/segundo-fator"]);
+// 06-35: "/conta/em-analise" é a tela de quem aguarda moderação do cadastro aberto; Admin com só o primeiro fator é mandado a /trilhas
+// (não é a página dele e não expõe dado), provado em `tests/e2e/cadastro-aberto/em-analise.spec.ts`.
+const ISENTAS = new Set(["/admin/segundo-fator", "/conta/em-analise"]);
 // Rotas que respondem com um anexo (download), não com uma página.
 const ROTAS_DE_ARQUIVO = new Set(["/conta/exportar"]);
 // Rota com parâmetro na URL: o endereço de exemplo que o teste percorre (um Estudo real da carga).

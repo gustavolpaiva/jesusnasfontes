@@ -39,9 +39,10 @@ test("o Acervo tem a seção no fim, com os dois links de 44 px; cada um leva à
   await expect(secao).toHaveCount(1);
   await expect(secao.getByRole("heading", { level: 2, name: ENTRADAS.frase })).toBeVisible();
 
-  // Os dois links: nome acessível e destino, na ordem (propor antes de minhas).
+  // Os links: nome acessível e destino, na ordem (propor antes de minhas). O terceiro é a entrada do retorno (06-24, RET-01).
   const links = secao.getByRole("link");
-  await expect(links).toHaveCount(2);
+  await expect(links).toHaveCount(3);
+  await expect(links.nth(2)).toHaveAttribute("href", "/retornos/enviar");
   const propor = secao.getByRole("link", { name: ENTRADAS.proporUmaFonte, exact: true });
   const minhas = secao.getByRole("link", { name: ENTRADAS.minhasPropostas, exact: true });
   await expect(propor).toHaveAttribute("href", PROPOR);
