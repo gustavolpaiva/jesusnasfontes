@@ -61,6 +61,14 @@ function capturarUrls(page: Page): string[] {
   return urls;
 }
 
+/** Tudo que a página escreve no console do navegador (log, aviso, erro, mensagem de falha de rede) e todo erro não tratado (06-47). */
+function capturarConsole(page: Page): string[] {
+  const linhas: string[] = [];
+  page.on("console", (m) => linhas.push(`${m.type()}: ${m.text()}`));
+  page.on("pageerror", (e) => linhas.push(`pageerror: ${e.name}: ${e.message}\n${e.stack ?? ""}`));
+  return linhas;
+}
+
 async function pedir(page: Page, email: string, ip: string) {
   await page.context().setExtraHTTPHeaders({ "x-real-ip": ip });
   await page.goto("/cadastro");
@@ -82,6 +90,8 @@ test("aceito, repetido e teto: nem o e-mail nem o IP no registro do servidor, na
 }) => {
   const admin = await browser.newPage();
   const urls = capturarUrls(page);
+  const consolePagina = capturarConsole(page);
+  const consoleAdmin = capturarConsole(admin);
   const telas: {
     rotulo: string;
     email: string;
@@ -178,6 +188,14 @@ test("aceito, repetido e teto: nem o e-mail nem o IP no registro do servidor, na
   for (const ip of todosIps) expect(ipEm(htmlDaFila, ip)).toBe(false);
   await admin.close();
 
+  // O console do navegador, de TODAS as páginas envolvidas (a do pedido e a do Admin): nenhum e-mail nem IP, em nenhuma forma do detector.
+  const textoConsole = [...consolePagina, ...consoleAdmin].join("\n");
+  for (const e of [e1, ...todosEmails]) {
+    expect.soft(emailEm(textoConsole, e), "e-mail no console do navegador").toBe(false);
+  }
+  for (const ip of todosIps)
+    expect.soft(ipEm(textoConsole, ip), "IP no console do navegador").toBe(false);
+
   // O registro do servidor desta execução: nenhum dos e-mails nem dos IPs, em nenhuma forma do detector.
   await page.waitForTimeout(1500);
   const registro = lerLogServidor();
@@ -220,6 +238,23 @@ test("instrumento: a busca acha o e-mail e o IP plantados (registro, URL, HTML) 
   await page.goto(`/${PREFIXO}-nao-existe?e=${encodeURIComponent(email)}`);
   expect(urls.some((u) => emailEm(u, email))).toBe(true);
   expect(urls.some((u) => emailEm(u, `${PREFIXO}-outro-999${DOMINIO}`))).toBe(false);
+
+  // (2b) Console do navegador: um `console.log` e um erro não tratado plantados com o e-mail e o IP são vistos pela captura e achados.
+  const consolePlantado = capturarConsole(page);
+  await page.evaluate(
+    ([e, i]) => {
+      console.warn(`pedido de ${e}`);
+      setTimeout(() => {
+        throw new Error(`falha para ${i}`);
+      }, 0);
+    },
+    [email, ip],
+  );
+  await page.waitForTimeout(300);
+  const textoDoConsole = consolePlantado.join("\n");
+  expect(emailEm(textoDoConsole, email)).toBe(true);
+  expect(ipEm(textoDoConsole, ip)).toBe(true);
+  expect(emailEm(textoDoConsole, `${PREFIXO}-outro-999${DOMINIO}`)).toBe(false);
 
   // (3) HTML plantado.
   expect(emailEm(`<p>${email}</p>`, email)).toBe(true);

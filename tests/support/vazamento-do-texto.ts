@@ -27,6 +27,16 @@ function decodificar(t: string): string {
   });
 }
 
+/**
+ * Desfaz os escapes de texto do JSON e do JavaScript: `\uXXXX` (inclusive o par substituto) e `\xNN`. Um registro que serializa o texto
+ * com tudo escapado ("a@b.invalid") é o MESMO vazamento, e a comparação sem este passo o deixava passar (06-47, achado do Codex).
+ */
+function desescapar(t: string): string {
+  return t
+    .replace(/\\u([0-9a-f]{4})/gi, (_m, h: string) => String.fromCharCode(Number.parseInt(h, 16)))
+    .replace(/\\x([0-9a-f]{2})/gi, (_m, h: string) => String.fromCharCode(Number.parseInt(h, 16)));
+}
+
 /** Cada chave e cada texto de folha do valor serializável, separados (chave e valor de um JSON nunca se juntam num esqueleto só). */
 function folhas(saida: unknown, acc: string[] = []): string[] {
   if (typeof saida === "string") acc.push(saida);
@@ -49,7 +59,12 @@ export function vazou(saida: unknown, valor: string): boolean {
   const texto = typeof saida === "string" ? saida : (JSON.stringify(saida) ?? "");
   // `JSON.stringify` escapa aspas e barras: o valor também passa pelo mesmo escape para a comparação ser justa.
   const escapado = JSON.stringify(valor).slice(1, -1);
-  const alvos = [forma(texto), forma(decodificar(texto))];
+  const alvos = [
+    forma(texto),
+    forma(decodificar(texto)),
+    forma(desescapar(texto)),
+    forma(decodificar(desescapar(texto))),
+  ];
   const procurados = [forma(valor), forma(escapado), forma(encodeURIComponent(valor))];
   if (alvos.some((alvo) => procurados.some((p) => p.length > 0 && alvo.includes(p)))) return true;
   const chave = esqueleto(valor);
@@ -57,7 +72,7 @@ export function vazou(saida: unknown, valor: string): boolean {
   // Texto puro: o esqueleto do texto inteiro (e do decodificado). Estrutura: o esqueleto de cada folha, nunca de chave com valor.
   const unidades =
     typeof saida === "string"
-      ? [texto, decodificar(texto)]
-      : folhas(saida).flatMap((f) => [f, decodificar(f)]);
+      ? [texto, decodificar(texto), desescapar(texto)]
+      : folhas(saida).flatMap((f) => [f, decodificar(f), desescapar(f)]);
   return unidades.some((u) => esqueleto(u).includes(chave));
 }

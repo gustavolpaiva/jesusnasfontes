@@ -68,6 +68,24 @@ describe("vazou: detector de vazamento por caixa e normalização", () => {
     expect(vazou({ itens: [{ "motivo secreto": "x" }] }, v)).toBe(false);
     expect(vazou({ a: "falha" }, "falha-falha")).toBe(false);
   });
+  it("06-47: acusa o valor com TODOS os caracteres escapados (\\uXXXX e \\xNN), literal ou em objeto, e não acusa o escape de outro valor", () => {
+    const v = "pessoa-teste@exemplo.invalid";
+    const tudoEscapado = [...v]
+      .map((c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`)
+      .join("");
+    expect(vazou(`erro ${tudoEscapado} fim`, v)).toBe(true);
+    expect(vazou({ mensagem: tudoEscapado }, v)).toBe(true);
+    expect(vazou(`x ${[...v].map((c) => `\\x${c.charCodeAt(0).toString(16)}`).join("")}`, v)).toBe(
+      true,
+    );
+    // Só o `@` escapado, o resto literal.
+    expect(vazou(v.replace("@", "\\u0040"), v)).toBe(true);
+    // Controle negativo: o escape de OUTRO endereço não é este.
+    const outro = [...`outra-pessoa@exemplo.invalid`]
+      .map((c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`)
+      .join("");
+    expect(vazou(outro, v)).toBe(false);
+  });
   it("não acusa o que não está lá, e nulo ou indefinido não quebram", () => {
     expect(vazou("nada a ver", "CANARIO-X")).toBe(false);
     expect(vazou(undefined, "CANARIO-X")).toBe(false);

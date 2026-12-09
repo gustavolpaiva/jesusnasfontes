@@ -157,6 +157,8 @@ describe("o detector (instrumento)", () => {
       maiusculas: `erro com ${email.toUpperCase()} no meio`,
       url: `GET /cadastro?email=${encodeURIComponent(email)} 200`,
       json: JSON.stringify(JSON.stringify({ e: email })),
+      // 06-47: o registro que serializa com TODOS os caracteres escapados (`\uXXXX`); o controle `json` acima mantém o endereço ASCII.
+      escapado: `{"e":"${[...email].map((c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`).join("")}"}`,
       base64a: `token ${Buffer.from(email).toString("base64")} fim`,
       base64b: `token ${Buffer.from(`a${email}`).toString("base64")} fim`,
       base64c: `token ${Buffer.from(`ab${email}`).toString("base64")} fim`,
