@@ -16,6 +16,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { semQueda } from "@/lib/sem-queda";
 import {
   apagarConta,
   type EstadoApagar,
@@ -45,6 +46,14 @@ type Props = {
   prazoDasCopias: string;
 };
 
+// A falha de transporte não chega à fronteira de erro (06-47.2): sem conexão vira o aviso próprio; com conexão aparente (503, queda no
+// meio), o `servidor` do próprio formulário, com o que foi digitado e a exigência do código intactos. O sinal de navegação do Next sobe.
+const apagarSemQueda = semQueda<EstadoLocal>(apagarConta, (anterior) =>
+  typeof navigator !== "undefined" && !navigator.onLine
+    ? { conexao: true }
+    : { erro: "servidor", precisaCodigo: anterior.precisaCodigo },
+);
+
 // Confirmação em diálogo no centro, com o foco inicial em "Cancelar" (o Radix o faz em AlertDialog) e
 // o botão destrutivo só preenchido dentro dele. O texto digitado não se perde em erro: o envio chama
 // a ação à mão (`onSubmit`), sem `action`, para o React não reiniciar o formulário.
@@ -58,18 +67,7 @@ export function ApagarConta({
   const [codigo, setCodigo] = useState<"nenhum" | "enviando" | "enviado" | "limite" | "falha">(
     "nenhum",
   );
-  const [estado, acao, pendente] = useActionState(
-    async (anterior: EstadoLocal, dados: FormData): Promise<EstadoLocal> => {
-      try {
-        return await apagarConta(anterior, dados);
-      } catch (erro) {
-        // Sem conexão a chamada nem chega ao servidor; com conexão, o erro segue para a tela de erro.
-        if (typeof navigator !== "undefined" && !navigator.onLine) return { conexao: true };
-        throw erro;
-      }
-    },
-    {} as EstadoLocal,
-  );
+  const [estado, acao, pendente] = useActionState(apagarSemQueda, {} as EstadoLocal);
   const precisaCodigo = precisaDeInicio || estado.precisaCodigo === true;
   const erro = estado.conexao
     ? "Sem conexão. Tente de novo quando a conexão voltar."

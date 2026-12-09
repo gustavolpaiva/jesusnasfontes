@@ -5,10 +5,18 @@ import { StatusMessage } from "@/components/estado/status-message";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { semQueda, textoDe } from "@/lib/sem-queda";
 import { type EstadoEntrada, pedirEntrada } from "@/modules/identidade/entrada";
 import { FormularioCodigo } from "./formulario-codigo";
 
 const INICIAL: EstadoEntrada = { etapa: "email", emailDigitado: "" };
+
+// A conexão que cai não desmonta o formulário: vira o mesmo erro `falha` do servidor, com o e-mail digitado de volta (06-47.2).
+const pedirSemQueda = semQueda<EstadoEntrada>(pedirEntrada, (_anterior, dados) => ({
+  etapa: "email",
+  emailDigitado: textoDe(dados, "email").trim(),
+  erro: "falha",
+}));
 
 const ERROS = {
   vazio: "Digite o seu e-mail.",
@@ -24,7 +32,7 @@ export function FormularioEntrada() {
 }
 
 function Passos({ aoTrocarEmail }: { aoTrocarEmail: () => void }) {
-  const [estado, acao, pendente] = useActionState(pedirEntrada, INICIAL);
+  const [estado, acao, pendente] = useActionState(pedirSemQueda, INICIAL);
   const titulo = useRef<HTMLHeadingElement>(null);
   const etapa = estado.etapa;
   // Ao mudar de etapa o foco vai ao título, que anuncia a nova tela.

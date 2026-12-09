@@ -15,10 +15,12 @@ import {
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
+import { semQueda } from "@/lib/sem-queda";
 import { MENSAGENS_FICHA } from "@/modules/acervo/painel-fichas";
 import {
   decidirCadastro,
   type EstadoDaDecisaoDeCadastro,
+  type ResultadoDaDecisaoDeCadastro,
 } from "@/modules/identidade/cadastro-aberto/acoes-moderacao";
 import { enderecoDoSegundoFator as rotaDoSegundoFator } from "@/modules/identidade/retorno-segundo-fator";
 import { semPalavraDeAbertura } from "@/modules/mapa/erros-da-revisao";
@@ -44,6 +46,14 @@ const MENSAGENS = {
   papel: "Erro. Esta conta não é de Estudante. Nada foi alterado.",
   falha: "Erro. Não foi possível registrar a decisão. Nada foi alterado. Tente de novo.",
 } as const;
+// A conexão que cai vira o `falha` do servidor, no próprio diálogo, com o motivo no estado do componente (06-47.2).
+const decidirSemQueda = semQueda<EstadoDaDecisaoDeCadastro, ResultadoDaDecisaoDeCadastro>(
+  decidirCadastro,
+  () => ({
+    ok: false,
+    motivo: "falha",
+  }),
+);
 const MIN = LIMITES.motivoDaDecisaoMin;
 const MAXIMO = LIMITES.motivoDaDecisaoMax;
 const DE_1000 = new Intl.NumberFormat("pt-BR");
@@ -105,7 +115,7 @@ export function DecidirCadastroDialogo({ conviteId, idCurto }: Props) {
   // desmontado nunca rodaria.
   const [estado, enviar, enviando] = useActionState<EstadoDaDecisaoDeCadastro, FormData>(
     async (anterior, dados) => {
-      const r = await decidirCadastro(anterior, dados);
+      const r = await decidirSemQueda(anterior, dados);
       if (r.ok) {
         definirAviso(r.decisao === "aprovada" ? MENSAGENS.aprovada : MENSAGENS.recusada);
         focoNoAviso.current = true;

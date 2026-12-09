@@ -1,12 +1,19 @@
 "use client";
 
 import { useActionState } from "react";
+import { semQueda } from "@/lib/sem-queda";
 import { ativarSegundoFator, type ResultadoSegundoFator } from "@/modules/identidade/segundo-fator";
 import { Cadastro } from "./cadastro";
 import { CodigosRecuperacao } from "./codigos-recuperacao";
 import { Verificacao } from "./verificacao";
 
 const INICIAL: ResultadoSegundoFator = {};
+
+// A conexão que cai vira o `falha` do servidor, não a fronteira de erro (06-47.2).
+const ativarSemQueda = semQueda(
+  ativarSegundoFator,
+  (): ResultadoSegundoFator => ({ resultado: "falha" }),
+);
 
 export type Modo = "cadastro" | "verificacao" | "verificado";
 
@@ -22,7 +29,7 @@ export function FluxoSegundoFator({
   /** Caminho já validado no servidor (lista fechada); `null` = a administração. */
   retorno?: string | null;
 }) {
-  const [ativacao, ativar, ativando] = useActionState(ativarSegundoFator, INICIAL);
+  const [ativacao, ativar, ativando] = useActionState(ativarSemQueda, INICIAL);
   if (ativacao.codigos) return <CodigosRecuperacao codigos={ativacao.codigos} />;
   if (modo === "cadastro") {
     return <Cadastro material={material} estado={ativacao} acao={ativar} pendente={ativando} />;

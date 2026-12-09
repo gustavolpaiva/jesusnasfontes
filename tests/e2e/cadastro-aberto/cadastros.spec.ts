@@ -303,6 +303,34 @@ test("segundo fator vencido: avisa, mantém o motivo, volta a /admin/cadastros e
   expect((await moderacaoDe(conta)).moderacao).toBe("aprovada");
 });
 
+// 06-47.2 (achado MÉDIA da revisão cruzada do diff inteiro): a conexão que cai ao enviar a decisão não sobe à fronteira de erro nem perde o motivo.
+test("conexão que cai ao decidir: o diálogo fica, o motivo fica, aviso de falha; religada, a mesma decisão vale", async ({
+  page,
+}) => {
+  const [c] = await semearFilaDeCadastros(`${BASE}-rede`, 1);
+  const conta = c as ContaSemeada;
+  await entrarComoAdmin(page, "admin-cadastros-rede");
+  await page.goto(FILA);
+  await abrir(page, conta, "Aprovar");
+  const d = dialogo(page);
+  await d.getByLabel("Motivo da decisão").fill("Motivo que não pode se perder na queda.");
+  await page.route(`**${FILA}`, (rota) =>
+    rota.request().method() === "POST" ? rota.abort("failed") : rota.continue(),
+  );
+  await d.getByRole("button", { name: "Aprovar", exact: true }).click();
+  await expect(
+    dialogo(page).getByRole("alert").filter({ hasText: "Não foi possível registrar a decisão." }),
+  ).toBeVisible();
+  await expect(dialogo(page).getByLabel("Motivo da decisão")).toHaveValue(
+    "Motivo que não pode se perder na queda.",
+  );
+  expect((await moderacaoDe(conta)).moderacao).toBe("aguardando_admin");
+  await page.unroute(`**${FILA}`);
+  await dialogo(page).getByRole("button", { name: "Aprovar", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: AVISO_APROVADA })).toBeVisible();
+  expect((await moderacaoDe(conta)).moderacao).toBe("aprovada");
+});
+
 // Plano 06-47.1 (achado P2 da revisão cross-vendor): com mais de 200 aprovadas a lista cortava em 200 e o mais antigo ficava fora da tela
 // embora a contagem o incluísse. "Mostrar mais" (`data-slot="mais-cadastros"`, molde de `mais-retornos`) leva à página seguinte pelo cursor.
 test("mais de 200 aprovadas: Mostrar mais alcança o mais antigo e a soma das páginas bate com a contagem do filtro", async ({

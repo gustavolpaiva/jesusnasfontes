@@ -205,3 +205,30 @@ test("a chamada da ação capturada com a chave aberta e repetida depois de fech
   expect(await linhasDe(alvo)).toEqual(antes);
   expect(antes).toEqual({ verificacoes: 0, usuarios: 0, convites: 0 });
 });
+
+// 06-47.2: a conexão que cai no pedido de cadastro não sobe à fronteira de erro; o e-mail digitado fica (CLASSE da revisão cruzada).
+test("conexão que cai no pedido: o formulário fica com o e-mail e avisa; religada, o mesmo formulário envia", async ({
+  page,
+}) => {
+  const email = novoEmail("rede");
+  await comCadastroAberto(async () => {
+    await isolarIp(page);
+    await page.goto("/cadastro");
+    const campo = page.getByLabel("E-mail");
+    await esperarHidratado(campo);
+    await campo.fill(email);
+    await page.route("**/cadastro", (rota) =>
+      rota.request().method() === "POST" ? rota.abort("failed") : rota.continue(),
+    );
+    await page.getByRole("button", { name: "Receber o link" }).click();
+    await expect(
+      page.getByRole("alert").filter({ hasText: "Não conseguimos enviar agora." }),
+    ).toBeVisible();
+    await expect(page.getByLabel("E-mail")).toHaveValue(email);
+    await page.unroute("**/cadastro");
+    await page.getByRole("button", { name: "Receber o link" }).click();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Verifique seu e-mail" }),
+    ).toBeVisible();
+  });
+});

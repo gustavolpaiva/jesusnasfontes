@@ -6,9 +6,17 @@ import { StatusMessage } from "@/components/estado/status-message";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { semQueda, textoDe } from "@/lib/sem-queda";
 import { type EstadoDoCadastro, pedirCadastro } from "@/modules/identidade/cadastro-aberto/acoes";
 
 const INICIAL: EstadoDoCadastro = { etapa: "email", emailDigitado: "" };
+
+// A conexão que cai vira o erro `falha` do servidor, com o e-mail digitado de volta (06-47.2).
+const pedirSemQueda = semQueda<EstadoDoCadastro>(pedirCadastro, (_anterior, dados) => ({
+  etapa: "email",
+  emailDigitado: textoDe(dados, "email").trim(),
+  erro: "falha",
+}));
 
 const ERROS = {
   vazio: "Digite o seu e-mail.",
@@ -20,7 +28,7 @@ const ERROS = {
 // volta pelo `defaultValue` do estado (só nos erros). Depois do envio a tela não repete o e-mail e é a MESMA para todo caso.
 // Os textos chegam prontos da página: `textos.ts` puxa `campos.ts` (banco) e não pode entrar no pacote do navegador.
 export function FormularioCadastro({ texto, mensagem }: { texto: string; mensagem: string }) {
-  const [estado, acao, pendente] = useActionState(pedirCadastro, INICIAL);
+  const [estado, acao, pendente] = useActionState(pedirSemQueda, INICIAL);
   const titulo = useRef<HTMLHeadingElement>(null);
   const enviado = estado.etapa === "enviado";
   useEffect(() => {

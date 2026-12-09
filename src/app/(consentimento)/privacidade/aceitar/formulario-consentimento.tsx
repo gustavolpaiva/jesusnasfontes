@@ -11,6 +11,7 @@ import {
 import { StatusMessage } from "@/components/estado/status-message";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { semQueda } from "@/lib/sem-queda";
 import {
   aceitarAviso,
   type EstadoConsentimento,
@@ -18,6 +19,9 @@ import {
 } from "@/modules/privacidade/acoes-consentimento";
 
 const INICIAL: EstadoConsentimento = {};
+
+// A conexão que cai vira o erro `gravacao` do servidor; a caixa marcada é estado do cliente e fica (06-47.2).
+const aceitarSemQueda = semQueda<EstadoConsentimento>(aceitarAviso, () => ({ erro: "gravacao" }));
 
 const ERROS = {
   caixa:
@@ -39,7 +43,7 @@ export function FormularioConsentimento({
   estudanteId: string;
   versao: string;
 }) {
-  const [estado, acao, pendente] = useActionState(aceitarAviso, INICIAL);
+  const [estado, acao, pendente] = useActionState(aceitarSemQueda, INICIAL);
   const [marcada, setMarcada] = useState(false);
   const caixa = useRef<HTMLButtonElement>(null);
   const erro = estado.erro ? ERROS[estado.erro] : null;

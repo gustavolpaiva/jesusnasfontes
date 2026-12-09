@@ -267,3 +267,25 @@ test("um terceiro que só sabe o e-mail esgota o código mas não cancela o link
   await terceiro.close();
   await doOutro.close();
 });
+
+// 06-47.2: a conexão que cai no envio do e-mail não pode subir à fronteira de erro (CLASSE da revisão cruzada do diff inteiro).
+test("conexão que cai no pedido de acesso: o formulário fica com o e-mail e avisa; religada, o mesmo formulário envia", async ({
+  page,
+}) => {
+  const endereco = emailDeTeste();
+  await convidarParaTeste(endereco);
+  await isolarIp(page);
+  await page.goto("/entrar");
+  await page.getByLabel("E-mail").fill(endereco);
+  await page.route("**/entrar", (rota) =>
+    rota.request().method() === "POST" ? rota.abort("failed") : rota.continue(),
+  );
+  await page.getByRole("button", { name: "Enviar acesso" }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Não conseguimos enviar agora." }),
+  ).toBeVisible();
+  await expect(page.getByLabel("E-mail")).toHaveValue(endereco);
+  await page.unroute("**/entrar");
+  await page.getByRole("button", { name: "Enviar acesso" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Verifique seu e-mail" })).toBeVisible();
+});
