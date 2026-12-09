@@ -32,7 +32,7 @@ function gastarCpuComoOConvidado(email: string): void {
   });
 }
 
-async function trabalhoEquivalente(email: string): Promise<void> {
+export async function trabalhoEquivalente(email: string): Promise<void> {
   const db = obterDb();
   const vencida = new Date(Date.now() - 60_000);
   gastarCpuComoOConvidado(email);
