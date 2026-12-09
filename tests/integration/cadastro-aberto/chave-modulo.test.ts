@@ -202,6 +202,18 @@ describe.skipIf(emNeon())("Módulo da chave do cadastro aberto (plano 06-27)", (
     }
   });
 
+  it("lerEstadoDaChave: sem a linha única de configuração, ERRA em vez de fabricar 'Desligado / Nunca foi ligado' (revisão 06-48)", async () => {
+    await dono.query(`delete from ${CONFIG}`);
+    try {
+      await expect(lerEstadoDaChave(admin, porta())).rejects.toThrow();
+    } finally {
+      await dono.query(`insert into ${CONFIG} (id) values (true) on conflict do nothing`);
+      await repouso();
+    }
+    const volta = await lerEstadoDaChave(admin, porta());
+    expect(volta.aberto).toBe(false);
+  });
+
   it("sem sessão de Admin o histórico não aparece (política do banco)", async () => {
     await liberar(true);
     try {

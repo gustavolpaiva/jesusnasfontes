@@ -70,10 +70,12 @@ export async function lerEstadoDaChave(
          order by em desc, id desc
          limit ${LIMITE_DO_HISTORICO}`);
       const cfg = c.rows[0] as LinhaConfig | undefined;
+      // A linha é única por desenho (0061). Sem ela o painel não pode fabricar "Desligado / Nunca foi ligado": erra, e a tela mostra o estado de erro.
+      if (cfg === undefined) throw new Error("configuração do cadastro aberto ausente");
       return {
-        aberto: cfg?.aberto === true,
-        textoJuridicoLiberado: cfg?.liberado === true,
-        alteradoEm: cfg?.alterado_em ?? null,
+        aberto: cfg.aberto === true,
+        textoJuridicoLiberado: cfg.liberado === true,
+        alteradoEm: cfg.alterado_em ?? null,
         historico: (h.rows as LinhaHistorico[]).map((l) => ({
           aberto: l.aberto,
           em: l.em,
