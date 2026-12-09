@@ -14,7 +14,9 @@ import { chaveDoCadastroPorEmail, chaveDoCadastroPorRede, LIMITES_DO_CADASTRO } 
 //   ou 4b `conviteAtivo` + `trabalhoEquivalente` (o que `darAcesso` faz com quem não tem convite) quando a instrução foi recusada.
 // A instrução cria o convite `aberto`/`pendente`/`aguardando_email` e o usuário `estudante` só quando: os dois limites passaram, a
 // chave está aberta e não existe usuário do endereço (cadastro nunca toma conta existente nem cria Admin). O gatilho da 0063 repete
-// a chave, a forma da linha e os tetos (50 por dia, 200 na fila) para o papel da aplicação. Recusa do banco chega por SQLSTATE
+// a chave, a forma da linha e os tetos (50 por dia, 200 na fila) para o papel da aplicação. A mesma chave e os mesmos tetos entram
+// também em `p` (leitura, sem trava): sem isso o endereço que já tem usuário nunca chega ao gatilho e recebia e-mail com o teto
+// atingido (06-47). Recusa do banco chega por SQLSTATE
 // (`sanitizarErroDeBanco` tira a mensagem): 42501 e P0001 são recusa esperada; qualquer outro código é registrado só pelo código.
 
 const RECUSA_DO_BANCO = new Set(["42501", "P0001"]);
@@ -46,7 +48,17 @@ export async function cadastrar(email: string, cabecalhos: Headers): Promise<voi
   let aceita = false;
   try {
     const r = await obterDb().execute<{ ok: boolean }>(sql`
-      with p as (select (${limitesOk}::boolean and admin.cadastro_aberto()) as ok),
+      with p as (
+        select (${limitesOk}::boolean
+          and admin.cadastro_aberto()
+          and (select count(*) from admin.convite c
+                where c.origem = 'aberto'
+                  and c.criado_em >= date_trunc('day', now() at time zone 'America/Sao_Paulo') at time zone 'America/Sao_Paulo')
+              < ${LIMITES_DO_CADASTRO.contasPorDia}::int
+          and (select count(*) from admin.convite c
+                where c.origem = 'aberto' and c.moderacao = 'aguardando_admin' and c.estado in ('pendente', 'aceito'))
+              < ${LIMITES_DO_CADASTRO.fila}::int) as ok
+      ),
       novo as (
         insert into admin.convite (email_norm, estado, origem, moderacao)
         select ${email}::text, 'pendente', 'aberto', 'aguardando_email'
