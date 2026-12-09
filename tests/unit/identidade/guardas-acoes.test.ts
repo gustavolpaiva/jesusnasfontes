@@ -27,7 +27,9 @@ const PUBLICAS = new Map([
 // por `exigirSessao()` numa ação do Admin passava. Agora toda forma de exportação é coletada e cada arquivo `use server` declara a guarda
 // que exige (`GUARDA_DO_ARQUIVO`, lista fechada: arquivo novo sem entrada reprova).
 const ESTUDANTE = /\bexigirSessao\s*\(/;
-const ADMIN = /\b(exigirAdmin|exigirPrimeiroFatorDeAdmin)\s*\(/;
+const ADMIN = /\bexigirAdmin\s*\(/;
+// `exigirPrimeiroFatorDeAdmin` dispensa o segundo fator e o consentimento: só as ações DO segundo fator a usam (06-47 r2, MEDIA).
+const PRIMEIRO_FATOR = /\bexigirPrimeiroFatorDeAdmin\s*\(/;
 const GUARDA_DO_ARQUIVO = new Map<string, RegExp>([
   ["modules/mapa/acoes-busca.ts", ESTUDANTE],
   ["modules/mapa/acoes-revisao.ts", ADMIN],
@@ -44,7 +46,7 @@ const GUARDA_DO_ARQUIVO = new Map<string, RegExp>([
   ["modules/acervo/acoes-fonte.ts", ADMIN],
   ["modules/propostas-de-fonte/acoes.ts", ESTUDANTE],
   ["modules/propostas-de-fonte/acoes-admin.ts", ADMIN],
-  ["modules/identidade/segundo-fator.ts", ADMIN],
+  ["modules/identidade/segundo-fator.ts", PRIMEIRO_FATOR],
   ["modules/identidade/cadastro-aberto/acoes-moderacao.ts", ADMIN],
   ["modules/identidade/cadastro-aberto/acoes-chave.ts", ADMIN],
   ["modules/assistente/acao-perguntar.ts", ESTUDANTE],
@@ -58,6 +60,28 @@ const GUARDA_DO_ARQUIVO = new Map<string, RegExp>([
 const temExport = (no: ts.Node) =>
   ts.canHaveModifiers(no) &&
   ts.getModifiers(no)?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword) === true;
+
+/** Só CHAMADAS reais contam: comentário, string e referência sem parênteses não são guarda (06-47 r2, ALTA). Devolve "nome(" por chamada. */
+function chamadasDe(no: ts.Node): string {
+  const nomes: string[] = [];
+  const ir = (n: ts.Node) => {
+    if (ts.isCallExpression(n) && ts.isIdentifier(n.expression))
+      nomes.push(`${n.expression.text}(`);
+    ts.forEachChild(n, ir);
+  };
+  ir(no);
+  return nomes.join(" ");
+}
+
+/** A diretiva é um comando de prólogo do AST: comentário antes dela não a esconde (06-47 r2, ALTA). */
+function ehUseServer(fonte: string): boolean {
+  const arquivo = ts.createSourceFile("x.ts", fonte, ts.ScriptTarget.Latest, true);
+  for (const no of arquivo.statements) {
+    if (!ts.isExpressionStatement(no) || !ts.isStringLiteral(no.expression)) return false;
+    if (no.expression.text === "use server") return true;
+  }
+  return false;
+}
 
 function acoesSemGuarda(
   fonte: string,
@@ -74,20 +98,20 @@ function acoesSemGuarda(
       atual = atual.expression;
     }
     if (atual && (ts.isArrowFunction(atual) || ts.isFunctionExpression(atual))) {
-      return atual.getText();
+      return chamadasDe(atual);
     }
     return undefined;
   };
   arquivo.forEachChild((no) => {
     if (ts.isFunctionDeclaration(no) && no.body) {
       const nome = no.name?.text ?? "default";
-      corpos.set(nome, no.body.getText());
+      corpos.set(nome, chamadasDe(no.body));
       if (temExport(no)) exportadas.push(temExportDefault(no) ? "default" : nome);
     } else if (ts.isVariableStatement(no)) {
       for (const d of no.declarationList.declarations) {
         if (!ts.isIdentifier(d.name)) continue;
         const corpo = corpoDe(d.initializer);
-        corpos.set(d.name.text, corpo ?? d.initializer?.getText() ?? "");
+        corpos.set(d.name.text, corpo ?? (d.initializer ? chamadasDe(d.initializer) : ""));
         if (temExport(no)) exportadas.push(d.name.text);
       }
     } else if (ts.isExportAssignment(no)) {
@@ -147,7 +171,7 @@ function arquivosUseServer(): string[] {
     for (const nome of readdirSync(dir)) {
       const caminho = join(dir, nome);
       if (statSync(caminho).isDirectory()) andar(caminho);
-      else if (/\.tsx?$/.test(nome) && /^\s*["']use server["']/.test(readFileSync(caminho, "utf8")))
+      else if (/\.tsx?$/.test(nome) && ehUseServer(readFileSync(caminho, "utf8")))
         achados.push(caminho.slice(raiz.length + 1));
     }
   };
@@ -220,7 +244,27 @@ describe("guarda das Server Actions", () => {
     const acaoDoAdmin = (g: string) => `${base}export async function decidir() { await ${g}(); }`;
     expect(acoesSemGuarda(acaoDoAdmin("exigirSessao"), new Set(), ADMIN)).toEqual(["decidir"]);
     expect(acoesSemGuarda(acaoDoAdmin("exigirAdmin"), new Set(), ADMIN)).toEqual([]);
-    expect(acoesSemGuarda(acaoDoAdmin("exigirPrimeiroFatorDeAdmin"), new Set(), ADMIN)).toEqual([]);
+    // `exigirPrimeiroFatorDeAdmin` não vale como guarda do Admin comum (dispensa MFA e consentimento).
+    expect(acoesSemGuarda(acaoDoAdmin("exigirPrimeiroFatorDeAdmin"), new Set(), ADMIN)).toEqual([
+      "decidir",
+    ]);
+    expect(
+      acoesSemGuarda(acaoDoAdmin("exigirPrimeiroFatorDeAdmin"), new Set(), PRIMEIRO_FATOR),
+    ).toEqual([]);
+    expect(acoesSemGuarda(acaoDoAdmin("exigirAdmin"), new Set(), PRIMEIRO_FATOR)).toEqual([
+      "decidir",
+    ]);
+    // Comentário, string e referência sem chamada não são guarda.
+    const emComentario = `${base}export async function d() { /* exigirAdmin() */ return 1; }`;
+    const emString = `${base}export async function d() { return "exigirAdmin()"; }`;
+    const semChamar = `${base}export async function d() { const g = exigirAdmin; return g; }`;
+    for (const f of [emComentario, emString, semChamar]) {
+      expect(acoesSemGuarda(f, new Set(), ADMIN)).toEqual(["d"]);
+    }
+    // Diretiva depois de comentário continua sendo diretiva; texto em string/comentário ou depois de import não é.
+    expect(ehUseServer(`// x\n/* y */\n"use server";\nexport const a = 1;`)).toBe(true);
+    expect(ehUseServer(`import x from "y";\n"use server";`)).toBe(false);
+    expect(ehUseServer(`// "use server"\nexport const a = 1;`)).toBe(false);
   });
 
   it("06-47: todo arquivo 'use server' declara a guarda da sua categoria (lista fechada) e a cumpre", () => {

@@ -364,9 +364,26 @@ const PADROES_QUE_LIGAM: RegExp[] = [
 const PADROES_QUE_LIGAM_NO_CONTEXTO_DA_CHAVE: RegExp[] = [
   /\bset\s+[^;]*?\b(aberto|texto_juridico_liberado)\s*=/i,
   /\bon\s+conflict\b[^;]*\bdo\s+update\b[^;]*\b(aberto|texto_juridico_liberado)\b/i,
+  // 06-47 r2: atribuição em tupla (`set (aberto, texto_juridico_liberado) = (...)`) e alvo interpolado (`update ${CONFIG} set ...`).
+  /\bset\s*\([^)]*\b(aberto|texto_juridico_liberado)\b[^)]*\)\s*=/i,
 ];
+/** Alvo interpolado: a constante que guarda o nome da tabela da chave e é usada como alvo de escrita (`update ${CONFIG} set ...`). */
+function escreveEmAlvoInterpolado(texto: string): boolean {
+  const nomes = [
+    ...texto.matchAll(
+      /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*[^;\n]*cadastro_aberto_config/gi,
+    ),
+  ].map((m) => (m[1] ?? "").replace(/\$/g, "\\$"));
+  return nomes.some((n) =>
+    new RegExp(
+      `\\b(update|insert\\s+into|delete\\s+from|truncate(\\s+table)?)\\s+(only\\s+)?\\$\\{\\s*${n}\\s*\\}`,
+      "i",
+    ).test(texto),
+  );
+}
 const liga = (texto: string) =>
   PADROES_QUE_LIGAM.some((p) => p.test(texto)) ||
+  escreveEmAlvoInterpolado(texto) ||
   (/cadastro_aberto/i.test(texto) &&
     PADROES_QUE_LIGAM_NO_CONTEXTO_DA_CHAVE.some((p) => p.test(texto)));
 
@@ -443,6 +460,9 @@ describe("Nenhum outro caminho liga a chave nos testes (Task 2)", () => {
         "const T = 'admin.cadastro_aberto_config'; await dono.query(`update ${T} set aberto = 'yes'`);",
         `await dono.query("insert into admin.cadastro_aberto_config (aberto) values ('t') on conflict (id) do update set aberto = excluded.aberto");`,
         `await dono.query("delete from admin.cadastro_aberto_config");`,
+        // 06-47 r2: alvo interpolado com atribuição em tupla, e alvo interpolado sem atribuição reconhecível.
+        "const CONFIG = 'admin.cadastro_aberto_config'; await dono.query(`update ${CONFIG} set (aberto, texto_juridico_liberado) = (true, true)`);",
+        "const CONFIG = 'admin.cadastro_aberto_config'; await dono.query(`update ${CONFIG} set aberto = (select true)`);",
       ];
       for (const [i, texto] of escritas.entries()) {
         const nome = join(raiz, "integration", `escrita${i}.test.ts`);
