@@ -206,6 +206,10 @@ describe.skipIf(emNeon())("removerConta", () => {
         if (nome === "admin.registro_verificacao.por") continue; // set null: o histórico fica (abaixo)
         if (nome === "admin.decisao_de_proposta_de_fonte.por") continue; // vale para o Admin que DECIDIU (describe do plano 05-07)
         if (nome === "admin.decisao_de_retorno.por") continue; // idem, para o retorno (describe do plano 06-07)
+        // Cadastro aberto (06-25, 06-26): quem alterou a chave ou moderou um convite é Admin; set null, o histórico fica.
+        if (nome === "admin.cadastro_aberto_config.por") continue;
+        if (nome === "admin.cadastro_aberto_historico.por") continue;
+        if (nome === "admin.convite.moderado_por") continue;
         expect(
           contagem[nome],
           `${nome}: falta linha de teste de ${conta.marcador}`,
