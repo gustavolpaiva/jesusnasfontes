@@ -113,9 +113,9 @@ export default async function PaginaDaChave() {
                   >
                     <p className="text-ui inline-flex items-center gap-2">
                       {m.aberto ? (
-                        <LockOpen aria-hidden="true" strokeWidth={1.5} className="size-4" />
+                        <LockOpen aria-hidden="true" strokeWidth={1.5} className="size-5" />
                       ) : (
-                        <Lock aria-hidden="true" strokeWidth={1.5} className="size-4" />
+                        <Lock aria-hidden="true" strokeWidth={1.5} className="size-5" />
                       )}
                       {m.aberto ? "Ligado" : "Desligado"}
                     </p>
