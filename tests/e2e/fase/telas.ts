@@ -3,6 +3,13 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { expect, type Page, test as testeBase } from "@playwright/test";
 import pg from "pg";
+import {
+  type ContaSemeada,
+  comCadastroAberto,
+  limparCadastroAberto,
+  semearContaEmAnalise,
+  semearFilaDeCadastros,
+} from "../../support/cadastro-aberto-e2e";
 import { semearCitacoesDaVarredura, semearPropostasDaVarredura } from "../../support/citacao-e2e";
 import { esperarEstudoAssentado, usarVozImediata } from "../../support/estudo-assentado";
 import { falharFala, instalarFalaFalsa, VOZ_PT_BR } from "../../support/fala-falsa";
@@ -32,6 +39,11 @@ import {
   type Semeadas,
   semearPropostas,
 } from "../../support/propostas-de-fonte-e2e";
+import {
+  limparRetornosPorPrefixo,
+  type RetornosSemeados,
+  semearRetornos,
+} from "../../support/retornos-e2e";
 import { semearRevisadaIaDaVarredura } from "../../support/revisada-ia-e2e";
 import { conferirParaTeste } from "../../support/verificar-ficha-teste";
 
@@ -43,6 +55,7 @@ export type Quem =
   | "anonimo"
   | "estudante"
   | "estudante-sem-aceite"
+  | "estudante-em-analise"
   | "admin"
   | "admin-sem-segundo-fator";
 
@@ -150,6 +163,8 @@ export const test = testeBase.extend<object, { limpezaDaVarredura: undefined }>(
         propostas: 0,
         tarefas: 0,
       });
+      await limparRetornosDaVarredura();
+      await limparCadastroAbertoDaVarredura();
     },
     { scope: "worker", auto: true },
   ],
@@ -175,6 +190,68 @@ function propostasDeFonteDaFase(): Promise<{ prefixo: string }> {
   return propostasDeFonteDaVarredura;
 }
 
+// Retornos da fase (plano 06-42): um Estudante sintético e as três situações, UMA vez por processo. O prefixo é o que as
+// telas procuram, de modo que a asserção vale só para as linhas desta execução.
+const retornosRegistrados: { prefixo: string; semeados: RetornosSemeados }[] = [];
+
+async function semearERegistrarRetornos(
+  prefixo: string,
+  estudanteId: string,
+  quantos: { pendentes: number; acatados: number; recusados: number },
+): Promise<RetornosSemeados> {
+  const semeados = await semearRetornos(prefixo, estudanteId, quantos);
+  retornosRegistrados.push({ prefixo, semeados });
+  return semeados;
+}
+
+/** Apaga o que as telas `retornos-` semearam neste processo (só IDs registrados). Devolve quantas semeaduras limpou. */
+export async function limparRetornosDaVarredura(): Promise<number> {
+  const lote = retornosRegistrados.splice(0);
+  for (const { prefixo, semeados } of lote) await limparRetornosPorPrefixo(prefixo, semeados);
+  return lote.length;
+}
+
+let retornosDaVarredura: Promise<{ prefixo: string }> | undefined;
+function retornosDaFase(): Promise<{ prefixo: string }> {
+  retornosDaVarredura ??= (async () => {
+    const email = emailDeTeste("fila-retornos");
+    await convidarParaTeste(email);
+    const prefixo = `FilaRet ${randomBytes(4).toString("hex")}`;
+    await semearERegistrarRetornos(prefixo, await idDoUsuario(email), {
+      pendentes: 1,
+      acatados: 1,
+      recusados: 1,
+    });
+    return { prefixo };
+  })();
+  return retornosDaVarredura;
+}
+
+// Cadastros da fase (plano 06-42): prefixo da execução (e-mails @exemplo.invalid), UMA vez por processo. A chave
+// do cadastro aberto nunca é ligada aqui; só `comCadastroAberto` a liga, e só em volta da navegação de `cadastro-publico`.
+const PREFIXO_CADASTRO = `v0642p${process.pid}`;
+let nEmAnalise = 0;
+
+let cadastrosDaVarredura: Promise<{ conta: ContaSemeada }> | undefined;
+function cadastrosDaFase(): Promise<{ conta: ContaSemeada }> {
+  cadastrosDaVarredura ??= (async () => {
+    const contas = await semearFilaDeCadastros(PREFIXO_CADASTRO, 1);
+    const conta = contas[0];
+    expect(conta, "cadastro da fila da varredura").toBeDefined();
+    return { conta: conta as ContaSemeada };
+  })();
+  return cadastrosDaVarredura;
+}
+
+/** Apaga convites e contas de Estudante cujo e-mail leva o prefixo desta execução. */
+export async function limparCadastroAbertoDaVarredura(): Promise<{
+  convites: number;
+  usuarios: number;
+  verificacoes: number;
+}> {
+  return limparCadastroAberto(PREFIXO_CADASTRO);
+}
+
 // A fila é paginada e leva as Propostas de outras telas desta execução: avança por "Mostrar mais" até achar a linha PRÓPRIA
 // (pelo título com o prefixo semeado); sem achar em 30 páginas, reprova.
 async function acharNaFila(page: Page, titulo: string): Promise<void> {
@@ -190,6 +267,19 @@ async function acharNaFila(page: Page, titulo: string): Promise<void> {
   await expect(linha).toBeVisible();
 }
 
+async function acharRetornoNaFila(page: Page, trecho: string): Promise<void> {
+  const linha = page.locator('[data-slot="retorno-da-fila"]').filter({ hasText: trecho });
+  for (let i = 0; i < 30; i++) {
+    if ((await linha.count()) > 0) break;
+    const mais = page.locator('[data-slot="mais-retornos"]');
+    if ((await mais.count()) === 0) break;
+    const alvo = await mais.first().getAttribute("href");
+    expect(alvo, "link de mais retornos").toBeTruthy();
+    await page.goto(alvo as string);
+  }
+  await expect(linha).toBeVisible();
+}
+
 async function idDaContaQueEntrou(page: Page): Promise<string> {
   await page.goto("/conta");
   await h1(page, "Conta");
@@ -200,6 +290,12 @@ async function idDaContaQueEntrou(page: Page): Promise<string> {
 
 async function enviarPropostaVazia(page: Page): Promise<void> {
   const botao = page.getByRole("button", { name: "Enviar proposta", exact: true });
+  await esperarHidratado(botao);
+  await botao.click();
+}
+
+async function enviarRetornoVazio(page: Page): Promise<void> {
+  const botao = page.getByRole("button", { name: "Enviar retorno", exact: true });
   await esperarHidratado(botao);
   await botao.click();
 }
@@ -285,6 +381,11 @@ export async function entrarComo(page: Page, quem: Quem): Promise<void> {
     const email = emailDeTeste("fase-sa");
     await convidarParaTeste(email, { semConsentimento: true });
     await entrarPorLink(page, email, "Antes de começar");
+  } else if (quem === "estudante-em-analise") {
+    nEmAnalise += 1;
+    const email = `${PREFIXO_CADASTRO}-em${nEmAnalise}@exemplo.invalid`;
+    await semearContaEmAnalise(email, "aguardando_admin");
+    await entrarPorLink(page, email, "Sua conta está em análise");
   } else if (quem === "admin") {
     await entrarComoAdmin(page, "fase-adm");
   } else {
@@ -1135,6 +1236,172 @@ export const TELAS: Tela[] = [
         page
           .locator('[data-slot="areas-de-administracao"] li')
           .filter({ hasText: "Propostas de fonte" }),
+      ).toBeVisible();
+    },
+  },
+  // Retornos e cadastro aberto (plano 06-42): estados da fase, depois das `propostas-`.
+  {
+    id: "retornos-formulario",
+    quem: "estudante",
+    abrir: async (page) => {
+      await page.goto("/retornos/enviar");
+      await h1(page, "Enviar um retorno");
+    },
+  },
+  {
+    id: "retornos-formulario-com-erros",
+    quem: "estudante",
+    abrir: async (page) => {
+      await page.goto("/retornos/enviar");
+      await h1(page, "Enviar um retorno");
+      await enviarRetornoVazio(page);
+      await expect(page.getByText("Escreva o seu retorno.")).toBeVisible();
+    },
+  },
+  {
+    id: "retornos-meus-vazio",
+    quem: "estudante",
+    abrir: async (page) => {
+      await page.goto("/retornos");
+      await h1(page, "Meus retornos");
+      await expect(page.getByText("Você ainda não enviou nenhum retorno")).toBeVisible();
+    },
+  },
+  {
+    id: "retornos-meus-cheio",
+    quem: "estudante",
+    cinza: true,
+    abrir: async (page) => {
+      const estudanteId = await idDaContaQueEntrou(page);
+      const marca = randomBytes(4).toString("hex");
+      await semearERegistrarRetornos(`Meus ${marca}`, estudanteId, {
+        pendentes: 1,
+        acatados: 1,
+        recusados: 1,
+      });
+      await page.goto("/retornos");
+      await h1(page, "Meus retornos");
+      for (const situacao of ["Pendente", "Acatado", "Recusado"]) {
+        await expect(
+          page.locator('[data-slot="selo-de-situacao"]').filter({ hasText: situacao }),
+        ).toBeVisible();
+      }
+    },
+  },
+  {
+    id: "retornos-admin-pendentes",
+    quem: "admin",
+    abrir: async (page) => {
+      const { prefixo } = await retornosDaFase();
+      await page.goto("/admin/retornos");
+      await h1(page, "Retornos");
+      await acharRetornoNaFila(page, `${prefixo} retorno pendente 1`);
+    },
+  },
+  {
+    id: "retornos-admin-acatados",
+    quem: "admin",
+    abrir: async (page) => {
+      const { prefixo } = await retornosDaFase();
+      await page.goto("/admin/retornos?filtro=acatados");
+      await h1(page, "Retornos");
+      await acharRetornoNaFila(page, `${prefixo} retorno acatado 1`);
+    },
+  },
+  {
+    id: "retornos-admin-recusados",
+    quem: "admin",
+    cinza: true,
+    abrir: async (page) => {
+      const { prefixo } = await retornosDaFase();
+      await page.goto("/admin/retornos?filtro=recusados");
+      await h1(page, "Retornos");
+      await acharRetornoNaFila(page, `${prefixo} retorno recusado 1`);
+      await expect(
+        page.locator('[data-slot="selo-de-situacao"]').filter({ hasText: "Recusado" }).first(),
+      ).toBeVisible();
+    },
+  },
+  {
+    id: "retornos-admin-dialogo",
+    quem: "admin",
+    abrir: async (page) => {
+      const { prefixo } = await retornosDaFase();
+      await page.goto("/admin/retornos");
+      await h1(page, "Retornos");
+      await acharRetornoNaFila(page, `${prefixo} retorno pendente 1`);
+      const recusar = page
+        .locator('[data-slot="retorno-da-fila"]')
+        .filter({ hasText: `${prefixo} retorno pendente 1` })
+        .getByRole("button", { name: "Recusar", exact: true });
+      await esperarHidratado(recusar);
+      await recusar.click();
+      const dialogo = page.getByRole("alertdialog");
+      await expect(dialogo).toBeVisible();
+      await dialogo.getByLabel("Motivo da decisão").fill("ab");
+      await expect(
+        dialogo.getByText("Escreva o motivo, com pelo menos 3 caracteres."),
+      ).toBeVisible();
+    },
+  },
+  {
+    id: "cadastro-publico",
+    quem: "anonimo",
+    abrir: async (page) => {
+      await comCadastroAberto(async () => {
+        await page.goto("/cadastro");
+        await h1(page, "Criar uma conta");
+      });
+    },
+  },
+  {
+    id: "cadastro-em-analise",
+    quem: "estudante-em-analise",
+    abrir: async (page) => {
+      await h1(page, "Sua conta está em análise");
+      await expect(page.getByText("Um Admin precisa aprová-lo")).toBeVisible();
+    },
+  },
+  {
+    id: "cadastro-admin-chave",
+    quem: "admin",
+    abrir: async (page) => {
+      await page.goto("/admin/cadastro-aberto");
+      await h1(page, "Cadastro aberto");
+      await expect(page.getByText("Cadastro aberto: não")).toBeVisible();
+    },
+  },
+  {
+    id: "cadastro-admin-fila",
+    quem: "admin",
+    abrir: async (page) => {
+      const { conta } = await cadastrosDaFase();
+      await page.goto("/admin/cadastros");
+      await h1(page, "Cadastros");
+      await expect(
+        page.locator(
+          `[data-slot="cadastro-da-fila"][data-cadastro="${conta.convite.slice(0, 8)}"]`,
+        ),
+      ).toBeVisible();
+    },
+  },
+  {
+    id: "cadastro-admin-dialogo",
+    quem: "admin",
+    abrir: async (page) => {
+      const { conta } = await cadastrosDaFase();
+      await page.goto("/admin/cadastros");
+      await h1(page, "Cadastros");
+      const recusar = page
+        .locator(`[data-slot="cadastro-da-fila"][data-cadastro="${conta.convite.slice(0, 8)}"]`)
+        .getByRole("button", { name: "Recusar", exact: true });
+      await esperarHidratado(recusar);
+      await recusar.click();
+      const dialogo = page.getByRole("alertdialog");
+      await expect(dialogo).toBeVisible();
+      await dialogo.getByLabel("Motivo da decisão").fill("ab");
+      await expect(
+        dialogo.getByText("Escreva o motivo, com pelo menos 3 caracteres."),
       ).toBeVisible();
     },
   },
