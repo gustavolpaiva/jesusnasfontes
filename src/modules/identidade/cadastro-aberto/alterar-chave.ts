@@ -49,7 +49,7 @@ export function traduzirErroDaChave(erro: unknown): Erro {
 function referenciaLimpa(bruta: unknown): string | null | undefined {
   if (bruta === null || bruta === undefined) return null;
   if (typeof bruta !== "string") return undefined;
-  const t = bruta.trim();
+  const t = bruta.normalize("NFC").trim();
   return t === "" ? null : t;
 }
 

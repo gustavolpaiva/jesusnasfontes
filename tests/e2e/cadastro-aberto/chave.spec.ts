@@ -145,6 +145,32 @@ test("referência de 2 caracteres mostra a mensagem de tamanho e não chega ao b
   expect(await aberto()).toBe("false");
 });
 
+// 06-47.2 (MÉDIA da revisão cruzada): 101 "é" decompostos são 101 depois da NFC (o banco mede assim): a tela e a ação não os contam como 202.
+test("referência de 101 'é' decompostos conta 101: o botão habilita e a ação chega à recusa jurídica; 201 pontos NFC seguem recusados", async ({
+  page,
+}) => {
+  await entrarComoAdmin(page, "admin-chave-nfd");
+  await page.goto(TELA);
+  await abrirLigarForcado(page);
+  const d = dialogo(page);
+  const campo = d.getByLabel("Referência da ordem escrita do dono");
+  const enviar = d.getByRole("button", { name: "Ligar", exact: true });
+  await campo.fill("e\u0301".repeat(101));
+  await expect(d.getByText("101 de 200 caracteres")).toBeVisible();
+  await expect(d.getByText("Use no máximo 200 caracteres.")).toHaveCount(0);
+  await expect(enviar).toBeEnabled();
+  await enviar.click();
+  // Passou pela tela E pela ação: quem recusa é o texto jurídico, não o tamanho.
+  await expect(d.getByText(MSG_JURIDICA)).toBeVisible();
+  await expect(d.getByText(MSG_CURTA)).toHaveCount(0);
+  // Controle negativo: 201 pontos depois da NFC seguem recusados.
+  await campo.fill("\u00e9".repeat(201));
+  await expect(d.getByText("Use no máximo 200 caracteres.")).toBeVisible();
+  await expect(enviar).toBeDisabled();
+  expect(await aberto()).toBe("false");
+  expect(await historico()).toBe(historicoNoInicio);
+});
+
 test("anônimo vai à entrada e Estudante recebe a 404 sem sinal da chave", async ({
   browser,
   page,

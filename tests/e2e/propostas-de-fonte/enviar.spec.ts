@@ -350,6 +350,22 @@ test("contadores: o teto vem de LIMITES, sem maxlength em UTF-16, e o aviso aos 
   ).toBeVisible();
 });
 
+// 06-47.2 (mesma CLASSE do achado da referência): o servidor mede depois da NFC; o contador e a barreira da tela também.
+test("autor no teto com letras decompostas (e + U+0301): conta depois da NFC, aceita inteiro; um ponto a mais depois da NFC é barrado", async ({
+  page,
+}) => {
+  await novoEstudante(page, "propor-nfd");
+  await abrir(page);
+  const decomposto = "e\u0301";
+  await campo(page, "Autor").fill(decomposto.repeat(LIMITES.autor));
+  await expect(page.locator("#propor-autor-contador")).toHaveText(
+    `${LIMITES.autor} de ${LIMITES.autor} caracteres`,
+  );
+  expect(await campo(page, "Autor").inputValue()).toBe(decomposto.repeat(LIMITES.autor));
+  await campo(page, "Autor").fill(decomposto.repeat(LIMITES.autor + 1));
+  await expect(campo(page, "Autor")).toHaveValue(decomposto.repeat(LIMITES.autor));
+});
+
 // A MESMA unidade em tudo: o servidor (`lerProposta`) conta PONTOS DE CÓDIGO (`Array.from`); o contador, o aviso de 90% e 100% e o limite
 // que a tela impõe contam igual, com o mesmo `LIMITES`. Caractere suplementar vale 1 (2 em UTF-16) e emoji com tom de pele vale 2.
 const SUPLEMENTAR = "\u{10400}";

@@ -5,6 +5,7 @@ import { unstable_rethrow } from "next/navigation";
 import { redirecionaParaSegundoFator } from "@/modules/acervo/painel-fichas";
 import { exigirAdmin, ROTA_SEGUNDO_FATOR } from "@/modules/identidade/sessao";
 import { alterarCadastroAberto } from "./alterar-chave";
+import { referenciaNoTamanho } from "./referencia";
 
 // A Server Action que muda a chave do cadastro aberto (ABRE-02, ABRE-03; AD6-10, AD6-25; T-06-57). Uma Server Action é um endereço que
 // qualquer pessoa pode chamar: `exigirAdmin()` é a PRIMEIRA coisa, e o banco reexige o segundo fator e a liberação jurídica (guarda
@@ -18,9 +19,6 @@ export type ResultadoDaAcaoDaChave =
       ok: false;
       motivo: "segundo-fator" | "texto-juridico" | "referencia" | "falha";
     };
-
-const MIN_REFERENCIA = 3;
-const MAX_REFERENCIA = 200;
 
 /** `FormData` de chave única e valor de texto, ou objeto simples; qualquer outra forma vira `null` (recusada). */
 function corpoDe(dados: unknown): Record<string, unknown> | null {
@@ -65,8 +63,7 @@ export async function alterarChave(dados: unknown): Promise<ResultadoDaAcaoDaCha
     return { ok: false, motivo: "referencia" };
   // Ligar exige a referência (3 a 200 caracteres); desligar aceita nenhuma (AD6-25). O banco confere de novo; aqui só se evita a ida.
   if (aberto) {
-    const n = Array.from((referencia ?? "").trim()).length;
-    if (n < MIN_REFERENCIA || n > MAX_REFERENCIA) return { ok: false, motivo: "referencia" };
+    if (!referenciaNoTamanho(referencia ?? "")) return { ok: false, motivo: "referencia" };
   }
   const r = await alterarCadastroAberto(sessaoId, aberto, referencia);
   if ("ok" in r) {

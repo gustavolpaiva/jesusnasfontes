@@ -40,7 +40,7 @@ type Aviso = "limite" | "duplicada" | "falha" | null;
 // conta unidades UTF-16 (um caractere suplementar vale 2) e divergiria do contador e do servidor; por isso não é usado: o limite é
 // imposto aqui, em pontos de código, SEM inferir onde foi a edição: a alteração que faria o valor passar do teto é rejeitada INTEIRA (o valor
 // anterior fica e um aviso fixo aparece); a que cabe entra como veio; apagar sempre entra. Nada do que já estava no campo é descartado.
-const contar = (s: string) => Array.from(s).length;
+const contar = (s: string) => Array.from(s.normalize("NFC")).length;
 function Contador({ id, texto, teto }: { id: string; texto: string; teto: number }) {
   const n = contar(texto);
   const falta = teto - n;

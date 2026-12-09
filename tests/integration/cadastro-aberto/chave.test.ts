@@ -214,6 +214,25 @@ describe.skipIf(emNeon())("Cadastro aberto: a chave (0061)", () => {
       }
     });
 
+    it("101 letras decompostas (202 pontos crus) valem: o banco mede depois da NFC e grava a referência composta (06-47.2)", async () => {
+      try {
+        await liberar(true);
+        await alterar(admin, true, "e\u0301".repeat(101));
+        expect(await lerChave()).toBe(true);
+        const ultima = (
+          await dono.query<{ referencia_da_ordem: string }>(
+            `select referencia_da_ordem from ${HIST} order by em desc, id limit 1`,
+          )
+        ).rows[0];
+        expect(ultima?.referencia_da_ordem).toBe("\u00e9".repeat(101));
+        // Controle negativo: 201 depois da NFC seguem recusados.
+        await alterar(admin, false, null);
+        expect((await erroDe(admin, true, "e\u0301".repeat(201)))?.codigo).toBe("22023");
+      } finally {
+        await repouso();
+      }
+    });
+
     it("`p_aberto` nulo leva 22023", async () => {
       expect((await erroDe(admin, null, REF))?.codigo).toBe("22023");
     });

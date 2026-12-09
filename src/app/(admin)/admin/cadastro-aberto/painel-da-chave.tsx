@@ -18,6 +18,11 @@ import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { MENSAGENS_FICHA } from "@/modules/acervo/painel-fichas";
 import { alterarChave } from "@/modules/identidade/cadastro-aberto/acoes-chave";
+import {
+  MAX_REFERENCIA,
+  MIN_REFERENCIA,
+  tamanhoDaReferencia,
+} from "@/modules/identidade/cadastro-aberto/referencia";
 import { enderecoDoSegundoFator as rotaDoSegundoFator } from "@/modules/identidade/retorno-segundo-fator";
 import { semPalavraDeAbertura } from "@/modules/mapa/erros-da-revisao";
 
@@ -26,8 +31,8 @@ import { semPalavraDeAbertura } from "@/modules/mapa/erros-da-revisao";
 // sozinha: só o clique do Admin, com a referência da ordem. A referência digitada fica só no estado do componente (nunca em URL,
 // armazenamento nem registro) e é mantida quando o segundo fator venceu.
 
-const MIN = 3;
-const MAX = 200;
+const MIN = MIN_REFERENCIA;
+const MAX = MAX_REFERENCIA;
 const RAZAO_JURIDICA =
   "Para ligar, o texto jurídico precisa estar liberado. Isso é feito pelo dono, fora desta tela.";
 const ROTULO_DA_REFERENCIA = "Referência da ordem escrita do dono";
@@ -66,8 +71,8 @@ export function PainelDaChave({ aberto, textoJuridicoLiberado }: Props) {
     if (resultado !== null && focoNoResultado.current) aviso.current?.focus();
   }, [resultado]);
 
-  // Contagem em pontos de código depois de aparar as pontas, como o módulo mede.
-  const pontos = Array.from(referencia.trim()).length;
+  // Contagem em pontos de código depois da NFC e de aparar as pontas, como o banco e a ação medem.
+  const pontos = tamanhoDaReferencia(referencia);
   const problema = pontos < MIN ? "curto" : pontos > MAX ? "longo" : null;
   const erroDoCampo =
     problema === "longo"
