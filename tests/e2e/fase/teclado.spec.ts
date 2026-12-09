@@ -13,6 +13,8 @@ const COM_DIALOGO = new Set([
   "conta-dialogo-apagar",
   "admin-ficha-dialogo",
   "propostas-admin-dialogo",
+  "retornos-admin-dialogo",
+  "cadastro-admin-dialogo",
 ]);
 // 100: a página de créditos tem 77 paradas com os "Usado em" do Acervo (plano 02-22); com 70 ela não era
 // percorrida até o fim.
@@ -245,5 +247,28 @@ for (const folha of FOLHAS) {
     await page.keyboard.press("Escape");
     await expect(aberto).toHaveCount(0);
     await expect(page.getByRole("button", { name: folha.botao }).first()).toBeFocused();
+  });
+}
+
+// Plano 06-46.1: os diálogos de decisão da Fase 6 (Retornos e Cadastros) também devolvem o foco ao gatilho com Esc. A fila tem um
+// "Recusar" por linha, então o gatilho é o botão que está com o foco (nome "Recusar"), não o primeiro da página.
+for (const id of ["retornos-admin-dialogo", "cadastro-admin-dialogo"] as const) {
+  test(`teclado: Esc fecha ${id} e o foco volta ao Recusar que abriu`, async ({
+    page,
+    browserName,
+  }) => {
+    test.skip(browserName === "webkit", "o foco do Safari por clique não segue a regra de teclado");
+    test.setTimeout(120_000);
+    const tela = TELAS.find((t) => t.id === id);
+    if (!tela) throw new Error(`tela ${id} fora da lista`);
+    await prepararTela(page, tela);
+    const aberto = page.locator('[role="alertdialog"]');
+    await expect(aberto).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(aberto).toHaveCount(0);
+    const foco = page.locator(":focus");
+    await expect(foco).toHaveCount(1);
+    await expect(foco).toHaveRole("button");
+    await expect(foco).toHaveAccessibleName("Recusar");
   });
 }
