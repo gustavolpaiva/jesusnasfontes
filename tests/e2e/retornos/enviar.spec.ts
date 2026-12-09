@@ -303,3 +303,33 @@ test("o resumo de erros não aninha lista em parágrafo e não gera erro de cons
   await page.waitForTimeout(1000);
   expect(erros).toEqual([]);
 });
+
+test("conexao que cai no envio: o formulario fica, o texto fica, aviso de falha; religada, o MESMO formulario grava (06-47)", async ({
+  page,
+}) => {
+  const id = await novoEstudante(page, "enviar-rede");
+  await abrir(page);
+  await escolher(page, "Ajuste", "O site");
+  const texto = textoDe("rede");
+  await campoTexto(page).fill(texto);
+  await campoReferencia(page).fill(marcador("refrede"));
+
+  // O POST da Server Action nunca chega ao servidor: a rejeicao nao pode subir a fronteira de erro e desmontar o formulario.
+  await page.route(`**${PAGINA}`, (rota) =>
+    rota.request().method() === "POST" ? rota.abort("failed") : rota.continue(),
+  );
+  await botao(page).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: semPalavra(MENSAGENS_DO_ENVIO.falha) }),
+  ).toBeVisible();
+  await expect(campoTexto(page)).toHaveValue(texto);
+  await expect(campoReferencia(page)).not.toHaveValue("");
+  await expect(page.getByRole("radio", { name: "O site", exact: true })).toBeChecked();
+  expect(await contarDe(id)).toBe(0);
+
+  // Controle positivo: religada a rede, o mesmo formulario envia.
+  await page.unroute(`**${PAGINA}`);
+  await botao(page).click();
+  await expect(page.getByRole("heading", { level: 2, name: "Retorno enviado" })).toBeVisible();
+  expect(await contarDe(id)).toBe(1);
+});

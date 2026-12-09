@@ -19,11 +19,14 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { type EstadoDoRetorno, enviarRetornoAcao } from "@/modules/retornos/acoes";
 import { normalizarTexto } from "@/modules/retornos/campos";
+import { semQuedaDeTransporte } from "./enviar-sem-queda";
 
 // Formulário de envio do Retorno (RET-01, RET-02; AD6-02, AD6-36; UI-SPEC 06 Tela 1; T-06-28, T-06-29). O que a pessoa escreve vive SÓ em
 // memória deste componente: nunca na URL (Server Action, o corpo vai por POST), nunca em storage, log ou atributo de dado. Não há campo de
 // arquivo. A validação que vale é a do servidor; aqui só se recusa o que está vazio, sem ir à rede, e se mostra o contador. Em todo erro o
 // texto digitado fica (o servidor devolve os `valores` só nos erros). Os textos chegam prontos da página: este módulo não importa `textos.ts`.
+
+const enviarSemQueda = semQuedaDeTransporte(enviarRetornoAcao);
 
 type CampoDeTexto = "texto" | "referencia";
 const CAMPOS = ["tipo", "alvo", "texto", "referencia"] as const;
@@ -95,7 +98,7 @@ export function FormularioDeRetorno(props: Props) {
 }
 
 function FormularioDoRetorno({ textos, aoReiniciar }: Props & { aoReiniciar: () => void }) {
-  const [estado, acao, emAcao] = useActionState(enviarRetornoAcao, INICIAL);
+  const [estado, acao, emAcao] = useActionState(enviarSemQueda, INICIAL);
   const [, iniciar] = useTransition();
   // A ação é chamada à mão (não por `action=` no form): assim o React não REINICIA o formulário depois de cada resposta, e os campos
   // (rádios inclusive) ficam como a pessoa os deixou também nos erros.
