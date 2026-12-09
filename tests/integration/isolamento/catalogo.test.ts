@@ -24,8 +24,8 @@ type LinhaTabela = {
 };
 
 // Lista FECHADA das tabelas de `privado` em que o Admin com segundo fator lê por política `admin_le`
-// (Fase 5, 0055): uma `admin_le` em qualquer outra tabela de `privado` reprova.
-const ADMIN_LE_PERMITIDA = new Set(["proposta_de_fonte"]);
+// (Fase 5, 0055; Fase 6, 0058 `retorno`): uma `admin_le` em qualquer outra tabela de `privado` reprova.
+const ADMIN_LE_PERMITIDA = new Set(["proposta_de_fonte", "retorno"]);
 // A forma exata que o catálogo devolve para o molde da 0020: sem `or true`, sem outro predicado.
 const PREDICADO_ADMIN_MFA =
   /^\(\( SELECT acervo\.exigir_admin_mfa\(\(NULLIF\(current_setting\('app\.sessao_admin'::text, true\), ''::text\)\)::uuid\) AS exigir_admin_mfa\) IS NOT NULL\)$/;
