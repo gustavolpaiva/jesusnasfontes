@@ -31,6 +31,25 @@ export async function conviteAtivo(email: string): Promise<boolean> {
   return linhas.length > 0;
 }
 
+// Situação do convite numa consulta só (AD6-28): `ativo` com o MESMO critério de `conviteAtivo` (pendente ou aceito) e `emAnalise` só para
+// convite do cadastro aberto ativo que ainda espera e-mail ou Admin. Convite de origem `admin` nunca está em análise.
+export async function situacaoDoConvite(
+  email: string,
+): Promise<{ ativo: boolean; emAnalise: boolean }> {
+  const linhas = await obterDb()
+    .select({ estado: convite.estado, origem: convite.origem, moderacao: convite.moderacao })
+    .from(convite)
+    .where(eq(convite.emailNorm, normalizarEmail(email)))
+    .limit(1);
+  const l = linhas[0];
+  const ativo = l !== undefined && (l.estado === "pendente" || l.estado === "aceito");
+  const emAnalise =
+    ativo &&
+    l.origem === "aberto" &&
+    (l.moderacao === "aguardando_email" || l.moderacao === "aguardando_admin");
+  return { ativo, emAnalise };
+}
+
 // O e-mail de convite: o endereço do site e a instrução de pedir o acesso, sem link de entrada. É o
 // único caminho que o envia (convidar e o reenvio da tela de convites passam por aqui). Devolve se a
 // mensagem saiu; nunca lança por falha de envio (o transporte já registra o código do erro).
@@ -58,7 +77,14 @@ export async function convidar(
     if (existente[0]) {
       await tx
         .update(convite)
-        .set({ estado: "pendente", revogadoEm: null, criadoPor })
+        // Reconvite do Admin é a aprovação (AD6-29): o convite volta `admin`/`aprovada`, inclusive o recusado.
+        .set({
+          estado: "pendente",
+          revogadoEm: null,
+          criadoPor,
+          origem: "admin",
+          moderacao: "aprovada",
+        })
         .where(eq(convite.emailNorm, emailNorm));
     } else {
       await tx.insert(convite).values({ emailNorm, estado: "pendente", criadoPor });
@@ -81,8 +107,45 @@ export async function aceitarConvite(email: string): Promise<void> {
     .update(convite)
     .set({ estado: "aceito", aceitoEm: sql`now()` })
     .where(and(eq(convite.emailNorm, emailNorm), eq(convite.estado, "pendente")));
+  await moverParaAnaliseDoAdmin(emailNorm);
   await apagarVerificacoesDe(emailNorm);
   await zerarLimite(chaveFalhasDoCodigo(emailNorm));
+}
+
+// Cadastro aberto (ABRE-04): entrar prova o e-mail, então a conta passa de `aguardando_email` a `aguardando_admin` e o usuário ganha
+// `email_verified`. É a ÚNICA transição que a aplicação faz (o gatilho da 0062 recusa o resto). Convite `admin`, já em análise do Admin, ou
+// já decidido não muda nada. A leitura prévia evita travar a conta em toda entrada comum; a trava da conta vem ANTES da do convite, a mesma
+// ordem de `admin.moderar_cadastro`, para as duas operações não se prenderem.
+async function moverParaAnaliseDoAdmin(emailNorm: string): Promise<void> {
+  const db = obterDb();
+  const antes = await db
+    .select({ origem: convite.origem, moderacao: convite.moderacao })
+    .from(convite)
+    .where(eq(convite.emailNorm, emailNorm))
+    .limit(1);
+  if (antes[0]?.origem !== "aberto" || antes[0].moderacao !== "aguardando_email") return;
+  await db.transaction(async (tx) => {
+    await tx
+      .select({ id: usuario.id })
+      .from(usuario)
+      .where(eq(usuario.email, emailNorm))
+      .for("update");
+    const movidos = await tx
+      .update(convite)
+      .set({ moderacao: "aguardando_admin" })
+      .where(
+        and(
+          eq(convite.emailNorm, emailNorm),
+          eq(convite.origem, "aberto"),
+          eq(convite.moderacao, "aguardando_email"),
+          inArray(convite.estado, ["pendente", "aceito"]),
+        ),
+      )
+      .returning({ id: convite.id });
+    if (movidos.length > 0) {
+      await tx.update(usuario).set({ emailVerified: true }).where(eq(usuario.email, emailNorm));
+    }
+  });
 }
 
 // Código de 6 dígitos: identificador `sign-in-otp-<e-mail>`. Link: o valor guarda o e-mail em JSON.
