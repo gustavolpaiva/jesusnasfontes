@@ -12,9 +12,10 @@ import {
   type PaginaDaFila,
 } from "@/modules/retornos/admin-leitura";
 import { MENSAGENS_DA_FILA } from "@/modules/retornos/textos";
+import { AvisoDeDecisaoDeRetorno, DecidirRetornoDialogo } from "./decidir-dialogo";
 import { ListaDeRetornos } from "./lista-de-retornos";
 
-// A fila de Retornos do Admin (RET-04; AD6-03, AD6-35; UI-SPEC Tela 3), só leitura: a decisão entra no plano 06-17. `listarRetornosDoAdmin`
+// A fila de Retornos do Admin (RET-04; AD6-03, AD6-35; UI-SPEC Tela 3), a decisão (plano 06-17) entra por `renderAcoes`, só nas pendentes. `listarRetornosDoAdmin`
 // confere `exigirAdmin()` antes de qualquer consulta: quem não é Admin recebe a 404 e quem não tem sessão vai à entrada. Falha de leitura
 // vira estado de erro, nunca "zero". Nada do texto do Retorno vai a registro: `registrarErro` leva só rótulo e classe do erro.
 export const dynamic = "force-dynamic";
@@ -114,7 +115,16 @@ export default async function PaginaDeRetornos({
               })}
             </ul>
           </nav>
-          <ListaDeRetornos retornos={pagina.itens} filtro={filtro} />
+          <AvisoDeDecisaoDeRetorno />
+          <ListaDeRetornos
+            retornos={pagina.itens}
+            filtro={filtro}
+            renderAcoes={(r) =>
+              r.situacao === "pendente" ? (
+                <DecidirRetornoDialogo retornoId={r.id} tipo={r.tipo} alvo={r.alvo} />
+              ) : null
+            }
+          />
           {pagina.proximoCursor ? (
             <div>
               <Button asChild variant="secondary">

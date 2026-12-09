@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  DESTINO_PADRAO,
   destinoDepoisDoSegundoFator,
   enderecoDoSegundoFator,
   PREFIXOS_DE_RETORNO,
@@ -58,6 +59,31 @@ describe("retornoSeguro", () => {
   });
 });
 
+describe("fila de retornos do Admin (plano 06-17)", () => {
+  it("aceita só o caminho exato e o segundo fator volta a ele", () => {
+    expect(retornoSeguro("/admin/retornos")).toBe("/admin/retornos");
+    expect(enderecoDoSegundoFator("/admin/segundo-fator", "/admin/retornos")).toBe(
+      `/admin/segundo-fator?retorno=${encodeURIComponent("/admin/retornos")}`,
+    );
+    expect(destinoDepoisDoSegundoFator("/admin/retornos")).toBe("/admin/retornos");
+  });
+
+  it.each([
+    ["subcaminho", "/admin/retornos/x"],
+    ["barra final", "/admin/retornos/"],
+    ["prefixo parecido", "/admin/retornosx"],
+    ["barra dupla", "//admin/retornos"],
+    ["consulta", "/admin/retornos?filtro=acatados"],
+    ["âncora", "/admin/retornos#x"],
+    ["maiúsculas", "/admin/RETORNOS"],
+    ["externo com o mesmo final", "https://externo.invalid/admin/retornos"],
+    ["barra invertida", "/admin\\retornos"],
+  ])("recusa %s", (_nome, valor) => {
+    expect(retornoSeguro(valor)).toBeNull();
+    expect(destinoDepoisDoSegundoFator(valor)).toBe(DESTINO_PADRAO);
+  });
+});
+
 describe("rotas exatas (plano 02-21)", () => {
   it("a lista de graus propostos, a fila de revisão do Mapa e o painel do Assistente são aceitos, e só eles", () => {
     expect(ROTAS_DE_RETORNO).toEqual([
@@ -65,6 +91,7 @@ describe("rotas exatas (plano 02-21)", () => {
       "/admin/mapa/revisao",
       "/admin/assistente",
       "/admin/acervo/propostas",
+      "/admin/retornos",
     ]);
     expect(retornoSeguro("/admin/assistente")).toBe("/admin/assistente");
     expect(retornoSeguro("/admin/acervo/propostas")).toBe("/admin/acervo/propostas");
