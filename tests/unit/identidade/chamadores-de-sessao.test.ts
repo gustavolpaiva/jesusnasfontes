@@ -125,16 +125,108 @@ function usaLeitorCru(fonte: string): boolean {
   return achou;
 }
 
-/** Módulos de `@/modules/<modulo>/<arquivo>` importados, na forma `modulo/arquivo`. */
-function modulosImportados(fonte: string): string[] {
+/** Todo especificador que o arquivo carrega: `import`, `export ... from`, `import()` e `require()` com texto literal. */
+function especificadores(fonte: string): string[] {
   const achados: string[] = [];
   percorrer(ler(fonte), (n) => {
-    if (ts.isImportDeclaration(n) && ts.isStringLiteral(n.moduleSpecifier)) {
-      const m = /^@\/modules\/(.+)$/.exec(n.moduleSpecifier.text);
-      if (m) achados.push(m[1] as string);
+    if (
+      (ts.isImportDeclaration(n) || ts.isExportDeclaration(n)) &&
+      n.moduleSpecifier &&
+      ts.isStringLiteral(n.moduleSpecifier)
+    ) {
+      achados.push(n.moduleSpecifier.text);
+    }
+    const primeiro = ts.isCallExpression(n) ? n.arguments[0] : undefined;
+    if (
+      ts.isCallExpression(n) &&
+      (n.expression.kind === ts.SyntaxKind.ImportKeyword ||
+        (ts.isIdentifier(n.expression) && n.expression.text === "require")) &&
+      primeiro &&
+      ts.isStringLiteralLike(primeiro)
+    ) {
+      achados.push(primeiro.text);
     }
   });
   return achados;
+}
+
+/** O especificador resolvido para um caminho relativo a `src` (sem extensão): alias `@/` e relativo (`./`, `../`) viram o mesmo texto. */
+function resolverEspecificador(deCaminho: string, especificador: string): string | null {
+  if (especificador.startsWith("@/")) return especificador.slice(2);
+  if (especificador.startsWith(".")) {
+    const base = deCaminho.split("/").slice(0, -1);
+    for (const parte of especificador.split("/")) {
+      if (parte === "." || parte === "") continue;
+      if (parte === "..") base.pop();
+      else base.push(parte);
+    }
+    return base.join("/");
+  }
+  return null;
+}
+
+const EXTENSOES = [".ts", ".tsx", "/index.ts", "/index.tsx"];
+
+/** Lê um arquivo local de `src` pelo caminho sem extensão, ou `undefined` se não é arquivo do projeto. */
+function lerLocal(semExtensao: string): string | undefined {
+  for (const e of EXTENSOES) {
+    try {
+      return readFileSync(join(RAIZ, `${semExtensao}${e}`), "utf8");
+    } catch {
+      // tenta a próxima extensão
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Módulos de `modules/<modulo>/<arquivo>` (na forma `modulo/arquivo`) e o banco (`db`) que o arquivo alcança, por alias OU caminho
+ * relativo, seguindo (transitivamente) os arquivos locais de `src/app`: uma rota que importa `./leitura.ts` que importa `@/db` alcança o
+ * banco. `fonteLocal` devolve a fonte de um arquivo local; o teste monta texto, o real lê o disco.
+ */
+function alcancados(
+  caminho: string,
+  fonte: string,
+  fonteLocal: (semExtensao: string) => string | undefined = lerLocal,
+  visitados: Set<string> = new Set([caminho]),
+): string[] {
+  const achados: string[] = [];
+  for (const e of especificadores(fonte)) {
+    if (e === "drizzle-orm" || e.startsWith("drizzle-orm/")) {
+      achados.push("db");
+      continue;
+    }
+    const r = resolverEspecificador(caminho, e);
+    if (r === null) continue;
+    if (r === "db" || r.startsWith("db/")) {
+      achados.push("db");
+      continue;
+    }
+    if (r.startsWith("modules/")) {
+      achados.push(r.slice("modules/".length));
+      continue;
+    }
+    if (r.startsWith("app/") && !visitados.has(r)) {
+      visitados.add(r);
+      const local = fonteLocal(r);
+      // Dos arquivos locais só conta o BANCO: o que uma página lista de módulos é o que ela importa de frente; os componentes locais
+      // importam Server Actions e constantes legítimas, cada ação com a guarda do `guardas-acoes.test.ts`. Módulo de dado alcançado só
+      // por arquivo local fica ADIADO (06-47, BAIXA): sem ele o instrumento não distingue constante de leitura sem listar tudo.
+      if (local !== undefined) {
+        achados.push(...alcancados(r, local, fonteLocal, visitados).filter((a) => a === "db"));
+      }
+    }
+  }
+  return achados;
+}
+
+/** Os módulos (`modulo/arquivo`) e `db` que o arquivo alcança. */
+function modulosImportados(
+  fonte: string,
+  caminho = "app/x.tsx",
+  fonteLocal?: (semExtensao: string) => string | undefined,
+): string[] {
+  return alcancados(caminho, fonte, fonteLocal);
 }
 
 /** O arquivo importa algo de `@/db` ou `drizzle-orm` (então não é só texto). */
@@ -169,6 +261,7 @@ function problemasDeRotas(
   fontes: Fontes,
   publicas: Map<string, string>,
   fonteDoModulo: (importado: string) => string = (m) => lerFonte(`modules/${m}.ts`),
+  locais: Map<string, string> = new Map(),
 ): string[] {
   const problemas: string[] = [];
   const caminhos = [...fontes.keys()];
@@ -182,7 +275,8 @@ function problemasDeRotas(
       problemas.push(`${caminho}: sem guarda própria, sem layout guardado e fora da lista pública`);
       continue;
     }
-    for (const importado of modulosImportados(fonte)) {
+    const fonteLocal = (r: string) => locais.get(r) ?? lerLocal(r);
+    for (const importado of modulosImportados(fonte, caminho, fonteLocal)) {
       const exato = ARQUIVOS_PERMITIDOS.get(importado);
       if (exato === "guarda") {
         if (!chamaGuarda(fonteDoModulo(importado))) {
@@ -219,7 +313,7 @@ function problemasDeChamadores(fontes: Fontes, permitidos: Map<string, Set<strin
     if (!permitidosDoArquivo) continue;
     if (!usa) problemas.push(`${caminho}: está na lista de chamadores mas não chama mais`);
     if (caminho === "modules/identidade/sessao.ts") continue;
-    for (const importado of modulosImportados(fonte)) {
+    for (const importado of modulosImportados(fonte, caminho)) {
       if (importado === "identidade/sessao") continue;
       if (!permitidosDoArquivo.has(importado)) {
         problemas.push(`${caminho}: chamador cru importa ${importado} fora da lista`);
@@ -281,6 +375,52 @@ describe("guarda estática de rotas e chamadores de sessão (G14)", () => {
       expect(problemasDeRotas(base(comDado), new Map())).toHaveLength(1);
       const comNovo = `import { ler } from "@/modules/modulo-que-nao-existe-ainda/x";\nexport default function P() { return ler; }`;
       expect(problemasDeRotas(base(comNovo), new Map())).toHaveLength(1);
+    });
+
+    // 06-47 (achado ALTA do Codex, instrumentos r1): o instrumento só via `@/modules/...`; caminho relativo, banco direto, `export from`,
+    // `import()` e um arquivo local da rota que alcança o módulo ou o banco passavam despercebidos.
+    it("a rota sob layout guardado que alcança módulo de dado ou banco por qualquer caminho reprova", () => {
+      const base = (corpo: string) =>
+        new Map<string, string>([
+          ["app/(estudante)/layout.tsx", LAYOUT_GUARDADO],
+          ["app/(estudante)/nova/page.tsx", corpo],
+        ]);
+      const comLocal = (corpo: string, conteudo: string) =>
+        problemasDeRotas(
+          base(corpo),
+          new Map(),
+          (m) => lerFonte(`modules/${m}.ts`),
+          new Map([["app/(estudante)/nova/leitura", conteudo]]),
+        );
+      const relativo = `import { ler } from "../../../modules/caderno/consultas";\nexport default function P() { return ler; }`;
+      expect(problemasDeRotas(base(relativo), new Map())).toHaveLength(1);
+      const banco = `import { db } from "@/db/cliente";\nexport default function P() { return db; }`;
+      expect(problemasDeRotas(base(banco), new Map())).toHaveLength(1);
+      const bancoRelativo = `import { db } from "../../../db/cliente";\nexport default function P() { return db; }`;
+      expect(problemasDeRotas(base(bancoRelativo), new Map())).toHaveLength(1);
+      const drizzle = `import { eq } from "drizzle-orm";\nexport default function P() { return eq; }`;
+      expect(problemasDeRotas(base(drizzle), new Map())).toHaveLength(1);
+      const reexporta = `export { ler } from "@/modules/caderno/consultas";\nexport default function P() { return null; }`;
+      expect(problemasDeRotas(base(reexporta), new Map())).toHaveLength(1);
+      const dinamico = `export default async function P() { const m = await import("@/modules/caderno/consultas"); return m; }`;
+      expect(problemasDeRotas(base(dinamico), new Map())).toHaveLength(1);
+      // Arquivo local da rota que alcança o banco: a rota importa `./leitura`, e `./leitura` importa o banco.
+      const viaLocal = `import { l } from "./leitura";\nexport default function P() { return l; }`;
+      const leitura = `import { db } from "@/db/cliente";\nexport const l = db;`;
+      expect(comLocal(viaLocal, leitura)).toHaveLength(1);
+      // Controles positivos: importar módulo permitido por caminho relativo, e arquivo local sem dado, passa.
+      const permitidoRelativo = `import { x } from "../../../modules/privacidade/texto";\nimport { l } from "./leitura";\nexport default function P() { return [x, l]; }`;
+      expect(comLocal(permitidoRelativo, "export const l = 1;")).toEqual([]);
+    });
+
+    it("chamador cru que alcança o banco, por qualquer caminho, reprova", () => {
+      const comBanco = new Map([
+        [
+          "app/page.tsx",
+          `import { lerSessao } from "@/modules/identidade/sessao";\nimport { db } from "../db/cliente";\nexport default async function P() { await lerSessao(); return db; }`,
+        ],
+      ]);
+      expect(problemasDeChamadores(comBanco, CHAMADORES_DE_SESSAO)).toHaveLength(1);
     });
 
     it("arquivo da lista 'guarda' que deixa de chamar guarda reprova; 'texto' que passa a importar o banco reprova", () => {
