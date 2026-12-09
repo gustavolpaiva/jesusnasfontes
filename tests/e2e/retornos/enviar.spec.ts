@@ -280,3 +280,26 @@ test("nada escolhido e nada escrito: resumo de erros com foco e um link por camp
   await expect(page.getByRole("heading", { level: 2, name: "Retorno enviado" })).toBeVisible();
   expect(await contarDe(id)).toBe(1);
 });
+
+// Plano 06-46.1, D3: no estado de erros o `next dev` mostrava "2 Issues": dois `console.error` de aninhamento inválido de HTML ("<ul> cannot be a
+// descendant of <p>", erro de hidratação), porque a lista de links do resumo ficava dentro do `<p>` do StatusMessage. É defeito real, não aviso de
+// desenvolvimento. O teste escuta o console durante o percurso até o resumo de erros e exige zero erro de console e nenhum <ul> dentro de <p>.
+test("o resumo de erros não aninha lista em parágrafo e não gera erro de console", async ({
+  page,
+}) => {
+  const erros: string[] = [];
+  page.on("console", (m) => {
+    if (m.type() === "error") erros.push(m.text().slice(0, 200));
+  });
+  page.on("pageerror", (e) => erros.push(e.message.slice(0, 200)));
+  await novoEstudante(page, "enviar-resumo-console");
+  await abrir(page);
+  await botao(page).click();
+  const resumo = page.locator('[data-slot="resumo-de-erros"]');
+  await expect(resumo.getByRole("link")).toHaveCount(3);
+  // Controle positivo: o resumo existe e tem a lista; só ela não pode estar dentro de um parágrafo.
+  await expect(resumo.locator("ul")).toHaveCount(1);
+  await expect(resumo.locator("p ul")).toHaveCount(0);
+  await page.waitForTimeout(1000);
+  expect(erros).toEqual([]);
+});
