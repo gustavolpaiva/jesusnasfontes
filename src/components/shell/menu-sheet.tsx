@@ -2,6 +2,7 @@
 
 import { Menu, X } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 import {
   Sheet,
   SheetClose,
@@ -28,6 +29,12 @@ const ligacao =
 // Menu: folha pela direita com navegação, Aparência, Créditos, Aviso de privacidade e Sair.
 // Esc fecha e o foco volta ao botão de Menu (comportamento do Radix).
 export function MenuSheet({ itens = [], itensAdministracao = [], acaoSair }: Props) {
+  // Pista de rolagem: a folha rola, mas o rodapé "Sair" é fixo e esconde o que sobra abaixo; sem pista, a lista parecia
+  // terminar ali (D1, plano 06-46.1). `maisAbaixo` é verdadeiro enquanto há conteúdo por rolar.
+  const [maisAbaixo, definirMaisAbaixo] = useState(false);
+  const medir = (el: HTMLElement) => {
+    definirMaisAbaixo(el.scrollHeight - el.scrollTop - el.clientHeight > 1);
+  };
   return (
     <Sheet>
       <SheetTrigger asChild>
@@ -44,6 +51,10 @@ export function MenuSheet({ itens = [], itensAdministracao = [], acaoSair }: Pro
         mostrarFechar={false}
         aria-describedby={undefined}
         className="overflow-y-auto"
+        ref={(el) => {
+          if (el) medir(el);
+        }}
+        onScroll={(e) => medir(e.currentTarget)}
       >
         <SheetHeader className="sticky top-0 z-10 flex-row items-center justify-between border-b border-border bg-background">
           <SheetTitle>Menu</SheetTitle>
@@ -119,6 +130,13 @@ export function MenuSheet({ itens = [], itensAdministracao = [], acaoSair }: Pro
             rolagem ele ficava abaixo da dobra em tela de notebook, e nada indicava que havia mais. */}
         {acaoSair ? (
           <div className="sticky bottom-0 z-10 mt-auto border-t border-border bg-background px-4 py-3">
+            {maisAbaixo ? (
+              <div
+                aria-hidden="true"
+                data-slot="menu-pista-de-rolagem"
+                className="pointer-events-none absolute inset-x-0 bottom-full h-8 bg-linear-to-t from-background to-transparent"
+              />
+            ) : null}
             <form action={acaoSair}>
               <button type="submit" className={`${ligacao} w-full text-left`}>
                 Sair

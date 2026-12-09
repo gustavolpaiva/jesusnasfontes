@@ -177,3 +177,54 @@ test("o Menu traz os três destinos no fim do bloco Administração, de 44 px, e
   await expect(page).toHaveURL(RETORNOS);
   await expect(page.getByRole("heading", { level: 1, name: LINHA_RETORNOS })).toBeVisible();
 });
+
+// Plano 06-46.1, D1 (P2): a folha do Menu rola, mas a leitura visual do 06-46 viu a lista terminar em "Retornos" (390x844) ou cortar
+// "Cadastro aberto" (1280x900) sem nenhuma pista de que há mais. Critério escrito antes: (a) cada link do bloco "Administração"
+// fica ao alcance depois de rolar a folha (no viewport e acima de "Sair", que é fixo no rodapé); (b) quando a folha tem mais
+// conteúdo abaixo do que cabe, há uma PISTA visível desse excedente no limite inferior da lista (e ela some no fim da rolagem).
+const LARGURAS_DO_MENU: readonly [number, number][] = [
+  [390, 844],
+  [1280, 900],
+];
+
+for (const [largura, altura] of LARGURAS_DO_MENU) {
+  test(`o Menu a ${largura}x${altura}: todo destino do bloco Administração é alcançável e a rolagem tem pista`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: largura, height: altura });
+    await entrarComoAdmin(page, `admin-entradas-0641-rolagem-${largura}`);
+    await page.goto("/admin");
+    const botao = page.getByRole("button", { name: "Abrir menu" });
+    await esperarHidratado(botao);
+    await botao.click();
+    const folha = page.getByRole("dialog", { name: "Menu" });
+    const bloco = folha.locator('[data-slot="menu-administracao"]');
+    const sair = folha.getByRole("button", { name: "Sair", exact: true });
+    await expect(sair).toBeVisible();
+    const pista = folha.locator('[data-slot="menu-pista-de-rolagem"]');
+
+    const rola = await folha.evaluate((el) => el.scrollHeight > el.clientHeight + 1);
+    // Sem o excedente a folha não precisa de pista; o teste só vale como prova se a folha de fato rola nesta altura.
+    expect(rola).toBe(true);
+    // No topo, com mais conteúdo abaixo, a pista aparece; o tamanho dela é medido (não só presente no DOM).
+    await expect(pista).toBeVisible();
+    expect((await pista.boundingBox())?.height ?? 0).toBeGreaterThan(8);
+
+    for (const rotulo of ORDEM_DO_MENU) {
+      const item = bloco.getByRole("link", { name: rotulo, exact: true });
+      // Rola a própria folha até o link ficar no meio (o rodapé fixo não entra na conta do Playwright).
+      await item.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await expect(item).toBeInViewport({ ratio: 1 });
+      const caixa = await item.boundingBox();
+      const caixaDoSair = await sair.boundingBox();
+      // O link não fica escondido atrás do "Sair" fixo.
+      expect((caixa?.y ?? 0) + (caixa?.height ?? 0)).toBeLessThanOrEqual(caixaDoSair?.y ?? 0);
+    }
+
+    // No fim da rolagem não sobra excedente: a pista some.
+    await folha.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    await expect(pista).toBeHidden();
+  });
+}
