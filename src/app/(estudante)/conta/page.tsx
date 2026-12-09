@@ -55,6 +55,32 @@ export default async function PaginaConta() {
             {ENTRADAS.minhasPropostas}
           </Link>
         </section>
+        {/* Entrada da Fase 6 (plano 06-24; RET-01, RET-06; AD6-21): a seção "Retornos" no molde da seção das
+            Propostas, sem item de navegação. Nome da seção e textos dos links fixados pelo UI-SPEC 06 (não há
+            constantes de entrada em textos.ts do retorno: o módulo é território de outros planos). */}
+        <section aria-labelledby="conta-retornos" className={bloco}>
+          <h2 id="conta-retornos" className={titulo}>
+            Retornos
+          </h2>
+          <ul className="flex flex-col gap-1">
+            <li>
+              <Link
+                href="/retornos/enviar"
+                className="text-ui inline-flex min-h-11 items-center underline"
+              >
+                Enviar um retorno
+              </Link>
+            </li>
+            <li>
+              <Link
+                href="/retornos"
+                className="text-ui inline-flex min-h-11 items-center underline"
+              >
+                Meus retornos
+              </Link>
+            </li>
+          </ul>
+        </section>
         <BlocosExportarEApagar
           estudanteId={usuario.id}
           email={usuario.email}

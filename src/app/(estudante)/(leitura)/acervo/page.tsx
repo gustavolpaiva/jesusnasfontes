@@ -170,6 +170,16 @@ function EntradasDeProposta() {
             {ENTRADAS.minhasPropostas}
           </Link>
         </li>
+        {/* Entrada da Fase 6 (plano 06-24; RET-01; AD6-21): o TERCEIRO link da seção, no mesmo molde dos dois
+            das Propostas; só este — "Meus retornos" mora na Conta e no pé da tela de envio. */}
+        <li>
+          <Link
+            href="/retornos/enviar"
+            className="text-ui inline-flex min-h-11 items-center underline"
+          >
+            Enviar um retorno
+          </Link>
+        </li>
       </ul>
     </section>
   );
