@@ -107,6 +107,30 @@ test("a lista não leva e-mail no HTML; Mostrar e-mail abre só a linha pedida e
   }
 });
 
+// Plano 06-46.1 (D2): os TRÊS filtros mostram a contagem (UI-SPEC tela 7). Contagem global do banco da execução: formato exato "Rótulo (n)"
+// e cota inferior do que este teste semeou (2 aguardando).
+test("os três filtros da fila mostram a contagem", async ({ page }) => {
+  await semearFilaDeCadastros(`${BASE}-contagem`, 2);
+  await entrarComoAdmin(page, "admin-cadastros-contagem");
+  await page.goto(FILA);
+  const cotas: [string, number][] = [
+    ["Aguardando", 2],
+    ["Aprovadas", 0],
+    ["Recusadas", 0],
+  ];
+  for (const [rotulo, minimo] of cotas) {
+    const texto = (
+      (await page
+        .getByRole("navigation", { name: "Filtro dos cadastros" })
+        .getByRole("link", { name: new RegExp(`^${rotulo}`) })
+        .textContent()) ?? ""
+    ).trim();
+    const m = new RegExp(`^${rotulo} \\((\\d+)\\)$`).exec(texto);
+    expect(m, `o filtro "${rotulo}" sem contagem: "${texto}"`).not.toBeNull();
+    expect(Number(m?.[1])).toBeGreaterThanOrEqual(minimo);
+  }
+});
+
 test("aprovar com motivo: sai de Aguardando, vai a Aprovadas e a conta entra e vê o consentimento", async ({
   page,
   browser,

@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
 import { fabricarComAdmin } from "@/db/com-admin";
 import {
   contarCadastrosAguardandoComSessao,
+  contarCadastrosPorFiltroComSessao,
   FILTROS,
   lerEmailDoCadastro,
   lerFilaDeCadastros,
@@ -187,6 +188,27 @@ describe.skipIf(emNeon())("Moderação do cadastro aberto: leitura (plano 06-30)
         expect(
           await contarCadastrosAguardandoComSessao(sessoes[caso].sessaoId, { porta: comAdmin }),
         ).toBe(0);
+      }
+    });
+  });
+
+  describe("contagem dos três filtros (06-46.1, D2)", () => {
+    it("conta aguardando, aprovadas e recusadas só do cadastro aberto; sem segundo fator dá zero nos três", async () => {
+      // Semeadas: 2 aguardando (a revogada e a que só confirmou o e-mail ficam de fora), 1 aprovada (a do `admin` fica de fora) e 1 recusada.
+      expect(await contarCadastrosPorFiltroComSessao(admin, { porta: comAdmin })).toEqual({
+        aguardando: 2,
+        aprovadas: 1,
+        recusadas: 1,
+      });
+      for (const caso of [
+        "admin-sem-segundo-fator",
+        "estudante",
+        "geracao-antiga",
+        "sessao-vencida",
+      ] as const) {
+        expect(
+          await contarCadastrosPorFiltroComSessao(sessoes[caso].sessaoId, { porta: comAdmin }),
+        ).toEqual({ aguardando: 0, aprovadas: 0, recusadas: 0 });
       }
     });
   });

@@ -153,3 +153,26 @@ test("o Admin lê pendentes, acatados e recusados, sem e-mail, sem link e com a 
 
   expect(semProblema).toEqual([]);
 });
+
+// Plano 06-46.1 (D2): os TRÊS filtros mostram a contagem (UI-SPEC tela 3). O banco é compartilhado, então a contagem é global: vale o
+// formato exato "Rótulo (n)" e a cota inferior do que esta execução semeou (2 pendentes + 1 com marcação, 1 acatado, 1 recusado).
+test("os três filtros da fila mostram a contagem", async ({ page }) => {
+  await entrarComoAdmin(page, "admin-fila-retornos-contagem");
+  await page.goto(FILA);
+  const cotas: [string, number][] = [
+    ["Pendentes", 3],
+    ["Acatados", 1],
+    ["Recusados", 1],
+  ];
+  for (const [rotulo, minimo] of cotas) {
+    const texto = (
+      (await page
+        .getByRole("navigation", { name: "Filtro dos retornos" })
+        .getByRole("link", { name: new RegExp(`^${rotulo}`) })
+        .textContent()) ?? ""
+    ).trim();
+    const m = new RegExp(`^${rotulo} \\((\\d+)\\)$`).exec(texto);
+    expect(m, `o filtro "${rotulo}" sem contagem: "${texto}"`).not.toBeNull();
+    expect(Number(m?.[1])).toBeGreaterThanOrEqual(minimo);
+  }
+});

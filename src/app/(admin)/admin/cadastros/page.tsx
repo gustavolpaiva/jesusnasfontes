@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { registrarErro } from "@/lib/registro";
 import {
   type CadastroNaFila,
-  contarCadastrosAguardandoComSessao,
+  type ContagemPorFiltro,
+  contarCadastrosPorFiltroComSessao,
   FILTROS,
   type Filtro,
   LIMITE_DA_LISTA,
@@ -56,7 +57,7 @@ export default async function PaginaDeCadastros({
   const sessaoId = sessao.sessao.id;
 
   let cadastros: CadastroNaFila[] | null = null;
-  let aguardando: number | null = null;
+  let contagem: ContagemPorFiltro | null = null;
   let aberta: { idCurto: string; email: string } | null = null;
   try {
     cadastros = await lerFilaDeCadastros(sessaoId, filtro);
@@ -66,7 +67,7 @@ export default async function PaginaDeCadastros({
   }
   if (cadastros !== null) {
     try {
-      aguardando = await contarCadastrosAguardandoComSessao(sessaoId);
+      contagem = await contarCadastrosPorFiltroComSessao(sessaoId);
     } catch (erro) {
       unstable_rethrow(erro);
       registrarErro("admin-cadastros-contagem", erro);
@@ -107,8 +108,8 @@ export default async function PaginaDeCadastros({
             <ul className="flex flex-wrap gap-2">
               {FILTROS.map((f) => {
                 const ativo = filtro === f;
-                // Só a contagem de aguardando existe no módulo; contagem que falha não aparece (nunca vira "0").
-                const n = f === "aguardando" && aguardando !== null ? ` (${aguardando})` : "";
+                // As três contagens vêm do módulo; contagem que falha não aparece (nunca vira "0").
+                const n = contagem !== null ? ` (${contagem[f]})` : "";
                 return (
                   <li key={f} className="flex">
                     <Link

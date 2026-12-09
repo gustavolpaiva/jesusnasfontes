@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, inject, it, vi } fro
 import { fabricarComAdmin } from "@/db/com-admin";
 import {
   contarRetornosPendentesComSessao,
+  contarRetornosPorFiltroComSessao,
   lerFilaComSessao,
 } from "@/modules/retornos/admin-leitura";
 import { urlDoPapel } from "../../../src/db/url";
@@ -458,6 +459,35 @@ describe.skipIf(emNeon())("a leitura do Admin sobre os Retornos (plano 06-09)", 
       expect(await contarRetornosPendentesComSessao(admin, { porta })).toBe(1);
       await semear(e.id, 4);
       expect(await contarRetornosPendentesComSessao(admin, { porta })).toBe(2);
+    });
+  });
+
+  describe("a contagem dos três filtros (06-46.1, D2)", () => {
+    it("conta pendentes, acatados e recusados no mesmo instantâneo; sem direito dá zero nos três", async () => {
+      const e = await novoEstudante();
+      const antes = await contarRetornosPorFiltroComSessao(admin, { porta });
+      const a = await semear(e.id, 1);
+      const b = await semear(e.id, 2);
+      const c = await semear(e.id, 3);
+      await semear(e.id, 4);
+      await decidir(a, "acatado", 1);
+      await decidir(b, "recusado", 2);
+      await decidir(c, "recusado", 3);
+      const depois = await contarRetornosPorFiltroComSessao(admin, { porta });
+      expect(depois.pendentes - antes.pendentes).toBe(1);
+      expect(depois.acatados - antes.acatados).toBe(1);
+      expect(depois.recusados - antes.recusados).toBe(2);
+      // Cada contagem bate com o tamanho da lista do mesmo filtro (controle cruzado).
+      expect(depois.pendentes).toBe(
+        (await contarRetornosPendentesComSessao(admin, { porta })) as number,
+      );
+      for (const caso of SEM_DIREITO) {
+        expect(await contarRetornosPorFiltroComSessao(sessoes[caso].sessaoId, { porta })).toEqual({
+          pendentes: 0,
+          acatados: 0,
+          recusados: 0,
+        });
+      }
     });
   });
 });

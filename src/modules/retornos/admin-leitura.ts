@@ -228,6 +228,39 @@ export async function contarRetornosPendentesComSessao(
   );
 }
 
+export type ContagemPorFiltro = Record<Filtro, number>;
+
+/** As três contagens dos filtros da fila (UI-SPEC tela 3), numa consulta só e no mesmo instantâneo. Sem direito: zero nos três. */
+export async function contarRetornosPorFiltroComSessao(
+  sessaoId: string,
+  { porta = comAdmin }: { porta?: Porta } = {},
+): Promise<ContagemPorFiltro> {
+  return porta(
+    sessaoId,
+    async (tx) => {
+      const res = await tx.execute(sql`
+        select count(*) filter (where d.retorno_id is null)::int as pendentes,
+               count(*) filter (where d.decisao = 'acatado')::int as acatados,
+               count(*) filter (where d.decisao = 'recusado')::int as recusados
+          from privado.retorno r
+          left join admin.decisao_de_retorno d on d.retorno_id = r.id`);
+      const l = res.rows[0] as Partial<ContagemPorFiltro> | undefined;
+      return {
+        pendentes: l?.pendentes ?? 0,
+        acatados: l?.acatados ?? 0,
+        recusados: l?.recusados ?? 0,
+      };
+    },
+    { instantaneo: true },
+  );
+}
+
+/** As três contagens para a tela do Admin: a guarda vem antes de qualquer consulta. */
+export async function contarRetornosPorFiltro(): Promise<ContagemPorFiltro> {
+  const sessao = await exigirAdmin();
+  return contarRetornosPorFiltroComSessao(sessao.sessao.id);
+}
+
 /** A contagem da entrada da Administração: a guarda vem antes de qualquer consulta. */
 export async function contarRetornosPendentes(): Promise<number> {
   const sessao = await exigirAdmin();

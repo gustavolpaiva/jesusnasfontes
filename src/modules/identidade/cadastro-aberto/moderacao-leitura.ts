@@ -112,6 +112,34 @@ export async function contarCadastrosAguardandoComSessao(
   );
 }
 
+export type ContagemPorFiltro = Record<Filtro, number>;
+
+/** As três contagens dos filtros da fila (UI-SPEC tela 7), numa consulta só; mesmos critérios das listas. Sem segundo fator: zero. */
+export async function contarCadastrosPorFiltroComSessao(
+  sessaoId: string,
+  { porta = comAdmin }: { porta?: Porta } = {},
+): Promise<ContagemPorFiltro> {
+  return porta(
+    sessaoId,
+    async (tx) => {
+      const r = await tx.execute(sql`
+        select count(*) filter (where c.moderacao = 'aguardando_admin' and c.estado in ('pendente', 'aceito'))::int as aguardando,
+               count(*) filter (where c.moderacao = 'aprovada')::int as aprovadas,
+               count(*) filter (where c.moderacao = 'recusada')::int as recusadas
+          from admin.convite c
+         where acervo.exigir_admin_mfa(${sessaoId}::uuid) is not null
+           and c.origem = 'aberto'`);
+      const l = r.rows[0] as Partial<ContagemPorFiltro> | undefined;
+      return {
+        aguardando: l?.aguardando ?? 0,
+        aprovadas: l?.aprovadas ?? 0,
+        recusadas: l?.recusadas ?? 0,
+      };
+    },
+    { instantaneo: true },
+  );
+}
+
 /** A contagem da entrada da Administração: a guarda vem antes de qualquer consulta. */
 export async function contarCadastrosAguardando(): Promise<number> {
   const sessao = await exigirAdmin();

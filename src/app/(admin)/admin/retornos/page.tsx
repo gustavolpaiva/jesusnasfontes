@@ -4,7 +4,8 @@ import { StatusMessage } from "@/components/estado/status-message";
 import { Button } from "@/components/ui/button";
 import { registrarErro } from "@/lib/registro";
 import {
-  contarRetornosPendentes,
+  type ContagemPorFiltro,
+  contarRetornosPorFiltro,
   FILTROS,
   type Filtro,
   lerFiltro,
@@ -53,7 +54,7 @@ export default async function PaginaDeRetornos({
   const cursor = typeof cursorBruto === "string" && cursorBruto.length > 0 ? cursorBruto : null;
 
   let pagina: PaginaDaFila | null = null;
-  let pendentes: number | null = null;
+  let contagem: ContagemPorFiltro | null = null;
   try {
     pagina = await listarRetornosDoAdmin(filtro, cursor);
   } catch (erro) {
@@ -62,7 +63,7 @@ export default async function PaginaDeRetornos({
   }
   if (pagina !== null) {
     try {
-      pendentes = await contarRetornosPendentes();
+      contagem = await contarRetornosPorFiltro();
     } catch (erro) {
       unstable_rethrow(erro);
       registrarErro("admin-retornos-contagem", erro);
@@ -93,8 +94,8 @@ export default async function PaginaDeRetornos({
             <ul className="flex flex-wrap gap-2">
               {FILTROS.map((f) => {
                 const ativo = filtro === f;
-                // Só a contagem de pendentes existe no módulo; contagem que falha não aparece (nunca vira "0").
-                const n = f === "pendentes" && pendentes !== null ? ` (${pendentes})` : "";
+                // As três contagens vêm do módulo; contagem que falha não aparece (nunca vira "0").
+                const n = contagem !== null ? ` (${contagem[f]})` : "";
                 return (
                   <li key={f} className="flex">
                     <Link

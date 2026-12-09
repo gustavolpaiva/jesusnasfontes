@@ -91,3 +91,31 @@ describe("a guarda vem antes de qualquer consulta", () => {
     expect(comAdmin).toHaveBeenCalledTimes(1);
   });
 });
+
+// Plano 06-46.1 (D2): a contagem dos TRÊS filtros (UI-SPEC tela 3), com a mesma guarda antes da consulta.
+describe("contarRetornosPorFiltro (06-46.1)", () => {
+  it("guarda, depois UMA consulta, e devolve as três contagens (zero quando não há linha)", async () => {
+    const r = await leitura.contarRetornosPorFiltro();
+    expect(ordem).toEqual(["guarda", "banco"]);
+    expect(comAdmin).toHaveBeenCalledTimes(1);
+    expect(r).toEqual({ pendentes: 0, acatados: 0, recusados: 0 });
+  });
+
+  it("lê as três colunas da linha", async () => {
+    comAdmin.mockImplementation(async (_id: string, fn: (tx: unknown) => Promise<unknown>) =>
+      fn({ execute: async () => ({ rows: [{ pendentes: 4, acatados: 2, recusados: 1 }] }) }),
+    );
+    expect(await leitura.contarRetornosPorFiltro()).toEqual({
+      pendentes: 4,
+      acatados: 2,
+      recusados: 1,
+    });
+  });
+
+  it("com a guarda lançando o banco nunca é tocado", async () => {
+    const erro = naoEncontrada();
+    exigirAdmin.mockRejectedValue(erro);
+    await expect(leitura.contarRetornosPorFiltro()).rejects.toBe(erro);
+    expect(comAdmin).not.toHaveBeenCalled();
+  });
+});
