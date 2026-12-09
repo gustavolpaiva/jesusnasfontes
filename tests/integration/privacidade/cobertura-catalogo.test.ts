@@ -33,10 +33,12 @@ const SEM_VINCULO_COM_A_CONTA: Record<string, string> = {
 // `admin.registro_verificacao.por`: quem verificou uma ficha; apagar a conta do Admin não apaga o
 // histórico de verificação (o registro fica, sem o nome).
 // `admin.decisao_de_proposta_de_fonte.por`: o Admin que decidiu uma Proposta; apagar a conta dele não apaga a decisão.
+// `admin.decisao_de_retorno.por`: o Admin que decidiu um Retorno; mesma razão (0059).
 const SET_NULL_ESPERADO = new Set([
   "admin.convite.criado_por",
   "admin.registro_verificacao.por",
   "admin.decisao_de_proposta_de_fonte.por",
+  "admin.decisao_de_retorno.por",
 ]);
 
 describe("catálogo: exportar e apagar a conta cobrem toda tabela", () => {
