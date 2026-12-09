@@ -14,6 +14,9 @@ export const DESTINOS_DE_ADMINISTRACAO: readonly ItemDeNavegacao[] = [
   { href: "/admin/acervo/graus", rotulo: "Graus propostos" },
   { href: "/admin/acervo/propostas", rotulo: ADMIN_ENTRADA.destino },
   { href: "/admin/mapa/revisao", rotulo: NAVEGACAO.destinoDeAdmin },
+  { href: "/admin/retornos", rotulo: "Retornos" },
+  { href: "/admin/cadastros", rotulo: "Cadastros" },
+  { href: "/admin/cadastro-aberto", rotulo: "Cadastro aberto" },
 ];
 
 /** O texto da linha "Propostas de fonte" na entrada da Administração: "Nenhuma pendência" só com 0, singular só com 1. */

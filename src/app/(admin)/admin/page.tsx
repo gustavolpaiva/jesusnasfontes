@@ -9,11 +9,14 @@ import { contarPropostasPendentes } from "@/modules/acervo/consultas-graus";
 import { metaDaLinhaDePropostas } from "@/modules/acervo/navegacao-admin";
 import { estadoDoPainel } from "@/modules/assistente/admin-estado";
 import { listarConvites } from "@/modules/convites/consultas";
+import { lerEstadoDaChave } from "@/modules/identidade/cadastro-aberto/chave";
+import { contarCadastrosAguardando } from "@/modules/identidade/cadastro-aberto/moderacao-leitura";
 import { exigirAdmin } from "@/modules/identidade/sessao";
 import { contagensDaFila } from "@/modules/mapa/consultas-revisao";
 import { NAVEGACAO } from "@/modules/mapa/textos";
 import { contarPropostasDeFontePendentesDoAdmin } from "@/modules/propostas-de-fonte/admin-leitura";
 import { ADMIN_ENTRADA } from "@/modules/propostas-de-fonte/textos";
+import { contarRetornosPendentes } from "@/modules/retornos/admin-leitura";
 
 // Entrada da administração (UI-SPEC tela 10): as áreas, em linhas separadas por filete, com a pendência de cada uma.
 // Uma contagem que não carrega não derruba a página: a linha fica sem contagem e o link segue valendo.
@@ -78,6 +81,22 @@ export default async function PaginaAdministracao() {
           : `Desligado · ${plural(e.pendencias.length, "item falta", "itens faltam")}`,
     ),
   ]);
+  // As três áreas novas (plano 06-41; RET-04, ABRE-02, ABRE-05): mesmas regras das outras — leitura que falha deixa a linha sem
+  // contagem e o link segue valendo; o estado da chave em palavras, como o Assistente (nunca "Desligado" por falha de leitura).
+  const [retornosPendentes, cadastrosAguardando, chaveDoCadastro] = await Promise.all([
+    contar(contarRetornosPendentes, (n) =>
+      n === 0 ? "Nenhum retorno pendente" : plural(n, "retorno pendente", "retornos pendentes"),
+    ),
+    contar(contarCadastrosAguardando, (n) =>
+      n === 0
+        ? "Nenhum cadastro aguardando"
+        : plural(n, "cadastro aguardando", "cadastros aguardando"),
+    ),
+    contar(
+      () => lerEstadoDaChave(sessao.sessao.id),
+      (e) => (e.aberto ? "Ligado" : "Desligado"),
+    ),
+  ]);
   const areas = [
     { href: "/admin/convites", rotulo: "Convites", meta: convites },
     { href: "/admin/acervo/fontes", rotulo: "Fontes", meta: fontes },
@@ -86,6 +105,9 @@ export default async function PaginaAdministracao() {
     { href: "/admin/acervo/propostas", rotulo: ADMIN_ENTRADA.destino, meta: propostas },
     { href: "/admin/mapa/revisao", rotulo: NAVEGACAO.destinoDeAdmin, meta: mapa },
     { href: "/admin/assistente", rotulo: "Assistente", meta: assistente },
+    { href: "/admin/retornos", rotulo: "Retornos", meta: retornosPendentes },
+    { href: "/admin/cadastros", rotulo: "Cadastros", meta: cadastrosAguardando },
+    { href: "/admin/cadastro-aberto", rotulo: "Cadastro aberto", meta: chaveDoCadastro },
   ];
   return (
     <div className="coluna-leitura flex flex-col gap-6">
