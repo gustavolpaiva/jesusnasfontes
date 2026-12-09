@@ -142,6 +142,7 @@ describe.skipIf(emNeon())("migração 0062: idempotência e autoverificação", 
       await dono.query(`drop trigger guarda_moderacao on ${CONVITE}`);
       // O gatilho da 0063 depende da coluna `origem`; sai junto (a transação é desfeita no fim).
       await dono.query(`drop trigger if exists limite_do_cadastro_aberto on ${CONVITE}`);
+      await dono.query(`drop trigger if exists limite_da_fila_do_cadastro_aberto on ${CONVITE}`);
       await dono.query(
         `alter table ${CONVITE} drop column origem, drop column moderacao, drop column moderado_em, drop column moderado_por, drop column motivo_moderacao`,
       );

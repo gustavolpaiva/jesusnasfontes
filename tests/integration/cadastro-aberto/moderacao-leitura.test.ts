@@ -111,8 +111,8 @@ describe.skipIf(emNeon())("Moderação do cadastro aberto: leitura (plano 06-30)
     if (banco) await removerBancoDeExecucao(banco.nome);
   });
 
-  const fila = (f: (typeof FILTROS)[number], sessao = admin) =>
-    lerFilaDeCadastros(sessao, f, { porta: comAdmin });
+  const fila = async (f: (typeof FILTROS)[number], sessao = admin) =>
+    (await lerFilaDeCadastros(sessao, f, { porta: comAdmin })).itens;
   const idsDa = (l: { id: string }[]) => l.map((x) => x.id).sort();
 
   describe("a fila por filtro", () => {

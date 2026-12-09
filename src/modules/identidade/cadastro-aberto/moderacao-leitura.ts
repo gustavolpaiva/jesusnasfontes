@@ -41,22 +41,88 @@ type Linha = {
   criado_em: string;
   moderado_em: string | null;
   motivo: string | null;
+  chave: string;
 };
 
-/** A fila com o id de uma sessão de Admin; sem segundo fator verificado devolve lista vazia. */
+// ───────────────────────── cursor ─────────────────────────
+// (instante, id) em base64url, no molde da fila de Retornos (`retornos/admin-leitura.ts`). O instante é o texto do banco com toda a precisão
+// (o `Date` perderia os microssegundos). Vem do navegador: é validado inteiro (forma, calendário e uuid) antes de ir ao banco, e vai por
+// parâmetro, nunca montado em SQL. O instante é `moderado_em` nas decididas e `criado_em` em Aguardando (`coalesce` com `criado_em` guarda a
+// ordem contra um `moderado_em` nulo, que o banco não proíbe).
+// debt: terceira cópia do cursor (propostas, retornos, aqui). Extrair para um módulo comum fora do território da 06-47.1.
+
+const INSTANTE =
+  /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})(?:\.\d{1,6})?([+-])(\d{2})(?::(\d{2}))?$/;
+const BASE64URL = /^[A-Za-z0-9_-]{1,200}$/;
+
+type Cursor = { instante: string; id: string };
+
+/** Cada parte vale por FATO (calendário com bissexto, relógio, deslocamento na faixa do PostgreSQL), não pela forma. */
+function calendarioValido(instante: string): boolean {
+  const m = INSTANTE.exec(instante);
+  if (!m) return false;
+  const [ano, mes, dia, hora, min, seg, , dh, dm] = [
+    ...m.slice(1, 7).map(Number),
+    m[7],
+    Number(m[8]),
+    m[9] === undefined ? 0 : Number(m[9]),
+  ] as [number, number, number, number, number, number, string, number, number];
+  if (ano < 1 || hora > 23 || min > 59 || seg > 59) return false;
+  if (dh > 15 || dm > 59) return false;
+  const d = new Date(0);
+  d.setUTCFullYear(ano, mes - 1, dia);
+  return d.getUTCFullYear() === ano && d.getUTCMonth() === mes - 1 && d.getUTCDate() === dia;
+}
+
+function codificarCursor(c: Cursor): string {
+  return Buffer.from(`${c.instante}|${c.id}`, "utf8").toString("base64url");
+}
+
+function decodificarCursor(bruto: string): Cursor | null {
+  try {
+    if (!BASE64URL.test(bruto)) return null;
+    const partes = Buffer.from(bruto, "base64url").toString("utf8").split("|");
+    if (partes.length !== 2) return null;
+    const [instante, id] = partes as [string, string];
+    if (!calendarioValido(instante) || !UUID.test(id)) return null;
+    return { instante, id };
+  } catch {
+    return null;
+  }
+}
+
+export type PaginaDaFilaDeCadastros = { itens: CadastroNaFila[]; proximoCursor: string | null };
+
+/**
+ * Uma página da fila com o id de uma sessão de Admin; sem segundo fator verificado, página vazia. Cursor adulterado volta à PRIMEIRA página
+ * (nunca erro, nunca sinal). Uma consulta só, em instantâneo único. `porPagina` só desce abaixo do teto (os testes).
+ */
 export async function lerFilaDeCadastros(
   sessaoId: string,
   filtro: Filtro,
-  { porta = comAdmin }: { porta?: Porta } = {},
-): Promise<CadastroNaFila[]> {
+  {
+    porta = comAdmin,
+    cursor = null,
+    porPagina = LIMITE_DA_LISTA,
+  }: { porta?: Porta; cursor?: string | null; porPagina?: number } = {},
+): Promise<PaginaDaFilaDeCadastros> {
+  const tamanho = Math.min(Math.max(Math.trunc(porPagina) || LIMITE_DA_LISTA, 1), LIMITE_DA_LISTA);
+  const alvo = cursor === null ? null : decodificarCursor(cursor);
+  const crescente = filtro === "aguardando";
   const situacao =
     filtro === "aguardando"
       ? sql`c.moderacao = 'aguardando_admin' and c.estado in ('pendente', 'aceito')`
       : filtro === "aprovadas"
         ? sql`c.moderacao = 'aprovada'`
         : sql`c.moderacao = 'recusada'`;
-  const ordem =
-    filtro === "aguardando" ? sql`c.criado_em asc, c.id asc` : sql`c.moderado_em desc, c.id desc`;
+  const chave = crescente ? sql`c.criado_em` : sql`coalesce(c.moderado_em, c.criado_em)`;
+  const ordem = crescente ? sql`${chave} asc, c.id asc` : sql`${chave} desc, c.id desc`;
+  const depois =
+    alvo === null
+      ? sql`true`
+      : crescente
+        ? sql`(${chave}, c.id) > (${alvo.instante}::timestamptz, ${alvo.id}::uuid)`
+        : sql`(${chave}, c.id) < (${alvo.instante}::timestamptz, ${alvo.id}::uuid)`;
   const linhas = await porta(
     sessaoId,
     async (tx) => {
@@ -65,30 +131,44 @@ export async function lerFilaDeCadastros(
                substr(c.id::text, 1, 8) as id_curto,
                c.criado_em::text as criado_em,
                c.moderado_em::text as moderado_em,
-               c.motivo_moderacao as motivo
+               c.motivo_moderacao as motivo,
+               ${chave}::text as chave
           from admin.convite c
          where acervo.exigir_admin_mfa(${sessaoId}::uuid) is not null
            and c.origem = 'aberto'
            and ${situacao}
+           and ${depois}
          order by ${ordem}
-         limit ${LIMITE_DA_LISTA}`);
+         limit ${tamanho + 1}`);
       return r.rows as Linha[];
     },
     { instantaneo: true },
   );
-  return linhas.map((l) => ({
-    id: l.id,
-    idCurto: l.id_curto,
-    criadoEm: l.criado_em,
-    moderadoEm: l.moderado_em,
-    motivo: l.motivo,
-  }));
+  const haMais = linhas.length > tamanho;
+  const visiveis = haMais ? linhas.slice(0, tamanho) : linhas;
+  const ultima = visiveis[visiveis.length - 1];
+  return {
+    itens: visiveis.map((l) => ({
+      id: l.id,
+      idCurto: l.id_curto,
+      criadoEm: l.criado_em,
+      moderadoEm: l.moderado_em,
+      motivo: l.motivo,
+    })),
+    proximoCursor:
+      haMais && ultima !== undefined
+        ? codificarCursor({ instante: ultima.chave, id: ultima.id })
+        : null,
+  };
 }
 
 /** A fila para a tela: a guarda (Admin com segundo fator) vem ANTES de qualquer consulta. */
-export async function listarCadastrosDoAdmin(filtro: Filtro): Promise<CadastroNaFila[]> {
+export async function listarCadastrosDoAdmin(
+  filtro: Filtro,
+  cursor: string | null = null,
+): Promise<PaginaDaFilaDeCadastros> {
   const sessao = await exigirAdmin();
-  return lerFilaDeCadastros(sessao.sessao.id, filtro);
+  return lerFilaDeCadastros(sessao.sessao.id, filtro, { cursor });
 }
 
 /** Quantos cadastros esperam o Admin (AD6-34); sem segundo fator é 0. */

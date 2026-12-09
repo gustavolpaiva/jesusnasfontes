@@ -371,9 +371,10 @@ describe.skipIf(emNeon())("Cadastro aberto: chave e tetos no banco (0063)", () =
     it("o dono (migração, semente) não passa pelo teto, como nas outras guardas", async () => {
       await semearFila(200);
       const a = await esperandoEmail();
-      await dono.query(`update ${CONVITE} set moderacao = 'aguardando_admin' where email_norm = $1`, [
-        a,
-      ]);
+      await dono.query(
+        `update ${CONVITE} set moderacao = 'aguardando_admin' where email_norm = $1`,
+        [a],
+      );
       expect(await naFila()).toBe(201);
     });
 

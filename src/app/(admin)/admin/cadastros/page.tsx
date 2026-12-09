@@ -4,7 +4,6 @@ import { StatusMessage } from "@/components/estado/status-message";
 import { Button } from "@/components/ui/button";
 import { registrarErro } from "@/lib/registro";
 import {
-  type CadastroNaFila,
   type ContagemPorFiltro,
   contarCadastrosPorFiltroComSessao,
   FILTROS,
@@ -13,6 +12,7 @@ import {
   lerEmailDoCadastro,
   lerFilaDeCadastros,
   lerFiltro,
+  type PaginaDaFilaDeCadastros,
 } from "@/modules/identidade/cadastro-aberto/moderacao-leitura";
 import { exigirAdmin } from "@/modules/identidade/sessao";
 import { AvisoDeDecisaoDeCadastro, DecidirCadastroDialogo } from "./decidir-cadastro-dialogo";
@@ -28,6 +28,7 @@ const BASE = "/admin/cadastros";
 const LEDE =
   "Aqui você decide se uma conta nova pode usar o Jesus nas Fontes. A pessoa já confirmou o e-mail.";
 const ERRO = "Não foi possível carregar os cadastros.";
+const MOSTRAR_MAIS = "Mostrar mais";
 const FILA_CHEIA = "A fila está no limite; novos pedidos não geram e-mail.";
 const ROTULO_DO_FILTRO: Record<Filtro, string> = {
   aguardando: "Aguardando",
@@ -36,9 +37,10 @@ const ROTULO_DO_FILTRO: Record<Filtro, string> = {
 };
 const HEX8 = /^[0-9a-f]{8}$/;
 
-const hrefDe = (filtro: Filtro, ver: string | null) => {
+const hrefDe = (filtro: Filtro, ver: string | null, cursor: string | null = null) => {
   const q = new URLSearchParams();
   if (filtro !== "aguardando") q.set("filtro", filtro);
+  if (cursor) q.set("cursor", cursor);
   if (ver) q.set("ver", ver);
   const s = q.toString();
   return s ? `${BASE}?${s}` : BASE;
@@ -47,32 +49,39 @@ const hrefDe = (filtro: Filtro, ver: string | null) => {
 export default async function PaginaDeCadastros({
   searchParams,
 }: {
-  searchParams: Promise<{ filtro?: string | string[]; ver?: string | string[] }>;
+  searchParams: Promise<{
+    filtro?: string | string[];
+    ver?: string | string[];
+    cursor?: string | string[];
+  }>;
 }) {
-  const { filtro: filtroBruto, ver: verBruto } = await searchParams;
+  const { filtro: filtroBruto, ver: verBruto, cursor: cursorBruto } = await searchParams;
+  // Cursor que não é texto simples é ignorado (primeira página); a validação de fato é do módulo.
+  const cursor = typeof cursorBruto === "string" && cursorBruto.length > 0 ? cursorBruto : null;
   const filtro = lerFiltro(filtroBruto);
   // Só 8 hexadecimais minúsculos valem; qualquer outro valor é ignorado.
   const ver = typeof verBruto === "string" && HEX8.test(verBruto) ? verBruto : null;
   const sessao = await exigirAdmin();
   const sessaoId = sessao.sessao.id;
 
-  let cadastros: CadastroNaFila[] | null = null;
+  let pagina: PaginaDaFilaDeCadastros | null = null;
   let contagem: ContagemPorFiltro | null = null;
   let aberta: { idCurto: string; email: string } | null = null;
   try {
-    cadastros = await lerFilaDeCadastros(sessaoId, filtro);
+    pagina = await lerFilaDeCadastros(sessaoId, filtro, { cursor });
   } catch (erro) {
     unstable_rethrow(erro);
     registrarErro("admin-cadastros", erro);
   }
-  if (cadastros !== null) {
+  const cadastros = pagina?.itens ?? null;
+  if (pagina !== null) {
     try {
       contagem = await contarCadastrosPorFiltroComSessao(sessaoId);
     } catch (erro) {
       unstable_rethrow(erro);
       registrarErro("admin-cadastros-contagem", erro);
     }
-    const alvo = ver === null ? undefined : cadastros.find((c) => c.idCurto === ver);
+    const alvo = ver === null ? undefined : pagina.itens.find((c) => c.idCurto === ver);
     if (alvo) {
       try {
         const email = await lerEmailDoCadastro(sessaoId, alvo.id);
@@ -96,7 +105,7 @@ export default async function PaginaDeCadastros({
           tipo="erro"
           acao={
             <Button asChild variant="secondary">
-              <Link href={hrefDe(filtro, null)}>Tentar de novo</Link>
+              <Link href={hrefDe(filtro, null, cursor)}>Tentar de novo</Link>
             </Button>
           }
         >
@@ -130,7 +139,7 @@ export default async function PaginaDeCadastros({
               })}
             </ul>
           </nav>
-          {filtro === "aguardando" && cadastros.length >= LIMITE_DA_LISTA ? (
+          {filtro === "aguardando" && cursor === null && cadastros.length >= LIMITE_DA_LISTA ? (
             <p className="text-meta text-ink-muted" data-slot="fila-cheia">
               {FILA_CHEIA}
             </p>
@@ -140,9 +149,22 @@ export default async function PaginaDeCadastros({
             cadastros={cadastros}
             filtro={filtro}
             aberta={aberta}
-            hrefDaLinha={(idCurto) => hrefDe(filtro, idCurto)}
+            hrefDaLinha={(idCurto) => hrefDe(filtro, idCurto, cursor)}
             renderAcoes={(c) => <DecidirCadastroDialogo conviteId={c.id} idCurto={c.idCurto} />}
           />
+          {pagina?.proximoCursor ? (
+            <div>
+              <Button asChild variant="secondary" className="min-h-11">
+                <Link
+                  href={hrefDe(filtro, null, pagina.proximoCursor)}
+                  scroll={false}
+                  data-slot="mais-cadastros"
+                >
+                  {MOSTRAR_MAIS}
+                </Link>
+              </Button>
+            </div>
+          ) : null}
         </>
       )}
     </div>

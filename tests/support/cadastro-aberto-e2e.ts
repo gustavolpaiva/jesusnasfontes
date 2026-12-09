@@ -44,7 +44,11 @@ const ESTADO_DO_CONVITE: Record<ModeracaoSemeada, string> = {
 export type OpcoesDoApoio = {
   /** Endereço do dono do banco descartável; por padrão, `DATABASE_URL_OWNER`. */
   urlDoDono?: string;
+  /** Só para a limpeza de uma lista maior que a fila (200): o teto de alvos apagados sobe até {@link TETO_MAXIMO_DA_LIMPEZA}. */
+  teto?: number;
 };
+
+export const TETO_MAXIMO_DA_LIMPEZA = 250;
 
 export type ContextoDaChave = {
   /** Sessão e usuário do Admin de teste com segundo fator que ligou a chave (para decidir a fila, se o teste quiser). */
@@ -307,6 +311,41 @@ export async function semearFilaDeCadastros(
   }
 }
 
+/**
+ * `n` convites `aberto` já decididos (`aprovada` ou `recusada`), SEM conta de usuário, como dono do descartável (06-47.1: lista maior que uma
+ * página). `moderado_em` desce de 1 em 1 minuto a partir de agora: o de número `n` é o MAIS ANTIGO (o último da tela). O e-mail é
+ * `<prefixo>-lote-<g>@exemplo.invalid`; devolve o id do convite de cada `g`, na ordem de `g`.
+ */
+export async function semearDecididasEmLote(
+  prefixo: string,
+  n: number,
+  moderacao: "aprovada" | "recusada",
+  opcoes: OpcoesDoApoio = {},
+): Promise<string[]> {
+  const url = opcoes.urlDoDono ?? process.env.DATABASE_URL_OWNER;
+  conferirBancoDescartavel(url);
+  const p = prefixoOuErro(prefixo);
+  if (!Number.isInteger(n) || n < 1 || n > TETO_MAXIMO_DA_LIMPEZA - 1) {
+    throw new Error(`Recusado: o lote tem de ter de 1 a ${TETO_MAXIMO_DA_LIMPEZA - 1} cadastros.`);
+  }
+  const cliente = await conectarNoDescartavel(url);
+  try {
+    const r = await cliente.query<{ id: string }>(
+      `insert into admin.convite (email_norm, estado, origem, moderacao, aceito_em, revogado_em, moderado_em, motivo_moderacao)
+       select $1 || '-lote-' || g || $2, case when $3 = 'recusada' then 'revogado' else 'aceito' end, 'aberto', $3,
+              case when $3 = 'aprovada' then now() end, case when $3 = 'recusada' then now() end,
+              now() - make_interval(mins => g), 'Lote de teste.'
+         from generate_series(1, $4::int) g
+       order by g
+       returning id`,
+      [p, DOMINIO, moderacao, n],
+    );
+    return r.rows.map((l) => l.id);
+  } finally {
+    await cliente.end().catch(() => {});
+  }
+}
+
 export type ModeracaoLida = {
   estado: string;
   moderacao: string;
@@ -385,8 +424,9 @@ export async function limparCadastroAberto(
             and not exists (select 1 from auth."user" u where u.email = c.email_norm and u.role <> 'estudante')`,
         [p, DOMINIO],
       );
-      if (contas.rows.length > TETO_DE_CADASTROS || convites.rows.length > TETO_DE_CADASTROS) {
-        throw new Error(`Recusado: passa do teto de ${TETO_DE_CADASTROS} alvos; nada foi apagado.`);
+      const teto = Math.min(opcoes.teto ?? TETO_DE_CADASTROS, TETO_MAXIMO_DA_LIMPEZA);
+      if (contas.rows.length > teto || convites.rows.length > teto) {
+        throw new Error(`Recusado: passa do teto de ${teto} alvos; nada foi apagado.`);
       }
       const emails = contas.rows.map((c) => c.email);
       const idsDeContas = contas.rows.map((c) => c.id);

@@ -4,6 +4,7 @@ import {
   type ContaSemeada,
   lerModeracao,
   limparCadastroAberto,
+  semearDecididasEmLote,
   semearFilaDeCadastros,
 } from "../../support/cadastro-aberto-e2e";
 import { esperarHidratado } from "../../support/hidratacao";
@@ -55,7 +56,7 @@ test.beforeAll(async ({}) => {
 });
 
 test.afterAll(async () => {
-  await limparCadastroAberto(BASE);
+  await limparCadastroAberto(BASE, { teto: 250 });
   expect(await chaveAberta()).toBe("false");
 });
 
@@ -300,6 +301,65 @@ test("segundo fator vencido: avisa, mantém o motivo, volta a /admin/cadastros e
   await dialogo(page).getByRole("button", { name: "Aprovar", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: AVISO_APROVADA })).toBeVisible();
   expect((await moderacaoDe(conta)).moderacao).toBe("aprovada");
+});
+
+// Plano 06-47.1 (achado P2 da revisão cross-vendor): com mais de 200 aprovadas a lista cortava em 200 e o mais antigo ficava fora da tela
+// embora a contagem o incluísse. "Mostrar mais" (`data-slot="mais-cadastros"`, molde de `mais-retornos`) leva à página seguinte pelo cursor.
+test("mais de 200 aprovadas: Mostrar mais alcança o mais antigo e a soma das páginas bate com a contagem do filtro", async ({
+  page,
+}) => {
+  const ids = await semearDecididasEmLote(`${BASE}-pagina`, 201, "aprovada");
+  const curto = (id: string) => id.slice(0, 8);
+  const itens = page.locator('[data-slot="cadastro-da-fila"]');
+  const mais = page.locator('[data-slot="mais-cadastros"]');
+
+  // Guarda antes de qualquer consulta: anônimo com cursor vai à entrada (nenhuma lista, nenhum sinal).
+  await page.goto(`${FILA}?filtro=aprovadas&cursor=abc`);
+  await expect(page).toHaveURL(/\/entrar/);
+
+  await entrarComoAdmin(page, "admin-cadastros-pagina");
+  await page.goto(`${FILA}?filtro=aprovadas`);
+  await expect(itens).toHaveCount(200);
+  await expect(mais).toHaveCount(1);
+  // O mais antigo (o 201º) NÃO está na primeira página; o mais novo está.
+  await expect(page.locator(`[data-cadastro="${curto(ids[200] as string)}"]`)).toHaveCount(0);
+  await expect(page.locator(`[data-cadastro="${curto(ids[0] as string)}"]`)).toHaveCount(1);
+
+  const total = Number(
+    /\((\d+)\)$/.exec(
+      (
+        (await page
+          .getByRole("navigation", { name: "Filtro dos cadastros" })
+          .getByRole("link", { name: /^Aprovadas/ })
+          .textContent()) ?? ""
+      ).trim(),
+    )?.[1],
+  );
+  expect(total).toBeGreaterThanOrEqual(201);
+
+  // Percorre as páginas pelo link: cada id curto aparece uma vez só e a soma é a contagem.
+  const vistos = new Set<string>();
+  for (let guarda = 0; guarda < 5; guarda++) {
+    for (const d of await itens.evaluateAll((els) =>
+      els.map((e) => e.getAttribute("data-cadastro") ?? ""),
+    )) {
+      expect(vistos.has(d), `repetido entre páginas: ${d}`).toBe(false);
+      vistos.add(d);
+    }
+    if ((await mais.count()) === 0) break;
+    await esperarHidratado(mais);
+    await mais.click();
+    await expect(page).toHaveURL(/cursor=/);
+    await expect(itens.first()).toBeVisible();
+  }
+  expect(vistos.size).toBe(total);
+  expect(vistos.has(curto(ids[200] as string))).toBe(true);
+
+  // Cursor adulterado: volta à primeira página, sem erro e sem refletir o valor.
+  await page.goto(`${FILA}?filtro=aprovadas&cursor=lixo-adulterado`);
+  await expect(itens).toHaveCount(200);
+  await expect(page.locator("main")).not.toContainText("lixo-adulterado");
+  await expect(page.locator(`[data-cadastro="${curto(ids[0] as string)}"]`)).toHaveCount(1);
 });
 
 test("anônimo vai à entrada e Estudante recebe a 404 sem sinal da fila (controle negativo)", async ({

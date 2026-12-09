@@ -179,7 +179,8 @@ describe.skipIf(emNeon())("Convite e moderação do cadastro aberto (plano 06-29
             )
           ).rows[0]?.n,
         );
-      const limpar = () => dono.query("delete from admin.convite where email_norm like '%@teste.invalid'");
+      const limpar = () =>
+        dono.query("delete from admin.convite where email_norm like '%@teste.invalid'");
 
       it("200 na fila: aceitarConvite NÃO lança, o convite fica aguardando_email/aceito e a situação é a mesma (em análise)", async () => {
         await limpar();
