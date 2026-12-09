@@ -251,24 +251,29 @@ function FormularioDaProposta({
     <form method="post" onSubmit={enviar} noValidate className="flex flex-col gap-6">
       {comErro.length > 1 ? (
         <div ref={resumo} tabIndex={-1} data-slot="resumo-de-erros" className="outline-none">
-          <StatusMessage tipo="erro">
+          {/* A lista vai em `acao`: o StatusMessage embrulha `children` num <p>, e <ul> dentro de <p> é HTML inválido (erro de hidratação). */}
+          <StatusMessage
+            tipo="erro"
+            acao={
+              <ul className="flex flex-col">
+                {comErro.map((c) => (
+                  <li key={c}>
+                    <a
+                      href={`#${idDe(c)}`}
+                      className="inline-flex min-h-11 items-center underline"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        foco(c);
+                      }}
+                    >
+                      {textos.rotulos[c].replace(" (opcional)", "")}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            }
+          >
             {`Corrija ${comErro.length} campos antes de enviar.`}
-            <ul className="mt-2 flex flex-col">
-              {comErro.map((c) => (
-                <li key={c}>
-                  <a
-                    href={`#${idDe(c)}`}
-                    className="inline-flex min-h-11 items-center underline"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      foco(c);
-                    }}
-                  >
-                    {textos.rotulos[c].replace(" (opcional)", "")}
-                  </a>
-                </li>
-              ))}
-            </ul>
           </StatusMessage>
         </div>
       ) : null}

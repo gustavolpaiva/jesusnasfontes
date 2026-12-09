@@ -255,6 +255,28 @@ test("vários campos vazios: resumo de erros com o foco, um link por campo, nada
   expect(new URL(page.url()).search).toBe("");
 });
 
+// Plano 06-46.2: mesmo defeito do formulário do retorno (06-46.1, D3). A lista de links do resumo de erros ficava dentro do `<p>` do StatusMessage:
+// HTML inválido ("<ul> cannot be a descendant of <p>"), erro de hidratação no console. O teste exige zero erro de console e nenhum <ul> dentro de <p>.
+test("o resumo de erros não aninha lista em parágrafo e não gera erro de console", async ({
+  page,
+}) => {
+  const erros: string[] = [];
+  page.on("console", (m) => {
+    if (m.type() === "error") erros.push(m.text().slice(0, 200));
+  });
+  page.on("pageerror", (e) => erros.push(e.message.slice(0, 200)));
+  await novoEstudante(page, "propor-resumo-console");
+  await abrir(page);
+  await botao(page).click();
+  const resumo = page.locator('[data-slot="resumo-de-erros"]');
+  await expect(resumo.getByRole("link")).toHaveCount(4);
+  // Controle positivo: o resumo existe e tem a lista; só ela não pode estar dentro de um parágrafo.
+  await expect(resumo.locator("ul")).toHaveCount(1);
+  await expect(resumo.locator("p ul")).toHaveCount(0);
+  await page.waitForTimeout(1000);
+  expect(erros).toEqual([]);
+});
+
 test("recusa do servidor por campo (caractere proibido, endereço inválido): erro no campo certo, texto preservado, nada gravado", async ({
   page,
 }) => {
