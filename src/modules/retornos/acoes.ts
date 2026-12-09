@@ -1,0 +1,89 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { unstable_rethrow } from "next/navigation";
+import { registrarErro } from "@/lib/registro";
+import { exigirSessao } from "@/modules/identidade/sessao";
+import type { Problema } from "./campos";
+import { enviarRetorno } from "./enviar";
+
+// A Server Action de envio do Retorno do Estudante (RET-01; AD6-04; T-06-23, T-06-24). Uma Server Action é um endereço que qualquer
+// pessoa pode chamar: `exigirSessao()` é a PRIMEIRA coisa (antes de ler o `FormData`), o dono do Retorno vem SEMPRE da sessão, e o corpo
+// vira um objeto ESTRITO de textos (arquivo, chave repetida ou chave a mais recusam sem chamar `enviarRetorno`). O texto é dado pessoal
+// e pode revelar crença: nunca vai a log, a URL nem a `redirect`. Ele só volta ao navegador, no estado, quando o envio FALHOU, para a
+// pessoa não perder o que escreveu. Num arquivo `'use server'` toda exportação de valor é uma função assíncrona (tipos são apagados).
+
+export type ValoresDoRetorno = {
+  tipo: string;
+  alvo: string;
+  texto: string;
+  referencia: string;
+};
+
+export type EstadoDoRetorno =
+  | { situacao: "inicial" }
+  | { situacao: "ok"; id: string }
+  | {
+      situacao: "erro";
+      motivo: "invalido" | "limite" | "repetido" | "falha";
+      campo?: string;
+      problema?: Problema;
+      valores?: ValoresDoRetorno;
+    };
+
+const CHAVES = ["tipo", "alvo", "texto", "referencia"] as const;
+
+/** Do `FormData` ao objeto de textos: só valor de texto e chave única; o resto é `null` (o módulo recusa). */
+function corpoDe(dados: unknown): Record<string, string> | null {
+  if (!(dados instanceof FormData)) return null;
+  const objeto: Record<string, string> = {};
+  for (const [chave, valor] of dados.entries()) {
+    // O React acrescenta chaves `$ACTION_*` ao formulário de uma ação; não são campos da pessoa.
+    if (chave.startsWith("$ACTION_")) continue;
+    if (typeof valor !== "string" || Object.hasOwn(objeto, chave)) return null;
+    objeto[chave] = valor;
+  }
+  return objeto;
+}
+
+function valoresDe(corpo: Record<string, string>): ValoresDoRetorno {
+  const v = (k: (typeof CHAVES)[number]) => corpo[k] ?? "";
+  return { tipo: v("tipo"), alvo: v("alvo"), texto: v("texto"), referencia: v("referencia") };
+}
+
+export async function enviarRetornoAcao(
+  _estado: EstadoDoRetorno,
+  dados: FormData,
+): Promise<EstadoDoRetorno> {
+  const { usuario } = await exigirSessao();
+  const corpo = corpoDe(dados);
+  if (corpo === null) {
+    return { situacao: "erro", motivo: "invalido", campo: "forma", problema: "forma" };
+  }
+  const valores = valoresDe(corpo);
+  try {
+    if (Object.keys(corpo).some((k) => !(CHAVES as readonly string[]).includes(k))) {
+      return { situacao: "erro", motivo: "invalido", campo: "forma", problema: "forma", valores };
+    }
+    const r = await enviarRetorno(usuario.id, corpo);
+    if (r.ok) {
+      revalidatePath("/retornos");
+      return { situacao: "ok", id: r.id };
+    }
+    if (r.motivo === "invalido") {
+      return {
+        situacao: "erro",
+        motivo: "invalido",
+        campo: r.campo,
+        problema: r.problema,
+        valores,
+      };
+    }
+    return { situacao: "erro", motivo: r.motivo, valores };
+  } catch (erro) {
+    // Redirecionamento e 404 do Next sobem; o resto é falha sem o texto recebido no registro.
+    unstable_rethrow(erro);
+    registrarErro("retorno-acao-enviar", erro);
+    return { situacao: "erro", motivo: "falha", valores };
+  }
+}
