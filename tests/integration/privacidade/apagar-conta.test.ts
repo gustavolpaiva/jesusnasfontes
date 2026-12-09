@@ -103,6 +103,54 @@ const contagemDePropostas = (ids: string[]) =>
     return r.rows[0] as Record<string, number>;
   });
 
+// Plano 06-07 (RET-07, PRIV-03; AD6-01): cada conta recebe três retornos (acatado, recusado e pendente), decididos pela função real do banco.
+type Retornos = { acatado: string; recusado: string; pendente: string };
+const retornosDe: Record<string, Retornos> = {};
+
+async function semearRetorno(
+  c: import("pg").Client,
+  conta: { id: string; marcador: string },
+  rotulo: string,
+  decisao?: { sessao: string; valor: "acatado" | "recusado" },
+): Promise<string> {
+  const r = await c.query<{ id: string }>(
+    `insert into privado.retorno (estudante_id, tipo, alvo, texto) values ($1, 'melhoria', 'mapa', $2) returning id`,
+    [conta.id, `texto-do-retorno-${rotulo}-${conta.marcador}`],
+  );
+  const id = (r.rows[0] as { id: string }).id;
+  if (decisao) {
+    await c.query("select admin.decidir_retorno($1, $2, $3, $4)", [
+      decisao.sessao,
+      id,
+      decisao.valor,
+      `motivo-da-decisao-${rotulo}-${conta.marcador}`,
+    ]);
+  }
+  return id;
+}
+
+async function semearRetornos(
+  env: Record<string, string>,
+  conta: { id: string; marcador: string },
+  sessao: string,
+): Promise<Retornos> {
+  return comoDono(env, async (c) => ({
+    acatado: await semearRetorno(c, conta, "acatado", { sessao, valor: "acatado" }),
+    recusado: await semearRetorno(c, conta, "recusado", { sessao, valor: "recusado" }),
+    pendente: await semearRetorno(c, conta, "pendente"),
+  }));
+}
+
+const contagemDeRetornos = (ids: string[]) =>
+  comoDono(t.env, async (c) => {
+    const r = await c.query<Record<string, number>>(
+      `select (select count(*) from privado.retorno where id = any ($1))::int as retornos,
+              (select count(*) from admin.decisao_de_retorno where retorno_id = any ($1))::int as decisoes`,
+      [ids],
+    );
+    return r.rows[0] as Record<string, number>;
+  });
+
 beforeAll(async () => {
   if (emNeon()) return;
   t = await criarTerreno();
@@ -111,6 +159,8 @@ beforeAll(async () => {
   const admin = await comoDono(t.env, (c) => criarSessaoDeTeste(c, "admin-com-segundo-fator"));
   propostasDe[t.a.id] = await semearPropostas(t.env, t.a, admin.sessaoId);
   propostasDe[t.b.id] = await semearPropostas(t.env, t.b, admin.sessaoId);
+  retornosDe[t.a.id] = await semearRetornos(t.env, t.a, admin.sessaoId);
+  retornosDe[t.b.id] = await semearRetornos(t.env, t.b, admin.sessaoId);
   Object.assign(process.env, t.env);
 });
 
@@ -155,6 +205,7 @@ describe.skipIf(emNeon())("removerConta", () => {
         if (nome === "admin.convite.criado_por") continue; // vale para quem CRIOU o convite (abaixo)
         if (nome === "admin.registro_verificacao.por") continue; // set null: o histórico fica (abaixo)
         if (nome === "admin.decisao_de_proposta_de_fonte.por") continue; // vale para o Admin que DECIDIU (describe do plano 05-07)
+        if (nome === "admin.decisao_de_retorno.por") continue; // idem, para o retorno (describe do plano 06-07)
         expect(
           contagem[nome],
           `${nome}: falta linha de teste de ${conta.marcador}`,
@@ -205,7 +256,17 @@ describe.skipIf(emNeon())("removerConta", () => {
     });
     expect(tarefaDeA.autor).toBe(`autor-aprovada-${t.a.marcador}`);
 
+    // Plano 06-07, controle positivo: A e B têm 3 retornos e 2 decisões antes de apagar.
+    const retA = Object.values(retornosDe[t.a.id] as Retornos);
+    const retB = Object.values(retornosDe[t.b.id] as Retornos);
+    expect(await contagemDeRetornos(retA)).toEqual({ retornos: 3, decisoes: 2 });
+    expect(await contagemDeRetornos(retB)).toEqual({ retornos: 3, decisoes: 2 });
+
     expect(await removerConta(t.a.id)).toEqual({ ok: true });
+
+    // Plano 06-07: nenhum retorno nem decisão de A (a cascata leva os dois); os de B intactos.
+    expect(await contagemDeRetornos(retA)).toEqual({ retornos: 0, decisoes: 0 });
+    expect(await contagemDeRetornos(retB)).toEqual({ retornos: 3, decisoes: 2 });
 
     // Nenhuma Proposta nem decisão de A (a pendente e a decidida juntas não travaram por restrição); as de B intactas.
     expect(await contagemDePropostas(idsA)).toEqual({
@@ -814,6 +875,76 @@ describe.skipIf(emNeon())(
       // O outro Admin e a conta do Estudante seguem existindo.
       expect(await existe(adminB.usuarioId)).toBe(true);
       expect(await existe(aluno.usuarioId)).toBe(true);
+    });
+  },
+);
+
+describe.skipIf(emNeon())(
+  "apagar a conta e o retorno (plano 06-07, RET-07, PRIV-03, AD6-01)",
+  () => {
+    it("apagar a conta do Admin que decidiu mantém a decisão do retorno com `por` nulo e o motivo intacto; o retorno do Estudante segue", async () => {
+      const { adminA, adminB, aluno } = await comoDono(t.env, async (c) => ({
+        adminA: await criarSessaoDeTeste(c, "admin-com-segundo-fator"),
+        adminB: await criarSessaoDeTeste(c, "admin-com-segundo-fator"),
+        aluno: await criarSessaoDeTeste(c, "estudante"),
+      }));
+      // Precondição própria: o outro Admin precisa de convite aceito, senão `unico-admin`.
+      await comoDono(t.env, (c) =>
+        c.query(
+          `insert into admin.convite (email_norm, estado, aceito_em)
+         select email, 'aceito', now() from auth."user" where id = $1`,
+          [adminB.usuarioId],
+        ),
+      );
+      const conta = { id: aluno.usuarioId, marcador: `MARCADOR-ret-admin-${aluno.usuarioId}` };
+      const decidido = await comoDono(t.env, (c) =>
+        semearRetorno(c, conta, "decidido", { sessao: adminA.sessaoId, valor: "acatado" }),
+      );
+      const linha = () =>
+        comoDono(t.env, async (c) => {
+          const r = await c.query(
+            "select por, decisao, motivo from admin.decisao_de_retorno where retorno_id = $1",
+            [decidido],
+          );
+          return r.rows;
+        });
+      const motivo = `motivo-da-decisao-decidido-${conta.marcador}`;
+      // Controle positivo: antes de apagar, a decisão traz o Admin.
+      expect(await linha()).toEqual([{ por: adminA.usuarioId, decisao: "acatado", motivo }]);
+      expect(await removerConta(adminA.usuarioId)).toEqual({ ok: true });
+      expect(await existe(adminA.usuarioId)).toBe(false);
+      expect(await linha()).toEqual([{ por: null, decisao: "acatado", motivo }]);
+      expect(await contagemDeRetornos([decidido])).toEqual({ retornos: 1, decisoes: 1 });
+      expect(await existe(adminB.usuarioId)).toBe(true);
+      expect(await existe(aluno.usuarioId)).toBe(true);
+    });
+
+    it("controle negativo da prova: com a cascata trocada por 'sem ação', apagar a conta falha (a prova discrimina)", async () => {
+      await comoDono(t.env, async (c) => {
+        const aluno = await criarSessaoDeTeste(c, "estudante");
+        await semearRetorno(c, { id: aluno.usuarioId, marcador: "controle" }, "controle");
+        await c.query("begin");
+        try {
+          await c.query(
+            `alter table privado.retorno
+           drop constraint retorno_estudante_fk,
+           add constraint retorno_estudante_fk foreign key (estudante_id) references auth."user" (id)`,
+          );
+          let codigo = "";
+          try {
+            await c.query('delete from auth."user" where id = $1', [aluno.usuarioId]);
+          } catch (erro) {
+            codigo = (erro as { code?: string }).code ?? "";
+          }
+          expect(codigo).toBe("23503");
+        } finally {
+          await c.query("rollback");
+        }
+        const r = await c.query(
+          `select confdeltype from pg_constraint where conname = 'retorno_estudante_fk'`,
+        );
+        expect(r.rows).toEqual([{ confdeltype: "c" }]);
+      });
     });
   },
 );

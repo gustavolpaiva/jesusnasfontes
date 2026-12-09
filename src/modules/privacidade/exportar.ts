@@ -128,6 +128,24 @@ export async function exportarDados(
                 order by d.decidida_em, d.proposta_id`,
           );
     saida.decisao_de_proposta_de_fonte = decisoes.rows;
+    // Plano 06-07 (RET-07, AD6-01): o retorno vem do catálogo (`privado.retorno`); a decisão mora em `admin` e entra pelo mesmo acréscimo
+    // explícito, restrito aos retornos que ESTÃO no arquivo (sem decisão órfã). Só quatro colunas: `por` (o Admin) fica de fora.
+    const retornosExportados = (saida.retorno ?? []).map((l) => String(l.id));
+    const decisoesDeRetorno =
+      retornosExportados.length === 0
+        ? { rows: [] as Record<string, unknown>[] }
+        : await tx.execute<Record<string, unknown>>(
+            sql`select d.retorno_id, d.decisao, d.motivo, d.decidido_em
+                from admin.decisao_de_retorno d
+                join privado.retorno r on r.id = d.retorno_id
+                where r.estudante_id = ${estudanteId}::uuid
+                  and d.retorno_id in (${sql.join(
+                    retornosExportados.map((i) => sql`${i}::uuid`),
+                    sql`, `,
+                  )})
+                order by d.decidido_em, d.retorno_id`,
+          );
+    saida.decisao_de_retorno = decisoesDeRetorno.rows;
     return { conta, conv, sessoes, tabelas: saida };
   });
 

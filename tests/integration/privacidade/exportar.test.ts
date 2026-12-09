@@ -96,6 +96,50 @@ async function semearPropostas(env: Record<string, string>, conta: Conta, sessao
   propostasDe[conta.id] = { aprovada, pendente, recusada };
 }
 
+// Plano 06-07 (PRIV-03, RET-07; AD6-01): retornos e decisões. Texto genérico com o marcador da conta; a decisão passa pela função real do
+// banco (`admin.decidir_retorno`) com a sessão do mesmo Admin de teste com segundo fator.
+const retornosDe: Record<string, { acatado: string; pendente: string; recusado: string }> = {};
+
+async function semearRetorno(
+  env: Record<string, string>,
+  conta: { id: string; marcador: string },
+  rotulo: string,
+  decisao: { sessao: string; valor: "acatado" | "recusado"; motivo: string } | null,
+): Promise<string> {
+  return comoDono(env, async (c) => {
+    const r = await c.query<{ id: string }>(
+      `insert into privado.retorno (estudante_id, tipo, alvo, texto, referencia)
+       values ($1, 'ajuste', 'site', $2, $3) returning id`,
+      [conta.id, `texto-do-retorno-${rotulo}-${conta.marcador}`, `ref-${rotulo}`],
+    );
+    const id = (r.rows[0] as { id: string }).id;
+    if (decisao) {
+      await c.query("select admin.decidir_retorno($1, $2, $3, $4)", [
+        decisao.sessao,
+        id,
+        decisao.valor,
+        decisao.motivo,
+      ]);
+    }
+    return id;
+  });
+}
+
+async function semearRetornos(env: Record<string, string>, conta: Conta, sessao: string) {
+  const acatado = await semearRetorno(env, conta, "acatado", {
+    sessao,
+    valor: "acatado",
+    motivo: `motivo-do-retorno-acatado-${conta.marcador}`,
+  });
+  const recusado = await semearRetorno(env, conta, "recusado", {
+    sessao,
+    valor: "recusado",
+    motivo: `motivo-do-retorno-recusado-${conta.marcador}`,
+  });
+  const pendente = await semearRetorno(env, conta, "pendente", null);
+  retornosDe[conta.id] = { acatado, pendente, recusado };
+}
+
 beforeAll(async () => {
   if (emNeon()) return;
   t = await criarTerreno();
@@ -106,6 +150,8 @@ beforeAll(async () => {
   adminSessao = admin.sessaoId;
   await semearPropostas(t.env, t.a, admin.sessaoId);
   await semearPropostas(t.env, t.b, admin.sessaoId);
+  await semearRetornos(t.env, t.a, admin.sessaoId);
+  await semearRetornos(t.env, t.b, admin.sessaoId);
   // O pool do aplicativo nasce depois disto e aponta para o banco deste arquivo.
   Object.assign(process.env, t.env);
 });
@@ -122,9 +168,9 @@ describe.skipIf(emNeon())("exportarDados", () => {
     const privadas = await tabelasDoCatalogo(t.env, "privado");
     // Controle positivo: o catálogo traz mais de uma tabela.
     expect(privadas.length).toBeGreaterThanOrEqual(5);
-    // Plano 05-07: a decisão da Proposta mora em `admin` e entra por acréscimo explícito, ao lado das tabelas do catálogo.
+    // Planos 05-07 e 06-07: as decisões da Proposta e do retorno moram em `admin` e entram por acréscimo explícito, ao lado do catálogo.
     expect(Object.keys(dados.tabelas).sort()).toEqual(
-      [...privadas, "decisao_de_proposta_de_fonte"].sort(),
+      [...privadas, "decisao_de_proposta_de_fonte", "decisao_de_retorno"].sort(),
     );
     for (const nome of privadas) {
       expect(dados.tabelas[nome]?.length, `${nome}: linhas de A`).toBeGreaterThan(0);
@@ -404,6 +450,66 @@ describe.skipIf(emNeon())("exportarDados", () => {
     const dados = await exportarDados(vazio.usuarioId);
     expect(dados.tabelas.proposta_de_fonte).toEqual([]);
     expect(dados.tabelas.decisao_de_proposta_de_fonte).toEqual([]);
+  });
+
+  it("os retornos e as decisões de A entram no arquivo de A, só os de A, sem o Admin que decidiu (plano 06-07, RET-07, PRIV-03)", async () => {
+    const ids = retornosDe[t.a.id] as { acatado: string; pendente: string; recusado: string };
+    // Controle positivo: o banco tem retornos e decisões de B (sem isso a ausência abaixo não provaria nada).
+    const noBanco = await comoDono(t.env, async (c) => {
+      const r = await c.query<{ n: number }>(
+        `select count(*)::int as n from admin.decisao_de_retorno d
+           join privado.retorno r on r.id = d.retorno_id where r.estudante_id = $1`,
+        [t.b.id],
+      );
+      return r.rows[0]?.n;
+    });
+    expect(noBanco).toBe(2);
+
+    const dados = await exportarDados(t.a.id);
+    const retornos = dados.tabelas.retorno ?? [];
+    expect(retornos.map((r) => r.id).sort()).toEqual(
+      [ids.acatado, ids.pendente, ids.recusado].sort(),
+    );
+    expect(retornos.find((r) => r.id === ids.recusado)).toMatchObject({
+      estudante_id: t.a.id,
+      tipo: "ajuste",
+      alvo: "site",
+      texto: `texto-do-retorno-recusado-${t.a.marcador}`,
+      origem: "formulario",
+    });
+
+    const decisoes = dados.tabelas.decisao_de_retorno ?? [];
+    // Uma linha por retorno DECIDIDO; o pendente não gera linha.
+    expect(decisoes.map((d) => d.retorno_id).sort()).toEqual([ids.acatado, ids.recusado].sort());
+    for (const d of decisoes) {
+      expect(Object.keys(d).sort()).toEqual(["decidido_em", "decisao", "motivo", "retorno_id"]);
+    }
+    expect(decisoes.find((d) => d.retorno_id === ids.acatado)).toMatchObject({
+      decisao: "acatado",
+      motivo: `motivo-do-retorno-acatado-${t.a.marcador}`,
+    });
+    expect(decisoes.find((d) => d.retorno_id === ids.recusado)).toMatchObject({
+      decisao: "recusado",
+      motivo: `motivo-do-retorno-recusado-${t.a.marcador}`,
+    });
+    expect(decisoes.every((d) => !Number.isNaN(Date.parse(String(d.decidido_em))))).toBe(true);
+
+    // Negativo: nada de B e nada do Admin que decidiu em lugar nenhum do arquivo.
+    const texto = JSON.stringify(dados);
+    expect(texto).not.toContain(t.b.marcador);
+    expect(texto).not.toContain(adminDecisor);
+    expect(texto).not.toContain(retornosDe[t.b.id]?.acatado);
+    // E o arquivo de B traz só os dele.
+    const deB = await exportarDados(t.b.id);
+    expect(deB.tabelas.decisao_de_retorno).toHaveLength(2);
+    expect(JSON.stringify(deB)).not.toContain(t.a.marcador);
+  });
+
+  it("Estudante sem retorno recebe as duas listas vazias, sem erro (plano 06-07)", async () => {
+    const vazio = await comoDono(t.env, (c) => criarSessaoDeTeste(c, "estudante"));
+    const dados = await exportarDados(vazio.usuarioId);
+    expect(dados.tabelas.retorno).toEqual([]);
+    expect(dados.tabelas.decisao_de_retorno).toEqual([]);
   });
 
   it("conta inexistente não exporta nada", async () => {
