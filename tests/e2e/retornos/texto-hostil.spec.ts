@@ -365,28 +365,76 @@ test("/retornos do Estudante mostra o corpus hostil como texto literal (referên
   try {
     const vigia = vigiar(page);
     await entrarPorLink(page, emailDoDono);
-    await todosOsMeus(page);
-    for (const linha of linhas) {
-      const row = page
-        .locator('[data-slot="retorno-meu"]')
-        .filter({ hasText: regexDoMarcador(linha.item.marcador) });
-      await expect(row, `${linha.item.id}: uma linha em Meus retornos`).toHaveCount(1);
-      const literais = [
-        ...(linha.referencia !== null ? [linha.referencia] : []),
-        ...(linha.motivo !== null ? [linha.motivo] : []),
-      ];
-      expect(literais.length, `${linha.item.id}: a linha mostra dado hostil`).toBeGreaterThan(0);
-      const criterio: Criterio = { superficie: "linha", marcador: linha.item.marcador, literais };
-      expect(await violacoes(row, criterio), `${linha.item.id}: Meus retornos`).toEqual([]);
-      if (linha.filtro === "pendentes") {
-        await expect(row, `${linha.item.id}: pendente sem motivo`).not.toContainText(
-          "Motivo da decisão",
-        );
+    // Meus retornos NÃO reexibe o texto do Estudante (UI-SPEC): o marcador só chega à tela por quem o carrega na referência
+    // ou no motivo. Um item cujo literal só cabe no texto (ex.: o de 1.500) fica sem marcador visível: nele só se mede a
+    // contagem de linhas; os demais são achados pelo marcador, um a um. "Mostrar mais" leva à PÁGINA seguinte (20 por página),
+    // não acumula: cada página é conferida antes de seguir (medido: 20 na primeira, 11 na segunda).
+    const comMarcador = (l: LinhaDoCorpus): boolean =>
+      [l.referencia, l.motivo].some((v) => v !== null && v.includes(l.item.marcador));
+    expect(
+      linhas.filter(comMarcador).length,
+      "controle positivo: quase todo item é achado pelo marcador",
+    ).toBeGreaterThanOrEqual(linhas.length - 2);
+    const verificadas = new Set<string>();
+    let linhasVistas = 0;
+    await page.goto(MEUS);
+    await expect(page.getByRole("heading", { level: 1, name: "Meus retornos" })).toBeVisible();
+    for (let pagina = 0; pagina < 6; pagina++) {
+      linhasVistas += await page.locator('[data-slot="retorno-meu"]').count();
+      for (const linha of linhas.filter(comMarcador)) {
+        const row = page
+          .locator('[data-slot="retorno-meu"]')
+          .filter({ hasText: regexDoMarcador(linha.item.marcador) });
+        if ((await row.count()) === 0) continue;
+        await expect(row, `${linha.item.id}: uma linha em Meus retornos`).toHaveCount(1);
+        const literais = [
+          ...(linha.referencia !== null ? [linha.referencia] : []),
+          ...(linha.motivo !== null ? [linha.motivo] : []),
+        ];
+        expect(literais.length, `${linha.item.id}: a linha mostra dado hostil`).toBeGreaterThan(0);
+        const criterio: Criterio = {
+          superficie: "linha",
+          marcador: linha.item.marcador,
+          literais,
+        };
+        expect(await violacoes(row, criterio), `${linha.item.id}: Meus retornos`).toEqual([]);
+        if (linha.filtro === "pendentes") {
+          await expect(row, `${linha.item.id}: pendente sem motivo`).not.toContainText(
+            "Motivo da decisão",
+          );
+        }
+        verificadas.add(linha.item.id);
       }
+      await paginaLimpa(
+        page,
+        itens.map((i) => i.marcador),
+      );
+      const mais = page.getByRole("link", { name: "Mostrar mais" });
+      if ((await mais.count()) === 0) break;
+      // A ligação é navegação suave do Next: o DOM da página anterior ainda está lá quando o clique volta. Espera a URL
+      // mudar e as linhas da página nova (a anterior sai do DOM) antes de contar e conferir.
+      const antes = page.url();
+      const primeiraDaAnterior = await page
+        .locator('[data-slot="retorno-meu"]')
+        .first()
+        .innerText();
+      await mais.first().click();
+      await page.waitForURL((u) => u.href !== antes);
+      await expect(page.locator('[data-slot="retorno-meu"]').first()).not.toHaveText(
+        primeiraDaAnterior,
+      );
     }
-    await paginaLimpa(
-      page,
-      itens.map((i) => i.marcador),
+    expect(linhasVistas, "uma linha em Meus retornos por retorno semeado, somadas as páginas").toBe(
+      linhas.length,
+    );
+    expect(
+      [...verificadas].sort(),
+      "todo item com marcador visível foi achado em alguma página",
+    ).toEqual(
+      linhas
+        .filter(comMarcador)
+        .map((l) => l.item.id)
+        .sort(),
     );
     expect(vigia.dialogos, "nenhum diálogo do navegador (Estudante)").toEqual([]);
     expect(vigia.erros, "nenhum erro de página no Estudante").toBe(0);
