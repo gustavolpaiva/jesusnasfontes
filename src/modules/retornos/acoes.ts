@@ -11,6 +11,7 @@ import {
 import { registrarErro } from "@/lib/registro";
 import { exigirSessao } from "@/modules/identidade/sessao";
 import type { Problema } from "./campos";
+import { tituloSeAbre } from "./disponibilidade";
 import { enviarRetorno } from "./enviar";
 import { CAMPO_DA_MARCA, lerMarca, tokenDaMarca } from "./marca";
 
@@ -64,12 +65,15 @@ function corpoDe(dados: unknown): Record<string, string> | null {
  * A marca só vale se o `alvo` enviado BATE com o tipo dela (passagem, ficha, mapa); se não bater (a pessoa trocou o alvo, com ou sem
  * JavaScript), é descartada e o retorno segue com o alvo escolhido, sem referência: classificação e conteúdo nunca ficam incoerentes.
  */
-function aplicarMarca(corpo: Record<string, string>): void {
+async function aplicarMarca(corpo: Record<string, string>): Promise<void> {
   const bruto = corpo[CAMPO_DA_MARCA];
   delete corpo[CAMPO_DA_MARCA];
   if (bruto === undefined || corpo.referencia !== undefined) return;
   const marca = lerMarca(bruto);
-  if (marca && marca.alvo === corpo.alvo) corpo.referencia = tokenDaMarca(marca);
+  if (!marca || marca.alvo !== corpo.alvo) return;
+  // Só vale se a rota que ela gera abre de verdade (teto de versículos, texto, ficha publicada, nó visível): `disponibilidade.ts`.
+  if ((await tituloSeAbre(marca)) === null) return;
+  corpo.referencia = tokenDaMarca(marca);
 }
 
 function valoresDe(corpo: Record<string, string>): ValoresDoRetorno {
@@ -83,7 +87,6 @@ export async function enviarRetornoAcao(
 ): Promise<EstadoDoRetorno> {
   const { usuario } = await exigirSessao();
   const corpo = corpoDe(dados);
-  if (corpo) aplicarMarca(corpo);
   // Verificação de humano: armadilha vazia e ficha de tempo assinada. Recusa genérica; o texto digitado volta, como em todo erro.
   if (!(dados instanceof FormData) || !conferirHumanoDoFormulario(dados, "retorno").ok) {
     return {
@@ -96,6 +99,8 @@ export async function enviarRetornoAcao(
   if (corpo === null) {
     return { situacao: "erro", motivo: "invalido", campo: "forma", problema: "forma" };
   }
+  // Depois da verificação de humano: robô não faz o servidor ler conteúdo.
+  await aplicarMarca(corpo);
   const valores = valoresDe(corpo);
   try {
     if (Object.keys(corpo).some((k) => !(CHAVES as readonly string[]).includes(k))) {

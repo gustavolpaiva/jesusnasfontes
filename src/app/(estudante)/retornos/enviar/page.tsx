@@ -3,6 +3,7 @@ import { StatusMessage } from "@/components/estado/status-message";
 import { emitirFicha } from "@/lib/humano";
 import { exigirSessao } from "@/modules/identidade/sessao";
 import { ALVOS, LIMITES, type Problema, TIPOS } from "@/modules/retornos/campos";
+import { tituloSeAbre } from "@/modules/retornos/disponibilidade";
 import { lerPrefill, tokenDaMarca } from "@/modules/retornos/marca";
 import {
   AJUDAS,
@@ -14,7 +15,6 @@ import {
   TEXTO_DE_ORIENTACAO_DO_RETORNO_PROVISORIO,
 } from "@/modules/retornos/textos";
 import { FormularioDeRetorno, type TextosDoFormulario } from "./formulario-retorno";
-import { tituloDoConteudo } from "./sobre";
 
 // Tela de envio do Retorno do Estudante (RET-01, RET-02; AD6-02, AD6-36; UI-SPEC 06 Tela 1). Server Component: exige sessão (`exigirSessao`
 // leva o anônimo à entrada e quem não consentiu ao consentimento) e lê da URL só `?tipo=&alvo=&ref=`, como pré-preenchimento validado
@@ -65,7 +65,7 @@ export default async function PaginaEnviarRetorno({
   // Os parâmetros são SÓ pré-preenchimento ("Informar um erro"): passam pela forma fechada de `marca.ts`, o título vem do conteúdo
   // (não da URL) e o que não valer é ignorado em silêncio. O texto digitado continua fora da URL.
   const prefill = lerPrefill(await searchParams);
-  const sobre = prefill.marca ? await tituloDoConteudo(prefill.marca) : null;
+  const sobre = prefill.marca ? await tituloSeAbre(prefill.marca) : null;
   const marca = sobre === null ? undefined : prefill.marca;
   const inicial: Partial<Record<"tipo" | "alvo", string>> = {};
   if (prefill.tipo) inicial.tipo = prefill.tipo;

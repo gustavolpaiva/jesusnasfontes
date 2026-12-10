@@ -25,6 +25,8 @@ const redirect = vi.hoisted(() => vi.fn());
 
 vi.mock("@/modules/identidade/sessao", () => ({ exigirSessao }));
 vi.mock("@/modules/retornos/enviar", () => ({ enviarRetorno }));
+const tituloSeAbre = vi.hoisted(() => vi.fn());
+vi.mock("@/modules/retornos/disponibilidade", () => ({ tituloSeAbre }));
 vi.mock("next/cache", () => ({ revalidatePath }));
 vi.mock("@/lib/registro", () => ({ registrarErro }));
 vi.mock("next/navigation", async (original) => ({
@@ -59,6 +61,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   exigirSessao.mockResolvedValue({ usuario: { id: ESTUDANTE } });
   enviarRetorno.mockResolvedValue({ ok: true, id: "r1" });
+  tituloSeAbre.mockResolvedValue("Título do conteúdo");
 });
 
 describe("guarda e dono", () => {
@@ -152,6 +155,26 @@ describe("guarda e dono", () => {
           texto: MARCADOR,
         });
       }
+    });
+
+    it("marca cuja rota não abre (tituloSeAbre nulo) é descartada: sem referência, o envio segue", async () => {
+      tituloSeAbre.mockResolvedValue(null);
+      await enviarRetornoAcao(INICIAL, semReferencia());
+      expect(tituloSeAbre).toHaveBeenCalledWith({ alvo: "ficha", id: "uma-obra" });
+      expect(enviarRetorno).toHaveBeenCalledWith(ESTUDANTE, {
+        tipo: "ajuste",
+        alvo: "ficha",
+        texto: MARCADOR,
+      });
+    });
+
+    it("a disponibilidade só é lida depois da verificação de humano", async () => {
+      await enviarRetornoAcao(
+        INICIAL,
+        formulario({ marca: "ficha:uma-obra", alvo: "ficha", [CAMPO_DA_ARMADILHA]: "robo" }),
+      );
+      expect(tituloSeAbre).not.toHaveBeenCalled();
+      expect(enviarRetorno).not.toHaveBeenCalled();
     });
 
     it("alvo que bate com o tipo da marca: a marca vale (passagem, ficha e mapa)", async () => {

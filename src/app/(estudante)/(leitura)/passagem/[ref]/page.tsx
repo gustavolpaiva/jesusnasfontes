@@ -32,7 +32,7 @@ import { ID_DO_CENTRO } from "@/modules/mapa/nos-da-visao";
 import { ROTULO_TITULO_PROPOSTO_POR_IA } from "@/modules/mapa/rotulos";
 import { PASSAGEM } from "@/modules/mapa/textos";
 import { PassagemBiblica, PassagemErro } from "@/modules/trilhas/passagem-biblica";
-import { contarVersiculos, lerTexto, TETO_DE_VERSICULOS, tituloDaSecao } from "./leitura";
+import { dentroDoTeto, lerTexto, tituloDaSecao } from "./leitura";
 
 // A leitura de uma Passagem com o painel de ligações (MAPA-10, MAPA-04, MAPA-05; UI-SPEC tela 4). Servidor puro:
 // o texto vem da leitura de Passagem da Fase 1 e as ligações, da consulta do plano 03-33, que lê sempre pela política
@@ -195,7 +195,7 @@ export default async function PaginaDaPassagem({
     permanentRedirect(`/passagem/${endereco.canonico}${resto ? `?${resto}` : ""}`);
   }
   const { inicio, fim } = endereco;
-  if (contarVersiculos(inicio, fim) > TETO_DE_VERSICULOS) notFound();
+  if (!dentroDoTeto(inicio, fim)) notFound();
 
   const grupo = typeof consulta.grupo === "string" ? grupoDoSlug(consulta.grupo) : undefined;
   const ateBruto = typeof consulta.ate === "string" ? Number.parseInt(consulta.ate, 10) : 0;

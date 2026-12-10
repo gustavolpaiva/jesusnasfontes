@@ -30,7 +30,7 @@ const ESPERADOS = [
   "src/modules/retornos/admin-decidir.ts",
   "src/modules/retornos/acoes-admin.ts",
   "src/modules/retornos/marca.ts",
-  "src/app/(estudante)/retornos/enviar/sobre.ts",
+  "src/modules/retornos/disponibilidade.ts",
   "src/app/(estudante)/retornos/page.tsx",
   "src/app/(estudante)/retornos/lista-dos-meus.tsx",
   "src/app/(estudante)/retornos/enviar/page.tsx",

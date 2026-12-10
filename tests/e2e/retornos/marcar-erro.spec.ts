@@ -239,6 +239,34 @@ test("alvo trocado no envio (DOM, como sem JS): a marca é descartada e o retorn
   }
 });
 
+test("marca acima do teto de versículos trocada no campo escondido: a ação a descarta (sem referência, sem link)", async ({
+  page,
+  browser,
+}) => {
+  await novoEstudante(page, "marcar-acima-do-teto");
+  await page.goto(
+    `/retornos/enviar?tipo=correcao&alvo=passagem&ref=${encodeURIComponent(`passagem:${PASSAGEM}`)}`,
+  );
+  await esperarMarcaEscondida(page, `passagem:${PASSAGEM}`);
+  const texto = `${prefixo} acima do teto de teste`;
+  await esperarHidratado(botao(page));
+  await campoTexto(page).fill(texto);
+  await page.locator('input[type="hidden"][name="marca"]').evaluate((el) => {
+    (el as HTMLInputElement).value = "passagem:mt-1.1-28.20";
+  });
+  await botao(page).click();
+  await expect(page.getByRole("heading", { level: 2, name: "Retorno enviado" })).toBeVisible();
+
+  const { linha, fechar } = await naFilaDoAdmin(browser, texto);
+  try {
+    await expect(linha).toContainText("Correção · Uma Passagem");
+    await expect(linha).toContainText("Nenhuma referência informada.");
+    await expect(linha.locator('[data-slot="conteudo-marcado"]')).toHaveCount(0);
+  } finally {
+    await fechar();
+  }
+});
+
 test("parâmetro adulterado ou de conteúdo inexistente é ignorado e nunca aparece na página", async ({
   page,
 }) => {
@@ -249,6 +277,8 @@ test("parâmetro adulterado ou de conteúdo inexistente é ignorado e nunca apar
     `?tipo=zzz&alvo=site&ref=${encodeURIComponent("https://mal.example/x")}`,
     `?tipo=correcao&alvo=ficha&ref=${encodeURIComponent("ficha:nao-existe-mesmo")}`,
     `?tipo=correcao&alvo=passagem&ref=${encodeURIComponent("passagem:zz-99")}`,
+    // Endereço válido, mas acima de 150 versículos: a página da Passagem responde 404, então a marca não vale.
+    `?tipo=correcao&alvo=passagem&ref=${encodeURIComponent("passagem:mt-1.1-28.20")}`,
     "?tipo=correcao&tipo=ajuste&ref=ficha:a&ref=ficha:b",
   ];
   for (const consulta of casos) {
