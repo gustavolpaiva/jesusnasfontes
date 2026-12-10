@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { StatusMessage } from "@/components/estado/status-message";
+import { LimiteDeQueda, type Queda, valorDe } from "@/components/formulario/limite-de-queda";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -15,11 +16,25 @@ import { mensagemDoResultado } from "./mensagem";
 
 const INICIAL: ResultadoSegundoFator = {};
 
+const FALHOU: ResultadoSegundoFator = { resultado: "falha" };
+
+// A conexão que cai (06-51) remonta a verificação com o código digitado, no formulário que enviou, e o `falha` do servidor; a ação de cada
+// `<form>` segue sendo a própria Server Action, para o envio antes da hidratação continuar valendo.
 export function Verificacao({ retorno = null }: { retorno?: string | null }) {
-  const [recuperacao, setRecuperacao] = useState(false);
-  const [codigo, setCodigo] = useState("");
-  const [estadoApp, acaoApp, pendenteApp] = useActionState(verificarSegundoFator, INICIAL);
-  const [estadoRec, acaoRec, pendenteRec] = useActionState(usarCodigoDeRecuperacao, INICIAL);
+  return <LimiteDeQueda>{(queda) => <Etapa retorno={retorno} queda={queda} />}</LimiteDeQueda>;
+}
+
+function Etapa({ retorno, queda }: { retorno: string | null; queda: Queda | null }) {
+  const [recuperacao, setRecuperacao] = useState(queda?.quem === "recuperacao");
+  const [codigo, setCodigo] = useState(valorDe(queda, "aplicativo", "codigo"));
+  const [estadoApp, acaoApp, pendenteApp] = useActionState(
+    verificarSegundoFator,
+    queda?.quem === "aplicativo" ? FALHOU : INICIAL,
+  );
+  const [estadoRec, acaoRec, pendenteRec] = useActionState(
+    usarCodigoDeRecuperacao,
+    queda?.quem === "recuperacao" ? FALHOU : INICIAL,
+  );
   const erro = mensagemDoResultado(
     recuperacao ? estadoRec : estadoApp,
     recuperacao ? "recuperacao" : "aplicativo",
@@ -45,13 +60,14 @@ export function Verificacao({ retorno = null }: { retorno?: string | null }) {
           : "Digite o código de 6 dígitos do seu aplicativo autenticador."}
       </p>
       {recuperacao ? (
-        <form action={acaoRec} className="flex flex-col gap-4">
+        <form action={acaoRec} data-queda="recuperacao" className="flex flex-col gap-4">
           {retorno ? <input type="hidden" name="retorno" value={retorno} /> : null}
           <Field>
             <FieldLabel htmlFor="codigo-recuperacao">Código de recuperação</FieldLabel>
             <Input
               id="codigo-recuperacao"
               name="codigo"
+              defaultValue={valorDe(queda, "recuperacao", "codigo")}
               autoComplete="off"
               autoCapitalize="off"
               spellCheck={false}
@@ -70,7 +86,7 @@ export function Verificacao({ retorno = null }: { retorno?: string | null }) {
           </Button>
         </form>
       ) : (
-        <form action={acaoApp} className="flex flex-col gap-4">
+        <form action={acaoApp} data-queda="aplicativo" className="flex flex-col gap-4">
           {retorno ? <input type="hidden" name="retorno" value={retorno} /> : null}
           <Field>
             <FieldLabel htmlFor="codigo-verificar">Código de 6 dígitos</FieldLabel>

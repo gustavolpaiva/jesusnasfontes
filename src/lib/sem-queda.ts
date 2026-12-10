@@ -1,8 +1,9 @@
 import { ehSinalDeNavegacao } from "@/app/(admin)/admin/convites/mensagens";
 
-// ATENÇÃO: só para formulário que exige JavaScript (diálogo, painel). NÃO use em formulário público que a pessoa pode enviar antes da hidratação
-// ou sem JavaScript (/entrar, /cadastro, consentimento, segundo fator): o envolto é um fecho de cliente, e o navegador deixa de enviar a
-// referência da Server Action no POST nativo (e2e `formulario-sem-hidratar`, plano 02-24). Para esses, a classe segue em aberto (demanda ced0cde2).
+// ATENÇÃO: só para formulário que exige JavaScript (diálogo, painel, `onSubmit` com `preventDefault`: consentimento, apagar conta). NÃO use em
+// formulário público que a pessoa pode enviar antes da hidratação ou sem JavaScript (/entrar, /cadastro, segundo fator): o envolto é um fecho de
+// cliente, e o navegador deixa de enviar a referência da Server Action no POST nativo (e2e `formulario-sem-hidratar`, plano 02-24). Para esses
+// vale `LimiteDeQueda` (`src/components/formulario/limite-de-queda.tsx`, plano 06-51), que mantém a ação como a própria Server Action.
 //
 // Falha de TRANSPORTE de uma Server Action chamada por `useActionState` (06-47.2, CLASSE da revisão cruzada do diff inteiro). A ação trata no
 // servidor tudo o que ela mesma pode recusar; o que ela não vê é a rede que cai ou o 503: a promessa rejeita dentro de `useActionState`, a

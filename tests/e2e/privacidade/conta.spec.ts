@@ -417,3 +417,27 @@ test("o aviso aberto como A não grava o consentimento de B depois de a conta tr
   ).toBeVisible();
   expect(await aceites(b.id)).toBe(0);
 });
+
+// 06-51: apagar a conta só envia com JavaScript (`onSubmit` com `preventDefault`) e usa `semQueda`. Com a conexão aparente que cai no POST (503,
+// queda no meio), o erro é o do próprio diálogo, com APAGAR digitado e nada apagado; religada a rede, o mesmo diálogo apaga.
+test("conexão que cai ao apagar: o diálogo fica com o texto, nada é apagado; religada, o mesmo diálogo apaga", async ({
+  page,
+}) => {
+  const a = await entrar(page, "apaga-rede");
+  await abrirDialogo(page);
+  await dialogo(page).getByLabel("Digite APAGAR").fill("APAGAR");
+  const derrubar = (url: URL) => url.pathname === "/conta";
+  await page.route(derrubar, (rota) =>
+    rota.request().method() === "POST" ? rota.abort("failed") : rota.continue(),
+  );
+  await dialogo(page).getByRole("button", { name: "Apagar minha conta" }).click();
+  await expect(
+    dialogo(page).getByText("Não conseguimos apagar a conta agora. Nada foi apagado."),
+  ).toBeVisible();
+  await expect(dialogo(page).getByLabel("Digite APAGAR")).toHaveValue("APAGAR");
+  expect(await usuarios(a.id)).toBe(1);
+  await page.unroute(derrubar);
+  await dialogo(page).getByRole("button", { name: "Apagar minha conta" }).click();
+  await expect(page).toHaveURL(/\/entrar\?apagada=1$/);
+  expect(await usuarios(a.id)).toBe(0);
+});

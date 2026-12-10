@@ -205,3 +205,37 @@ test("a chamada da ação capturada com a chave aberta e repetida depois de fech
   expect(await linhasDe(alvo)).toEqual(antes);
   expect(antes).toEqual({ verificacoes: 0, usuarios: 0, convites: 0 });
 });
+
+// 06-51: a conexão que cai no pedido de cadastro não desmonta o formulário e o e-mail digitado fica; a ação do `<form>` segue sendo a própria
+// Server Action (o envio antes da hidratação está em `formulario-sem-hidratar`). Religada a rede, o MESMO formulário envia.
+test("conexão que cai no pedido: o formulário fica com o e-mail e avisa; religada, o mesmo formulário envia", async ({
+  page,
+}) => {
+  const email = novoEmail("rede");
+  await comCadastroAberto(async () => {
+    await isolarIp(page);
+    await page.goto("/cadastro");
+    const campo = page.getByLabel("E-mail");
+    await esperarHidratado(campo);
+    await campo.fill(email);
+    const derrubar = (url: URL) => url.pathname === "/cadastro";
+    await page.route(derrubar, (rota) =>
+      rota.request().method() === "POST" ? rota.abort("failed") : rota.continue(),
+    );
+    await page.getByRole("button", { name: "Receber o link" }).click();
+    await expect(
+      page.getByRole("alert").filter({ hasText: "Não conseguimos enviar agora." }),
+    ).toBeVisible();
+    await expect(page.getByLabel("E-mail")).toHaveValue(email);
+    await page.getByRole("button", { name: "Receber o link" }).click();
+    await expect(
+      page.getByRole("alert").filter({ hasText: "Não conseguimos enviar agora." }),
+    ).toBeVisible();
+    await expect(page.getByLabel("E-mail")).toHaveValue(email);
+    await page.unroute(derrubar);
+    await page.getByRole("button", { name: "Receber o link" }).click();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Verifique seu e-mail" }),
+    ).toBeVisible();
+  });
+});

@@ -14,12 +14,14 @@ type Props = {
   estado: ResultadoSegundoFator;
   acao: (formData: FormData) => void;
   pendente: boolean;
+  /** O código que a pessoa tinha digitado quando a conexão caiu (06-51). */
+  codigoInicial?: string;
 };
 
 const emGrupos = (chave: string) => chave.match(/.{1,4}/g)?.join(" ") ?? chave;
 
-export function Cadastro({ material, estado, acao, pendente }: Props) {
-  const [codigo, setCodigo] = useState("");
+export function Cadastro({ material, estado, acao, pendente, codigoInicial = "" }: Props) {
+  const [codigo, setCodigo] = useState(codigoInicial);
   const [copiada, setCopiada] = useState(false);
   const erro = mensagemDoResultado(estado, "aplicativo");
   const campo = useRef<HTMLInputElement>(null);
@@ -94,7 +96,7 @@ export function Cadastro({ material, estado, acao, pendente }: Props) {
           {copiada ? "Chave copiada." : ""}
         </p>
       </section>
-      <form action={acao} className="flex flex-col gap-4">
+      <form action={acao} data-queda="ativar" className="flex flex-col gap-4">
         <h2 className="text-heading">2. Digite o código de 6 dígitos que o aplicativo mostra</h2>
         <Field>
           <FieldLabel htmlFor="codigo-ativar">Código de 6 dígitos</FieldLabel>

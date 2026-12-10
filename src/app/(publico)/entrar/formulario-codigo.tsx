@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { StatusMessage } from "@/components/estado/status-message";
+import { LimiteDeQueda, type Queda, valorDe } from "@/components/formulario/limite-de-queda";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
@@ -24,22 +25,43 @@ const INICIAL_CODIGO: ResultadoCodigo = { codigoDigitado: "" };
 const INICIAL_REENVIO: ResultadoReenvio = { rodada: 0 };
 
 // Contagem regressiva do "Enviar de novo". Só o início e o fim são anunciados ao leitor de tela.
-function useEspera(reinicio: number) {
-  const [restante, setRestante] = useState(ESPERA_SEGUNDOS);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `reinicio` recomeça a contagem
+// `livre` começa sem espera: o formulário foi remontado depois de uma queda de rede no reenvio, e o botão só estava ativo porque a espera já tinha acabado.
+function useEspera(reinicio: number, livre: boolean) {
+  const [restante, setRestante] = useState(livre ? 0 : ESPERA_SEGUNDOS);
+  const ultimo = useRef(reinicio);
   useEffect(() => {
-    setRestante(ESPERA_SEGUNDOS);
+    if (ultimo.current !== reinicio) {
+      ultimo.current = reinicio;
+      setRestante(ESPERA_SEGUNDOS);
+    }
     const relogio = setInterval(() => setRestante((n) => (n > 0 ? n - 1 : 0)), 1000);
     return () => clearInterval(relogio);
   }, [reinicio]);
   return restante;
 }
 
+// A conexão que cai (06-51) remonta só esta seção, com o código digitado e o mesmo `falha` do servidor no formulário que enviou; a ação de
+// cada `<form>` segue sendo a própria Server Action, para o envio antes da hidratação continuar valendo.
 export function FormularioCodigo({ email }: { email: string }) {
-  const [estado, acao, pendente] = useActionState(entrarComCodigo, INICIAL_CODIGO);
-  const [reenvio, acaoReenvio, reenviando] = useActionState(reenviarAcesso, INICIAL_REENVIO);
-  const [codigo, setCodigo] = useState("");
-  const restante = useEspera(reenvio.rodada);
+  return <LimiteDeQueda>{(queda) => <Secao email={email} queda={queda} />}</LimiteDeQueda>;
+}
+
+function Secao({ email, queda }: { email: string; queda: Queda | null }) {
+  const digitado = valorDe(queda, "codigo", "codigo").replace(/\s/g, "");
+  const [estado, acao, pendente] = useActionState(
+    entrarComCodigo,
+    queda?.quem === "codigo"
+      ? ({ codigoDigitado: digitado, resultado: "falha" } as ResultadoCodigo)
+      : INICIAL_CODIGO,
+  );
+  const [reenvio, acaoReenvio, reenviando] = useActionState(
+    reenviarAcesso,
+    queda?.quem === "reenvio"
+      ? ({ rodada: 0, resultado: "falha" } as ResultadoReenvio)
+      : INICIAL_REENVIO,
+  );
+  const [codigo, setCodigo] = useState(digitado);
+  const restante = useEspera(reenvio.rodada, queda?.quem === "reenvio");
   const aberto = restante === ESPERA_SEGUNDOS;
   const anuncio =
     restante === 0
@@ -68,7 +90,7 @@ export function FormularioCodigo({ email }: { email: string }) {
         O mesmo e-mail traz um código de 6 dígitos. Se o link não abrir direito neste aplicativo,
         digite o código aqui.
       </p>
-      <form action={acao} className="flex flex-col gap-4">
+      <form action={acao} data-queda="codigo" className="flex flex-col gap-4">
         <input type="hidden" name="email" value={email} />
         <Field>
           <FieldLabel htmlFor="codigo">Código de 6 dígitos</FieldLabel>
@@ -105,7 +127,7 @@ export function FormularioCodigo({ email }: { email: string }) {
           Entrar com o código
         </Button>
       </form>
-      <form action={acaoReenvio} className="flex flex-col gap-4">
+      <form action={acaoReenvio} data-queda="reenvio" className="flex flex-col gap-4">
         <input type="hidden" name="email" value={email} />
         {reenvio.resultado === "reenviado" ? (
           <StatusMessage tipo="sucesso">

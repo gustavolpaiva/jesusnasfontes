@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { StatusMessage } from "@/components/estado/status-message";
+import { LimiteDeQueda, type Queda, valorDe } from "@/components/formulario/limite-de-queda";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -20,11 +21,26 @@ const ERROS = {
 // Dois passos na mesma rota. "Usar outro e-mail" remonta o formulário do zero.
 export function FormularioEntrada() {
   const [rodada, setRodada] = useState(0);
-  return <Passos key={rodada} aoTrocarEmail={() => setRodada((n) => n + 1)} />;
+  return (
+    <LimiteDeQueda key={rodada}>
+      {(queda) => <Passos queda={queda} aoTrocarEmail={() => setRodada((n) => n + 1)} />}
+    </LimiteDeQueda>
+  );
 }
 
-function Passos({ aoTrocarEmail }: { aoTrocarEmail: () => void }) {
-  const [estado, acao, pendente] = useActionState(pedirEntrada, INICIAL);
+// A conexão que cai (06-51) remonta o formulário com o e-mail digitado e o mesmo erro `falha` do servidor; a ação do `<form>` segue sendo a
+// própria Server Action, para o envio antes da hidratação continuar valendo.
+function Passos({ queda, aoTrocarEmail }: { queda: Queda | null; aoTrocarEmail: () => void }) {
+  const [estado, acao, pendente] = useActionState(
+    pedirEntrada,
+    queda
+      ? ({
+          etapa: "email",
+          emailDigitado: valorDe(queda, "email", "email").trim(),
+          erro: "falha",
+        } as EstadoEntrada)
+      : INICIAL,
+  );
   const titulo = useRef<HTMLHeadingElement>(null);
   const etapa = estado.etapa;
   // Ao mudar de etapa o foco vai ao título, que anuncia a nova tela.
@@ -66,7 +82,7 @@ function Passos({ aoTrocarEmail }: { aoTrocarEmail: () => void }) {
         Este site é de um grupo fechado. Digite o e-mail para o qual você recebeu o convite e
         enviaremos o acesso.
       </p>
-      <form action={acao} noValidate className="flex flex-col gap-6">
+      <form action={acao} data-queda="email" noValidate className="flex flex-col gap-6">
         <Field>
           <FieldLabel htmlFor="email">E-mail</FieldLabel>
           <Input

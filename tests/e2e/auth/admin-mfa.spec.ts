@@ -533,3 +533,67 @@ test("POST direto à Server Action de verificação: sem sessão, nada é proces
   await anonimo.close();
   await contexto.close();
 });
+
+// 06-51: a conexão que cai nos formulários do segundo fator (ativar, verificar, recuperação) não desmonta o formulário, o código digitado fica
+// e a ação do `<form>` segue sendo a própria Server Action (o envio antes da hidratação continua valendo). Religada a rede, o MESMO formulário vale.
+const derrubarSegundoFator = (url: URL) => url.pathname === "/admin/segundo-fator";
+const FALHA_DO_SEGUNDO_FATOR = "Não conseguimos conferir agora.";
+
+test("conexão que cai ao ativar: o código fica e avisa; religada, o mesmo formulário ativa", async ({
+  page,
+}) => {
+  const endereco = emailDeTeste("admin-queda-ativar");
+  await semearAdminParaTeste(endereco);
+  await entrarPorLink(page, endereco, "Ative o segundo fator");
+  const codigo = gerarTotp(await lerChave(page));
+  await esperarHidratado(page.getByLabel("Código de 6 dígitos"));
+  await page.getByLabel("Código de 6 dígitos").fill(codigo);
+  await page.route(derrubarSegundoFator, (rota) =>
+    rota.request().method() === "POST" ? rota.abort("failed") : rota.continue(),
+  );
+  await page.getByRole("button", { name: "Ativar" }).click();
+  await expect(page.getByText(FALHA_DO_SEGUNDO_FATOR)).toBeVisible();
+  await expect(page.getByLabel("Código de 6 dígitos")).toHaveValue(codigo);
+  await page.unroute(derrubarSegundoFator);
+  await page.getByRole("button", { name: "Ativar" }).click();
+  await page
+    .getByRole("heading", { level: 1, name: "Guarde seus códigos de recuperação" })
+    .waitFor();
+});
+
+test("conexão que cai ao verificar e ao usar código de recuperação: o código fica; religada, cada formulário entra", async ({
+  page,
+  browser,
+}) => {
+  const a = await cadastrarAdmin(page, "admin-queda-ver");
+  const um = await novoAparelho(browser, a.endereco);
+  const codigo = gerarTotp(a.chave, Date.now() + PASSO);
+  await esperarHidratado(um.aba.getByLabel("Código de 6 dígitos"));
+  await um.aba.getByLabel("Código de 6 dígitos").fill(codigo);
+  await um.aba.route(derrubarSegundoFator, (rota) =>
+    rota.request().method() === "POST" ? rota.abort("failed") : rota.continue(),
+  );
+  await um.aba.getByRole("button", { name: "Confirmar" }).click();
+  await expect(um.aba.getByText(FALHA_DO_SEGUNDO_FATOR)).toBeVisible();
+  await expect(um.aba.getByLabel("Código de 6 dígitos")).toHaveValue(codigo);
+  await um.aba.unroute(derrubarSegundoFator);
+  await um.aba.getByRole("button", { name: "Confirmar" }).click();
+  await expect(um.aba.getByRole("heading", { level: 1, name: "Administração" })).toBeVisible();
+
+  const dois = await novoAparelho(browser, a.endereco);
+  await dois.aba.getByRole("button", { name: "Usar um código de recuperação" }).click();
+  const [primeiro] = a.codigos as [string];
+  await esperarHidratado(dois.aba.getByLabel("Código de recuperação"));
+  await dois.aba.getByLabel("Código de recuperação").fill(primeiro);
+  await dois.aba.route(derrubarSegundoFator, (rota) =>
+    rota.request().method() === "POST" ? rota.abort("failed") : rota.continue(),
+  );
+  await dois.aba.getByRole("button", { name: "Confirmar" }).click();
+  await expect(dois.aba.getByText(FALHA_DO_SEGUNDO_FATOR)).toBeVisible();
+  await expect(dois.aba.getByLabel("Código de recuperação")).toHaveValue(primeiro);
+  await dois.aba.unroute(derrubarSegundoFator);
+  await dois.aba.getByRole("button", { name: "Confirmar" }).click();
+  await expect(dois.aba.getByRole("heading", { level: 1, name: "Administração" })).toBeVisible();
+  await um.contexto.close();
+  await dois.contexto.close();
+});

@@ -188,3 +188,27 @@ test("o Admin também só passa depois de consentir (área de administração e 
   await page.goto("/admin");
   await expect(page.getByRole("heading", { level: 1, name: "Administração" })).toBeVisible();
 });
+
+// 06-51: a conexão que cai ao registrar o consentimento não desmonta o formulário: a caixa marcada fica e o erro é o de gravação. Este
+// formulário só envia com JavaScript (`onSubmit` com `preventDefault`), por isso usa `semQueda`. Religada a rede, o mesmo envio grava.
+test("conexão que cai ao concordar: a caixa continua marcada, nada é gravado; religada, o mesmo envio grava", async ({
+  page,
+}) => {
+  const { id } = await entrarSemAceite(page);
+  const caixa = page.getByRole("checkbox");
+  await caixa.check();
+  const derrubar = (url: URL) => url.pathname === "/privacidade/aceitar";
+  await page.route(derrubar, (rota) =>
+    rota.request().method() === "POST" ? rota.abort("failed") : rota.continue(),
+  );
+  await page.getByRole("button", { name: "Concordar e continuar" }).click();
+  await expect(
+    page.locator('[data-slot="alert"]').filter({ hasText: "Não conseguimos registrar" }),
+  ).toBeVisible();
+  await expect(caixa).toBeChecked();
+  expect(await contarConsentimentos(id)).toBe(0);
+  await page.unroute(derrubar);
+  await page.getByRole("button", { name: "Concordar e continuar" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Trilhas" })).toBeVisible();
+  expect(await contarConsentimentos(id)).toBe(1);
+});

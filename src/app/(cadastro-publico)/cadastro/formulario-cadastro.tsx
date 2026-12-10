@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState, useEffect, useRef } from "react";
 import { StatusMessage } from "@/components/estado/status-message";
+import { LimiteDeQueda, type Queda, valorDe } from "@/components/formulario/limite-de-queda";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -19,8 +20,35 @@ const ERROS = {
 // Espelho de `/entrar` (UI-SPEC, Tela 4). `action=` com `useActionState`: o formulário reinicia depois da resposta, e o e-mail digitado
 // volta pelo `defaultValue` do estado (só nos erros). Depois do envio a tela não repete o e-mail e é a MESMA para todo caso.
 // Os textos chegam prontos da página: `textos.ts` puxa `campos.ts` (banco) e não pode entrar no pacote do navegador.
+// A conexão que cai (06-51) remonta o formulário com o e-mail digitado e o mesmo erro `falha` do servidor; a ação do `<form>` segue sendo a
+// própria Server Action, para o envio antes da hidratação continuar valendo.
 export function FormularioCadastro({ texto, mensagem }: { texto: string; mensagem: string }) {
-  const [estado, acao, pendente] = useActionState(pedirCadastro, INICIAL);
+  return (
+    <LimiteDeQueda>
+      {(queda) => <Passos queda={queda} texto={texto} mensagem={mensagem} />}
+    </LimiteDeQueda>
+  );
+}
+
+function Passos({
+  queda,
+  texto,
+  mensagem,
+}: {
+  queda: Queda | null;
+  texto: string;
+  mensagem: string;
+}) {
+  const [estado, acao, pendente] = useActionState(
+    pedirCadastro,
+    queda
+      ? ({
+          etapa: "email",
+          emailDigitado: valorDe(queda, "email", "email").trim(),
+          erro: "falha",
+        } as EstadoDoCadastro)
+      : INICIAL,
+  );
   const titulo = useRef<HTMLHeadingElement>(null);
   const enviado = estado.etapa === "enviado";
   useEffect(() => {
@@ -51,7 +79,7 @@ export function FormularioCadastro({ texto, mensagem }: { texto: string; mensage
         <h1 className="text-display">Criar uma conta</h1>
       </div>
       <p className="text-leitura">{texto}</p>
-      <form action={acao} noValidate className="flex flex-col gap-6">
+      <form action={acao} data-queda="email" noValidate className="flex flex-col gap-6">
         <Field>
           <FieldLabel htmlFor="email">E-mail</FieldLabel>
           <Input
