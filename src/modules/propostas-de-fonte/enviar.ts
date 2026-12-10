@@ -16,7 +16,7 @@ export type ResultadoDoEnvio =
   | { ok: false; motivo: "limite-do-dia" }
   | { ok: false; motivo: "duplicada" }
   | { ok: false; motivo: "falha" }
-  | { ok: false; motivo: "humano" };
+  | { ok: false; motivo: "humano"; fichaNova: string };
 
 export type MotivoDoErro = "limite" | "limite-do-dia" | "duplicada" | "invalida" | "falha";
 

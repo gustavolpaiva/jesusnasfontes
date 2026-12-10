@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { CAMPO_DA_ARMADILHA, CAMPO_DA_FICHA, emitirFicha } from "@/lib/humano";
+import { CAMPO_DA_ARMADILHA, CAMPO_DA_FICHA, conferirHumano, emitirFicha } from "@/lib/humano";
 import { vazou } from "../../support/vazamento-do-texto";
 
 // Plano 05-10 (PROP-01, PROP-02; T-05-29 a T-05-31): a Server Action de envio da Proposta. A guarda vem antes de tudo, o dono é o da
@@ -110,7 +110,17 @@ describe("verificação de humano (armadilha e ficha de tempo)", () => {
     ["corpo lista", [comHumano(corpo)]],
   ];
   it.each(recusas)("%s: recusa genérica, nada é enviado nem revalidado", async (_nome, entrada) => {
-    await expect(enviarPropostaAction(entrada)).resolves.toEqual({ ok: false, motivo: "humano" });
+    const r = await enviarPropostaAction(entrada);
+    expect(r).toEqual({
+      ok: false,
+      motivo: "humano",
+      fichaNova: expect.stringMatching(/^\d{10,15}\.[0-9a-f]{64}$/),
+    });
+    // A ficha nova vale no reenvio (depois do mínimo) e só neste formulário: tira a pessoa do laço da ficha vencida.
+    const ficha = (r as { fichaNova?: string }).fichaNova;
+    const depois = { agora: Date.now() + 5_000 };
+    expect(conferirHumano({ armadilha: "", ficha }, "proposta", depois).ok).toBe(true);
+    expect(conferirHumano({ armadilha: "", ficha }, "retorno", depois).ok).toBe(false);
     expect(enviarProposta).not.toHaveBeenCalled();
     expect(revalidatePath).not.toHaveBeenCalled();
     expect(registrarErro).not.toHaveBeenCalled();

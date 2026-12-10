@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { type ReactNode, useActionState, useEffect, useRef } from "react";
+import { useActionState, useEffect, useRef } from "react";
 import { StatusMessage } from "@/components/estado/status-message";
+import { CamposDeHumano, useFichaDeTempo } from "@/components/formulario/campos-de-humano";
 import { LimiteDeQueda, type Queda, valorDe } from "@/components/formulario/limite-de-queda";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -27,16 +28,16 @@ const ERROS = {
 export function FormularioCadastro({
   texto,
   mensagem,
-  humano,
+  ficha,
 }: {
   texto: string;
   mensagem: string;
-  /** Os campos da verificação de humano, emitidos pelo servidor (`CamposDeHumano`). */
-  humano: ReactNode;
+  /** A ficha de tempo da verificação de humano, emitida pela página (servidor). */
+  ficha: string;
 }) {
   return (
     <LimiteDeQueda>
-      {(queda) => <Passos queda={queda} texto={texto} mensagem={mensagem} humano={humano} />}
+      {(queda) => <Passos queda={queda} texto={texto} mensagem={mensagem} ficha={ficha} />}
     </LimiteDeQueda>
   );
 }
@@ -45,12 +46,12 @@ function Passos({
   queda,
   texto,
   mensagem,
-  humano,
+  ficha,
 }: {
   queda: Queda | null;
   texto: string;
   mensagem: string;
-  humano: ReactNode;
+  ficha: string;
 }) {
   const [estado, acao, pendente] = useActionState(
     pedirCadastro,
@@ -61,6 +62,10 @@ function Passos({
           erro: "falha",
         } as EstadoDoCadastro)
       : INICIAL,
+  );
+  const fichaEmVigor = useFichaDeTempo(
+    ficha,
+    estado.etapa === "email" ? estado.fichaNova : undefined,
   );
   const titulo = useRef<HTMLHeadingElement>(null);
   const enviado = estado.etapa === "enviado";
@@ -108,7 +113,7 @@ function Passos({
             aria-describedby={erro ? "erro-email" : undefined}
           />
         </Field>
-        {humano}
+        <CamposDeHumano escopo="cadastro" ficha={fichaEmVigor} />
         {erro ? (
           <div id="erro-email">
             <StatusMessage tipo="erro">{erro}</StatusMessage>

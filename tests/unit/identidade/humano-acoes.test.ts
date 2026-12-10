@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { CAMPO_DA_ARMADILHA, CAMPO_DA_FICHA, emitirFicha } from "@/lib/humano";
+import { CAMPO_DA_ARMADILHA, CAMPO_DA_FICHA, conferirHumano, emitirFicha } from "@/lib/humano";
 
 // Verificação de humano nas duas ações públicas que pedem e-mail: o cadastro aberto (`pedirCadastro`) e o pedido de acesso (`pedirEntrada`, `/entrar`).
 // Recusa genérica: o e-mail digitado volta, e nada toca o limite, o convite nem o envio de e-mail. A verificação roda de verdade (HMAC, segredo de teste).
@@ -83,6 +83,21 @@ const RECUSAS: ReadonlyArray<[string, (escopo: string) => FormData]> = [
   ["ficha vencida (3 h)", (e) => formulario(e, {}, 3 * 60 * 60 * 1000)],
 ];
 
+/**
+ * A ficha que a recusa devolve tira a pessoa do laço da ficha vencida: vale no reenvio (depois do mínimo), só no formulário de onde veio,
+ * e é NOVA (recém-emitida: ainda não vale agora, antes do mínimo).
+ */
+function fichaNovaValeParaReenviar(r: unknown, escopo: "cadastro" | "entrar"): boolean {
+  const ficha = (r as { fichaNova?: string }).fichaNova;
+  const depois = { agora: Date.now() + 5_000 };
+  const outro = escopo === "cadastro" ? "entrar" : "cadastro";
+  return (
+    conferirHumano({ armadilha: "", ficha }, escopo, depois).ok &&
+    !conferirHumano({ armadilha: "", ficha }, outro, depois).ok &&
+    !conferirHumano({ armadilha: "", ficha }, escopo, { agora: Date.now() }).ok
+  );
+}
+
 describe("cadastro aberto: pedirCadastro", () => {
   it("controle positivo: armadilha vazia e ficha válida seguem para o cadastro", async () => {
     await expect(
@@ -95,7 +110,13 @@ describe("cadastro aberto: pedirCadastro", () => {
     "%s: recusa genérica, o e-mail volta e nada é cadastrado",
     async (_n, montar) => {
       const r = await pedirCadastro({ etapa: "email", emailDigitado: "" }, montar("cadastro"));
-      expect(r).toEqual({ etapa: "email", emailDigitado: EMAIL, erro: "humano" });
+      expect(r).toEqual({
+        etapa: "email",
+        emailDigitado: EMAIL,
+        erro: "humano",
+        fichaNova: expect.stringMatching(/^\d{10,15}\.[0-9a-f]{64}$/),
+      });
+      expect(fichaNovaValeParaReenviar(r, "cadastro")).toBe(true);
       expect(cadastrar).not.toHaveBeenCalled();
       expect(registrarErro).not.toHaveBeenCalled();
     },
@@ -123,7 +144,13 @@ describe("pedido de acesso: pedirEntrada (/entrar)", () => {
     "%s: recusa genérica, o e-mail volta e nada é enviado nem contado",
     async (_n, montar) => {
       const r = await pedirEntrada({ etapa: "email", emailDigitado: "" }, montar("entrar"));
-      expect(r).toEqual({ etapa: "email", emailDigitado: EMAIL, erro: "humano" });
+      expect(r).toEqual({
+        etapa: "email",
+        emailDigitado: EMAIL,
+        erro: "humano",
+        fichaNova: expect.stringMatching(/^\d{10,15}\.[0-9a-f]{64}$/),
+      });
+      expect(fichaNovaValeParaReenviar(r, "entrar")).toBe(true);
       expect(darAcesso).not.toHaveBeenCalled();
       expect(consumirLimite).not.toHaveBeenCalled();
       expect(registrarErro).not.toHaveBeenCalled();

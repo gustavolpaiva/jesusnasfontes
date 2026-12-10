@@ -2,7 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
-import { CAMPO_DA_ARMADILHA, CAMPO_DA_FICHA, conferirHumanoDoFormulario } from "@/lib/humano";
+import {
+  CAMPO_DA_ARMADILHA,
+  CAMPO_DA_FICHA,
+  conferirHumanoDoFormulario,
+  emitirFicha,
+} from "@/lib/humano";
 import { registrarErro } from "@/lib/registro";
 import { exigirSessao } from "@/modules/identidade/sessao";
 import type { Problema } from "./campos";
@@ -30,6 +35,8 @@ export type EstadoDoRetorno =
       campo?: string;
       problema?: Problema;
       valores?: ValoresDoRetorno;
+      /** Só na recusa `humano`: uma ficha de tempo NOVA, para o reenvio não repetir a vencida. */
+      fichaNova?: string;
     };
 
 const CHAVES = ["tipo", "alvo", "texto", "referencia"] as const;
@@ -65,6 +72,7 @@ export async function enviarRetornoAcao(
     return {
       situacao: "erro",
       motivo: "humano",
+      fichaNova: emitirFicha("retorno"),
       ...(corpo ? { valores: valoresDe(corpo) } : {}),
     };
   }

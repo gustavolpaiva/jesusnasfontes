@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { CamposDeHumano } from "@/components/formulario/campos-de-humano";
+import { emitirFicha } from "@/lib/humano";
 import { cadastroAberto } from "@/modules/identidade/cadastro-aberto/chave";
 import {
   MENSAGEM_UNICA_DO_CADASTRO_PROVISORIA,
@@ -20,7 +20,7 @@ export default async function PaginaCadastro() {
       <FormularioCadastro
         texto={TEXTO_DO_CADASTRO_ABERTO_PROVISORIO}
         mensagem={MENSAGEM_UNICA_DO_CADASTRO_PROVISORIA}
-        humano={<CamposDeHumano escopo="cadastro" />}
+        ficha={emitirFicha("cadastro")}
       />
     </div>
   );

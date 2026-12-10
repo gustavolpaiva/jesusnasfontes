@@ -1,5 +1,5 @@
 import { StatusMessage } from "@/components/estado/status-message";
-import { CamposDeHumano } from "@/components/formulario/campos-de-humano";
+import { emitirFicha } from "@/lib/humano";
 import { LimparRascunhos } from "@/modules/caderno/limpar-rascunhos";
 import { lerSessao } from "@/modules/identidade/sessao";
 import { FormularioEntrada } from "./formulario-email";
@@ -36,7 +36,7 @@ export default async function PaginaEntrar({
       {/* Sair e apagar a conta levam o rascunho de Anotação deste aparelho embora (aviso de privacidade). */}
       <LimparRascunhos apagar={semSessao && (saiu === "1" || apagada === "1")} />
       {aviso ? <StatusMessage tipo={aviso.tipo}>{aviso.texto}</StatusMessage> : null}
-      <FormularioEntrada humano={<CamposDeHumano escopo="entrar" />} />
+      <FormularioEntrada ficha={emitirFicha("entrar")} />
     </div>
   );
 }

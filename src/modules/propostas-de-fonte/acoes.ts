@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
-import { CAMPO_DA_ARMADILHA, CAMPO_DA_FICHA, conferirHumano } from "@/lib/humano";
+import { CAMPO_DA_ARMADILHA, CAMPO_DA_FICHA, conferirHumano, emitirFicha } from "@/lib/humano";
 import { registrarErro } from "@/lib/registro";
 import { exigirSessao } from "@/modules/identidade/sessao";
 import { enviarProposta, type ResultadoDoEnvio } from "./enviar";
@@ -33,7 +33,8 @@ export async function enviarPropostaAction(dados: unknown): Promise<ResultadoDoE
   const { usuario } = await exigirSessao();
   // Verificação de humano: armadilha vazia e ficha de tempo assinada. Recusa genérica, sem dizer qual teste falhou; nada é gravado.
   const { humano, resto } = separarHumano(dados);
-  if (!conferirHumano(humano, "proposta").ok) return { ok: false, motivo: "humano" };
+  if (!conferirHumano(humano, "proposta").ok)
+    return { ok: false, motivo: "humano", fichaNova: emitirFicha("proposta") };
   try {
     const r = await enviarProposta(usuario.id, resto);
     if (r.ok) revalidatePath("/acervo/propostas");

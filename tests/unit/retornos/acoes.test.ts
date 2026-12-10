@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { CAMPO_DA_ARMADILHA, CAMPO_DA_FICHA, emitirFicha } from "@/lib/humano";
+import { CAMPO_DA_ARMADILHA, CAMPO_DA_FICHA, conferirHumano, emitirFicha } from "@/lib/humano";
 import { vazou } from "../../support/vazamento-do-texto";
 
 // Plano 06-13 (RET-01; T-06-23, T-06-24): a Server Action de envio do Retorno. A guarda vem antes de ler o formulário, o dono é o da
@@ -157,6 +157,11 @@ describe("verificação de humano (armadilha e ficha de tempo)", () => {
     async (_nome, montar) => {
       const r = await enviarRetornoAcao(INICIAL, montar());
       expect(r).toMatchObject({ situacao: "erro", motivo: "humano" });
+      // A ficha nova vale no reenvio (depois do mínimo) e só neste formulário: tira a pessoa do laço da ficha vencida.
+      const ficha = r.situacao === "erro" ? r.fichaNova : undefined;
+      const depois = { agora: Date.now() + 5_000 };
+      expect(conferirHumano({ armadilha: "", ficha }, "retorno", depois).ok).toBe(true);
+      expect(conferirHumano({ armadilha: "", ficha }, "proposta", depois).ok).toBe(false);
       if (r.situacao === "erro" && r.valores) expect(r.valores).toEqual(valores);
       expect(enviarRetorno).not.toHaveBeenCalled();
       expect(revalidatePath).not.toHaveBeenCalled();
@@ -166,7 +171,12 @@ describe("verificação de humano (armadilha e ficha de tempo)", () => {
 
   it("o texto digitado volta na recusa (a pessoa não perde o que escreveu)", async () => {
     const r = await enviarRetornoAcao(INICIAL, formulario({ [CAMPO_DA_ARMADILHA]: "preenchido" }));
-    expect(r).toEqual({ situacao: "erro", motivo: "humano", valores });
+    expect(r).toEqual({
+      situacao: "erro",
+      motivo: "humano",
+      fichaNova: expect.stringMatching(/^\d{10,15}\.[0-9a-f]{64}$/),
+      valores,
+    });
   });
 
   it("a guarda de sessão continua antes da verificação de humano", async () => {
