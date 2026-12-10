@@ -34,6 +34,11 @@ export function contarVersiculos(inicio: number, fim: number): number {
   return total + verFim;
 }
 
+/** A regra do teto num lugar só: a página da Passagem e a marca do "Informar um erro" (`retornos/disponibilidade.ts`) perguntam aqui. */
+export function dentroDoTeto(inicio: number, fim: number): boolean {
+  return contarVersiculos(inicio, fim) <= TETO_DE_VERSICULOS;
+}
+
 const nomeDoLivro = (numero: number) => LIVROS.find((l) => l.numero === numero)?.nome ?? "";
 
 function referenciaFalada(texto: string): string {

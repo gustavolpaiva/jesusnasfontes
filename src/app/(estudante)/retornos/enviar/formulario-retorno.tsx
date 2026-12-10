@@ -92,6 +92,13 @@ function Contador({
 
 type Props = {
   textos: TextosDoFormulario;
+  /** Pré-preenchimento já validado pela página (`marca.ts`); vale só na primeira geração: "Enviar outro" recomeça vazio. */
+  inicial?: Partial<Record<"tipo" | "alvo", string>>;
+  /**
+   * O conteúdo marcado ("Informar um erro"): o token (já validado pela página) vai num campo ESCONDIDO e o campo "Referência" some; o
+   * título vem do conteúdo. "Enviar outro" recomeça sem marca.
+   */
+  marca?: { token: string; sobre: string };
   /** A ficha de tempo da verificação de humano, emitida pela página (servidor); o servidor a troca por uma nova ao recusar. */
   ficha: string;
 };
@@ -99,12 +106,25 @@ type Props = {
 /** O ÚNICO ponto de reinício: "Enviar outro" troca a `key` e o React remonta tudo (estado da ação incluído). */
 export function FormularioDeRetorno(props: Props) {
   const [geracao, setGeracao] = useState(0);
+  const { inicial, marca, ...resto } = props;
   return (
-    <FormularioDoRetorno key={geracao} {...props} aoReiniciar={() => setGeracao((g) => g + 1)} />
+    <FormularioDoRetorno
+      key={geracao}
+      {...resto}
+      {...(geracao === 0 && inicial ? { inicial } : {})}
+      {...(geracao === 0 && marca ? { marca } : {})}
+      aoReiniciar={() => setGeracao((g) => g + 1)}
+    />
   );
 }
 
-function FormularioDoRetorno({ textos, ficha, aoReiniciar }: Props & { aoReiniciar: () => void }) {
+function FormularioDoRetorno({
+  textos,
+  ficha,
+  inicial,
+  marca,
+  aoReiniciar,
+}: Props & { aoReiniciar: () => void }) {
   const [estado, acao, emAcao] = useActionState(enviarSemQueda, INICIAL);
   const [, iniciar] = useTransition();
   const fichaEmVigor = useFichaDeTempo(
@@ -115,7 +135,7 @@ function FormularioDoRetorno({ textos, ficha, aoReiniciar }: Props & { aoReinici
   // (rádios inclusive) ficam como a pessoa os deixou também nos erros.
   const pendente = emAcao;
   const id = useId();
-  const [valores, setValores] = useState<Valores>(VAZIOS);
+  const [valores, setValores] = useState<Valores>({ ...VAZIOS, ...inicial });
   const [locais, setLocais] = useState<Partial<Record<Campo, string>>>({});
   const [dispensados, setDispensados] = useState<ReadonlySet<Campo>>(new Set());
   const [estadoVisto, setEstadoVisto] = useState<EstadoDoRetorno>(INICIAL);
@@ -336,6 +356,24 @@ function FormularioDoRetorno({ textos, ficha, aoReiniciar }: Props & { aoReinici
 
   return (
     <form method="post" onSubmit={aoEnviar} noValidate className="flex flex-col gap-6">
+      {marca ? (
+        <div className="flex flex-col items-start gap-1" data-slot="sobre-o-conteudo">
+          <p className="text-ui [overflow-wrap:anywhere]">
+            <span className="text-label text-ink-muted">Sobre: </span>
+            {marca.sobre}
+          </p>
+          <p className="text-meta text-ink-muted" data-slot="alvo-fixo">
+            {textos.opcoesDoAlvo.find((o) => o.valor === valores.alvo)?.rotulo}
+          </p>
+          {/* Link comum para a tela limpa: funciona sem JavaScript. */}
+          <Link
+            href="/retornos/enviar"
+            className="text-meta inline-flex min-h-11 items-center text-ink-muted underline underline-offset-2"
+          >
+            Não é sobre isto
+          </Link>
+        </div>
+      ) : null}
       {comErro.length > 1 ? (
         <div ref={resumo} tabIndex={-1} data-slot="resumo-de-erros" className="outline-none">
           {/* A lista vai em `acao`: o StatusMessage embrulha `children` num <p>, e <ul> dentro de <p> é HTML inválido (erro de hidratação). */}
@@ -383,9 +421,20 @@ function FormularioDoRetorno({ textos, ficha, aoReiniciar }: Props & { aoReinici
       {aviso === "humano" ? <StatusMessage tipo="erro">{RECUSA_DE_HUMANO}</StatusMessage> : null}
 
       {grupo("tipo", textos.opcoesDoTipo)}
-      {grupo("alvo", textos.opcoesDoAlvo)}
+      {marca ? (
+        // Com marca o alvo é FIXO (mostrado como texto no bloco "Sobre"); vai escondido. O servidor continua sendo a regra: se o alvo não
+        // bater com o tipo da marca, a marca é descartada (`acoes.ts`).
+        <input type="hidden" name="alvo" value={valores.alvo} />
+      ) : (
+        grupo("alvo", textos.opcoesDoAlvo)
+      )}
       {texto("texto", true)}
-      {texto("referencia", false)}
+      {marca ? (
+        // `marca` é o CAMPO_DA_MARCA de `marca.ts` (literal aqui: importar o módulo levaria a tabela de livros ao cliente).
+        <input type="hidden" name="marca" value={marca.token} />
+      ) : (
+        texto("referencia", false)
+      )}
       <CamposDeHumano escopo="retorno" ficha={fichaEmVigor} />
 
       <Button

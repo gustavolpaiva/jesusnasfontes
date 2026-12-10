@@ -25,6 +25,8 @@ const redirect = vi.hoisted(() => vi.fn());
 
 vi.mock("@/modules/identidade/sessao", () => ({ exigirSessao }));
 vi.mock("@/modules/retornos/enviar", () => ({ enviarRetorno }));
+const tituloSeAbre = vi.hoisted(() => vi.fn());
+vi.mock("@/modules/retornos/disponibilidade", () => ({ tituloSeAbre }));
 vi.mock("next/cache", () => ({ revalidatePath }));
 vi.mock("@/lib/registro", () => ({ registrarErro }));
 vi.mock("next/navigation", async (original) => ({
@@ -59,6 +61,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   exigirSessao.mockResolvedValue({ usuario: { id: ESTUDANTE } });
   enviarRetorno.mockResolvedValue({ ok: true, id: "r1" });
+  tituloSeAbre.mockResolvedValue("Título do conteúdo");
 });
 
 describe("guarda e dono", () => {
@@ -100,6 +103,107 @@ describe("guarda e dono", () => {
       alvo: "site",
       texto: MARCADOR,
       referencia: "pagina 3",
+    });
+  });
+
+  describe("campo escondido `marca` (Informar um erro)", () => {
+    const semReferencia = () => {
+      const f = formulario({ marca: "ficha:uma-obra", alvo: "ficha" });
+      f.delete("referencia");
+      return f;
+    };
+
+    it("token válido vira a referência e o campo `marca` não segue no corpo", async () => {
+      await enviarRetornoAcao(INICIAL, semReferencia());
+      expect(enviarRetorno).toHaveBeenCalledWith(ESTUDANTE, {
+        tipo: "ajuste",
+        alvo: "ficha",
+        texto: MARCADOR,
+        referencia: "ficha:uma-obra",
+      });
+    });
+
+    it("token adulterado é ignorado: sem referência, e o envio segue", async () => {
+      for (const ruim of ["<img src=x onerror=1>", "https://mal.example/x", "ficha:A B", ""]) {
+        enviarRetorno.mockClear();
+        const f = formulario({ marca: ruim });
+        f.delete("referencia");
+        await enviarRetornoAcao(INICIAL, f);
+        expect(enviarRetorno).toHaveBeenCalledWith(ESTUDANTE, {
+          tipo: "ajuste",
+          alvo: "site",
+          texto: MARCADOR,
+        });
+      }
+    });
+
+    it("a marca só vale se o alvo enviado bate com o tipo dela; senão é descartada e o alvo escolhido segue, sem referência", async () => {
+      const casos: ReadonlyArray<[string, string]> = [
+        ["ficha:uma-obra", "site"],
+        ["ficha:uma-obra", "passagem"],
+        ["passagem:mt-5.1-12", "mapa"],
+        ["mapa:pessoa/jesus", "ficha"],
+      ];
+      for (const [marca, alvo] of casos) {
+        enviarRetorno.mockClear();
+        const f = formulario({ marca, alvo });
+        f.delete("referencia");
+        await enviarRetornoAcao(INICIAL, f);
+        expect(enviarRetorno).toHaveBeenCalledWith(ESTUDANTE, {
+          tipo: "ajuste",
+          alvo,
+          texto: MARCADOR,
+        });
+      }
+    });
+
+    it("marca cuja rota não abre (tituloSeAbre nulo) é descartada: sem referência, o envio segue", async () => {
+      tituloSeAbre.mockResolvedValue(null);
+      await enviarRetornoAcao(INICIAL, semReferencia());
+      expect(tituloSeAbre).toHaveBeenCalledWith({ alvo: "ficha", id: "uma-obra" });
+      expect(enviarRetorno).toHaveBeenCalledWith(ESTUDANTE, {
+        tipo: "ajuste",
+        alvo: "ficha",
+        texto: MARCADOR,
+      });
+    });
+
+    it("a disponibilidade só é lida depois da verificação de humano", async () => {
+      await enviarRetornoAcao(
+        INICIAL,
+        formulario({ marca: "ficha:uma-obra", alvo: "ficha", [CAMPO_DA_ARMADILHA]: "robo" }),
+      );
+      expect(tituloSeAbre).not.toHaveBeenCalled();
+      expect(enviarRetorno).not.toHaveBeenCalled();
+    });
+
+    it("alvo que bate com o tipo da marca: a marca vale (passagem, ficha e mapa)", async () => {
+      for (const [marca, alvo] of [
+        ["passagem:mt-5.1-12", "passagem"],
+        ["ficha:uma-obra", "ficha"],
+        ["mapa:pessoa/jesus", "mapa"],
+      ] as const) {
+        enviarRetorno.mockClear();
+        const f = formulario({ marca, alvo });
+        f.delete("referencia");
+        await enviarRetornoAcao(INICIAL, f);
+        expect(enviarRetorno).toHaveBeenCalledWith(ESTUDANTE, {
+          tipo: "ajuste",
+          alvo,
+          texto: MARCADOR,
+          referencia: marca,
+        });
+      }
+    });
+
+    it("a referência da pessoa vale mais que a marca", async () => {
+      await enviarRetornoAcao(INICIAL, formulario({ marca: "ficha:uma-obra" }));
+      expect(enviarRetorno).toHaveBeenCalledWith(ESTUDANTE, {
+        tipo: "ajuste",
+        alvo: "site",
+        texto: MARCADOR,
+        referencia: "pagina 3",
+      });
     });
   });
 
