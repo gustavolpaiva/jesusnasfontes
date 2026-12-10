@@ -12,11 +12,17 @@ import {
 // Troca o endereço digitado por um marcador: o eco do digitado é a única diferença legítima. Tira
 // também os atributos de seleção que a biblioteca do campo de código escreve no DOM quando o foco
 // chega (data-input-otp-mss/-mse): são estado de interação, aparecem ou não conforme o instante em
-// que o HTML é lido, e não fazem parte do conteúdo da resposta.
+// que o HTML é lido, e não fazem parte do conteúdo da resposta. A ficha de tempo do reenvio (`ficha_de_tempo`, verificação de humano) leva o
+// instante em que a página foi renderizada: difere entre duas cargas, igual para convidado e desconhecido, e não tem relação com o e-mail. Ela é
+// trocada por um marcador SÓ depois de provada com a forma exata `<instante>.<64 hex>` (um valor ausente ou torto continua reprovando a igualdade).
+const FICHA_NO_HTML =
+  /(<input[^>]*? value=")\d{10,15}\.[0-9a-f]{64}("[^>]* name="ficha_de_tempo")/g;
 async function telaDaEtapa2(page: import("@playwright/test").Page, endereco: string) {
   const html = await page.locator("main").innerHTML();
+  expect(html.match(FICHA_NO_HTML)).toHaveLength(1);
   return html
     .replace(/ data-input-otp-ms[se]="\d+"/g, "")
+    .replace(FICHA_NO_HTML, "$1[FICHA]$2")
     .split(endereco)
     .join("[EMAIL]");
 }

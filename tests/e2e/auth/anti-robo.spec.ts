@@ -288,6 +288,77 @@ test("/entrar sem hidratar (sem JavaScript): a página que a recusa devolve já 
   await contexto.close();
 });
 
+// Falha MÉDIA da revisão final (Codex): o "Enviar de novo" da etapa do código não passava pela verificação de humano. Agora o reenvio leva a ficha em
+// vigor e a armadilha, recusa com a mesma frase genérica, devolve ficha nova e, com a ficha certa, reenvia o link como antes.
+test("/entrar, etapa do código: o reenvio com ficha adulterada é recusado e o reenvio normal passa", async ({
+  page,
+}) => {
+  const endereco = emailDeTeste("anti-robo-reenvio");
+  await convidarParaTeste(endereco);
+  await page.clock.install();
+  await isolarIp(page);
+  await page.goto("/entrar");
+  await esperarHidratado(page.getByLabel("E-mail"));
+  await page.getByLabel("E-mail").fill(endereco);
+  await page.getByRole("button", { name: "Enviar acesso" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Verifique seu e-mail" })).toBeVisible();
+  await expect.poll(() => emailsPara(endereco).length).toBeGreaterThan(0);
+  const doPrimeiro = emailsPara(endereco).length;
+
+  const reenviar = page.getByRole("button", { name: /^Enviar de novo/ });
+  await page.clock.runFor(61_000);
+  await expect(reenviar).toBeEnabled();
+  // O reenvio traz a ficha em vigor e a armadilha (controle positivo de que os campos existem no formulário certo).
+  await expect(page.locator(FICHA)).toHaveCount(1);
+  await expect(page.locator(ARMADILHA)).toHaveCount(1);
+  const original = (await page.locator(FICHA).getAttribute("value")) ?? "";
+  expect(original).toMatch(FORMA_DA_FICHA);
+
+  // Ficha adulterada (assinatura zerada): recusa genérica, nenhum e-mail novo.
+  await page.locator(FICHA).evaluate((n) => {
+    (n as HTMLInputElement).value = `${Date.now() - 60_000}.${"0".repeat(64)}`;
+  }, null);
+  await reenviar.click();
+  await expect(recusaVisivel(page)).toBeVisible();
+  expect(emailsPara(endereco)).toHaveLength(doPrimeiro);
+  await esperarFichaNova(page, original);
+
+  // Com a ficha nova (sem recarregar), o reenvio normal passa e o link chega de novo.
+  await page.clock.runFor(61_000);
+  await expect(reenviar).toBeEnabled();
+  await reenviar.click();
+  await expect(
+    page.getByText("Se este e-mail tiver acesso, enviamos o link de novo."),
+  ).toBeVisible();
+  await expect.poll(() => emailsPara(endereco).length).toBeGreaterThan(doPrimeiro);
+});
+
+test("/entrar, etapa do código: o reenvio com a armadilha preenchida é recusado, com a resposta igual para e-mail sem conta", async ({
+  page,
+}) => {
+  const semConta = emailDeTeste("anti-robo-reenvio-fora");
+  await page.clock.install();
+  await isolarIp(page);
+  await page.goto("/entrar");
+  await esperarHidratado(page.getByLabel("E-mail"));
+  await page.getByLabel("E-mail").fill(semConta);
+  await page.getByRole("button", { name: "Enviar acesso" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Verifique seu e-mail" })).toBeVisible();
+  const reenviar = page.getByRole("button", { name: /^Enviar de novo/ });
+  await page.clock.runFor(61_000);
+  await expect(reenviar).toBeEnabled();
+  await page.locator(ARMADILHA).evaluate((n) => {
+    (n as HTMLInputElement).value = "http://spam.example";
+  }, null);
+  await reenviar.click();
+  // A mesma frase genérica do e-mail com conta: nada revela se existe convite.
+  await expect(recusaVisivel(page)).toBeVisible();
+  await expect(page.getByText("Se este e-mail tiver acesso, enviamos o link de novo.")).toHaveCount(
+    0,
+  );
+  expect(emailsPara(semConta)).toHaveLength(0);
+});
+
 test("/cadastro: ficha vencida é recusada e o reenvio, sem recarregar, usa a ficha nova e passa", async ({
   page,
 }) => {

@@ -12,10 +12,7 @@ const ESTUDANTE = "7d4f2c1e-3a5b-4c8d-9e0f-1a2b3c4d5e6f";
 const MARCADOR = "CANARIO-TEXTO-PESSOAL-8f3a91";
 
 // A verificação de humano roda de verdade (HMAC com um segredo de teste): o envio válido leva a ficha emitida há 10 s e a armadilha vazia.
-vi.stubEnv(
-  "BETTER_AUTH_SECRET",
-  "teste-".repeat(8),
-);
+vi.stubEnv("BETTER_AUTH_SECRET", "teste-".repeat(8));
 
 const exigirSessao = vi.hoisted(() => vi.fn());
 const enviarRetorno = vi.hoisted(() => vi.fn());

@@ -36,7 +36,11 @@ export type ResultadoCodigo = {
   resultado?: "codigo-invalido" | "limite" | "falha";
 };
 
-export type ResultadoReenvio = { rodada: number; resultado?: "reenviado" | "limite" | "falha" };
+export type ResultadoReenvio = {
+  rodada: number;
+  resultado?: "reenviado" | "limite" | "falha" | "humano";
+  fichaNova?: string;
+};
 
 export async function pedirEntrada(
   _anterior: EstadoEntrada,
@@ -90,6 +94,11 @@ export async function reenviarAcesso(
   formData: FormData,
 ): Promise<ResultadoReenvio> {
   const rodada = anterior.rodada + 1;
+  // Mesma verificação de humano do primeiro pedido (escopo `entrar`), antes de tocar limite ou e-mail: sem ela um robô reenviava acesso sem a ficha.
+  // Recusa genérica, igual à de `pedirEntrada`; a ficha nova tira a pessoa do laço da ficha vencida.
+  if (!conferirHumanoDoFormulario(formData, "entrar").ok) {
+    return { rodada, resultado: "humano", fichaNova: emitirFicha("entrar") };
+  }
   const email = lerEmail(formData.get("email"));
   if (!email) return { rodada, resultado: "falha" };
   try {

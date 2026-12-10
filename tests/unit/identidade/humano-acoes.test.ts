@@ -4,10 +4,7 @@ import { CAMPO_DA_ARMADILHA, CAMPO_DA_FICHA, conferirHumano, emitirFicha } from 
 // Verificação de humano nas duas ações públicas que pedem e-mail: o cadastro aberto (`pedirCadastro`) e o pedido de acesso (`pedirEntrada`, `/entrar`).
 // Recusa genérica: o e-mail digitado volta, e nada toca o limite, o convite nem o envio de e-mail. A verificação roda de verdade (HMAC, segredo de teste).
 
-vi.stubEnv(
-  "BETTER_AUTH_SECRET",
-  "teste-".repeat(8),
-);
+vi.stubEnv("BETTER_AUTH_SECRET", "teste-".repeat(8));
 
 const cadastroAberto = vi.hoisted(() => vi.fn());
 const cadastrar = vi.hoisted(() => vi.fn());
@@ -43,7 +40,7 @@ vi.mock("@/lib/auth", () => ({ obterAuth: vi.fn() }));
 vi.mock("@/db/cliente", () => ({ obterDb: vi.fn() }));
 
 const { pedirCadastro } = await import("@/modules/identidade/cadastro-aberto/acoes");
-const { pedirEntrada } = await import("@/modules/identidade/entrada");
+const { pedirEntrada, reenviarAcesso } = await import("@/modules/identidade/entrada");
 
 const EMAIL = "pessoa@exemplo.invalid";
 
@@ -161,5 +158,42 @@ describe("pedido de acesso: pedirEntrada (/entrar)", () => {
     const f = formulario("entrar", { email: "", [CAMPO_DA_ARMADILHA]: "x" });
     const r = await pedirEntrada({ etapa: "email", emailDigitado: "" }, f);
     expect(r).toMatchObject({ etapa: "email", erro: "humano" });
+  });
+});
+
+// Falha MÉDIA da revisão final (Codex, 10/12/2026): o reenvio do link na etapa do código não passava pela verificação de humano.
+describe("reenvio do link na etapa do código: reenviarAcesso (/entrar)", () => {
+  it("controle positivo: armadilha vazia e ficha válida seguem para o limite e o envio", async () => {
+    const r = await reenviarAcesso({ rodada: 0 }, formulario("entrar"));
+    expect(r).toEqual({ rodada: 1, resultado: "reenviado" });
+    expect(darAcesso).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(RECUSAS)(
+    "%s: recusa genérica com ficha nova, e nada é enviado nem contado",
+    async (_n, montar) => {
+      const r = await reenviarAcesso({ rodada: 0 }, montar("entrar"));
+      expect(r).toEqual({
+        rodada: 1,
+        resultado: "humano",
+        fichaNova: expect.stringMatching(/^\d{10,15}\.[0-9a-f]{64}$/),
+      });
+      expect(fichaNovaValeParaReenviar(r, "entrar")).toBe(true);
+      expect(darAcesso).not.toHaveBeenCalled();
+      expect(consumirLimite).not.toHaveBeenCalled();
+      expect(registrarErro).not.toHaveBeenCalled();
+    },
+  );
+
+  it("a resposta é a mesma para e-mail com e sem conta: nada depende do convite", async () => {
+    const a = await reenviarAcesso(
+      { rodada: 0 },
+      formulario("entrar", { email: "a@exemplo.invalid" }),
+    );
+    const b = await reenviarAcesso(
+      { rodada: 0 },
+      formulario("entrar", { email: "b@exemplo.invalid" }),
+    );
+    expect(a).toEqual(b);
   });
 });

@@ -2,10 +2,12 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { StatusMessage } from "@/components/estado/status-message";
+import { CamposDeHumano, useFichaDeTempo } from "@/components/formulario/campos-de-humano";
 import { LimiteDeQueda, type Queda, valorDe } from "@/components/formulario/limite-de-queda";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
+import { RECUSA_DE_HUMANO } from "@/lib/humano-comum";
 import {
   entrarComCodigo,
   type ResultadoCodigo,
@@ -42,11 +44,14 @@ function useEspera(reinicio: number, livre: boolean) {
 
 // A conexão que cai (06-51) remonta só esta seção, com o código digitado e o mesmo `falha` do servidor no formulário que enviou; a ação de
 // cada `<form>` segue sendo a própria Server Action, para o envio antes da hidratação continuar valendo.
-export function FormularioCodigo({ email }: { email: string }) {
-  return <LimiteDeQueda>{(queda) => <Secao email={email} queda={queda} />}</LimiteDeQueda>;
+// `ficha` é a ficha de tempo em vigor do formulário de e-mail (`useFichaDeTempo`): o reenvio passa pela mesma verificação de humano.
+export function FormularioCodigo({ email, ficha }: { email: string; ficha: string }) {
+  return (
+    <LimiteDeQueda>{(queda) => <Secao email={email} ficha={ficha} queda={queda} />}</LimiteDeQueda>
+  );
 }
 
-function Secao({ email, queda }: { email: string; queda: Queda | null }) {
+function Secao({ email, ficha, queda }: { email: string; ficha: string; queda: Queda | null }) {
   const digitado = valorDe(queda, "codigo", "codigo").replace(/\s/g, "");
   const [estado, acao, pendente] = useActionState(
     entrarComCodigo,
@@ -60,6 +65,7 @@ function Secao({ email, queda }: { email: string; queda: Queda | null }) {
       ? ({ rodada: 0, resultado: "falha" } as ResultadoReenvio)
       : INICIAL_REENVIO,
   );
+  const fichaEmVigor = useFichaDeTempo(ficha, reenvio.fichaNova);
   const [codigo, setCodigo] = useState(digitado);
   const restante = useEspera(reenvio.rodada, queda?.quem === "reenvio");
   const aberto = restante === ESPERA_SEGUNDOS;
@@ -129,6 +135,10 @@ function Secao({ email, queda }: { email: string; queda: Queda | null }) {
       </form>
       <form action={acaoReenvio} data-queda="reenvio" className="flex flex-col gap-4">
         <input type="hidden" name="email" value={email} />
+        <CamposDeHumano escopo="entrar" ficha={fichaEmVigor} />
+        {reenvio.resultado === "humano" ? (
+          <StatusMessage tipo="erro">{RECUSA_DE_HUMANO}</StatusMessage>
+        ) : null}
         {reenvio.resultado === "reenviado" ? (
           <StatusMessage tipo="sucesso">
             Se este e-mail tiver acesso, enviamos o link de novo.

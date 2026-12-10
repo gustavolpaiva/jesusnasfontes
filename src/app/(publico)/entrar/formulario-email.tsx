@@ -97,7 +97,7 @@ function Passos({
         <p className="text-meta text-ink-muted">
           Não chegou? Olhe a caixa de spam e a de promoções.
         </p>
-        <FormularioCodigo email={estado.email} />
+        <FormularioCodigo email={estado.email} ficha={fichaEmVigor} />
         <Button type="button" variant="ghost" onClick={aoTrocarEmail}>
           Usar outro e-mail
         </Button>
