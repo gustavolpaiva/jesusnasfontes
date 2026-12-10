@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { StatusMessage } from "@/components/estado/status-message";
-import { CamposDeHumano } from "@/components/formulario/campos-de-humano";
+import { emitirFicha } from "@/lib/humano";
 import { exigirSessao } from "@/modules/identidade/sessao";
 import { LIMITES, lerOrigemDoParametro, type Problema } from "@/modules/propostas-de-fonte/campos";
 import {
@@ -86,11 +86,7 @@ export default async function PaginaPropor({
         <StatusMessage tipo="informacao">{semPalavra(FAIXA_DE_ORIGEM)}</StatusMessage>
       ) : null}
 
-      <FormularioProposta
-        origem={origem}
-        textos={TEXTOS}
-        humano={<CamposDeHumano escopo="proposta" />}
-      />
+      <FormularioProposta origem={origem} textos={TEXTOS} ficha={emitirFicha("proposta")} />
 
       <Link
         href="/acervo/propostas"

@@ -1,15 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import {
-  type FormEvent,
-  type KeyboardEvent,
-  type ReactNode,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { StatusMessage } from "@/components/estado/status-message";
+import { CamposDeHumano } from "@/components/formulario/campos-de-humano";
 import { Algarismos } from "@/components/ui/algarismos";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
@@ -71,8 +65,8 @@ function Contador({ id, texto, teto }: { id: string; texto: string; teto: number
 type Props = {
   origem: "formulario" | "assistente";
   textos: TextosDoFormulario;
-  /** Os campos da verificação de humano, emitidos pelo servidor (`CamposDeHumano`); vão dentro do `<form>` e viajam com o envio. */
-  humano: ReactNode;
+  /** A ficha de tempo da verificação de humano, emitida pela página (servidor); o servidor a troca por uma nova ao recusar. */
+  ficha: string;
 };
 
 /**
@@ -90,7 +84,7 @@ export function FormularioProposta(props: Props) {
 function FormularioDaProposta({
   origem,
   textos,
-  humano,
+  ficha,
   aoReiniciar,
 }: Props & { aoReiniciar: () => void }) {
   const [valores, setValores] = useState<Valores>(VAZIOS);
@@ -99,6 +93,8 @@ function FormularioDaProposta({
   const [aviso, setAviso] = useState<Aviso>(null);
   const [enviando, setEnviando] = useState(false);
   const [enviada, setEnviada] = useState(false);
+  // A ficha de tempo: a da página até o servidor recusar e devolver uma nova (senão a mesma ficha vencida seria reenviada para sempre).
+  const [fichaEmVigor, setFicha] = useState(ficha);
   // O botão só vale depois de a página hidratar: enviado antes, o POST nativo não levaria o texto à URL (`method="post"`), mas ninguém o trataria.
   const [pronto, setPronto] = useState(false);
   useEffect(() => setPronto(true), []);
@@ -173,6 +169,7 @@ function FormularioDaProposta({
         if (c && msg) mostrarErros({ [c]: msg });
         else setAviso("falha");
       } else {
+        if (r.motivo === "humano") setFicha(r.fichaNova);
         setAviso(r.motivo);
       }
     } catch {
@@ -321,7 +318,7 @@ function FormularioDaProposta({
       {campo("edicao")}
       {campo("motivo", true)}
       {campo("endereco")}
-      {humano}
+      <CamposDeHumano escopo="proposta" ficha={fichaEmVigor} />
 
       <Button
         type="submit"

@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { expect as esperar, type Page, test } from "@playwright/test";
+import { emitirFicha } from "../../../src/lib/humano";
 import { RECUSA_DE_HUMANO } from "../../../src/lib/humano-comum";
 import { comCadastroAberto, limparCadastroAberto } from "../../support/cadastro-aberto-e2e";
 import { emailsPara } from "../../support/caixa-de-email";
@@ -195,6 +196,159 @@ test("/retornos/enviar: armadilha preenchida é recusada e nada é gravado; o te
   expect(await contarDe()).toBe(0);
 
   await page.locator(ARMADILHA).fill("");
+  await botao.click();
+  await expect(page.getByRole("heading", { name: "Retorno enviado" })).toBeVisible();
+  expect(await contarDe()).toBe(1);
+});
+
+// Ficha vencida (aba aberta há mais de 2 h): a recusa devolve uma ficha NOVA e o formulário a passa a usar, então o reenvio SEM recarregar a página
+// segue. Antes disso a ficha vencida ficava no formulário e toda nova tentativa falhava para sempre. A ficha vencida é assinada aqui, com o segredo
+// da execução (o mesmo do servidor de e2e) e o relógio de 3 h atrás: nenhum atalho em produção.
+const TRES_HORAS_MS = 3 * 60 * 60 * 1000;
+const FORMA_DA_FICHA = /^\d{10,15}\.[0-9a-f]{64}$/;
+const fichaVencida = (escopo: string) =>
+  emitirFicha(escopo, {
+    agora: Date.now() - TRES_HORAS_MS,
+    segredo: process.env.BETTER_AUTH_SECRET,
+  });
+
+/** Troca a ficha do formulário pela vencida e devolve a que a página trouxe. */
+async function envelhecerFicha(page: Page, escopo: string): Promise<string> {
+  const original = (await page.locator(FICHA).getAttribute("value")) ?? "";
+  expect(original).toMatch(FORMA_DA_FICHA);
+  const vencida = fichaVencida(escopo);
+  await page.locator(FICHA).evaluate((n, v) => {
+    (n as HTMLInputElement).value = v;
+  }, vencida);
+  return original;
+}
+
+/** Depois da recusa, a ficha em vigor não é nem a vencida nem a da página: o servidor devolveu uma nova, recém-emitida. */
+async function esperarFichaNova(page: Page, original: string) {
+  await expect.poll(async () => page.locator(FICHA).inputValue()).not.toBe(original);
+  const agora = await page.locator(FICHA).inputValue();
+  expect(agora).toMatch(FORMA_DA_FICHA);
+  expect(Number(agora.split(".")[0])).toBeGreaterThan(Date.now() - 60_000);
+}
+
+test("/entrar: ficha vencida é recusada e o reenvio, sem recarregar, usa a ficha nova e passa", async ({
+  page,
+}) => {
+  const endereco = emailDeTeste("anti-robo-vencida-entrar");
+  await convidarParaTeste(endereco);
+  const doConvite = emailsPara(endereco).length;
+  await isolarIp(page);
+  await page.goto("/entrar");
+  const campo = page.getByLabel("E-mail");
+  await esperarHidratado(campo);
+  await campo.fill(endereco);
+  const original = await envelhecerFicha(page, "entrar");
+  await page.getByRole("button", { name: "Enviar acesso" }).click();
+  await expect(recusaVisivel(page)).toBeVisible();
+  await expect(campo).toHaveValue(endereco);
+  expect(emailsPara(endereco)).toHaveLength(doConvite);
+  await esperarFichaNova(page, original);
+
+  await page.getByRole("button", { name: "Enviar acesso" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Verifique seu e-mail" })).toBeVisible();
+  await expect.poll(() => emailsPara(endereco).length).toBeGreaterThan(doConvite);
+});
+
+test("/entrar sem hidratar (sem JavaScript): a página que a recusa devolve já traz a ficha nova e o reenvio passa", async ({
+  browser,
+  baseURL,
+}) => {
+  const endereco = emailDeTeste("anti-robo-vencida-sem-js");
+  await convidarParaTeste(endereco);
+  const doConvite = emailsPara(endereco).length;
+  const contexto = await browser.newContext({ baseURL: baseURL as string });
+  await contexto.route(/\/_next\/static\/.*\.js(\?.*)?$/, (rota) => rota.abort());
+  const page = await contexto.newPage();
+  await isolarIp(page);
+  await page.goto("/entrar");
+  await page.getByLabel("E-mail").fill(endereco);
+  const original = await envelhecerFicha(page, "entrar");
+  await page.getByRole("button", { name: "Enviar acesso" }).click();
+  await expect(recusaVisivel(page)).toBeVisible();
+  await expect(page.getByLabel("E-mail")).toHaveValue(endereco);
+  expect(emailsPara(endereco)).toHaveLength(doConvite);
+  await esperarFichaNova(page, original);
+
+  await page.getByRole("button", { name: "Enviar acesso" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Verifique seu e-mail" })).toBeVisible();
+  await contexto.close();
+});
+
+test("/cadastro: ficha vencida é recusada e o reenvio, sem recarregar, usa a ficha nova e passa", async ({
+  page,
+}) => {
+  const endereco = `${PREFIXO}-vencida-cadastro@exemplo.invalid`;
+  await comCadastroAberto(async () => {
+    await isolarIp(page);
+    await page.goto("/cadastro");
+    const campo = page.getByLabel("E-mail");
+    await esperarHidratado(campo);
+    await campo.fill(endereco);
+    const original = await envelhecerFicha(page, "cadastro");
+    await page.getByRole("button", { name: "Receber o link" }).click();
+    await expect(recusaVisivel(page)).toBeVisible();
+    await expect(campo).toHaveValue(endereco);
+    expect(await linhasDe(endereco)).toEqual({ verificacoes: 0, usuarios: 0, convites: 0 });
+    await esperarFichaNova(page, original);
+
+    await page.getByRole("button", { name: "Receber o link" }).click();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Verifique seu e-mail" }),
+    ).toBeVisible();
+  });
+});
+
+test("/acervo/propor: ficha vencida é recusada e o reenvio, sem recarregar, usa a ficha nova e a Proposta entra", async ({
+  page,
+}) => {
+  const id = await novoEstudante(page, "anti-robo-vencida-proposta");
+  const contarDe = () =>
+    contar("select count(*) as n from privado.proposta_de_fonte where estudante_id = $1", [id]);
+  const botao = page.getByRole("button", { name: "Enviar proposta", exact: true });
+  const titulo = `${PREFIXO} vencida ${randomBytes(4).toString("hex")}`;
+  await page.goto("/acervo/propor");
+  await esperarHidratado(botao);
+  await page.getByLabel("Autor", { exact: true }).fill("Autor de teste");
+  await page.getByLabel("Título", { exact: true }).fill(titulo);
+  await page.getByLabel("Edição", { exact: true }).fill("Edição de teste");
+  await page.getByLabel("Motivo", { exact: true }).fill("Motivo de teste genérico.");
+  const original = await envelhecerFicha(page, "proposta");
+  await botao.click();
+  await expect(recusaVisivel(page)).toBeVisible();
+  await expect(page.getByLabel("Título", { exact: true })).toHaveValue(titulo);
+  expect(await contarDe()).toBe(0);
+  await esperarFichaNova(page, original);
+
+  await botao.click();
+  await expect(page.getByRole("heading", { name: "Proposta enviada" })).toBeVisible();
+  expect(await contarDe()).toBe(1);
+});
+
+test("/retornos/enviar: ficha vencida é recusada e o reenvio, sem recarregar, usa a ficha nova e o Retorno entra", async ({
+  page,
+}) => {
+  const id = await novoEstudante(page, "anti-robo-vencida-retorno");
+  const contarDe = () =>
+    contar("select count(*) as n from privado.retorno where estudante_id = $1", [id]);
+  const botao = page.getByRole("button", { name: "Enviar retorno", exact: true });
+  const texto = `${PREFIXO} vencida ${randomBytes(4).toString("hex")}`;
+  await page.goto("/retornos/enviar");
+  await esperarHidratado(botao);
+  await page.getByRole("radio", { name: "Ajuste", exact: true }).check();
+  await page.getByRole("radio", { name: "O site", exact: true }).check();
+  await page.getByLabel("O que você quer dizer", { exact: true }).fill(texto);
+  const original = await envelhecerFicha(page, "retorno");
+  await botao.click();
+  await expect(recusaVisivel(page)).toBeVisible();
+  await expect(page.getByLabel("O que você quer dizer", { exact: true })).toHaveValue(texto);
+  expect(await contarDe()).toBe(0);
+  await esperarFichaNova(page, original);
+
   await botao.click();
   await expect(page.getByRole("heading", { name: "Retorno enviado" })).toBeVisible();
   expect(await contarDe()).toBe(1);

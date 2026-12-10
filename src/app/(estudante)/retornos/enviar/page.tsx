@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { StatusMessage } from "@/components/estado/status-message";
-import { CamposDeHumano } from "@/components/formulario/campos-de-humano";
+import { emitirFicha } from "@/lib/humano";
 import { exigirSessao } from "@/modules/identidade/sessao";
 import { ALVOS, LIMITES, type Problema, TIPOS } from "@/modules/retornos/campos";
 import {
@@ -67,7 +67,7 @@ export default async function PaginaEnviarRetorno() {
 
       <StatusMessage tipo="informacao">{semPalavra(AVISO_DE_LEITURA)}</StatusMessage>
 
-      <FormularioDeRetorno textos={TEXTOS} humano={<CamposDeHumano escopo="retorno" />} />
+      <FormularioDeRetorno textos={TEXTOS} ficha={emitirFicha("retorno")} />
 
       <Link href="/retornos" className="text-ui inline-flex min-h-11 w-fit items-center underline">
         Meus retornos

@@ -4,7 +4,6 @@ import Link from "next/link";
 import {
   type FormEvent,
   type KeyboardEvent,
-  type ReactNode,
   useActionState,
   useEffect,
   useId,
@@ -13,6 +12,7 @@ import {
   useTransition,
 } from "react";
 import { StatusMessage } from "@/components/estado/status-message";
+import { CamposDeHumano, useFichaDeTempo } from "@/components/formulario/campos-de-humano";
 import { Algarismos } from "@/components/ui/algarismos";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
@@ -92,8 +92,8 @@ function Contador({
 
 type Props = {
   textos: TextosDoFormulario;
-  /** Os campos da verificação de humano, emitidos pelo servidor (`CamposDeHumano`); vão dentro do `<form>` e viajam com o envio. */
-  humano: ReactNode;
+  /** A ficha de tempo da verificação de humano, emitida pela página (servidor); o servidor a troca por uma nova ao recusar. */
+  ficha: string;
 };
 
 /** O ÚNICO ponto de reinício: "Enviar outro" troca a `key` e o React remonta tudo (estado da ação incluído). */
@@ -104,9 +104,13 @@ export function FormularioDeRetorno(props: Props) {
   );
 }
 
-function FormularioDoRetorno({ textos, humano, aoReiniciar }: Props & { aoReiniciar: () => void }) {
+function FormularioDoRetorno({ textos, ficha, aoReiniciar }: Props & { aoReiniciar: () => void }) {
   const [estado, acao, emAcao] = useActionState(enviarSemQueda, INICIAL);
   const [, iniciar] = useTransition();
+  const fichaEmVigor = useFichaDeTempo(
+    ficha,
+    estado.situacao === "erro" ? estado.fichaNova : undefined,
+  );
   // A ação é chamada à mão (não por `action=` no form): assim o React não REINICIA o formulário depois de cada resposta, e os campos
   // (rádios inclusive) ficam como a pessoa os deixou também nos erros.
   const pendente = emAcao;
@@ -382,7 +386,7 @@ function FormularioDoRetorno({ textos, humano, aoReiniciar }: Props & { aoReinic
       {grupo("alvo", textos.opcoesDoAlvo)}
       {texto("texto", true)}
       {texto("referencia", false)}
-      {humano}
+      <CamposDeHumano escopo="retorno" ficha={fichaEmVigor} />
 
       <Button
         type="submit"

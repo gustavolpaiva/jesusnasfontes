@@ -1,7 +1,8 @@
 "use client";
 
-import { type ReactNode, useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { StatusMessage } from "@/components/estado/status-message";
+import { CamposDeHumano, useFichaDeTempo } from "@/components/formulario/campos-de-humano";
 import { LimiteDeQueda, type Queda, valorDe } from "@/components/formulario/limite-de-queda";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -21,12 +22,12 @@ const ERROS = {
 } as const;
 
 // Dois passos na mesma rota. "Usar outro e-mail" remonta o formulário do zero.
-export function FormularioEntrada({ humano }: { humano: ReactNode }) {
+export function FormularioEntrada({ ficha }: { ficha: string }) {
   const [rodada, setRodada] = useState(0);
   return (
     <LimiteDeQueda key={rodada}>
       {(queda) => (
-        <Passos queda={queda} humano={humano} aoTrocarEmail={() => setRodada((n) => n + 1)} />
+        <Passos queda={queda} ficha={ficha} aoTrocarEmail={() => setRodada((n) => n + 1)} />
       )}
     </LimiteDeQueda>
   );
@@ -36,11 +37,11 @@ export function FormularioEntrada({ humano }: { humano: ReactNode }) {
 // própria Server Action, para o envio antes da hidratação continuar valendo.
 function Passos({
   queda,
-  humano,
+  ficha,
   aoTrocarEmail,
 }: {
   queda: Queda | null;
-  humano: ReactNode;
+  ficha: string;
   aoTrocarEmail: () => void;
 }) {
   const [estado, acao, pendente] = useActionState(
@@ -52,6 +53,10 @@ function Passos({
           erro: "falha",
         } as EstadoEntrada)
       : INICIAL,
+  );
+  const fichaEmVigor = useFichaDeTempo(
+    ficha,
+    estado.etapa === "email" ? estado.fichaNova : undefined,
   );
   const titulo = useRef<HTMLHeadingElement>(null);
   const etapa = estado.etapa;
@@ -110,7 +115,7 @@ function Passos({
             aria-describedby={erro ? "erro-email" : undefined}
           />
         </Field>
-        {humano}
+        <CamposDeHumano escopo="entrar" ficha={fichaEmVigor} />
         {erro ? (
           <div id="erro-email">
             <StatusMessage tipo="erro">{erro}</StatusMessage>
