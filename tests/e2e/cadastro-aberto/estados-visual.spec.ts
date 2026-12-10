@@ -9,6 +9,7 @@ import {
   limparCadastroAberto,
   semearContaEmAnalise,
   semearFilaDeCadastros,
+  travarChaveNoArquivo,
 } from "../../support/cadastro-aberto-e2e";
 import { esperarHidratado } from "../../support/hidratacao";
 import { entrarComoAdmin } from "../../support/login-admin-e2e";
@@ -67,6 +68,8 @@ const medidas: Medida[] = [];
 const telasFotografadas = new Set<string>();
 
 test.describe.configure({ mode: "serial", timeout: 300_000 });
+// O estado "cadastro-fechado" (a 404) depende da chave desligada fora dos `comCadastroAberto`: a trava a mantém assim para o arquivo.
+travarChaveNoArquivo(test);
 test.skip(
   ({ browserName, isMobile }) => browserName !== "chromium" || isMobile,
   "Só o projeto computador: as larguras vêm de setViewportSize; WebKit e aparelho real são NÃO EXERCIDO.",

@@ -111,6 +111,11 @@ describe.skipIf(emNeon())("limite de Propostas pendentes por Estudante (0057)", 
     env = preparado.env;
     dono = new pg.Client({ connectionString: banco.url });
     await dono.connect();
+    // O teto diário (migração 0064) tem teste e autoverificação próprios: aqui o gatilho dele sai do banco DESTE arquivo, que mede a 0057 sozinha
+    // (a contagem de gatilhos da autoverificação e o `reaplicar` da migração não conhecem o da 0064).
+    await dono.query(
+      "drop trigger if exists limitar_propostas_por_dia on privado.proposta_de_fonte",
+    );
     app = await conectar();
     c1 = await conectar();
     c2 = await conectar();

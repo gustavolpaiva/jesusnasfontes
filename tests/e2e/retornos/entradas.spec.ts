@@ -89,7 +89,7 @@ test("a Conta tem a seção Retornos com os dois links; cada um leva à sua tela
   await expect(page.getByRole("heading", { level: 1, name: MEUS_RETORNOS })).toBeVisible();
 });
 
-test("nenhum item novo: a faixa segue com quatro e o Menu com cinco, sem as entradas neles", async ({
+test("nenhum item novo: a faixa segue com quatro e o Menu com seis (os cinco de antes mais Contribuir), sem as entradas do retorno neles", async ({
   page,
 }) => {
   await entrar(page);
@@ -101,7 +101,8 @@ test("nenhum item novo: a faixa segue com quatro e o Menu com cinco, sem as entr
   const faixa = page.getByRole("navigation", { name: "Seções" }).filter({ visible: true });
   await expect(faixa.getByRole("link")).toHaveText(["Trilhas", "Acervo", "Mapa", "Caderno"]);
 
-  // O Menu: exatamente os CINCO destinos de antes; as entradas do retorno não são itens de navegação.
+  // O Menu: os CINCO destinos de antes mais "Contribuir" (decisão do dono, 10/12/2026: item só da folha do Menu, depois da Conta, nunca na
+  // faixa nem no cabeçalho); as entradas do retorno continuam fora dele.
   const botao = page.getByRole("button", { name: "Abrir menu" });
   await esperarHidratado(botao);
   await botao.click();
@@ -113,6 +114,7 @@ test("nenhum item novo: a faixa segue com quatro e o Menu com cinco, sem as entr
     "Mapa",
     "Caderno",
     "Conta",
+    "Contribuir",
   ]);
   await expect(folha.getByRole("link", { name: ENVIAR_UM_RETORNO, exact: true })).toHaveCount(0);
   await expect(folha.getByRole("link", { name: MEUS_RETORNOS, exact: true })).toHaveCount(0);

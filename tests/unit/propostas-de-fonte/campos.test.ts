@@ -42,7 +42,7 @@ describe("lerProposta: caminho feliz e normalização", () => {
     const r = lerProposta(valida);
     expect(r).toEqual({
       ok: true,
-      valor: { ...valida, endereco: null, origem: "formulario" },
+      valor: { ...valida, endereco: null, origem: "formulario", creditoNome: null },
     });
   });
 
@@ -303,6 +303,8 @@ describe("constantes do contrato", () => {
       edicao: 200,
       motivo: 1500,
       endereco: 300,
+      creditoNomeMin: 2,
+      creditoNomeMax: 60,
       motivoDaDecisaoMin: 3,
       motivoDaDecisaoMax: 1000,
     });

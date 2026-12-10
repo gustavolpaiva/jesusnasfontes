@@ -62,9 +62,9 @@ describe("aviso de privacidade", () => {
   });
 
   it("versão, data e linha da versão", () => {
-    expect(VERSAO_AVISO).toBe("1");
-    expect(dataPorExtenso(DATA_AVISO)).toBe("19 de novembro de 2026");
-    expect(linhaDaVersao()).toBe("Aviso versão 1, de 19 de novembro de 2026.");
+    expect(VERSAO_AVISO).toBe("2");
+    expect(dataPorExtenso(DATA_AVISO)).toBe("10 de dezembro de 2026");
+    expect(linhaDaVersao()).toBe("Aviso versão 2, de 10 de dezembro de 2026.");
     expect(() => dataPorExtenso("2026-13-01")).toThrow();
   });
 

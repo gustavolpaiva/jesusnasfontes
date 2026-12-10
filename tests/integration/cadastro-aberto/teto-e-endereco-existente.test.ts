@@ -11,6 +11,7 @@ import {
   removerBancoDeExecucao,
 } from "../../support/banco-local";
 import { comCadastroAberto } from "../../support/cadastro-aberto-e2e";
+import { comHumano } from "../../support/humano-de-teste";
 
 // 06-47 (achado MEDIA do Codex, fatia banco-cadastro r2): com a chave aberta e o teto do dia ou o da fila atingido, o pedido para um
 // endereço que JÁ tem usuário e convite ativo não passava pelo gatilho da 0063 (o insert nem acontece) e `darAcesso` enviava e-mail.
@@ -77,6 +78,7 @@ describe.skipIf(emNeon())("cadastro aberto: teto atingido e endereço que já ex
     const { pedirCadastro } = await import("@/modules/identidade/cadastro-aberto/acoes");
     const dados = new FormData();
     dados.set("email", email);
+    comHumano(dados, "cadastro");
     cab.atual = { "x-real-ip": novoIp() };
     const antes = emails();
     const estado = await pedirCadastro({ etapa: "email", emailDigitado: "" }, dados);

@@ -31,9 +31,13 @@ import { CHAVE_DA_TRAVA_DE_PAPEIS } from "../../support/trava-de-papeis";
 
 const emNeon = () => inject("alvoBanco") === "neon";
 
-// sha256 de `src/modules/privacidade/aviso.ts` em 2ec4907. Comando: git show 2ec4907:src/modules/privacidade/aviso.ts | shasum -a 256
-const SHA256_DO_AVISO_BASE = "62b5e4dbaa6f73abd391449e0022c6ea053ac73856e7b0facf6e6982d8e18f70";
-const VERSAO_DO_AVISO_BASE = "1";
+// sha256 de `src/modules/privacidade/aviso.ts` VIGENTE. DECLARADO (10/12/2026): o dono aprovou por escrito ("libere a frase já, aprovado"; revisão
+// jurídica feita por ele) a frase do crédito público opcional a quem propôs uma Fonte, publicada como 3º parágrafo da seção "guardamos"; a versão
+// do aviso subiu de "1" para "2" e `MUDANCAS_DO_AVISO` ganhou a entrada "2". O sha256 do commit base 2ec4907 era
+// 62b5e4dbaa6f73abd391449e0022c6ea053ac73856e7b0facf6e6982d8e18f70 (versão "1"). Qualquer outra mudança no aviso volta a reprovar aqui, e
+// vale nova decisão do dono. Comando: shasum -a 256 src/modules/privacidade/aviso.ts
+const SHA256_DO_AVISO_BASE = "f7e572c23fd8fb2311f8d886cb008625c6bfbfb34ea529ed409043a1f0ba1ce4";
+const VERSAO_DO_AVISO_BASE = "2";
 const CAMINHO_DO_AVISO = join(
   dirname(fileURLToPath(import.meta.url)),
   "..",
@@ -53,7 +57,7 @@ const PASTA_DE_MIGRACOES = join(
   "migrations",
 );
 
-// As colunas novas de `privado` e `admin` desde a 0057 (migrações 0058 a 0063), uma por linha: esquema.tabela.coluna.
+// As colunas novas de `privado` e `admin` desde a 0057 (migrações 0058 a 0065), uma por linha: esquema.tabela.coluna.
 const COLUNAS_NOVAS = [
   // 0058: o retorno do Estudante (privado)
   "privado.retorno.alvo",
@@ -88,10 +92,26 @@ const COLUNAS_NOVAS = [
   "admin.convite.moderado_por",
   "admin.convite.motivo_moderacao",
   "admin.convite.origem",
+  // 0065: o crédito opcional a quem propôs uma Fonte. DECLARADO: `privado.credito_de_proposta.nome` é dado pessoal novo (o nome que a própria
+  // pessoa escolhe), guardado SÓ quando ela marca a opção e publicado por ESCOLHA dela; some com a retirada do crédito e com a conta (on delete
+  // cascade). Não é nome de cadastro nem de terceiro. A frase do aviso sobre isso foi PUBLICADA em 10/12/2026 por decisão do dono
+  // (aviso versão "2"; ver o sha256 vigente acima). Além da tabela, a 0065 marca a ficha: `admin.tarefa_de_ficha`
+  // ganha a marca `de_proposta` e a ligação `fonte_id` (identificadores internos, nenhum dado de pessoa). A 0064 (teto diário) não cria coluna.
+  "privado.credito_de_proposta.criada_em",
+  "privado.credito_de_proposta.estudante_id",
+  "privado.credito_de_proposta.nome",
+  "privado.credito_de_proposta.proposta_id",
+  "admin.tarefa_de_ficha.de_proposta",
+  "admin.tarefa_de_ficha.fonte_id",
 ].sort();
 
 /** Radicais proibidos em coluna nova: nome de pessoa, telefone, rede, campanha e origem de marketing. `origem` é tratada à parte. */
 const PROIBIDO = /(^|_)(nome|name|telefone|phone|celular|ip|campanha|utm|origem_marketing)(_|$)/;
+/**
+ * Exceção EXATA ao radical proibido, decidida pelo dono (10/12/2026: crédito opcional com nome escolhido). Só esta coluna, pelo nome
+ * completo; qualquer outra coluna nova com radical de nome continua reprovando (controle negativo (e)).
+ */
+const NOME_DE_PESSOA_DECLARADO = new Set(["privado.credito_de_proposta.nome"]);
 const RADICAL_ORIGEM = /(^|_)origem(_|$)/;
 /** As únicas colunas com o radical `origem` e os únicos valores que a restrição de cada uma aceita. */
 const ORIGENS_PERMITIDAS: Record<string, { restricao: string; valores: string[] }> = {
@@ -137,7 +157,9 @@ function violacoes(base: Catalogo, atual: Catalogo, fixada: string[]): string[] 
   for (const c of base.colunas) if (!agora.has(c)) v.push(`coluna que existia sumiu: ${c}`);
   for (const c of novas) {
     const nome = c.split(".")[2] as string;
-    if (PROIBIDO.test(nome)) v.push(`coluna nova com nome proibido: ${c}`);
+    if (PROIBIDO.test(nome) && !NOME_DE_PESSOA_DECLARADO.has(c)) {
+      v.push(`coluna nova com nome proibido: ${c}`);
+    }
     if (RADICAL_ORIGEM.test(nome) && !(c in ORIGENS_PERMITIDAS)) {
       v.push(`coluna nova com radical de origem fora da lista permitida: ${c}`);
     }
@@ -245,7 +267,7 @@ describe.skipIf(emNeon())(
       expect(novas).toEqual(COLUNAS_NOVAS);
     });
 
-    it("o texto do aviso tem o mesmo sha256 do commit base e a versão é a mesma (regra 20)", () => {
+    it("o texto do aviso tem o sha256 vigente declarado (decisão do dono, 10/12/2026) e a versão é a 2 (regra 20)", () => {
       expect(sha256(readFileSync(CAMINHO_DO_AVISO))).toBe(SHA256_DO_AVISO_BASE);
       expect(VERSAO_AVISO).toBe(VERSAO_DO_AVISO_BASE);
     });
@@ -274,6 +296,22 @@ describe.skipIf(emNeon())(
       expect(violacoes(base, atual, menos)).toContain(
         "coluna nova fora da lista fixada: admin.convite.motivo_moderacao",
       );
+    });
+
+    it("controle negativo (e): a exceção do crédito é exata; outra coluna nova `nome` continua reprovando", async () => {
+      await dono.query("begin");
+      let achados: string[] = [];
+      try {
+        await dono.query("alter table privado.retorno add column nome text");
+        achados = violacoes(base, await lerCatalogo(dono), [
+          ...COLUNAS_NOVAS,
+          "privado.retorno.nome",
+        ]);
+      } finally {
+        await dono.query("rollback");
+      }
+      expect(achados).toContain("coluna nova com nome proibido: privado.retorno.nome");
+      expect(achados.some((f) => f.includes("credito_de_proposta.nome"))).toBe(false);
     });
 
     it("controle negativo (c): alargar a restrição de origem do convite com um valor de marketing faz a medição reprovar", async () => {

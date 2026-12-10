@@ -13,10 +13,11 @@ export type ResultadoDoEnvio =
   | { ok: true; id: string }
   | { ok: false; motivo: "invalido"; campo: string; problema: Problema }
   | { ok: false; motivo: "limite" }
+  | { ok: false; motivo: "limite-do-dia" }
   | { ok: false; motivo: "repetido" }
   | { ok: false; motivo: "falha" };
 
-export type MotivoDoErro = "limite" | "repetido" | "invalido" | "falha";
+export type MotivoDoErro = "limite" | "limite-do-dia" | "repetido" | "invalido" | "falha";
 
 const NIVEIS = 5;
 
@@ -35,13 +36,14 @@ function camposDaCadeia(erro: unknown): { code?: string; constraint?: string } {
 }
 
 /**
- * Traduz o erro do banco em uma de quatro palavras. Lê só `code` e `constraint` do erro e da cadeia `cause` (até cinco níveis).
+ * Traduz o erro do banco em uma de cinco palavras. Lê só `code` e `constraint` do erro e da cadeia `cause` (até cinco níveis).
  * Nunca lança e nunca lê `message`, `detail` nem `query`.
  */
 export function traduzirErroDeRetorno(erro: unknown): MotivoDoErro {
   try {
     const { code, constraint } = camposDaCadeia(erro);
     if (code === "P0001" && constraint === "limite_de_pendentes") return "limite";
+    if (code === "P0001" && constraint === "limite_por_dia") return "limite-do-dia";
     if (code === "23505" && constraint === "retorno_duplicado") return "repetido";
     if (code === "23514") return "invalido";
     return "falha";
@@ -80,6 +82,7 @@ export async function enviarRetorno(
   } catch (erro) {
     const motivo = traduzirErroDeRetorno(erro);
     if (motivo === "limite") return { ok: false, motivo: "limite" };
+    if (motivo === "limite-do-dia") return { ok: false, motivo: "limite-do-dia" };
     if (motivo === "repetido") return { ok: false, motivo: "repetido" };
     // O banco recusou o formato (a aplicação já validou: só chega aqui se os dois divergirem); sem campo conhecido, o nome genérico.
     if (motivo === "invalido")

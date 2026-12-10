@@ -1,5 +1,5 @@
 import { expect as esperar, test } from "@playwright/test";
-import { comCadastroAberto } from "../../support/cadastro-aberto-e2e";
+import { comCadastroAberto, travarChaveNoArquivo } from "../../support/cadastro-aberto-e2e";
 import { entrarComoAdmin } from "../../support/login-admin-e2e";
 
 // Plano 06-46.1, D4 (P3): no histórico da chave do cadastro aberto, "Ligado" e "Desligado" saem com um cadeado cada (aberto = ligado, fechado =
@@ -8,6 +8,8 @@ import { entrarComoAdmin } from "../../support/login-admin-e2e";
 // medem entre 18 e 22 px (o intervalo do UI-SPEC, linha 32), que é o que deixa a diferença legível. A chave só é ligada pelo apoio do
 // banco descartável e volta a desligada antes da leitura: o histórico ganha "Ligado" e "Desligado" e a chave termina fechada.
 test.describe.configure({ mode: "default", timeout: 120_000 });
+// O teste lê "Cadastro aberto: não" na tela da chave ANTES de ligar: outro worker com a chave ligada o reprovava (medido). A trava a mantém desligada.
+travarChaveNoArquivo(test);
 const expect = esperar.configure({ timeout: 30000 });
 
 test("o histórico da chave distingue Ligado de Desligado pelo cadeado, em tamanho legível", async ({

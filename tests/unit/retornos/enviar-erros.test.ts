@@ -20,6 +20,13 @@ describe("traduzirErroDeRetorno", () => {
     expect(traduzirErroDeRetorno(erro("P0001", "limite_de_pendentes"))).toBe("limite");
   });
 
+  it("P0001 com limite_por_dia (0064) é limite-do-dia, e só com o código P0001", () => {
+    expect(traduzirErroDeRetorno(erro("P0001", "limite_por_dia"))).toBe("limite-do-dia");
+    expect(traduzirErroDeRetorno(new ErroDeBanco("P0001", "limite_por_dia"))).toBe("limite-do-dia");
+    expect(traduzirErroDeRetorno(erro("42501", "limite_por_dia"))).toBe("falha");
+    expect(traduzirErroDeRetorno(erro("23514", "limite_por_dia"))).toBe("invalido");
+  });
+
   it("23505 com retorno_duplicado é repetido", () => {
     expect(traduzirErroDeRetorno(erro("23505", "retorno_duplicado"))).toBe("repetido");
   });

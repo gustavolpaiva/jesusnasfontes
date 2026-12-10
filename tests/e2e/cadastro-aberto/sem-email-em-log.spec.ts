@@ -3,7 +3,11 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect as esperar, type Page, test } from "@playwright/test";
-import { comCadastroAberto, limparCadastroAberto } from "../../support/cadastro-aberto-e2e";
+import {
+  comCadastroAberto,
+  limparCadastroAberto,
+  segurarTravaDaChave,
+} from "../../support/cadastro-aberto-e2e";
 import { emailsPara, ultimoEmailPara } from "../../support/caixa-de-email";
 import { lerLogServidor, procurarNoLogEmQualquerForma, vazaEm } from "../../support/captura-logs";
 import { esperarHidratado } from "../../support/hidratacao";
@@ -21,6 +25,7 @@ import { conferirBancoDescartavel } from "../../support/propostas-de-fonte-e2e";
 test.describe.configure({ mode: "default", timeout: 240_000 });
 const expect = esperar.configure({ timeout: 30000 });
 
+let soltarChave: (() => Promise<void>) | null = null;
 const PREFIXO = `t0645-${randomBytes(4).toString("hex")}`;
 const DOMINIO = "@exemplo.invalid";
 const FILA = "/admin/cadastros";
@@ -40,12 +45,18 @@ const emailEm = (texto: string, email: string) => vazaEm(texto, email);
 // biome-ignore lint/correctness/noEmptyPattern: o Playwright exige o padrão de desestruturação no primeiro argumento
 test.beforeAll(async ({}) => {
   conferirBancoDescartavel(process.env.DATABASE_URL_OWNER);
+  // A chave é global no banco da execução: a trava a mantém desligada fora dos `comCadastroAberto` deste arquivo (reentrante).
+  soltarChave = await segurarTravaDaChave();
   expect(await chaveAberta()).toBe("false");
 });
 
 test.afterAll(async () => {
-  expect(await chaveAberta()).toBe("false");
-  await limparCadastroAberto(PREFIXO);
+  try {
+    expect(await chaveAberta()).toBe("false");
+    await limparCadastroAberto(PREFIXO);
+  } finally {
+    await soltarChave?.();
+  }
 });
 
 /** Toda URL que a página pede, recebe, redireciona ou navega, mais o valor do cabeçalho `location` das respostas. */

@@ -115,7 +115,7 @@ test("a Conta tem a seção Propostas de fonte com o link Minhas propostas, que 
   ).toBeVisible();
 });
 
-test("nenhum item novo: a faixa segue com quatro e o Menu com cinco, sem as entradas neles", async ({
+test("nenhum item novo: a faixa segue com quatro e o Menu com seis (os cinco de antes mais Contribuir), sem as entradas da proposta neles", async ({
   page,
 }) => {
   await entrar(page);
@@ -127,7 +127,8 @@ test("nenhum item novo: a faixa segue com quatro e o Menu com cinco, sem as entr
   const faixa = page.getByRole("navigation", { name: "Seções" }).filter({ visible: true });
   await expect(faixa.getByRole("link")).toHaveText(["Trilhas", "Acervo", "Mapa", "Caderno"]);
 
-  // O Menu: exatamente os CINCO destinos de antes; as entradas não são itens de navegação.
+  // O Menu: os CINCO destinos de antes mais "Contribuir" (decisão do dono, 10/12/2026: item só da folha do Menu, depois da Conta, nunca na
+  // faixa nem no cabeçalho); as entradas da proposta continuam fora dele.
   const botao = page.getByRole("button", { name: "Abrir menu" });
   await esperarHidratado(botao);
   await botao.click();
@@ -139,6 +140,7 @@ test("nenhum item novo: a faixa segue com quatro e o Menu com cinco, sem as entr
     "Mapa",
     "Caderno",
     "Conta",
+    "Contribuir",
   ]);
   await expect(folha.getByRole("link", { name: ENTRADAS.proporUmaFonte, exact: true })).toHaveCount(
     0,

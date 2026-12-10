@@ -21,6 +21,7 @@ import {
   removerBancoDeExecucao,
 } from "../../support/banco-local";
 import { comCadastroAberto } from "../../support/cadastro-aberto-e2e";
+import { comHumano } from "../../support/humano-de-teste";
 
 // Plano 06-40, parte 1 (ABRE-08; AD6-12, AD6-15, AD6-30; T-06-77): o convite do Admin segue IGUAL depois da fase, e o cadastro aberto
 // nunca produz Admin nem mexe em convite ou conta que já existe. Banco descartável SÓ deste arquivo (nunca Neon, nunca cofre), a chave
@@ -141,6 +142,7 @@ describe.skipIf(emNeon())("cadastro aberto: o convite do Admin não muda (06-40)
     cab.atual = { "x-real-ip": novoIp() };
     const dados = new FormData();
     dados.set("email", email);
+    comHumano(dados, "entrar");
     await pedirEntrada({ etapa: "email", emailDigitado: "" }, dados);
     await esperar();
     const msg = ultimoEmailDe(email);

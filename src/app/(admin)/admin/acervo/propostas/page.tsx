@@ -13,6 +13,7 @@ import {
 } from "@/modules/propostas-de-fonte/admin-leitura";
 import { AvisoDeDecisao, DecidirDialogo } from "./decidir-dialogo";
 import { ListaDePropostas } from "./lista-de-propostas";
+import { RemoverCredito } from "./remover-credito";
 
 // A fila de Propostas de fonte do Admin (PROP-03; AD5-04, AD5-07; UI-SPEC Tela 3), só leitura. `listarPropostasDoAdmin` confere
 // `exigirAdmin()` antes de qualquer consulta: quem não é Admin recebe a 404 e quem não tem sessão vai à entrada. O que falha na leitura
@@ -118,6 +119,9 @@ export default async function PaginaDePropostas({
           <ListaDePropostas
             propostas={pagina.itens}
             filtro={filtro}
+            renderCredito={(p) =>
+              p.situacao === "recusada" ? null : <RemoverCredito propostaId={p.id} />
+            }
             renderAcoes={(p) =>
               p.situacao === "pendente" ? (
                 <DecidirDialogo propostaId={p.id} titulo={p.titulo} autor={p.autor} />

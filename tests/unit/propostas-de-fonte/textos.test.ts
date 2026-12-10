@@ -99,14 +99,18 @@ describe("mensagemDeCampo (mensagem por campo e problema, sem nunca receber o va
   });
 });
 
-describe("mensagens do envio (Tela 1: enviada, limite, duplicata, falha)", () => {
-  it("as quatro existem, não vazias", () => {
+describe("mensagens do envio (Tela 1: enviada, limite, limite do dia, duplicata, falha)", () => {
+  it("as cinco existem, não vazias; o limite do dia usa o tom do app (pedido do dono, 10/12/2026)", () => {
     expect(Object.keys(textos.MENSAGENS_DO_ENVIO).sort()).toEqual([
       "duplicada",
       "enviada",
       "falha",
       "limite",
+      "limiteDoDia",
     ]);
+    expect(textos.MENSAGENS_DO_ENVIO.limiteDoDia).toBe(
+      "Atenção. Você chegou ao limite de envios de hoje. Tente amanhã.",
+    );
     for (const m of Object.values(textos.MENSAGENS_DO_ENVIO)) {
       expect(m.trim().length).toBeGreaterThan(0);
     }

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
+import { VERSAO_AVISO } from "../../../src/modules/privacidade/aviso";
 import { emailsPara, ultimoEmailPara } from "../../support/caixa-de-email";
 import {
   contar,
@@ -60,7 +61,11 @@ test("a Conta mostra e-mail, aviso aceito e os quatro blocos; só o dono vê o a
   }
   await expect(page.getByTestId("conta-email")).toHaveText(email);
   await expect(
-    page.getByText(/Aviso de privacidade aceito: versão 1, em \d{1,2} de \w+ de 20\d\d\./),
+    page.getByText(
+      new RegExp(
+        `Aviso de privacidade aceito: versão ${VERSAO_AVISO}, em \\d{1,2} de \\w+ de 20\\d\\d\\.`,
+      ),
+    ),
   ).toBeVisible();
   await expect(page.getByRole("link", { name: "Ler o aviso" })).toHaveAttribute(
     "href",

@@ -93,6 +93,13 @@ async function semearPropostas(env: Record<string, string>, conta: Conta, sessao
     "https://exemplo.invalid/obra",
   );
   const pendente = await semearProposta(env, conta, "pendente", null);
+  // 0065: o crédito pedido é dado da pessoa (o nome que ela escolheu), com o marcador da conta no nome.
+  await comoDono(env, (c) =>
+    c.query(
+      "insert into privado.credito_de_proposta (proposta_id, estudante_id, nome) values ($1, $2, $3)",
+      [aprovada, conta.id, conta.marcador],
+    ),
+  );
   propostasDe[conta.id] = { aprovada, pendente, recusada };
 }
 
@@ -178,7 +185,7 @@ describe.skipIf(emNeon())("exportarDados", () => {
     expect(dados.tabelas.anotacao?.[0]?.corpo).toBe(`corpo ${t.a.marcador}`);
     expect(dados.tabelas.conclusao).toHaveLength(2);
     expect(dados.tabelas.volta_leitura?.[0]?.volta_atual).toBe(2);
-    expect(dados.tabelas.consentimento?.[0]?.versao_aviso).toBe("1");
+    expect(dados.tabelas.consentimento?.[0]?.versao_aviso).toBe("2");
     expect(dados.versaoFormato).toBe(1);
     expect(Number.isNaN(Date.parse(dados.geradoEm))).toBe(false);
     expect(dados.perfil.email).toBe(t.a.email);

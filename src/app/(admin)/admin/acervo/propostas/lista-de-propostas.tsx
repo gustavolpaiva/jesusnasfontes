@@ -2,6 +2,7 @@ import { CircleCheck, CircleDashed, CircleX, FileText } from "lucide-react";
 import type { ReactNode } from "react";
 import { EmptyState } from "@/components/estado/empty-state";
 import { Badge } from "@/components/ui/badge";
+import { CREDITO_NO_ADMIN } from "@/modules/credito-de-fonte/textos";
 import type { Filtro, PropostaNaFila } from "@/modules/propostas-de-fonte/admin-leitura";
 import { ROTULO_DA_SITUACAO } from "@/modules/propostas-de-fonte/situacao";
 
@@ -115,9 +116,11 @@ type Props = {
   filtro: Filtro;
   /** O plano 05-18 preenche com os botões de decisão das pendentes; sem ele, a lista é só leitura. */
   renderAcoes?: (proposta: PropostaNaFila) => ReactNode;
+  /** O botão de remover o crédito pedido (só quando há nome); a fila continua só leitura sem ele. */
+  renderCredito?: (proposta: PropostaNaFila) => ReactNode;
 };
 
-export function ListaDePropostas({ propostas, filtro, renderAcoes }: Props) {
+export function ListaDePropostas({ propostas, filtro, renderAcoes, renderCredito }: Props) {
   if (propostas.length === 0) {
     const vazio = VAZIO[filtro];
     return <EmptyState titulo={vazio.titulo} descricao={vazio.descricao} />;
@@ -154,6 +157,22 @@ export function ListaDePropostas({ propostas, filtro, renderAcoes }: Props) {
               </code>
             ) : (
               <span className="text-ui">{SEM_ENDERECO}</span>
+            )}
+          </div>
+          <div className="flex flex-col gap-1" data-slot="credito-pedido">
+            <span className="text-label text-ink-muted">{CREDITO_NO_ADMIN.rotulo}</span>
+            {p.creditoNome !== null ? (
+              <div className="flex flex-wrap items-center gap-2">
+                {/* O nome é texto de terceiro: só como texto React, nunca como HTML nem ligação. */}
+                <span className="text-ui [overflow-wrap:anywhere]" data-slot="credito-nome">
+                  {p.creditoNome}
+                </span>
+                {renderCredito ? renderCredito(p) : null}
+              </div>
+            ) : (
+              <span className="text-ui" data-slot="credito-nome">
+                {CREDITO_NO_ADMIN.anonimo}
+              </span>
             )}
           </div>
           {p.decisao ? (

@@ -3,6 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
+import { InformarUmErro } from "@/components/acervo/informar-um-erro";
 import { StatusMessage } from "@/components/estado/status-message";
 import { CabecalhoDoNo } from "@/components/mapa/cabecalho-do-no";
 import { ComoLerOsRotulos } from "@/components/mapa/como-ler-os-rotulos";
@@ -229,6 +230,7 @@ export default async function PaginaDoNo({
           </Link>
         </Button>
         <CabecalhoDoNo entorno={entorno} {...(nivel ? { nivelDaFonte: nivel } : {})} />
+        <InformarUmErro marca={{ alvo: "mapa", tipo, id }} />
       </header>
       {vizinhos.length > 0 ? (
         <VisaoDasLigacoes

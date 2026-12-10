@@ -4,6 +4,7 @@ import {
   comTextoJuridicoLiberado,
   lerModeracao,
   limparCadastroAberto,
+  travarChaveNoArquivo,
 } from "../../support/cadastro-aberto-e2e";
 import { emailsPara, ultimoEmailPara } from "../../support/caixa-de-email";
 import { esperarHidratado } from "../../support/hidratacao";
@@ -17,6 +18,8 @@ import { conferirBancoDescartavel } from "../../support/propostas-de-fonte-e2e";
 // desfaz e PROVA no banco (chave, liberação e leitura efetiva falsas) também quando o teste falha no meio. E-mails só `.invalid`, nenhum envio
 // real (transporte em arquivo).
 test.describe.configure({ mode: "default", timeout: 240_000 });
+// A chave e o histórico dela são globais no banco da execução (o percurso conta as mudanças): a trava impede que outro worker as mexa no meio.
+travarChaveNoArquivo(test);
 const expect = esperar.configure({ timeout: 30000 });
 
 const PREFIXO = `t0644-${randomBytes(4).toString("hex")}`;

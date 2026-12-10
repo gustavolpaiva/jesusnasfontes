@@ -131,7 +131,7 @@ function Secao({ email, queda }: { email: string; queda: Queda | null }) {
         <input type="hidden" name="email" value={email} />
         {reenvio.resultado === "reenviado" ? (
           <StatusMessage tipo="sucesso">
-            Se este e-mail foi convidado, enviamos o acesso de novo.
+            Se este e-mail tiver acesso, enviamos o link de novo.
           </StatusMessage>
         ) : null}
         {reenvio.resultado === "limite" ? (

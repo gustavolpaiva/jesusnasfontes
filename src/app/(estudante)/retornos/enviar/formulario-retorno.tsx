@@ -12,11 +12,13 @@ import {
   useTransition,
 } from "react";
 import { StatusMessage } from "@/components/estado/status-message";
+import { CamposDeHumano, useFichaDeTempo } from "@/components/formulario/campos-de-humano";
 import { Algarismos } from "@/components/ui/algarismos";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { RECUSA_DE_HUMANO } from "@/lib/humano-comum";
 import { type EstadoDoRetorno, enviarRetornoAcao } from "@/modules/retornos/acoes";
 import { normalizarTexto } from "@/modules/retornos/campos";
 import { semQuedaDeTransporte } from "./enviar-sem-queda";
@@ -45,6 +47,7 @@ export type TextosDoFormulario = {
   mensagens: Record<Campo, Record<string, string>>;
   enviado: string;
   limite: string;
+  limiteDoDia: string;
   repetido: string;
   falha: string;
 };
@@ -87,24 +90,52 @@ function Contador({
   );
 }
 
-type Props = { textos: TextosDoFormulario };
+type Props = {
+  textos: TextosDoFormulario;
+  /** Pré-preenchimento já validado pela página (`marca.ts`); vale só na primeira geração: "Enviar outro" recomeça vazio. */
+  inicial?: Partial<Record<"tipo" | "alvo", string>>;
+  /**
+   * O conteúdo marcado ("Informar um erro"): o token (já validado pela página) vai num campo ESCONDIDO e o campo "Referência" some; o
+   * título vem do conteúdo. "Enviar outro" recomeça sem marca.
+   */
+  marca?: { token: string; sobre: string };
+  /** A ficha de tempo da verificação de humano, emitida pela página (servidor); o servidor a troca por uma nova ao recusar. */
+  ficha: string;
+};
 
 /** O ÚNICO ponto de reinício: "Enviar outro" troca a `key` e o React remonta tudo (estado da ação incluído). */
 export function FormularioDeRetorno(props: Props) {
   const [geracao, setGeracao] = useState(0);
+  const { inicial, marca, ...resto } = props;
   return (
-    <FormularioDoRetorno key={geracao} {...props} aoReiniciar={() => setGeracao((g) => g + 1)} />
+    <FormularioDoRetorno
+      key={geracao}
+      {...resto}
+      {...(geracao === 0 && inicial ? { inicial } : {})}
+      {...(geracao === 0 && marca ? { marca } : {})}
+      aoReiniciar={() => setGeracao((g) => g + 1)}
+    />
   );
 }
 
-function FormularioDoRetorno({ textos, aoReiniciar }: Props & { aoReiniciar: () => void }) {
+function FormularioDoRetorno({
+  textos,
+  ficha,
+  inicial,
+  marca,
+  aoReiniciar,
+}: Props & { aoReiniciar: () => void }) {
   const [estado, acao, emAcao] = useActionState(enviarSemQueda, INICIAL);
   const [, iniciar] = useTransition();
+  const fichaEmVigor = useFichaDeTempo(
+    ficha,
+    estado.situacao === "erro" ? estado.fichaNova : undefined,
+  );
   // A ação é chamada à mão (não por `action=` no form): assim o React não REINICIA o formulário depois de cada resposta, e os campos
   // (rádios inclusive) ficam como a pessoa os deixou também nos erros.
   const pendente = emAcao;
   const id = useId();
-  const [valores, setValores] = useState<Valores>(VAZIOS);
+  const [valores, setValores] = useState<Valores>({ ...VAZIOS, ...inicial });
   const [locais, setLocais] = useState<Partial<Record<Campo, string>>>({});
   const [dispensados, setDispensados] = useState<ReadonlySet<Campo>>(new Set());
   const [estadoVisto, setEstadoVisto] = useState<EstadoDoRetorno>(INICIAL);
@@ -152,10 +183,14 @@ function FormularioDoRetorno({ textos, aoReiniciar }: Props & { aoReiniciar: () 
   }
   const comErro = CAMPOS.filter((c) => erros[c]);
 
-  const aviso: "limite" | "repetido" | "falha" | null =
+  const aviso: "limite" | "limite-do-dia" | "repetido" | "falha" | "humano" | null =
     estado.situacao !== "erro"
       ? null
-      : estado.motivo === "limite" || estado.motivo === "repetido" || estado.motivo === "falha"
+      : estado.motivo === "limite" ||
+          estado.motivo === "limite-do-dia" ||
+          estado.motivo === "repetido" ||
+          estado.motivo === "falha" ||
+          estado.motivo === "humano"
         ? estado.motivo
         : campoDoServidor === null
           ? "falha"
@@ -252,15 +287,18 @@ function FormularioDoRetorno({ textos, aoReiniciar }: Props & { aoReiniciar: () 
           {opcoes.map((o) => (
             <label
               key={o.valor}
-              className="text-ui inline-flex min-h-11 w-fit cursor-pointer items-center gap-3"
+              className="text-ui inline-flex min-h-11 w-fit cursor-pointer items-center gap-1"
             >
+              {/* O próprio `<input>` mede 44 px (alvo de toque, medido pela varredura de reflow); o disco de 24 px é desenhado dentro dele
+                  (anel de 2 px; marcado, ponto de 12 px). Em modo de alto contraste (`forced-colors`) o desenho de fundo é descartado, então
+                  volta o rádio nativo. */}
               <input
                 type="radio"
                 name={c}
                 value={o.valor}
                 checked={valores[c] === o.valor}
                 onChange={() => alterar(c, o.valor)}
-                className="size-6 shrink-0 accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="size-11 shrink-0 cursor-pointer appearance-none rounded-full text-ink [background:radial-gradient(circle,transparent_0_10px,currentColor_10px_12px,transparent_12px)] checked:[background:radial-gradient(circle,currentColor_0_6px,transparent_6px_10px,currentColor_10px_12px,transparent_12px)] forced-colors:appearance-auto focus-visible:outline-2 focus-visible:outline-offset-[-10px] focus-visible:outline-ring"
               />
               {o.rotulo}
             </label>
@@ -321,6 +359,24 @@ function FormularioDoRetorno({ textos, aoReiniciar }: Props & { aoReiniciar: () 
 
   return (
     <form method="post" onSubmit={aoEnviar} noValidate className="flex flex-col gap-6">
+      {marca ? (
+        <div className="flex flex-col items-start gap-1" data-slot="sobre-o-conteudo">
+          <p className="text-ui [overflow-wrap:anywhere]">
+            <span className="text-label text-ink-muted">Sobre: </span>
+            {marca.sobre}
+          </p>
+          <p className="text-meta text-ink-muted" data-slot="alvo-fixo">
+            {textos.opcoesDoAlvo.find((o) => o.valor === valores.alvo)?.rotulo}
+          </p>
+          {/* Link comum para a tela limpa: funciona sem JavaScript. */}
+          <Link
+            href="/retornos/enviar"
+            className="text-meta inline-flex min-h-11 items-center text-ink-muted underline underline-offset-2"
+          >
+            Não é sobre isto
+          </Link>
+        </div>
+      ) : null}
       {comErro.length > 1 ? (
         <div ref={resumo} tabIndex={-1} data-slot="resumo-de-erros" className="outline-none">
           {/* A lista vai em `acao`: o StatusMessage embrulha `children` num <p>, e <ul> dentro de <p> é HTML inválido (erro de hidratação). */}
@@ -359,12 +415,30 @@ function FormularioDoRetorno({ textos, aoReiniciar }: Props & { aoReiniciar: () 
           {textos.repetido}
         </StatusMessage>
       ) : null}
+      {aviso === "limite-do-dia" ? (
+        <StatusMessage tipo="aviso" acao={ver}>
+          {textos.limiteDoDia}
+        </StatusMessage>
+      ) : null}
       {aviso === "falha" ? <StatusMessage tipo="erro">{textos.falha}</StatusMessage> : null}
+      {aviso === "humano" ? <StatusMessage tipo="erro">{RECUSA_DE_HUMANO}</StatusMessage> : null}
 
       {grupo("tipo", textos.opcoesDoTipo)}
-      {grupo("alvo", textos.opcoesDoAlvo)}
+      {marca ? (
+        // Com marca o alvo é FIXO (mostrado como texto no bloco "Sobre"); vai escondido. O servidor continua sendo a regra: se o alvo não
+        // bater com o tipo da marca, a marca é descartada (`acoes.ts`).
+        <input type="hidden" name="alvo" value={valores.alvo} />
+      ) : (
+        grupo("alvo", textos.opcoesDoAlvo)
+      )}
       {texto("texto", true)}
-      {texto("referencia", false)}
+      {marca ? (
+        // `marca` é o CAMPO_DA_MARCA de `marca.ts` (literal aqui: importar o módulo levaria a tabela de livros ao cliente).
+        <input type="hidden" name="marca" value={marca.token} />
+      ) : (
+        texto("referencia", false)
+      )}
+      <CamposDeHumano escopo="retorno" ficha={fichaEmVigor} />
 
       <Button
         type="submit"

@@ -144,6 +144,7 @@ test("mapa navegacao: a Conta está no Menu (cinco destinos) e fora da faixa de 
     "Mapa",
     "Caderno",
     "Conta",
+    "Contribuir",
   ]);
   const conta = destinos.getByRole("link", { name: "Conta" });
   await expect(conta).toHaveAttribute("href", "/conta");

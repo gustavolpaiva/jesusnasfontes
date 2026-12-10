@@ -21,6 +21,13 @@ export const ITENS_DA_FAIXA: readonly ItemDeNavegacao[] = [TRILHAS, ACERVO, MAPA
 // O Menu (qualquer largura) e o cabeçalho de 1024 px em diante: os quatro da faixa mais a Conta.
 export const ITENS_DO_MENU: readonly ItemDeNavegacao[] = [...ITENS_DA_FAIXA, CONTA];
 
+// Itens que vivem SÓ na folha do Menu, depois dos de `itensDoMenu`, e nunca no cabeçalho de 1024 px: medido no plano da página
+// Contribuir, "Contribuir" (133 px) no cabeçalho do Admin quebra os rótulos em duas linhas a 1024 e a 1100 px (sem ele, uma linha
+// com 46 px de folga a 1024 px), e com o sétimo item do interruptor ligado quebra também para o Estudante a 1024 px.
+export const ITENS_SO_NO_MENU: readonly ItemDeNavegacao[] = [
+  { href: "/contribuir", rotulo: "Contribuir" },
+];
+
 // Os mesmos itens do Menu, com o Assistente entre o Caderno e a Conta SÓ quando `assistente` é verdadeiro (quem decide é a
 // leitura fechada por padrão do interruptor, no servidor). Sem o parâmetro verdadeiro, é exatamente `ITENS_DO_MENU`.
 export function itensDoMenu({ assistente }: { assistente: boolean }): readonly ItemDeNavegacao[] {

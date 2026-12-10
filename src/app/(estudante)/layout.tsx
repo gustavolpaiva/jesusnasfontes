@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/shell/app-shell";
-import { ITENS_DA_FAIXA, itensDoMenu } from "@/components/shell/itens-da-faixa";
+import { ITENS_DA_FAIXA, ITENS_SO_NO_MENU, itensDoMenu } from "@/components/shell/itens-da-faixa";
 import { DESTINOS_DE_ADMINISTRACAO } from "@/modules/acervo/navegacao-admin";
 import { assistenteLigado } from "@/modules/assistente/ligado";
 import { exigirSessao, sair } from "@/modules/identidade/sessao";
@@ -16,6 +16,7 @@ export default async function LayoutEstudante({ children }: { children: ReactNod
     <AppShell
       navegacao={ITENS_DA_FAIXA}
       itensDoMenu={itensDoMenu({ assistente })}
+      itensSoNoMenu={ITENS_SO_NO_MENU}
       itensAdministracao={usuario.papel === "admin" ? DESTINOS_DE_ADMINISTRACAO : undefined}
       acaoSair={sair}
     >

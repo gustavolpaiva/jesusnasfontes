@@ -4,6 +4,7 @@ import { MENSAGEM_UNICA_DO_CADASTRO_PROVISORIA } from "../../../src/modules/iden
 import {
   comCadastroAberto,
   limparCadastroAberto,
+  segurarTravaDaChave,
   semearContaEmAnalise,
 } from "../../support/cadastro-aberto-e2e";
 import { emailsPara, ultimoEmailPara } from "../../support/caixa-de-email";
@@ -23,6 +24,7 @@ import { conferirBancoDescartavel } from "../../support/propostas-de-fonte-e2e";
 test.describe.configure({ mode: "default", timeout: 180_000 });
 const expect = esperar.configure({ timeout: 30000 });
 
+let soltarChave: (() => Promise<void>) | null = null;
 const PREFIXO = `t0636-${randomBytes(4).toString("hex")}`;
 const DOMINIO = "@exemplo.invalid";
 let contador = 0;
@@ -35,12 +37,18 @@ const chaveAberta = () => lerTexto("select admin.cadastro_aberto()::text as t");
 // biome-ignore lint/correctness/noEmptyPattern: o Playwright exige o padrão de desestruturação no primeiro argumento
 test.beforeAll(async ({}) => {
   conferirBancoDescartavel(process.env.DATABASE_URL_OWNER);
+  // A chave é global no banco da execução: a trava a mantém desligada fora dos `comCadastroAberto` deste arquivo (reentrante).
+  soltarChave = await segurarTravaDaChave();
   expect(await chaveAberta()).toBe("false");
 });
 
 test.afterAll(async () => {
-  expect(await chaveAberta()).toBe("false");
-  await limparCadastroAberto(PREFIXO);
+  try {
+    expect(await chaveAberta()).toBe("false");
+    await limparCadastroAberto(PREFIXO);
+  } finally {
+    await soltarChave?.();
+  }
 });
 
 async function pedir(page: Page, email: string): Promise<void> {

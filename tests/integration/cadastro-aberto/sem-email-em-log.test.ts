@@ -13,6 +13,7 @@ import {
 } from "../../support/banco-local";
 import { comCadastroAberto } from "../../support/cadastro-aberto-e2e";
 import { vazaEm } from "../../support/captura-logs";
+import { comHumano } from "../../support/humano-de-teste";
 
 // Plano 06-45 (ABRE-09; AD6-16; regra 18; PRIV-04 herdado; T-06-86): o e-mail e o IP de quem pede cadastro NÃO aparecem em registro, mensagem
 // de erro nem banco em claro. Pelo CAMINHO REAL (`pedirCadastro`), em banco descartável SÓ deste arquivo (nunca Neon, nunca cofre), com a chave
@@ -216,6 +217,7 @@ describe.skipIf(emNeon())("cadastro aberto: sem e-mail nem IP em claro (06-45)",
     const { pedirCadastro } = await import("@/modules/identidade/cadastro-aberto/acoes");
     const dados = new FormData();
     dados.set("email", email);
+    comHumano(dados, "cadastro");
     cab.atual = rede ? { "x-real-ip": ip } : {};
     saida.length = 0;
     let estado: unknown;

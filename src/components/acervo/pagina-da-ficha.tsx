@@ -6,6 +6,7 @@ import { SeloNivel } from "@/components/acervo/selo-nivel";
 import { Algarismos } from "@/components/ui/algarismos";
 import { Button } from "@/components/ui/button";
 import type { FichaLida } from "@/modules/acervo/consultas-ficha";
+import { linhaDeCredito } from "@/modules/credito-de-fonte/textos";
 
 // Tela da ficha de uma obra da Pesquisa acadêmica (UI-SPEC tela 6; ACER-03, ACER-07, D-05, D-11, D-25). Só chega aqui
 // ficha verificada OU publicada como revisada por IA: rascunho e ficha alterada depois de verificada ou marcada dão
@@ -38,8 +39,11 @@ function Secao({
 export function PaginaDaFicha({
   ficha,
   linkDaCarta = false,
+  informarErro = null,
 }: {
   ficha: FichaLida;
+  /** O link "Informar um erro" (só na leitura do Estudante; a prévia do Admin não o leva). */
+  informarErro?: React.ReactNode;
   /** Só quando a carta de neutralidade está publicada (D-08): o link nunca leva a uma página vazia. */
   linkDaCarta?: boolean;
 }) {
@@ -61,6 +65,7 @@ export function PaginaDaFicha({
         <h1 className="text-display text-balance [overflow-wrap:anywhere]">{ficha.titulo}</h1>
         {meta ? <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">{meta}</p> : null}
         <SeloNivel nivel="academica" />
+        {informarErro}
       </header>
 
       {ficha.situacao.tipo === "verificada" ? (
@@ -88,6 +93,16 @@ export function PaginaDaFicha({
         <dt className="text-label text-ink-muted">Edição consultada</dt>
         <dd className="text-ui [overflow-wrap:anywhere]">{ficha.edicaoConsultada}</dd>
       </dl>
+
+      {ficha.credito ? (
+        // O nome é o que a pessoa ESCOLHEU (texto de terceiro): entra só como texto React, nunca como HTML nem como ligação.
+        <p
+          data-slot="credito-da-ficha"
+          className="text-meta text-ink-muted [overflow-wrap:anywhere]"
+        >
+          {linhaDeCredito(ficha.credito.nome)}
+        </p>
+      ) : null}
 
       <p className="text-meta text-ink-muted">
         Esta ficha resume a obra. As frases entre aspas são citações curtas, cada uma com a sua

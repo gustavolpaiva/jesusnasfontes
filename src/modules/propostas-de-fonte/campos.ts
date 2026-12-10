@@ -10,6 +10,9 @@ export const LIMITES = Object.freeze({
   edicao: 200,
   motivo: 1500,
   endereco: 300,
+  /** O nome do crédito público opcional (pedido do dono, 10/12/2026): de 2 a 60 pontos de código; o banco (0065) repete os números. */
+  creditoNomeMin: 2,
+  creditoNomeMax: 60,
   motivoDaDecisaoMin: 3,
   motivoDaDecisaoMax: 1000,
 });
@@ -20,10 +23,16 @@ export const LIMITES = Object.freeze({
  */
 export const LIMITE_DE_PENDENTES = 5;
 
+/**
+ * PROVISORIO (pedido do dono, 10/12/2026): 10 Propostas por Estudante em 24 horas, contadas todas (inclusive as já decididas), contra envio em
+ * massa por quem tem conta. O número vive também na migração 0064 (função SQL): mudá-lo exige NOVA migração.
+ */
+export const LIMITE_POR_DIA = 10;
+
 export const ORIGENS = ["formulario", "assistente"] as const;
 export type Origem = (typeof ORIGENS)[number];
 
-export type Problema = "vazio" | "longo" | "caractere" | "forma" | "endereco";
+export type Problema = "vazio" | "longo" | "caractere" | "forma" | "endereco" | "inadequado";
 export type Recusa = { ok: false; campo: string; problema: Problema };
 export type Resultado<T> = { ok: true; valor: T } | Recusa;
 
@@ -34,6 +43,8 @@ export type PropostaLida = {
   motivo: string;
   endereco: string | null;
   origem: Origem;
+  /** O nome que a pessoa escolheu para o crédito público; nulo = anônimo (o padrão). Nunca o e-mail da conta. */
+  creditoNome: string | null;
 };
 
 export type DecisaoLida = {
@@ -136,7 +147,30 @@ function textoDe(c: Record<string, unknown>, campo: string, regime: Regime): Res
   return r.ok ? { ok: true, valor: r.texto } : recusar(campo, r.problema);
 }
 
-const CHAVES_DA_PROPOSTA = ["autor", "titulo", "edicao", "motivo", "endereco", "origem"] as const;
+const CHAVES_DA_PROPOSTA = [
+  "autor",
+  "titulo",
+  "edicao",
+  "motivo",
+  "endereco",
+  "origem",
+  "creditoNome",
+] as const;
+
+/**
+ * O nome do crédito: uma linha, de 2 a 60 pontos de código, pela MESMA normalização dos outros campos (NFC, espaço colapsado, invisíveis e
+ * controles recusados). Nome, não canal: sem `@` (e-mail) e sem endereço (`://`, `www.`), para o crédito não virar contato nem propaganda.
+ * Abaixo do mínimo conta como `vazio` (a lista de problemas é fechada: a tela pede um nome de verdade); o resto recusado é `inadequado`.
+ */
+export function lerNomeDoCredito(bruto: unknown): Resultado<string> {
+  const campo = "creditoNome";
+  if (typeof bruto !== "string") return recusar(campo, "forma");
+  const n = normalizar(bruto, { teto: LIMITES.creditoNomeMax, umaLinha: true });
+  if (!n.ok) return recusar(campo, n.problema);
+  if (contar(n.texto) < LIMITES.creditoNomeMin) return recusar(campo, "vazio");
+  if (n.texto.includes("@") || /:\/\/|www\./i.test(n.texto)) return recusar(campo, "inadequado");
+  return { ok: true, valor: n.texto };
+}
 
 export function lerProposta(bruto: unknown): Resultado<PropostaLida> {
   try {
@@ -173,6 +207,14 @@ export function lerProposta(bruto: unknown): Resultado<PropostaLida> {
       }
       origem = o as Origem;
     }
+
+    // Ausente = anônimo. Presente (mesmo vazio) é um pedido de crédito e passa pela mesma porta; só a pessoa o pede.
+    let creditoNome: string | null = null;
+    if (chaves.creditoNome !== undefined) {
+      const lido = lerNomeDoCredito(chaves.creditoNome);
+      if (!lido.ok) return lido;
+      creditoNome = lido.valor;
+    }
     return {
       ok: true,
       valor: {
@@ -182,6 +224,7 @@ export function lerProposta(bruto: unknown): Resultado<PropostaLida> {
         motivo: motivo.valor,
         endereco,
         origem,
+        creditoNome,
       },
     };
   } catch {

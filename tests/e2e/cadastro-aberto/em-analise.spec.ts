@@ -1,6 +1,10 @@
 import { randomBytes } from "node:crypto";
 import { expect as esperar, type Page, test } from "@playwright/test";
-import { limparCadastroAberto, semearContaEmAnalise } from "../../support/cadastro-aberto-e2e";
+import {
+  limparCadastroAberto,
+  segurarTravaDaChave,
+  semearContaEmAnalise,
+} from "../../support/cadastro-aberto-e2e";
 import { entrarPorLink, escrever } from "../../support/login-e2e";
 import { conferirBancoDescartavel } from "../../support/propostas-de-fonte-e2e";
 
@@ -13,27 +17,34 @@ const PREFIXO = `e2e0635-${randomBytes(4).toString("hex")}`;
 const TITULO = "Sua conta está em análise";
 const ROTAS_DO_APP = ["/trilhas", "/acervo", "/retornos", "/conta", "/caderno"];
 
+let soltarChave: (() => Promise<void>) | null = null;
 let n = 0;
 const novoEmail = () => `${PREFIXO}-c${++n}@exemplo.invalid`;
 
 // biome-ignore lint/correctness/noEmptyPattern: o Playwright exige o padrão de desestruturação no primeiro argumento
 test.beforeAll(async ({}) => {
   conferirBancoDescartavel(process.env.DATABASE_URL_OWNER);
+  // A chave é global no banco da execução: a trava a mantém desligada para este arquivo (ver `segurarTravaDaChave`).
+  soltarChave = await segurarTravaDaChave();
 });
 
 test.afterAll(async () => {
-  await limparCadastroAberto(PREFIXO);
-  const { default: pg } = await import("pg");
-  const c = new pg.Client({ connectionString: process.env.DATABASE_URL_OWNER });
-  await c.connect();
   try {
-    const r = await c.query<{ aberto: boolean; efetivo: boolean }>(
-      "select aberto, admin.cadastro_aberto() as efetivo from admin.cadastro_aberto_config where id",
-    );
-    expect(r.rows[0]?.aberto).toBe(false);
-    expect(r.rows[0]?.efetivo).toBe(false);
+    await limparCadastroAberto(PREFIXO);
+    const { default: pg } = await import("pg");
+    const c = new pg.Client({ connectionString: process.env.DATABASE_URL_OWNER });
+    await c.connect();
+    try {
+      const r = await c.query<{ aberto: boolean; efetivo: boolean }>(
+        "select aberto, admin.cadastro_aberto() as efetivo from admin.cadastro_aberto_config where id",
+      );
+      expect(r.rows[0]?.aberto).toBe(false);
+      expect(r.rows[0]?.efetivo).toBe(false);
+    } finally {
+      await c.end();
+    }
   } finally {
-    await c.end();
+    await soltarChave?.();
   }
 });
 

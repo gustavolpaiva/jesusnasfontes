@@ -4,6 +4,7 @@ import {
   type ContaSemeada,
   lerModeracao,
   limparCadastroAberto,
+  segurarTravaDaChave,
   semearDecididasEmLote,
   semearFilaDeCadastros,
 } from "../../support/cadastro-aberto-e2e";
@@ -22,6 +23,7 @@ import { confirmarSegundoFator } from "../../support/segundo-fator-e2e";
 test.describe.configure({ mode: "default", timeout: 120_000 });
 const expect = esperar.configure({ timeout: 30000 });
 
+let soltarChave: (() => Promise<void>) | null = null;
 const FILA = "/admin/cadastros";
 const BASE = `e2e0637-${randomBytes(4).toString("hex")}`;
 const MOTIVO_OK = "Cadastro conferido e dentro do combinado.";
@@ -52,12 +54,18 @@ async function moderacaoDe(c: ContaSemeada) {
 // biome-ignore lint/correctness/noEmptyPattern: o Playwright exige o padrão de desestruturação no primeiro argumento
 test.beforeAll(async ({}) => {
   conferirBancoDescartavel(process.env.DATABASE_URL_OWNER);
+  // A chave é global no banco da execução: a trava a mantém desligada para este arquivo (ver `segurarTravaDaChave`).
+  soltarChave = await segurarTravaDaChave();
   expect(await chaveAberta()).toBe("false");
 });
 
 test.afterAll(async () => {
-  await limparCadastroAberto(BASE, { teto: 250 });
-  expect(await chaveAberta()).toBe("false");
+  try {
+    await limparCadastroAberto(BASE, { teto: 250 });
+    expect(await chaveAberta()).toBe("false");
+  } finally {
+    await soltarChave?.();
+  }
 });
 
 test("a lista não leva e-mail no HTML; Mostrar e-mail abre só a linha pedida e Ocultar volta", async ({

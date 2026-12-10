@@ -13,9 +13,9 @@ import { envAviso } from "@/lib/env";
 //   envio publica endereços nos Estados Unidos: por isso o texto NÃO afirma que o e-mail é tratado só no
 //   Brasil, nem que não é.
 
-export const VERSAO_AVISO = "1";
+export const VERSAO_AVISO = "2";
 /** Data da versão, em ISO (AAAA-MM-DD). */
-export const DATA_AVISO = "2026-11-19";
+export const DATA_AVISO = "2026-12-10";
 /** Janela de histórico do banco no plano gratuito do Neon (neon.com/docs/introduction/plans). */
 export const PRAZO_DAS_COPIAS = "6 horas";
 export const REGIAO_DO_BANCO = "São Paulo";
@@ -66,6 +66,7 @@ export function secoesDoAviso(valores: Valores = valoresDoAmbiente()): SecaoDoAv
       paragrafos: [
         "Seu e-mail, suas Anotações, suas Sessões, o que você marcou como concluído, o ponto em que parou em cada Trilha e o registro deste aceite.",
         "Para limitar tentativas de acesso, guardamos também um resumo codificado do seu e-mail e do endereço de rede do aparelho, e não os valores em si.",
+        "Se você marcar a opção de crédito ao propor uma Fonte, o nome que você escolher aparece publicamente na página da obra, como quem a propôs, depois que a Fonte for aprovada. Isso só acontece por escolha sua: sem a marca, a página diz apenas que um estudante propôs. Seu e-mail nunca aparece. Você pode retirar o crédito a qualquer momento, em Conta, e apagar a conta também retira o seu nome.",
       ],
     },
     {
@@ -118,7 +119,7 @@ export function hashDoAviso(secoes: SecaoDoAviso[] = secoesDoAviso()): string {
   return createHash("sha256").update(textoDoAviso(secoes), "utf8").digest("hex");
 }
 
-/** "Aviso versão 1, de 19 de novembro de 2026." */
+/** "Aviso versão 2, de 10 de dezembro de 2026." */
 export function linhaDaVersao(versao: string = VERSAO_AVISO, data: string = DATA_AVISO): string {
   return `Aviso versão ${versao}, de ${dataPorExtenso(data)}.`;
 }
@@ -126,6 +127,9 @@ export function linhaDaVersao(versao: string = VERSAO_AVISO, data: string = DATA
 /** O que mudou em cada versão, para a lista "O que mudou" de quem consentiu uma versão anterior. */
 export const MUDANCAS_DO_AVISO: Readonly<Record<string, readonly string[]>> = {
   "1": [],
+  "2": [
+    "Se você marcar a opção de crédito ao propor uma Fonte, o nome que você escolher aparece publicamente na página da obra. Isso só acontece por escolha sua, e você pode retirar o crédito em Conta.",
+  ],
 };
 
 export function mudancasDoAviso(

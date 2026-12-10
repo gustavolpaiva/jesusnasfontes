@@ -46,6 +46,7 @@ export const ROTULO_DO_ALVO: Record<Alvo, string> = {
 export const MENSAGENS_DO_ENVIO = {
   enviado: "Feito. Um Admin vai ler o seu retorno. Você acompanha a situação em Meus retornos.",
   limite: `Atenção. Você já tem ${LIMITE_DE_PENDENTES} retornos pendentes, que é o limite. Espere uma decisão para enviar outro.`,
+  limiteDoDia: "Atenção. Você chegou ao limite de envios de hoje. Tente amanhã.",
   repetido: "Atenção. Você já enviou este retorno. Veja a situação em Meus retornos.",
   falha:
     "Erro. Não foi possível enviar agora. O que você escreveu continua aqui. Tente de novo em instantes.",

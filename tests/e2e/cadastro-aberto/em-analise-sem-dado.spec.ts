@@ -3,7 +3,11 @@ import { readdirSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { expect as esperar, type Page, test } from "@playwright/test";
 import { paraEndereco } from "../../../src/modules/mapa/endereco-da-passagem";
-import { limparCadastroAberto, semearContaEmAnalise } from "../../support/cadastro-aberto-e2e";
+import {
+  limparCadastroAberto,
+  segurarTravaDaChave,
+  semearContaEmAnalise,
+} from "../../support/cadastro-aberto-e2e";
 import { entrarComoAdmin } from "../../support/login-admin-e2e";
 import { convidarParaTeste, entrarPorLink, idDoUsuario, lerTexto } from "../../support/login-e2e";
 import {
@@ -38,6 +42,7 @@ const TITULO_DA_FONTE = "Antiguidades Judaicas";
 const SRC = join(process.cwd(), "src", "app");
 const UUID_FALSO = "00000000-0000-4000-8000-000000000043";
 
+let soltarChave: (() => Promise<void>) | null = null;
 let marcadores: string[] = [];
 let slugDoEstudo = "";
 let refDePassagem = "";
@@ -48,6 +53,8 @@ let emailDoAprovado = "";
 // biome-ignore lint/correctness/noEmptyPattern: o Playwright exige o padrão de desestruturação no primeiro argumento
 test.beforeAll(async ({}) => {
   conferirBancoDescartavel(process.env.DATABASE_URL_OWNER);
+  // A chave é global no banco da execução: a trava a mantém desligada para este arquivo (ver `segurarTravaDaChave`).
+  soltarChave = await segurarTravaDaChave();
   slugDoEstudo = await lerTexto("select slug as t from conteudo.estudo order by slug limit 1");
   const tituloDoEstudo = await lerTexto("select titulo as t from conteudo.estudo where slug = $1", [
     slugDoEstudo,
@@ -70,20 +77,24 @@ test.beforeAll(async ({}) => {
 });
 
 test.afterAll(async () => {
-  if (retornos) await limparRetornosPorPrefixo(MARCA_RETORNO, retornos);
-  if (propostas) await limparPropostasSemeadas(MARCA_PROPOSTA, propostas);
-  await limparCadastroAberto(PREFIXO);
-  const { default: pg } = await import("pg");
-  const c = new pg.Client({ connectionString: process.env.DATABASE_URL_OWNER });
-  await c.connect();
   try {
-    const r = await c.query<{ aberto: boolean; efetivo: boolean }>(
-      "select aberto, admin.cadastro_aberto() as efetivo from admin.cadastro_aberto_config where id",
-    );
-    expect(r.rows[0]?.aberto).toBe(false);
-    expect(r.rows[0]?.efetivo).toBe(false);
+    if (retornos) await limparRetornosPorPrefixo(MARCA_RETORNO, retornos);
+    if (propostas) await limparPropostasSemeadas(MARCA_PROPOSTA, propostas);
+    await limparCadastroAberto(PREFIXO);
+    const { default: pg } = await import("pg");
+    const c = new pg.Client({ connectionString: process.env.DATABASE_URL_OWNER });
+    await c.connect();
+    try {
+      const r = await c.query<{ aberto: boolean; efetivo: boolean }>(
+        "select aberto, admin.cadastro_aberto() as efetivo from admin.cadastro_aberto_config where id",
+      );
+      expect(r.rows[0]?.aberto).toBe(false);
+      expect(r.rows[0]?.efetivo).toBe(false);
+    } finally {
+      await c.end();
+    }
   } finally {
-    await c.end();
+    await soltarChave?.();
   }
 });
 

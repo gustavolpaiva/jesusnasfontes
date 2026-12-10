@@ -359,6 +359,7 @@ describe.skipIf(emNeon())("a leitura do Admin sobre as Propostas (plano 05-11)",
       expect(Object.keys(item ?? {}).sort()).toEqual(
         [
           "autor",
+          "creditoNome",
           "criadaEm",
           "decisao",
           "edicao",

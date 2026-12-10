@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { CAMPO_DA_ARMADILHA, CAMPO_DA_FICHA, conferirHumano, emitirFicha } from "@/lib/humano";
 import { vazou } from "../../support/vazamento-do-texto";
 
 // Plano 05-10 (PROP-01, PROP-02; T-05-29 a T-05-31): a Server Action de envio da Proposta. A guarda vem antes de tudo, o dono é o da
@@ -10,6 +11,12 @@ import { vazou } from "../../support/vazamento-do-texto";
 const ESTUDANTE = "7d4f2c1e-3a5b-4c8d-9e0f-1a2b3c4d5e6f";
 const OUTRO = "3f2b8c1e-6a4d-4e7b-9c1d-2a5f8e0b7c13";
 const MARCADOR = "CANARIO-TEXTO-PESSOAL-8f3a91";
+
+// A verificação de humano roda de verdade (HMAC com um segredo de teste): o envio válido leva a ficha emitida há 10 s e a armadilha vazia.
+vi.stubEnv(
+  "BETTER_AUTH_SECRET",
+  "teste-".repeat(8),
+);
 
 const exigirSessao = vi.hoisted(() => vi.fn());
 const enviarProposta = vi.hoisted(() => vi.fn());
@@ -33,6 +40,13 @@ const redirecionamento = Object.assign(new Error("NEXT_REDIRECT"), {
 
 const corpo = { autor: "Autora", titulo: "Obra", motivo: MARCADOR };
 
+/** O corpo como o navegador o manda: os textos mais a armadilha vazia e a ficha de tempo do formulário `escopo`. */
+const comHumano = (c: Record<string, unknown>, escopo = "proposta", idadeMs = 10_000) => ({
+  ...c,
+  [CAMPO_DA_ARMADILHA]: "",
+  [CAMPO_DA_FICHA]: emitirFicha(escopo, { agora: Date.now() - idadeMs }),
+});
+
 beforeEach(() => {
   vi.clearAllMocks();
   exigirSessao.mockResolvedValue({ usuario: { id: ESTUDANTE } });
@@ -42,7 +56,7 @@ beforeEach(() => {
 describe("guarda e dono", () => {
   it("sem sessão o redirecionamento sobe e enviarProposta nunca é chamada", async () => {
     exigirSessao.mockRejectedValue(redirecionamento);
-    await expect(enviarPropostaAction(corpo)).rejects.toBe(redirecionamento);
+    await expect(enviarPropostaAction(comHumano(corpo))).rejects.toBe(redirecionamento);
     expect(enviarProposta).not.toHaveBeenCalled();
     expect(registrarErro).not.toHaveBeenCalled();
   });
@@ -57,21 +71,64 @@ describe("guarda e dono", () => {
       ordem.push("enviar");
       return { ok: true, id: "p1" };
     });
-    await enviarPropostaAction(corpo);
+    await enviarPropostaAction(comHumano(corpo));
     expect(ordem).toEqual(["guarda", "enviar"]);
   });
 
   it("o dono é o da sessão; o corpo é repassado como veio", async () => {
-    await enviarPropostaAction(corpo);
+    await enviarPropostaAction(comHumano(corpo));
     expect(enviarProposta).toHaveBeenCalledTimes(1);
     expect(enviarProposta).toHaveBeenCalledWith(ESTUDANTE, corpo);
   });
 
   it("estudanteId no corpo não muda o dono: o dono segue sendo o da sessão", async () => {
     const forjado = { ...corpo, estudanteId: OUTRO };
-    await enviarPropostaAction(forjado);
+    await enviarPropostaAction(comHumano(forjado));
     expect(enviarProposta.mock.calls[0]?.[0]).toBe(ESTUDANTE);
     expect(enviarProposta.mock.calls[0]?.[0]).not.toBe(OUTRO);
+  });
+});
+
+describe("verificação de humano (armadilha e ficha de tempo)", () => {
+  it("controle positivo: o envio com a armadilha vazia e a ficha válida chega a enviarProposta, SEM os dois campos no corpo", async () => {
+    await expect(enviarPropostaAction(comHumano(corpo))).resolves.toEqual({ ok: true, id: "p1" });
+    expect(enviarProposta).toHaveBeenCalledWith(ESTUDANTE, corpo);
+  });
+
+  const recusas: ReadonlyArray<[string, unknown]> = [
+    ["armadilha preenchida", { ...comHumano(corpo), [CAMPO_DA_ARMADILHA]: "http://spam.example" }],
+    ["sem a ficha", { ...corpo, [CAMPO_DA_ARMADILHA]: "" }],
+    [
+      "ficha forjada",
+      { ...comHumano(corpo), [CAMPO_DA_FICHA]: `${Date.now() - 60_000}.${"0".repeat(64)}` },
+    ],
+    ["ficha de outro formulário", comHumano(corpo, "retorno")],
+    ["ficha nova demais (1 s)", comHumano(corpo, "proposta", 1_000)],
+    ["ficha vencida (3 h)", comHumano(corpo, "proposta", 3 * 60 * 60 * 1000)],
+    ["corpo que não é objeto", "texto"],
+    ["corpo nulo", null],
+    ["corpo lista", [comHumano(corpo)]],
+  ];
+  it.each(recusas)("%s: recusa genérica, nada é enviado nem revalidado", async (_nome, entrada) => {
+    const r = await enviarPropostaAction(entrada);
+    expect(r).toEqual({
+      ok: false,
+      motivo: "humano",
+      fichaNova: expect.stringMatching(/^\d{10,15}\.[0-9a-f]{64}$/),
+    });
+    // A ficha nova vale no reenvio (depois do mínimo) e só neste formulário: tira a pessoa do laço da ficha vencida.
+    const ficha = (r as { fichaNova?: string }).fichaNova;
+    const depois = { agora: Date.now() + 5_000 };
+    expect(conferirHumano({ armadilha: "", ficha }, "proposta", depois).ok).toBe(true);
+    expect(conferirHumano({ armadilha: "", ficha }, "retorno", depois).ok).toBe(false);
+    expect(enviarProposta).not.toHaveBeenCalled();
+    expect(revalidatePath).not.toHaveBeenCalled();
+    expect(registrarErro).not.toHaveBeenCalled();
+  });
+
+  it("a guarda de sessão continua antes da verificação de humano", async () => {
+    exigirSessao.mockRejectedValue(redirecionamento);
+    await expect(enviarPropostaAction({ ...corpo })).rejects.toBe(redirecionamento);
   });
 });
 
@@ -79,12 +136,13 @@ describe("resultados fechados e revalidação", () => {
   const outros = [
     { ok: false, motivo: "invalida", campo: "titulo", problema: "vazio" },
     { ok: false, motivo: "limite" },
+    { ok: false, motivo: "limite-do-dia" },
     { ok: false, motivo: "duplicada" },
     { ok: false, motivo: "falha" },
   ];
 
   it("ok volta como veio e revalida /acervo/propostas uma vez", async () => {
-    await expect(enviarPropostaAction(corpo)).resolves.toEqual({ ok: true, id: "p1" });
+    await expect(enviarPropostaAction(comHumano(corpo))).resolves.toEqual({ ok: true, id: "p1" });
     expect(revalidatePath).toHaveBeenCalledTimes(1);
     expect(revalidatePath).toHaveBeenCalledWith("/acervo/propostas");
   });
@@ -92,7 +150,7 @@ describe("resultados fechados e revalidação", () => {
   for (const r of outros) {
     it(`${r.motivo} volta como veio e não revalida`, async () => {
       enviarProposta.mockResolvedValue(r);
-      await expect(enviarPropostaAction(corpo)).resolves.toEqual(r);
+      await expect(enviarPropostaAction(comHumano(corpo))).resolves.toEqual(r);
       expect(revalidatePath).not.toHaveBeenCalled();
     });
   }
@@ -107,7 +165,7 @@ describe("falha inesperada", () => {
     ];
     const erro = new Error("boom");
     enviarProposta.mockRejectedValue(erro);
-    const r = await enviarPropostaAction({ ...corpo });
+    const r = await enviarPropostaAction(comHumano({ ...corpo }));
     expect(r).toEqual({ ok: false, motivo: "falha" });
     expect(vazou(JSON.stringify(r), MARCADOR)).toBe(false);
     expect(registrarErro).toHaveBeenCalledTimes(1);
@@ -122,7 +180,7 @@ describe("falha inesperada", () => {
 
   it("o redirecionamento do Next vindo de dentro passa (não vira falha)", async () => {
     enviarProposta.mockRejectedValue(redirecionamento);
-    await expect(enviarPropostaAction(corpo)).rejects.toBe(redirecionamento);
+    await expect(enviarPropostaAction(comHumano(corpo))).rejects.toBe(redirecionamento);
     expect(registrarErro).not.toHaveBeenCalled();
   });
 });

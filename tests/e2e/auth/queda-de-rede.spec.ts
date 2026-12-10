@@ -96,7 +96,7 @@ test("/entrar: conexão que cai no reenvio mantém o código digitado e deixa re
   await religar(page);
   await page.getByRole("button", { name: "Enviar de novo", exact: true }).click();
   await expect(
-    page.getByText("Se este e-mail foi convidado, enviamos o acesso de novo."),
+    page.getByText("Se este e-mail tiver acesso, enviamos o link de novo."),
   ).toBeVisible();
   const segundo = await ultimoEmailPara(endereco, { depoisDe: 1 });
   expect(segundo.codigo).toMatch(/^\d{6}$/);

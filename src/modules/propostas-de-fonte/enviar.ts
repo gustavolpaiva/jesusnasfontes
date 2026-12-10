@@ -13,10 +13,12 @@ export type ResultadoDoEnvio =
   | { ok: true; id: string }
   | { ok: false; motivo: "invalida"; campo: string; problema: Problema }
   | { ok: false; motivo: "limite" }
+  | { ok: false; motivo: "limite-do-dia" }
   | { ok: false; motivo: "duplicada" }
-  | { ok: false; motivo: "falha" };
+  | { ok: false; motivo: "falha" }
+  | { ok: false; motivo: "humano"; fichaNova: string };
 
-export type MotivoDoErro = "limite" | "duplicada" | "invalida" | "falha";
+export type MotivoDoErro = "limite" | "limite-do-dia" | "duplicada" | "invalida" | "falha";
 
 const NIVEIS = 5;
 
@@ -35,13 +37,14 @@ function camposDaCadeia(erro: unknown): { code?: string; constraint?: string } {
 }
 
 /**
- * Traduz o erro do banco em uma de quatro palavras. Lê só `code` e `constraint` do erro e da cadeia `cause` (até cinco níveis), tanto do
+ * Traduz o erro do banco em uma de cinco palavras. Lê só `code` e `constraint` do erro e da cadeia `cause` (até cinco níveis), tanto do
  * `ErroDeBanco` sanitizado quanto do erro cru do driver. Nunca lança e nunca lê `message`, `detail` nem `query`.
  */
 export function traduzirErroDeEnvio(erro: unknown): MotivoDoErro {
   try {
     const { code, constraint } = camposDaCadeia(erro);
     if (code === "P0001" && constraint === "limite_de_pendentes") return "limite";
+    if (code === "P0001" && constraint === "limite_por_dia") return "limite-do-dia";
     if (code === "23505" && constraint === "proposta_de_fonte_duplicada") return "duplicada";
     if (code === "23514") return "invalida";
     return "falha";
@@ -74,12 +77,20 @@ export async function enviarProposta(
       );
       const linha = r.rows[0] as { id?: unknown } | undefined;
       if (typeof linha?.id !== "string") throw new Error("insercao sem id");
+      // O crédito opcional (0065) vai na MESMA transação: sem a Proposta, não há crédito; sem pedido, não há linha (anônimo).
+      if (p.creditoNome !== null) {
+        await tx.execute(
+          sql`insert into privado.credito_de_proposta (proposta_id, estudante_id, nome)
+              values (${linha.id}::uuid, ${estudanteId}::uuid, ${p.creditoNome})`,
+        );
+      }
       return linha.id;
     });
     return { ok: true, id };
   } catch (erro) {
     const motivo = traduzirErroDeEnvio(erro);
     if (motivo === "limite") return { ok: false, motivo: "limite" };
+    if (motivo === "limite-do-dia") return { ok: false, motivo: "limite-do-dia" };
     if (motivo === "duplicada") return { ok: false, motivo: "duplicada" };
     // O banco recusou o formato (a aplicação já validou: só chega aqui se os dois divergirem); sem campo conhecido, o nome genérico.
     if (motivo === "invalida")

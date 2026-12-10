@@ -36,6 +36,8 @@ export type PropostaNaFila = {
   decisao: { decisao: "aprovada" | "recusada"; motivo: string; decididaEm: string } | null;
   /** Só a aprovada gera o rascunho de ficha. */
   tarefaDeFicha: boolean;
+  /** O nome que a pessoa pediu para o crédito público (0065), ou `null` (anônimo). O Admin o lê ANTES de aprovar para poder removê-lo. */
+  creditoNome: string | null;
 };
 
 export type PaginaDaFila = { itens: PropostaNaFila[]; proximoCursor: string | null };
@@ -112,6 +114,7 @@ type Linha = {
   decisao_motivo: string | null;
   decidida_em: string | null;
   tem_tarefa: boolean;
+  credito_nome: string | null;
   chave: string;
 };
 
@@ -133,6 +136,7 @@ function paraItem(l: Linha): PropostaNaFila {
     situacao: l.decisao ?? "pendente",
     decisao,
     tarefaDeFicha: l.decisao === "aprovada" && l.tem_tarefa,
+    creditoNome: l.credito_nome ?? null,
   };
 }
 
@@ -181,10 +185,12 @@ export async function lerFilaComSessao(
                p.autor, p.titulo, p.edicao, p.motivo, p.endereco, p.origem,
                d.decisao, d.motivo as decisao_motivo, d.decidida_em::text as decidida_em,
                (t.id is not null) as tem_tarefa,
+               c.nome as credito_nome,
                ${chave} as chave
           from privado.proposta_de_fonte p
           left join admin.decisao_de_proposta_de_fonte d on d.proposta_id = p.id
           left join admin.tarefa_de_ficha t on t.proposta_id = p.id
+          left join privado.credito_de_proposta c on c.proposta_id = p.id
          where ${situacao} and ${depois}
          order by ${ordem}
          limit ${POR_PAGINA + 1}`);
