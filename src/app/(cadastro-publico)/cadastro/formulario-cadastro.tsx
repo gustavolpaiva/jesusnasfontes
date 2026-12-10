@@ -131,7 +131,7 @@ function Passos({
       </form>
       <p className="text-meta text-ink-muted">
         Já tem conta?{" "}
-        <Link href="/entrar" className="inline-flex min-h-11 items-center underline">
+        <Link href="/entrar" className="inline-flex min-h-11 min-w-11 items-center underline">
           Entrar
         </Link>
       </p>

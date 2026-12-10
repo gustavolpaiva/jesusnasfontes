@@ -53,7 +53,7 @@ const PASTA_DE_MIGRACOES = join(
   "migrations",
 );
 
-// As colunas novas de `privado` e `admin` desde a 0057 (migrações 0058 a 0063), uma por linha: esquema.tabela.coluna.
+// As colunas novas de `privado` e `admin` desde a 0057 (migrações 0058 a 0065), uma por linha: esquema.tabela.coluna.
 const COLUNAS_NOVAS = [
   // 0058: o retorno do Estudante (privado)
   "privado.retorno.alvo",
@@ -88,6 +88,17 @@ const COLUNAS_NOVAS = [
   "admin.convite.moderado_por",
   "admin.convite.motivo_moderacao",
   "admin.convite.origem",
+  // 0065: o crédito opcional a quem propôs uma Fonte. DECLARADO: `privado.credito_de_proposta.nome` é dado pessoal novo (o nome que a própria
+  // pessoa escolhe), guardado SÓ quando ela marca a opção e publicado por ESCOLHA dela; some com a retirada do crédito e com a conta (on delete
+  // cascade). Não é nome de cadastro nem de terceiro. A frase do aviso sobre isso está PENDENTE de revisão jurídica e NÃO é publicada
+  // (`aviso-pendente.ts`): o sha256 do aviso abaixo segue o do commit base. Além da tabela, a 0065 marca a ficha: `admin.tarefa_de_ficha`
+  // ganha a marca `de_proposta` e a ligação `fonte_id` (identificadores internos, nenhum dado de pessoa). A 0064 (teto diário) não cria coluna.
+  "privado.credito_de_proposta.criada_em",
+  "privado.credito_de_proposta.estudante_id",
+  "privado.credito_de_proposta.nome",
+  "privado.credito_de_proposta.proposta_id",
+  "admin.tarefa_de_ficha.de_proposta",
+  "admin.tarefa_de_ficha.fonte_id",
 ].sort();
 
 /** Radicais proibidos em coluna nova: nome de pessoa, telefone, rede, campanha e origem de marketing. `origem` é tratada à parte. */

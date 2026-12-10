@@ -287,15 +287,18 @@ function FormularioDoRetorno({
           {opcoes.map((o) => (
             <label
               key={o.valor}
-              className="text-ui inline-flex min-h-11 w-fit cursor-pointer items-center gap-3"
+              className="text-ui inline-flex min-h-11 w-fit cursor-pointer items-center gap-1"
             >
+              {/* O próprio `<input>` mede 44 px (alvo de toque, medido pela varredura de reflow); o disco de 24 px é desenhado dentro dele
+                  (anel de 2 px; marcado, ponto de 12 px). Em modo de alto contraste (`forced-colors`) o desenho de fundo é descartado, então
+                  volta o rádio nativo. */}
               <input
                 type="radio"
                 name={c}
                 value={o.valor}
                 checked={valores[c] === o.valor}
                 onChange={() => alterar(c, o.valor)}
-                className="size-6 shrink-0 accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="size-11 shrink-0 cursor-pointer appearance-none rounded-full text-ink [background:radial-gradient(circle,transparent_0_10px,currentColor_10px_12px,transparent_12px)] checked:[background:radial-gradient(circle,currentColor_0_6px,transparent_6px_10px,currentColor_10px_12px,transparent_12px)] forced-colors:appearance-auto focus-visible:outline-2 focus-visible:outline-offset-[-10px] focus-visible:outline-ring"
               />
               {o.rotulo}
             </label>

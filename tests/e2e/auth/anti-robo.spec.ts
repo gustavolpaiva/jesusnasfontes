@@ -60,6 +60,7 @@ async function novoEstudante(page: Page, apelido: string): Promise<string> {
 
 test("a armadilha é invisível e inalcançável para a pessoa, mas está no formulário", async ({
   page,
+  browserName,
 }) => {
   await isolarIp(page);
   await page.goto("/entrar");
@@ -73,7 +74,9 @@ test("a armadilha é invisível e inalcançável para a pessoa, mas está no for
   expect((caixa?.x ?? 0) + (caixa?.width ?? 0)).toBeLessThan(0);
   await expect(page.locator('[data-slot="armadilha"]')).toHaveAttribute("aria-hidden", "true");
   await expect(page.locator(FICHA)).toHaveAttribute("value", /^\d{10,15}\.[0-9a-f]{64}$/);
-  // O Tab não passa pela armadilha: do campo de e-mail vai ao botão.
+  // O Tab não passa pela armadilha: do campo de e-mail vai ao botão. No WebKit (celular) o Tab do Safari só percorre controles com a opção do
+  // sistema ligada e não chega ao botão: o mesmo motivo pelo qual `fase/teclado.spec.ts` pula o WebKit. O `tabindex=-1` acima segue medido nele.
+  if (browserName === "webkit") return;
   await page.getByLabel("E-mail").focus();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Enviar acesso" })).toBeFocused();

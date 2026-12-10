@@ -1,11 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { linhaDeCredito } from "@/modules/credito-de-fonte/textos";
-import {
-  FRASE_DO_CREDITO_PENDENTE_REVISAO_JURIDICA,
-  hashDoAviso,
-  secoesDoAviso,
-  textoDoAviso,
-} from "@/modules/privacidade/aviso";
+import { hashDoAviso, secoesDoAviso, textoDoAviso } from "@/modules/privacidade/aviso";
+import { FRASE_DO_CREDITO_PENDENTE_REVISAO_JURIDICA } from "@/modules/privacidade/aviso-pendente";
 import { LIMITES, lerNomeDoCredito, lerProposta } from "@/modules/propostas-de-fonte/campos";
 import { mensagemDeCampo } from "@/modules/propostas-de-fonte/textos";
 

@@ -51,6 +51,14 @@ function folhas(saida: unknown, acc: string[] = []): string[] {
   return acc;
 }
 
+/** Troca a metade solta de um par substituto (fragmento cortado no meio de um emoji) por U+FFFD: `encodeURIComponent` lança nela. */
+function semSubstitutoSolto(valor: string): string {
+  return valor.replace(
+    /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g,
+    "�",
+  );
+}
+
 /**
  * `true` se `valor` aparece em `saida` (qualquer coisa serializável) em QUALQUER forma: literal, sem distinção de caixa, em NFC, com o escape
  * do JSON, codificado na URL (também com `saida` decodificada) e, quando o valor tem pelo menos 8 letras/dígitos, o esqueleto alfanumérico.
@@ -65,7 +73,11 @@ export function vazou(saida: unknown, valor: string): boolean {
     forma(desescapar(texto)),
     forma(decodificar(desescapar(texto))),
   ];
-  const procurados = [forma(valor), forma(escapado), forma(encodeURIComponent(valor))];
+  const procurados = [
+    forma(valor),
+    forma(escapado),
+    forma(encodeURIComponent(semSubstitutoSolto(valor))),
+  ];
   if (alvos.some((alvo) => procurados.some((p) => p.length > 0 && alvo.includes(p)))) return true;
   const chave = esqueleto(valor);
   if (chave.length < MINIMO_DO_ESQUELETO) return false;

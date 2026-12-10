@@ -33,7 +33,10 @@ export function useFichaDeTempo(inicial: string, nova?: string): string {
 export function CamposDeHumano({ escopo, ficha }: { escopo: string; ficha: string }) {
   return (
     <>
-      <div aria-hidden="true" style={FORA_DA_TELA} data-slot="armadilha">
+      {/* `sr-only` (recorte por técnica, a mesma do texto só para leitor de tela) junto da posição fora da tela: as varreduras de reflow
+          e de alvo de toque tratam `.sr-only` como recortado de propósito; sem a classe, o `overflow: hidden` de 1 px sobre o rótulo e o
+          campo (175 px de conteúdo) era medido como texto cortado. A posição continua fora da tela e o `aria-hidden` esconde do leitor. */}
+      <div aria-hidden="true" className="sr-only" style={FORA_DA_TELA} data-slot="armadilha">
         <label htmlFor={`${escopo}-${CAMPO_DA_ARMADILHA}`}>Deixe em branco</label>
         <input
           id={`${escopo}-${CAMPO_DA_ARMADILHA}`}
