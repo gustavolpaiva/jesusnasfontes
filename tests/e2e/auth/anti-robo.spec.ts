@@ -4,7 +4,11 @@ import path from "node:path";
 import { expect as esperar, type Page, test } from "@playwright/test";
 import { emitirFicha } from "../../../src/lib/humano";
 import { RECUSA_DE_HUMANO } from "../../../src/lib/humano-comum";
-import { comCadastroAberto, limparCadastroAberto } from "../../support/cadastro-aberto-e2e";
+import {
+  comCadastroAberto,
+  limparCadastroAberto,
+  travarChaveNoArquivo,
+} from "../../support/cadastro-aberto-e2e";
 import { emailsPara } from "../../support/caixa-de-email";
 import { esperarHidratado } from "../../support/hidratacao";
 import {
@@ -25,6 +29,8 @@ import { conferirBancoDescartavel } from "../../support/propostas-de-fonte-e2e";
 // da armadilha). O mínimo de 3 s cai para 0 só no e2e (`JNF_E2E_ESPERA_MINIMA_MS`, scripts/dev/e2e.ts); o mínimo e a validade têm prova unitária.
 // Com `CAPTURAS_ANTI_ROBO=<pasta>`, o teste do cadastro grava a captura de 390 px da recusa. Só `--project=computador`.
 test.describe.configure({ mode: "default", timeout: 180_000 });
+// O texto de /entrar e a 404 de /cadastro dependem da chave: a trava a mantém desligada fora dos `comCadastroAberto` (ver `segurarTravaDaChave`).
+travarChaveNoArquivo(test);
 const expect = esperar.configure({ timeout: 30000 });
 
 const PREFIXO = `anti-robo-${randomBytes(4).toString("hex")}`;

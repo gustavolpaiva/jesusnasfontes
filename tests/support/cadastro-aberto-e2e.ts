@@ -103,6 +103,20 @@ async function executar<T>(
   fn: (contexto: ContextoDaChave) => Promise<T>,
   opcoes: OpcoesDoApoio,
 ): Promise<T> {
+  // A trava (ver o fim do arquivo) vale do ponto de partida desligado até a prova de que voltou a desligada: outro worker não liga nem lê a chave no meio.
+  const soltar = await segurarTravaDaChave(opcoes);
+  try {
+    return await executarComTrava(ligarAChave, fn, opcoes);
+  } finally {
+    await soltar();
+  }
+}
+
+async function executarComTrava<T>(
+  ligarAChave: boolean,
+  fn: (contexto: ContextoDaChave) => Promise<T>,
+  opcoes: OpcoesDoApoio,
+): Promise<T> {
   const url = opcoes.urlDoDono ?? process.env.DATABASE_URL_OWNER;
   conferirBancoDescartavel(url);
   const urlConferida = url as string;
@@ -473,4 +487,149 @@ export async function limparCadastroAberto(
   } finally {
     await cliente.end().catch(() => {});
   }
+}
+
+// ───────────────────────── a trava da chave (um toggle por vez no banco da execução) ─────────────────────────
+//
+// A chave do cadastro aberto, o histórico dela e as contagens de `privado.*` são GLOBAIS no banco descartável da execução, e o Playwright roda
+// vários arquivos ao mesmo tempo (3 workers, `fullyParallel`). Quem liga a chave (`comCadastroAberto`, `comTextoJuridicoLiberado`) ou AFIRMA a partida
+// desligada (`chave.spec`, `sem-email-em-log`, ...) disputava o mesmo estado: o spec que esperava "fechada" lia "aberta" no meio do teste de outro worker.
+//
+// A trava é consultiva do Postgres (`pg_advisory_lock`), de SESSÃO, numa conexão própria por processo de teste, com chave fixa: quem liga e quem afirma
+// "desligada" entram um de cada vez. Solta ao desfazer; se o processo morre, o servidor solta sozinho ao fechar a conexão. É REENTRANTE por processo
+// (contador): um arquivo que a segura de `beforeAll` a `afterAll` pode chamar `comCadastroAberto` dentro dos testes sem se travar. O tempo esperando a
+// trava NÃO conta no prazo do teste (o prazo sobe pelo tempo esperado), para o teste curto que espera um arquivo longo não estourar por causa da fila.
+const CHAVE_DA_TRAVA = "jnf-e2e-chave-do-cadastro-aberto";
+/** Quanto uma execução espera a trava antes de desistir com erro (nunca espera para sempre). */
+export const ESPERA_MAXIMA_DA_TRAVA_MS = 25 * 60_000;
+const PASSO_DA_TRAVA_MS = 250;
+
+let trava: { cliente: pg.Client; usos: number } | null = null;
+let obtendo: Promise<void> | null = null;
+
+/**
+ * Prazo do teste (ou do gancho) que fica parado enquanto espera: lê o prazo UMA vez e a cada chamada fixa `base + total esperado`. Somar ao
+ * `info.timeout` lido de novo não funciona (medido: num gancho ele devolve sempre o prazo-base, e o gancho estourava em 125 s).
+ */
+async function criarRelogioParado(): Promise<(esperadoMs: number) => void> {
+  try {
+    const { test } = await import("@playwright/test");
+    const info = test.info();
+    const base = info.timeout;
+    let total = 0;
+    return (esperadoMs) => {
+      total += esperadoMs;
+      info.setTimeout(base + total);
+    };
+  } catch {
+    // Fora do Playwright (teste de integração do vitest) não há prazo a estender.
+    return () => {};
+  }
+}
+
+async function adquirirTrava(url: string): Promise<void> {
+  const inicio = Date.now();
+  const estender = await criarRelogioParado();
+
+  const cliente = await conectarNoDescartavel(url);
+  cliente.on("error", () => {});
+  try {
+    // O prazo do teste (ou do gancho `beforeAll`) fica PARADO enquanto espera: a cada 5 s sobe o que passou. Estender só depois de obter a trava
+    // não basta, o gancho estoura antes (medido: "beforeAll hook timeout of 60000ms exceeded").
+    let ultimaExtensao = inicio;
+    for (;;) {
+      const r = await cliente.query<{ ok: boolean }>(
+        "select pg_try_advisory_lock(hashtext($1)) as ok",
+        [CHAVE_DA_TRAVA],
+      );
+      if (r.rows[0]?.ok) break;
+      if (Date.now() - ultimaExtensao >= 5000) {
+        const agora = Date.now();
+        estender(agora - ultimaExtensao);
+        ultimaExtensao = agora;
+      }
+      if (Date.now() - inicio > ESPERA_MAXIMA_DA_TRAVA_MS) {
+        throw new Error(
+          `A trava da chave do cadastro aberto não ficou livre em ${ESPERA_MAXIMA_DA_TRAVA_MS / 60_000} min (outro arquivo a segura).`,
+        );
+      }
+      await new Promise((resolver) => setTimeout(resolver, PASSO_DA_TRAVA_MS));
+    }
+  } catch (erro) {
+    await cliente.end().catch(() => {});
+    throw erro;
+  }
+  trava = { cliente, usos: 1 };
+}
+
+/**
+ * Segura a trava da chave até o `soltar` devolvido. Reentrante por processo. Confere o banco descartável antes de qualquer conexão.
+ * Quem afirma "a chave está desligada" lê o estado SÓ com a trava na mão: ninguém liga a chave enquanto ela dura.
+ */
+export async function segurarTravaDaChave(
+  opcoes: OpcoesDoApoio = {},
+): Promise<() => Promise<void>> {
+  const url = opcoes.urlDoDono ?? process.env.DATABASE_URL_OWNER;
+  conferirBancoDescartavel(url);
+  while (obtendo) await obtendo.catch(() => {});
+  if (trava) {
+    trava.usos += 1;
+  } else {
+    obtendo = adquirirTrava(url as string);
+    try {
+      await obtendo;
+    } finally {
+      obtendo = null;
+    }
+  }
+  let solta = false;
+  return async () => {
+    if (solta) return;
+    solta = true;
+    const atual = trava;
+    if (!atual) return;
+    atual.usos -= 1;
+    if (atual.usos > 0) return;
+    trava = null;
+    try {
+      await atual.cliente.query("select pg_advisory_unlock_all()");
+    } finally {
+      await atual.cliente.end().catch(() => {});
+    }
+  };
+}
+
+/**
+ * Roda `fn` com a trava da chave na mão, SEM ligar nada: para o teste que AFIRMA a partida desligada (`aberto = false`, 404 do cadastro, texto de
+ * entrada do grupo fechado) e não pode ler a chave no meio do teste de outro worker. Solta no `finally`.
+ */
+export async function comChaveDesligadaGarantida<T>(
+  fn: () => Promise<T>,
+  opcoes: OpcoesDoApoio = {},
+): Promise<T> {
+  const soltar = await segurarTravaDaChave(opcoes);
+  try {
+    return await fn();
+  } finally {
+    await soltar();
+  }
+}
+
+/**
+ * Segura a trava da chave no arquivo INTEIRO (de `beforeAll` a `afterAll`): para o spec sem `beforeAll`/`afterAll` próprios que tem teste dependente da
+ * chave desligada fora dos `comCadastroAberto`. Quem já tem esses ganchos chama `segurarTravaDaChave` neles, para soltar DEPOIS das provas.
+ * Uso: `travarChaveNoArquivo(test)` logo depois dos imports do spec.
+ */
+export function travarChaveNoArquivo(t: {
+  beforeAll: (fn: () => Promise<void>) => void;
+  afterAll: (fn: () => Promise<void>) => void;
+}): void {
+  let soltar: (() => Promise<void>) | null = null;
+  t.beforeAll(async () => {
+    soltar = await segurarTravaDaChave();
+  });
+  t.afterAll(async () => {
+    await soltar?.();
+    soltar = null;
+  });
 }

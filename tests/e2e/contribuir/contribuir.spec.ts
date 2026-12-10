@@ -1,11 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { comCadastroAberto } from "../../support/cadastro-aberto-e2e";
+import { comCadastroAberto, travarChaveNoArquivo } from "../../support/cadastro-aberto-e2e";
 import { esperarHidratado } from "../../support/hidratacao";
 import { convidarParaTeste, emailDeTeste, entrarPorLink } from "../../support/login-e2e";
 
 // A página Contribuir (pedido do dono, 10/12/2026): só liga ao que já existe, e o projeto aberto, gratuito e filantrópico fica evidente
 // (rodapé global, convite em /contribuir, créditos e, com o cadastro aberto, a entrada).
 test.describe.configure({ mode: "serial", timeout: 120_000 });
+// O texto de entrada e a página dependem da chave: a trava a mantém desligada fora dos `comCadastroAberto` (ver `segurarTravaDaChave`).
+travarChaveNoArquivo(test);
 
 const FRASE_DO_RODAPE = "Projeto filantrópico, gratuito e de código aberto.";
 

@@ -1,4 +1,5 @@
 import { expect as esperar, type Page, test } from "@playwright/test";
+import { segurarTravaDaChave } from "../../support/cadastro-aberto-e2e";
 import { esperarHidratado } from "../../support/hidratacao";
 import { entrarComoAdmin } from "../../support/login-admin-e2e";
 import {
@@ -26,6 +27,7 @@ const MSG_JURIDICA = "O texto jurídico ainda não foi liberado pelo dono.";
 const MSG_CURTA = "Escreva a referência da ordem, com pelo menos 3 caracteres.";
 
 let historicoNoInicio = -1;
+let soltarChave: (() => Promise<void>) | null = null;
 
 const aberto = () => lerTexto("select aberto::text as t from admin.cadastro_aberto_config");
 const liberado = () =>
@@ -36,6 +38,8 @@ const dialogo = (page: Page) => page.getByRole("alertdialog");
 // biome-ignore lint/correctness/noEmptyPattern: o Playwright exige o padrão de desestruturação no primeiro argumento
 test.beforeAll(async ({}) => {
   conferirBancoDescartavel(process.env.DATABASE_URL_OWNER);
+  // A chave e o histórico dela são globais no banco da execução: a trava os mantém quietos para este arquivo (ver `segurarTravaDaChave`).
+  soltarChave = await segurarTravaDaChave();
   // Controle de partida: a chave nasce fechada e o texto jurídico, não liberado.
   expect(await aberto()).toBe("false");
   expect(await liberado()).toBe("false");
@@ -43,10 +47,14 @@ test.beforeAll(async ({}) => {
 });
 
 test.afterAll(async () => {
-  // A prova do fim (regra 17): fechada, não liberada, nenhuma mudança gravada por esta spec.
-  expect(await aberto()).toBe("false");
-  expect(await liberado()).toBe("false");
-  expect(await historico()).toBe(historicoNoInicio);
+  try {
+    // A prova do fim (regra 17): fechada, não liberada, nenhuma mudança gravada por esta spec.
+    expect(await aberto()).toBe("false");
+    expect(await liberado()).toBe("false");
+    expect(await historico()).toBe(historicoNoInicio);
+  } finally {
+    await soltarChave?.();
+  }
 });
 
 /** Abre o diálogo de Ligar mesmo com o botão desabilitado: o atributo é tirado no navegador (a ação e o banco é que decidem). */
