@@ -39,8 +39,11 @@ function Secao({
 export function PaginaDaFicha({
   ficha,
   linkDaCarta = false,
+  informarErro = null,
 }: {
   ficha: FichaLida;
+  /** O link "Informar um erro" (só na leitura do Estudante; a prévia do Admin não o leva). */
+  informarErro?: React.ReactNode;
   /** Só quando a carta de neutralidade está publicada (D-08): o link nunca leva a uma página vazia. */
   linkDaCarta?: boolean;
 }) {
@@ -62,6 +65,7 @@ export function PaginaDaFicha({
         <h1 className="text-display text-balance [overflow-wrap:anywhere]">{ficha.titulo}</h1>
         {meta ? <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">{meta}</p> : null}
         <SeloNivel nivel="academica" />
+        {informarErro}
       </header>
 
       {ficha.situacao.tipo === "verificada" ? (

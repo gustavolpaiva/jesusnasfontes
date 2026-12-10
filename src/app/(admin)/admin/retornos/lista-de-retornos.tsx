@@ -1,18 +1,21 @@
 import { CircleCheck, CircleDashed, CircleX } from "lucide-react";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { EmptyState } from "@/components/estado/empty-state";
 import { Badge } from "@/components/ui/badge";
 import type { Filtro, RetornoNaFila } from "@/modules/retornos/admin-leitura";
+import { rotaDaMarca } from "@/modules/retornos/marca";
 import { SELOS } from "@/modules/retornos/situacao";
 import { MENSAGENS_DA_FILA, ROTULO_DO_ALVO, ROTULO_DO_TIPO } from "@/modules/retornos/textos";
 
 // A fila de Retornos do Admin (RET-04; AD6-03, AD6-35; UI-SPEC Tela 3), SÓ LEITURA. Tudo o que vem do Retorno (texto, referência,
-// motivo da decisão) é texto de terceiro: entra só como texto React, nunca como HTML. A referência é texto em fonte de código, SEM
-// `<a>`, sem `href`. O Estudante aparece só pelo identificador curto (8 hex). As ações de decisão (plano 06-17) entram por `renderAcoes`.
+// motivo da decisão) é texto de terceiro: entra só como texto React, nunca como HTML. A referência é texto em fonte de código; só o token
+// fechado de `marca.ts` ganha um link INTERNO, montado lá (nunca `href` de texto do Estudante). O Estudante aparece só pelo identificador curto (8 hex). As ações de decisão (plano 06-17) entram por `renderAcoes`.
 
 const ROTULO_DA_REFERENCIA = "Referência informada (texto)";
 const SEM_REFERENCIA = "Nenhuma referência informada.";
 const LER_O_TEXTO = "Ler o texto completo";
+const ABRIR_O_CONTEUDO = "Abrir o conteúdo marcado";
 /** Acima disto o texto pode passar de 6 linhas: ganha o recorte e o gatilho. */
 const TEXTO_LONGO = 300;
 
@@ -84,6 +87,24 @@ function Selo({ situacao }: { situacao: RetornoNaFila["situacao"] }) {
   );
 }
 
+/**
+ * O link ao conteúdo marcado pelo "Informar um erro": só aparece quando a referência é EXATAMENTE um token de `marca.ts`, e a rota
+ * é montada ali, no servidor, de partes validadas (rota interna fixa). Referência escrita à mão nunca vira link.
+ */
+function ConteudoMarcado({ marca }: { marca: string | null }) {
+  const rota = rotaDaMarca(marca);
+  if (!rota) return null;
+  return (
+    <Link
+      href={rota}
+      data-slot="conteudo-marcado"
+      className="text-ui inline-flex min-h-11 w-fit items-center underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+    >
+      {ABRIR_O_CONTEUDO}
+    </Link>
+  );
+}
+
 function Texto({ texto }: { texto: string }) {
   const longo = texto.length > TEXTO_LONGO;
   return (
@@ -144,6 +165,7 @@ export function ListaDeRetornos({ retornos, filtro, renderAcoes }: Props) {
             ) : (
               <span className="text-ui">{SEM_REFERENCIA}</span>
             )}
+            <ConteudoMarcado marca={r.referencia} />
           </div>
           {r.decisao ? (
             <div className="flex flex-col gap-2" data-slot="decisao-do-retorno">

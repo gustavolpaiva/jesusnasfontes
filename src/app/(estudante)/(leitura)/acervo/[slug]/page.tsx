@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { AvisoDeTraducao } from "@/components/acervo/aviso-de-traducao";
 import { BlocoProveniencia } from "@/components/acervo/bloco-proveniencia";
 import { ErroDoAcervo } from "@/components/acervo/erro-do-acervo";
+import { InformarUmErro } from "@/components/acervo/informar-um-erro";
 import { LinhaSecao } from "@/components/acervo/linha-fonte";
 import { PaginaDaFicha } from "@/components/acervo/pagina-da-ficha";
 import { ParagrafoFonte } from "@/components/acervo/paragrafo-fonte";
@@ -46,7 +47,15 @@ export default async function PaginaDaFonte({ params }: { params: Promise<{ slug
       </div>
     );
   }
-  if (ficha) return <PaginaDaFicha ficha={ficha} linkDaCarta={lerCarta() !== null} />;
+  if (ficha) {
+    return (
+      <PaginaDaFicha
+        ficha={ficha}
+        linkDaCarta={lerCarta() !== null}
+        informarErro={<InformarUmErro marca={{ alvo: "ficha", id: ficha.slug }} />}
+      />
+    );
+  }
   if (!lida) notFound();
   const { fonte, secoes, unica } = lida;
   const meta = [fonte.autor, fonte.epoca].filter(Boolean).join(" · ");
@@ -64,6 +73,7 @@ export default async function PaginaDaFonte({ params }: { params: Promise<{ slug
         <h1 className="text-display text-balance [overflow-wrap:anywhere]">{fonte.titulo}</h1>
         {meta ? <p className="text-meta text-ink-muted">{meta}</p> : null}
         <SeloNivel nivel={fonte.nivel} />
+        <InformarUmErro marca={{ alvo: "ficha", id: fonte.slug }} />
       </header>
 
       {fonte.traduzidaPorNos ? <AvisoDeTraducao /> : null}

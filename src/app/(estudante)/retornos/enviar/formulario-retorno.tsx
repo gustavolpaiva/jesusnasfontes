@@ -92,6 +92,8 @@ function Contador({
 
 type Props = {
   textos: TextosDoFormulario;
+  /** Pré-preenchimento já validado pela página (`marca.ts`); vale só na primeira geração: "Enviar outro" recomeça vazio. */
+  inicial?: Partial<Record<"tipo" | "alvo" | "referencia", string>>;
   /** A ficha de tempo da verificação de humano, emitida pela página (servidor); o servidor a troca por uma nova ao recusar. */
   ficha: string;
 };
@@ -99,12 +101,23 @@ type Props = {
 /** O ÚNICO ponto de reinício: "Enviar outro" troca a `key` e o React remonta tudo (estado da ação incluído). */
 export function FormularioDeRetorno(props: Props) {
   const [geracao, setGeracao] = useState(0);
+  const { inicial, ...resto } = props;
   return (
-    <FormularioDoRetorno key={geracao} {...props} aoReiniciar={() => setGeracao((g) => g + 1)} />
+    <FormularioDoRetorno
+      key={geracao}
+      {...resto}
+      {...(geracao === 0 && inicial ? { inicial } : {})}
+      aoReiniciar={() => setGeracao((g) => g + 1)}
+    />
   );
 }
 
-function FormularioDoRetorno({ textos, ficha, aoReiniciar }: Props & { aoReiniciar: () => void }) {
+function FormularioDoRetorno({
+  textos,
+  ficha,
+  inicial,
+  aoReiniciar,
+}: Props & { aoReiniciar: () => void }) {
   const [estado, acao, emAcao] = useActionState(enviarSemQueda, INICIAL);
   const [, iniciar] = useTransition();
   const fichaEmVigor = useFichaDeTempo(
@@ -115,7 +128,7 @@ function FormularioDoRetorno({ textos, ficha, aoReiniciar }: Props & { aoReinici
   // (rádios inclusive) ficam como a pessoa os deixou também nos erros.
   const pendente = emAcao;
   const id = useId();
-  const [valores, setValores] = useState<Valores>(VAZIOS);
+  const [valores, setValores] = useState<Valores>({ ...VAZIOS, ...inicial });
   const [locais, setLocais] = useState<Partial<Record<Campo, string>>>({});
   const [dispensados, setDispensados] = useState<ReadonlySet<Campo>>(new Set());
   const [estadoVisto, setEstadoVisto] = useState<EstadoDoRetorno>(INICIAL);

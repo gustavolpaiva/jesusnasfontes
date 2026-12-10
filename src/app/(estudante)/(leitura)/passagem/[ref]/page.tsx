@@ -2,6 +2,7 @@ import { asc, inArray } from "drizzle-orm";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
+import { InformarUmErro } from "@/components/acervo/informar-um-erro";
 import {
   ErroDoPainel,
   grupoDoSlug,
@@ -224,6 +225,7 @@ export default async function PaginaDaPassagem({
               {titulo} {ROTULO_TITULO_PROPOSTO_POR_IA}
             </p>
           ) : null}
+          <InformarUmErro marca={{ alvo: "passagem", id: endereco.canonico }} />
         </header>
         {leitura === "erro" ? <PassagemErro /> : <PassagemBiblica passagem={leitura} ancoras />}
         <PainelDaPassagem
