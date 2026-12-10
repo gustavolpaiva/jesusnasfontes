@@ -1,8 +1,7 @@
 import { StatusMessage } from "@/components/estado/status-message";
 import { LimparRascunhos } from "@/modules/caderno/limpar-rascunhos";
 import { lerSessao } from "@/modules/identidade/sessao";
-import { ConviteCadastro } from "./convite-cadastro";
-import { FormularioEntrada } from "./formulario-email";
+import { EntradaDoSite } from "./entrada-do-site";
 
 // Primeira tela de quem ainda não entrou. O estado do formulário (etapa 1 e 2) mora no cliente.
 export default async function PaginaEntrar({
@@ -36,8 +35,7 @@ export default async function PaginaEntrar({
       {/* Sair e apagar a conta levam o rascunho de Anotação deste aparelho embora (aviso de privacidade). */}
       <LimparRascunhos apagar={semSessao && (saiu === "1" || apagada === "1")} />
       {aviso ? <StatusMessage tipo={aviso.tipo}>{aviso.texto}</StatusMessage> : null}
-      <FormularioEntrada />
-      <ConviteCadastro />
+      <EntradaDoSite />
     </div>
   );
 }

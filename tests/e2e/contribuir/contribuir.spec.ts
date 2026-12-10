@@ -22,6 +22,10 @@ test("sem sessão: /contribuir leva à entrada e o rodapé da entrada traz a fra
   );
   // Controle negativo: com o cadastro fechado (o padrão), a entrada não oferece um link para um 404.
   await expect(page.locator("[data-slot='convite-cadastro']")).toHaveCount(0);
+  await expect(page.getByText("Este site é de um grupo fechado.")).toBeVisible();
+  await expect(
+    page.getByText("Ainda não tem convite? Peça a quem organiza o grupo."),
+  ).toBeVisible();
 });
 
 test("sem sessão: /creditos fala do projeto aberto, filantrópico e da licença MIT", async ({
@@ -35,12 +39,18 @@ test("sem sessão: /creditos fala do projeto aberto, filantrópico e da licença
   await expect(page.getByRole("contentinfo")).toContainText(FRASE_DO_RODAPE);
 });
 
-test("com o cadastro aberto, a entrada convida a pedir uma conta", async ({ page }) => {
+test("com o cadastro aberto, a entrada é neutra e tem uma só linha de convite", async ({
+  page,
+}) => {
   await comCadastroAberto(async () => {
     await page.goto("/entrar");
     const convite = page.locator("[data-slot='convite-cadastro']");
     await expect(convite).toBeVisible();
-    await expect(convite.getByRole("link", { name: "Peça a sua" })).toHaveAttribute(
+    await expect(page.getByText("Digite seu e-mail e enviaremos o acesso.")).toBeVisible();
+    await expect(page.getByText("grupo fechado")).toHaveCount(0);
+    await expect(page.getByText("Peça a quem organiza o grupo")).toHaveCount(0);
+    await expect(page.getByText("Ainda não tem conta?")).toHaveCount(1);
+    await expect(convite.getByRole("link", { name: "Crie a sua" })).toHaveAttribute(
       "href",
       "/cadastro",
     );

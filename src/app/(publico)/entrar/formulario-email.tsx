@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { StatusMessage } from "@/components/estado/status-message";
 import { LimiteDeQueda, type Queda, valorDe } from "@/components/formulario/limite-de-queda";
@@ -19,18 +20,32 @@ const ERROS = {
 } as const;
 
 // Dois passos na mesma rota. "Usar outro e-mail" remonta o formulário do zero.
-export function FormularioEntrada() {
+export function FormularioEntrada({ cadastroAberto = false }: { cadastroAberto?: boolean }) {
   const [rodada, setRodada] = useState(0);
   return (
     <LimiteDeQueda key={rodada}>
-      {(queda) => <Passos queda={queda} aoTrocarEmail={() => setRodada((n) => n + 1)} />}
+      {(queda) => (
+        <Passos
+          queda={queda}
+          aberto={cadastroAberto}
+          aoTrocarEmail={() => setRodada((n) => n + 1)}
+        />
+      )}
     </LimiteDeQueda>
   );
 }
 
 // A conexão que cai (06-51) remonta o formulário com o e-mail digitado e o mesmo erro `falha` do servidor; a ação do `<form>` segue sendo a
 // própria Server Action, para o envio antes da hidratação continuar valendo.
-function Passos({ queda, aoTrocarEmail }: { queda: Queda | null; aoTrocarEmail: () => void }) {
+function Passos({
+  queda,
+  aberto,
+  aoTrocarEmail,
+}: {
+  queda: Queda | null;
+  aberto: boolean;
+  aoTrocarEmail: () => void;
+}) {
   const [estado, acao, pendente] = useActionState(
     pedirEntrada,
     queda
@@ -79,8 +94,9 @@ function Passos({ queda, aoTrocarEmail }: { queda: Queda | null; aoTrocarEmail: 
     <div className="flex flex-col gap-6">
       <h1 className="text-display">Entrar</h1>
       <p className="text-leitura">
-        Este site é de um grupo fechado. Digite o e-mail para o qual você recebeu o convite e
-        enviaremos o acesso.
+        {aberto
+          ? "Digite seu e-mail e enviaremos o acesso."
+          : "Este site é de um grupo fechado. Digite o e-mail para o qual você recebeu o convite e enviaremos o acesso."}
       </p>
       <form action={acao} data-queda="email" noValidate className="flex flex-col gap-6">
         <Field>
@@ -113,9 +129,19 @@ function Passos({ queda, aoTrocarEmail }: { queda: Queda | null; aoTrocarEmail: 
           Enviar acesso
         </Button>
       </form>
-      <p className="text-meta text-ink-muted">
-        Ainda não tem convite? Peça a quem organiza o grupo.
-      </p>
+      {aberto ? (
+        <p className="text-meta text-ink-muted" data-slot="convite-cadastro">
+          Ainda não tem conta?{" "}
+          <Link href="/cadastro" className="underline">
+            Crie a sua
+          </Link>{" "}
+          para contribuir com fontes e melhorias. O projeto é aberto e gratuito.
+        </p>
+      ) : (
+        <p className="text-meta text-ink-muted">
+          Ainda não tem convite? Peça a quem organiza o grupo.
+        </p>
+      )}
     </div>
   );
 }
