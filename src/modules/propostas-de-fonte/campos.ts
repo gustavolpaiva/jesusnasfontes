@@ -20,6 +20,12 @@ export const LIMITES = Object.freeze({
  */
 export const LIMITE_DE_PENDENTES = 5;
 
+/**
+ * PROVISORIO (pedido do dono, 10/12/2026): 10 Propostas por Estudante em 24 horas, contadas todas (inclusive as já decididas), contra envio em
+ * massa por quem tem conta. O número vive também na migração 0064 (função SQL): mudá-lo exige NOVA migração.
+ */
+export const LIMITE_POR_DIA = 10;
+
 export const ORIGENS = ["formulario", "assistente"] as const;
 export type Origem = (typeof ORIGENS)[number];
 

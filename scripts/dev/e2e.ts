@@ -80,6 +80,9 @@ async function main(): Promise<number> {
         // Segredo da biblioteca de entrada: aleatório por execução, nunca o do cofre.
         BETTER_AUTH_SECRET: randomBytes(32).toString("hex"),
         MAIL_TRANSPORT: "arquivo",
+        // Verificação de humano (`src/lib/humano.ts`): o e2e envia o formulário em milissegundos (inclusive ANTES da hidratação), então o mínimo de 3 s entre a
+        // carga e o envio cai para 0 SÓ aqui. O servidor só honra a variável com `JNF_E2E=1` (entregue abaixo, com o Assistente), sem Vercel e fora de produção.
+        JNF_E2E_ESPERA_MINIMA_MS: "0",
         // Responsável e contato do aviso de privacidade: valores de teste, nunca os do cofre.
         AVISO_RESPONSAVEL: "Responsável de teste",
         AVISO_CONTATO: "contato@convite.example",

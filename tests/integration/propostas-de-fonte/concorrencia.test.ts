@@ -132,6 +132,11 @@ describe.skipIf(emNeon())("concorrência das Propostas de fonte (plano 05-24)", 
     banco = preparado.banco;
     dono = new pg.Client({ connectionString: banco.url });
     await dono.connect();
+    // O teto diário (migração 0064) tem teste e autoverificação próprios: aqui o gatilho dele sai do banco DESTE arquivo, que mede a 0057 sozinha
+    // (a contagem de gatilhos da autoverificação e o `reaplicar` da migração não conhecem o da 0064).
+    await dono.query(
+      "drop trigger if exists limitar_propostas_por_dia on privado.proposta_de_fonte",
+    );
     pool = new pg.Pool({
       connectionString: urlDoPapel("app", { agrupada: false }, preparado.env),
       max: 8,

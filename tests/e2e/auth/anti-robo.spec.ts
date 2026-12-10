@@ -1,0 +1,201 @@
+import { randomBytes } from "node:crypto";
+import { mkdirSync } from "node:fs";
+import path from "node:path";
+import { expect as esperar, type Page, test } from "@playwright/test";
+import { RECUSA_DE_HUMANO } from "../../../src/lib/humano-comum";
+import { comCadastroAberto, limparCadastroAberto } from "../../support/cadastro-aberto-e2e";
+import { emailsPara } from "../../support/caixa-de-email";
+import { esperarHidratado } from "../../support/hidratacao";
+import {
+  contar,
+  convidarParaTeste,
+  emailDeTeste,
+  entrarPorLink,
+  escrever,
+  idDoUsuario,
+  isolarIp,
+  linhasDe,
+} from "../../support/login-e2e";
+import { conferirBancoDescartavel } from "../../support/propostas-de-fonte-e2e";
+
+// Verificação de humano (armadilha e ficha de tempo, `src/lib/humano.ts`) nos QUATRO formulários, pela página real, a Server Action e o banco descartável
+// (pedido do dono, 10/12/2026). Em cada um: com a armadilha preenchida a tela recusa com a frase genérica, o texto digitado fica e o banco NÃO muda
+// (nenhum e-mail enviado, nenhuma linha gravada); e o controle positivo prova que o mesmo formulário, com a armadilha vazia, é aceito (a recusa era mesmo
+// da armadilha). O mínimo de 3 s cai para 0 só no e2e (`JNF_E2E_ESPERA_MINIMA_MS`, scripts/dev/e2e.ts); o mínimo e a validade têm prova unitária.
+// Com `CAPTURAS_ANTI_ROBO=<pasta>`, o teste do cadastro grava a captura de 390 px da recusa. Só `--project=computador`.
+test.describe.configure({ mode: "default", timeout: 180_000 });
+const expect = esperar.configure({ timeout: 30000 });
+
+const PREFIXO = `anti-robo-${randomBytes(4).toString("hex")}`;
+const ARMADILHA = 'input[name="website"]';
+const FICHA = 'input[name="ficha_de_tempo"]';
+const donos: string[] = [];
+
+test.afterAll(async () => {
+  conferirBancoDescartavel(process.env.DATABASE_URL_OWNER);
+  for (const d of donos) {
+    await escrever("delete from privado.retorno where estudante_id = $1 and texto like $2", [
+      d,
+      `${PREFIXO}%`,
+    ]);
+    await escrever(
+      "delete from privado.proposta_de_fonte where estudante_id = $1 and titulo like $2",
+      [d, `${PREFIXO}%`],
+    );
+  }
+  await limparCadastroAberto(PREFIXO);
+});
+
+const recusaVisivel = (page: Page) => page.getByText(RECUSA_DE_HUMANO);
+
+async function novoEstudante(page: Page, apelido: string): Promise<string> {
+  const email = emailDeTeste(apelido);
+  await convidarParaTeste(email);
+  await entrarPorLink(page, email, "Trilhas");
+  const id = await idDoUsuario(email);
+  donos.push(id);
+  return id;
+}
+
+test("a armadilha é invisível e inalcançável para a pessoa, mas está no formulário", async ({
+  page,
+}) => {
+  await isolarIp(page);
+  await page.goto("/entrar");
+  await esperarHidratado(page.getByLabel("E-mail"));
+  const armadilha = page.locator(ARMADILHA);
+  await expect(armadilha).toHaveCount(1);
+  await expect(armadilha).toHaveAttribute("tabindex", "-1");
+  await expect(armadilha).toHaveAttribute("autocomplete", "off");
+  // Fora da tela e escondida de leitor de tela; a ficha é oculta e assinada pelo servidor (`<instante>.<64 hex>`).
+  const caixa = await armadilha.boundingBox();
+  expect((caixa?.x ?? 0) + (caixa?.width ?? 0)).toBeLessThan(0);
+  await expect(page.locator('[data-slot="armadilha"]')).toHaveAttribute("aria-hidden", "true");
+  await expect(page.locator(FICHA)).toHaveAttribute("value", /^\d{10,15}\.[0-9a-f]{64}$/);
+  // O Tab não passa pela armadilha: do campo de e-mail vai ao botão.
+  await page.getByLabel("E-mail").focus();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Enviar acesso" })).toBeFocused();
+});
+
+test("/entrar: armadilha preenchida ou ficha ausente é recusada, sem e-mail; o formulário limpo envia", async ({
+  page,
+}) => {
+  const endereco = emailDeTeste("anti-robo-entrar");
+  await convidarParaTeste(endereco);
+  // O convite já mandou o seu e-mail; o que se mede é o acréscimo (o link de acesso), que só a ação aceita envia.
+  const doConvite = emailsPara(endereco).length;
+  await isolarIp(page);
+  await page.goto("/entrar");
+  const campo = page.getByLabel("E-mail");
+  await esperarHidratado(campo);
+  await campo.fill(endereco);
+  await page.locator(ARMADILHA).fill("http://spam.example");
+  await page.getByRole("button", { name: "Enviar acesso" }).click();
+  await expect(recusaVisivel(page)).toBeVisible();
+  await expect(campo).toHaveValue(endereco);
+  expect(emailsPara(endereco)).toHaveLength(doConvite);
+
+  // Ficha ausente (robô que monta o POST sem ela): mesma recusa genérica.
+  await page.locator(ARMADILHA).fill("");
+  await page.locator(FICHA).evaluate((n) => n.remove());
+  await page.getByRole("button", { name: "Enviar acesso" }).click();
+  await expect(recusaVisivel(page)).toBeVisible();
+  expect(emailsPara(endereco)).toHaveLength(doConvite);
+
+  // Controle positivo: recarregado (ficha nova), com a armadilha vazia, o mesmo pedido segue.
+  await page.goto("/entrar");
+  await esperarHidratado(page.getByLabel("E-mail"));
+  await page.getByLabel("E-mail").fill(endereco);
+  await page.getByRole("button", { name: "Enviar acesso" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Verifique seu e-mail" })).toBeVisible();
+  await expect.poll(() => emailsPara(endereco).length).toBeGreaterThan(doConvite);
+});
+
+test("/cadastro: armadilha preenchida é recusada, sem convite nem e-mail; o formulário limpo envia", async ({
+  page,
+}) => {
+  const endereco = `${PREFIXO}-cadastro@exemplo.invalid`;
+  await comCadastroAberto(async () => {
+    await isolarIp(page);
+    await page.goto("/cadastro");
+    const campo = page.getByLabel("E-mail");
+    await esperarHidratado(campo);
+    await campo.fill(endereco);
+    await page.locator(ARMADILHA).fill("http://spam.example");
+    await page.getByRole("button", { name: "Receber o link" }).click();
+    await expect(recusaVisivel(page)).toBeVisible();
+    await expect(campo).toHaveValue(endereco);
+    expect(emailsPara(endereco)).toHaveLength(0);
+    expect(await linhasDe(endereco)).toEqual({ verificacoes: 0, usuarios: 0, convites: 0 });
+
+    const pasta = process.env.CAPTURAS_ANTI_ROBO;
+    if (pasta) {
+      mkdirSync(pasta, { recursive: true });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await recusaVisivel(page).scrollIntoViewIfNeeded();
+      await page.screenshot({ path: path.join(pasta, "anti-robo-cadastro-recusa-390.png") });
+      await page.setViewportSize({ width: 1280, height: 800 });
+    }
+
+    // Controle positivo: recarregado, armadilha vazia, o pedido segue (resposta única do cadastro).
+    await page.goto("/cadastro");
+    await esperarHidratado(page.getByLabel("E-mail"));
+    await page.getByLabel("E-mail").fill(endereco);
+    await page.getByRole("button", { name: "Receber o link" }).click();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Verifique seu e-mail" }),
+    ).toBeVisible();
+  });
+});
+
+test("/acervo/propor: armadilha preenchida é recusada e nada é gravado; o texto fica; limpo, a Proposta entra", async ({
+  page,
+}) => {
+  const id = await novoEstudante(page, "anti-robo-proposta");
+  const contarDe = () =>
+    contar("select count(*) as n from privado.proposta_de_fonte where estudante_id = $1", [id]);
+  const botao = page.getByRole("button", { name: "Enviar proposta", exact: true });
+  const titulo = `${PREFIXO} titulo ${randomBytes(4).toString("hex")}`;
+  await page.goto("/acervo/propor");
+  await esperarHidratado(botao);
+  await page.getByLabel("Autor", { exact: true }).fill("Autor de teste");
+  await page.getByLabel("Título", { exact: true }).fill(titulo);
+  await page.getByLabel("Edição", { exact: true }).fill("Edição de teste");
+  await page.getByLabel("Motivo", { exact: true }).fill("Motivo de teste genérico.");
+  await page.locator(ARMADILHA).fill("http://spam.example");
+  await botao.click();
+  await expect(recusaVisivel(page)).toBeVisible();
+  await expect(page.getByLabel("Título", { exact: true })).toHaveValue(titulo);
+  expect(await contarDe()).toBe(0);
+
+  await page.locator(ARMADILHA).fill("");
+  await botao.click();
+  await expect(page.getByRole("heading", { name: "Proposta enviada" })).toBeVisible();
+  expect(await contarDe()).toBe(1);
+});
+
+test("/retornos/enviar: armadilha preenchida é recusada e nada é gravado; o texto fica; limpo, o Retorno entra", async ({
+  page,
+}) => {
+  const id = await novoEstudante(page, "anti-robo-retorno");
+  const contarDe = () =>
+    contar("select count(*) as n from privado.retorno where estudante_id = $1", [id]);
+  const botao = page.getByRole("button", { name: "Enviar retorno", exact: true });
+  const texto = `${PREFIXO} retorno ${randomBytes(4).toString("hex")}`;
+  await page.goto("/retornos/enviar");
+  await esperarHidratado(botao);
+  await page.getByRole("radio", { name: "Ajuste", exact: true }).check();
+  await page.getByRole("radio", { name: "O site", exact: true }).check();
+  await page.getByLabel("O que você quer dizer", { exact: true }).fill(texto);
+  await page.locator(ARMADILHA).fill("http://spam.example");
+  await botao.click();
+  await expect(recusaVisivel(page)).toBeVisible();
+  await expect(page.getByLabel("O que você quer dizer", { exact: true })).toHaveValue(texto);
+  expect(await contarDe()).toBe(0);
+
+  await page.locator(ARMADILHA).fill("");
+  await botao.click();
+  await expect(page.getByRole("heading", { name: "Retorno enviado" })).toBeVisible();
+  expect(await contarDe()).toBe(1);
+});

@@ -4,6 +4,7 @@ import Link from "next/link";
 import {
   type FormEvent,
   type KeyboardEvent,
+  type ReactNode,
   useActionState,
   useEffect,
   useId,
@@ -17,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { RECUSA_DE_HUMANO } from "@/lib/humano-comum";
 import { type EstadoDoRetorno, enviarRetornoAcao } from "@/modules/retornos/acoes";
 import { normalizarTexto } from "@/modules/retornos/campos";
 import { semQuedaDeTransporte } from "./enviar-sem-queda";
@@ -45,6 +47,7 @@ export type TextosDoFormulario = {
   mensagens: Record<Campo, Record<string, string>>;
   enviado: string;
   limite: string;
+  limiteDoDia: string;
   repetido: string;
   falha: string;
 };
@@ -87,7 +90,11 @@ function Contador({
   );
 }
 
-type Props = { textos: TextosDoFormulario };
+type Props = {
+  textos: TextosDoFormulario;
+  /** Os campos da verificação de humano, emitidos pelo servidor (`CamposDeHumano`); vão dentro do `<form>` e viajam com o envio. */
+  humano: ReactNode;
+};
 
 /** O ÚNICO ponto de reinício: "Enviar outro" troca a `key` e o React remonta tudo (estado da ação incluído). */
 export function FormularioDeRetorno(props: Props) {
@@ -97,7 +104,7 @@ export function FormularioDeRetorno(props: Props) {
   );
 }
 
-function FormularioDoRetorno({ textos, aoReiniciar }: Props & { aoReiniciar: () => void }) {
+function FormularioDoRetorno({ textos, humano, aoReiniciar }: Props & { aoReiniciar: () => void }) {
   const [estado, acao, emAcao] = useActionState(enviarSemQueda, INICIAL);
   const [, iniciar] = useTransition();
   // A ação é chamada à mão (não por `action=` no form): assim o React não REINICIA o formulário depois de cada resposta, e os campos
@@ -152,10 +159,14 @@ function FormularioDoRetorno({ textos, aoReiniciar }: Props & { aoReiniciar: () 
   }
   const comErro = CAMPOS.filter((c) => erros[c]);
 
-  const aviso: "limite" | "repetido" | "falha" | null =
+  const aviso: "limite" | "limite-do-dia" | "repetido" | "falha" | "humano" | null =
     estado.situacao !== "erro"
       ? null
-      : estado.motivo === "limite" || estado.motivo === "repetido" || estado.motivo === "falha"
+      : estado.motivo === "limite" ||
+          estado.motivo === "limite-do-dia" ||
+          estado.motivo === "repetido" ||
+          estado.motivo === "falha" ||
+          estado.motivo === "humano"
         ? estado.motivo
         : campoDoServidor === null
           ? "falha"
@@ -359,12 +370,19 @@ function FormularioDoRetorno({ textos, aoReiniciar }: Props & { aoReiniciar: () 
           {textos.repetido}
         </StatusMessage>
       ) : null}
+      {aviso === "limite-do-dia" ? (
+        <StatusMessage tipo="aviso" acao={ver}>
+          {textos.limiteDoDia}
+        </StatusMessage>
+      ) : null}
       {aviso === "falha" ? <StatusMessage tipo="erro">{textos.falha}</StatusMessage> : null}
+      {aviso === "humano" ? <StatusMessage tipo="erro">{RECUSA_DE_HUMANO}</StatusMessage> : null}
 
       {grupo("tipo", textos.opcoesDoTipo)}
       {grupo("alvo", textos.opcoesDoAlvo)}
       {texto("texto", true)}
       {texto("referencia", false)}
+      {humano}
 
       <Button
         type="submit"

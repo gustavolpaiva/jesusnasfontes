@@ -32,6 +32,7 @@ export const FAIXA_DE_ORIGEM =
 export const MENSAGENS_DO_ENVIO = {
   enviada: "Feito. Um Admin vai ler a sua Proposta. Você acompanha a situação em Minhas propostas.",
   limite: `Atenção. Você já tem ${LIMITE_DE_PENDENTES} Propostas pendentes, que é o limite. Espere uma decisão para enviar outra.`,
+  limiteDoDia: "Atenção. Você chegou ao limite de envios de hoje. Tente amanhã.",
   duplicada: "Atenção. Você já propôs esta obra. Veja a situação em Minhas propostas.",
   falha:
     "Erro. Não foi possível enviar agora. O que você escreveu continua aqui. Tente de novo em instantes.",

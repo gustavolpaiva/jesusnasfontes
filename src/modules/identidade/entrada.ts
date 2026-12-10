@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { obterDb } from "@/db/cliente";
 import { sessao, verificacao } from "@/db/schema/entrada";
 import { obterAuth } from "@/lib/auth";
+import { conferirHumanoDoFormulario } from "@/lib/humano";
 import { registrarErro } from "@/lib/registro";
 import { darAcesso } from "./acesso";
 import { aceitarConvite, apagarCodigoDe, conviteAtivo, manterSoCodigoMaisRecente } from "./convite";
@@ -22,7 +23,11 @@ import { lerEmail } from "./normalizar-email";
 // A porta única de entrada. Server Actions: o que o navegador consegue chamar.
 
 export type EstadoEntrada =
-  | { etapa: "email"; emailDigitado: string; erro?: "vazio" | "malformado" | "limite" | "falha" }
+  | {
+      etapa: "email";
+      emailDigitado: string;
+      erro?: "vazio" | "malformado" | "limite" | "falha" | "humano";
+    }
   | { etapa: "verifique"; emailDigitado: string; email: string };
 
 export type ResultadoCodigo = {
@@ -37,6 +42,10 @@ export async function pedirEntrada(
   formData: FormData,
 ): Promise<EstadoEntrada> {
   const digitado = String(formData.get("email") ?? "").trim();
+  // Verificação de humano (armadilha e ficha de tempo, `humano.ts`): recusa genérica, o e-mail digitado fica. Vem antes de tocar limite ou e-mail.
+  if (!conferirHumanoDoFormulario(formData, "entrar").ok) {
+    return { etapa: "email", emailDigitado: digitado, erro: "humano" };
+  }
   if (digitado === "") return { etapa: "email", emailDigitado: "", erro: "vazio" };
   const email = lerEmail(digitado);
   if (!email) return { etapa: "email", emailDigitado: digitado, erro: "malformado" };

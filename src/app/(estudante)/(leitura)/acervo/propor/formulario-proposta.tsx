@@ -1,13 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
+import {
+  type FormEvent,
+  type KeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { StatusMessage } from "@/components/estado/status-message";
 import { Algarismos } from "@/components/ui/algarismos";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { CAMPO_DA_ARMADILHA, CAMPO_DA_FICHA, RECUSA_DE_HUMANO } from "@/lib/humano-comum";
 import { enviarPropostaAction } from "@/modules/propostas-de-fonte/acoes";
 
 // Formulário de envio da Proposta de fonte (PROP-01, PROP-02; AD5-05, AD5-10; UI-SPEC Tela 1; T-05-42, T-05-43).
@@ -28,13 +36,14 @@ export type TextosDoFormulario = {
   mensagens: Record<Campo, Record<string, string>>;
   enviada: string;
   limite: string;
+  limiteDoDia: string;
   duplicada: string;
   falha: string;
 };
 
 type Valores = Record<Campo, string>;
 const VAZIOS: Valores = { autor: "", titulo: "", edicao: "", motivo: "", endereco: "" };
-type Aviso = "limite" | "duplicada" | "falha" | null;
+type Aviso = "limite" | "limite-do-dia" | "duplicada" | "falha" | "humano" | null;
 
 // A unidade é a do servidor (`lerProposta`: `Array.from(t).length`, PONTOS DE CÓDIGO) e o teto é o mesmo `LIMITES`. O `maxlength` nativo
 // conta unidades UTF-16 (um caractere suplementar vale 2) e divergiria do contador e do servidor; por isso não é usado: o limite é
@@ -59,7 +68,12 @@ function Contador({ id, texto, teto }: { id: string; texto: string; teto: number
   );
 }
 
-type Props = { origem: "formulario" | "assistente"; textos: TextosDoFormulario };
+type Props = {
+  origem: "formulario" | "assistente";
+  textos: TextosDoFormulario;
+  /** Os campos da verificação de humano, emitidos pelo servidor (`CamposDeHumano`); vão dentro do `<form>` e viajam com o envio. */
+  humano: ReactNode;
+};
 
 /**
  * O ÚNICO ponto de reinício: "Propor outra" troca a `key` do formulário e o React o REMONTA do zero. Todo estado (valores, erros, aviso de
@@ -76,6 +90,7 @@ export function FormularioProposta(props: Props) {
 function FormularioDaProposta({
   origem,
   textos,
+  humano,
   aoReiniciar,
 }: Props & { aoReiniciar: () => void }) {
   const [valores, setValores] = useState<Valores>(VAZIOS);
@@ -141,6 +156,12 @@ function FormularioDaProposta({
       origem,
     };
     if (valores.endereco.trim() !== "") dados.endereco = valores.endereco;
+    // Os dois campos da verificação de humano são lidos do formulário (a armadilha só quem a preenche altera) e seguem junto, fora dos textos.
+    // Lidos pelo elemento, não por `FormData`: a guarda de arquivo do plano 05-21 acusa o identificador, e aqui só há texto.
+    for (const nome of [CAMPO_DA_ARMADILHA, CAMPO_DA_FICHA]) {
+      const campo = e.currentTarget.elements.namedItem(nome);
+      if (campo instanceof HTMLInputElement) dados[nome] = campo.value;
+    }
     try {
       const r = await enviarPropostaAction(dados);
       if (r.ok) {
@@ -287,13 +308,20 @@ function FormularioDaProposta({
           {textos.duplicada}
         </StatusMessage>
       ) : null}
+      {aviso === "limite-do-dia" ? (
+        <StatusMessage tipo="aviso" acao={ver}>
+          {textos.limiteDoDia}
+        </StatusMessage>
+      ) : null}
       {aviso === "falha" ? <StatusMessage tipo="erro">{textos.falha}</StatusMessage> : null}
+      {aviso === "humano" ? <StatusMessage tipo="erro">{RECUSA_DE_HUMANO}</StatusMessage> : null}
 
       {campo("autor")}
       {campo("titulo")}
       {campo("edicao")}
       {campo("motivo", true)}
       {campo("endereco")}
+      {humano}
 
       <Button
         type="submit"

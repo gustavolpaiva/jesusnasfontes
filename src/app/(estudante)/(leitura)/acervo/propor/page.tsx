@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { StatusMessage } from "@/components/estado/status-message";
+import { CamposDeHumano } from "@/components/formulario/campos-de-humano";
 import { exigirSessao } from "@/modules/identidade/sessao";
 import { LIMITES, lerOrigemDoParametro, type Problema } from "@/modules/propostas-de-fonte/campos";
 import {
@@ -58,6 +59,7 @@ const TEXTOS: TextosDoFormulario = {
   mensagens: mensagens(),
   enviada: semPalavra(MENSAGENS_DO_ENVIO.enviada),
   limite: semPalavra(MENSAGENS_DO_ENVIO.limite),
+  limiteDoDia: semPalavra(MENSAGENS_DO_ENVIO.limiteDoDia),
   duplicada: semPalavra(MENSAGENS_DO_ENVIO.duplicada),
   falha: semPalavra(MENSAGENS_DO_ENVIO.falha),
 };
@@ -84,7 +86,11 @@ export default async function PaginaPropor({
         <StatusMessage tipo="informacao">{semPalavra(FAIXA_DE_ORIGEM)}</StatusMessage>
       ) : null}
 
-      <FormularioProposta origem={origem} textos={TEXTOS} />
+      <FormularioProposta
+        origem={origem}
+        textos={TEXTOS}
+        humano={<CamposDeHumano escopo="proposta" />}
+      />
 
       <Link
         href="/acervo/propostas"

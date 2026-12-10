@@ -2,6 +2,7 @@
 
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
+import { conferirHumanoDoFormulario } from "@/lib/humano";
 import { registrarErro } from "@/lib/registro";
 import { cadastrar } from "./cadastrar";
 import { lerEmailDoCadastro } from "./campos";
@@ -14,7 +15,7 @@ import { cadastroAberto } from "./chave";
 // Os únicos estados que variam são a forma do que a pessoa digitou e a falha de infraestrutura, a mesma para qualquer causa.
 
 export type EstadoDoCadastro =
-  | { etapa: "email"; emailDigitado: string; erro?: "vazio" | "malformado" | "falha" }
+  | { etapa: "email"; emailDigitado: string; erro?: "vazio" | "malformado" | "falha" | "humano" }
   | { etapa: "enviado" };
 
 export async function pedirCadastro(
@@ -26,6 +27,10 @@ export async function pedirCadastro(
 
   const bruto = formData.get("email");
   const digitado = typeof bruto === "string" ? bruto.trim() : "";
+  // Verificação de humano (armadilha e ficha de tempo, `humano.ts`): logo depois da chave; recusa genérica, o e-mail digitado fica.
+  if (!conferirHumanoDoFormulario(formData, "cadastro").ok) {
+    return { etapa: "email", emailDigitado: digitado, erro: "humano" };
+  }
   const lido = lerEmailDoCadastro(bruto);
   if (!lido.ok) return { etapa: "email", emailDigitado: digitado, erro: lido.erro };
   try {
