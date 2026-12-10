@@ -103,6 +103,11 @@ const COLUNAS_NOVAS = [
 
 /** Radicais proibidos em coluna nova: nome de pessoa, telefone, rede, campanha e origem de marketing. `origem` é tratada à parte. */
 const PROIBIDO = /(^|_)(nome|name|telefone|phone|celular|ip|campanha|utm|origem_marketing)(_|$)/;
+/**
+ * Exceção EXATA ao radical proibido, decidida pelo dono (10/12/2026: crédito opcional com nome escolhido). Só esta coluna, pelo nome
+ * completo; qualquer outra coluna nova com radical de nome continua reprovando (controle negativo (e)).
+ */
+const NOME_DE_PESSOA_DECLARADO = new Set(["privado.credito_de_proposta.nome"]);
 const RADICAL_ORIGEM = /(^|_)origem(_|$)/;
 /** As únicas colunas com o radical `origem` e os únicos valores que a restrição de cada uma aceita. */
 const ORIGENS_PERMITIDAS: Record<string, { restricao: string; valores: string[] }> = {
@@ -148,7 +153,9 @@ function violacoes(base: Catalogo, atual: Catalogo, fixada: string[]): string[] 
   for (const c of base.colunas) if (!agora.has(c)) v.push(`coluna que existia sumiu: ${c}`);
   for (const c of novas) {
     const nome = c.split(".")[2] as string;
-    if (PROIBIDO.test(nome)) v.push(`coluna nova com nome proibido: ${c}`);
+    if (PROIBIDO.test(nome) && !NOME_DE_PESSOA_DECLARADO.has(c)) {
+      v.push(`coluna nova com nome proibido: ${c}`);
+    }
     if (RADICAL_ORIGEM.test(nome) && !(c in ORIGENS_PERMITIDAS)) {
       v.push(`coluna nova com radical de origem fora da lista permitida: ${c}`);
     }
@@ -285,6 +292,22 @@ describe.skipIf(emNeon())(
       expect(violacoes(base, atual, menos)).toContain(
         "coluna nova fora da lista fixada: admin.convite.motivo_moderacao",
       );
+    });
+
+    it("controle negativo (e): a exceção do crédito é exata; outra coluna nova `nome` continua reprovando", async () => {
+      await dono.query("begin");
+      let achados: string[] = [];
+      try {
+        await dono.query("alter table privado.retorno add column nome text");
+        achados = violacoes(base, await lerCatalogo(dono), [
+          ...COLUNAS_NOVAS,
+          "privado.retorno.nome",
+        ]);
+      } finally {
+        await dono.query("rollback");
+      }
+      expect(achados).toContain("coluna nova com nome proibido: privado.retorno.nome");
+      expect(achados.some((f) => f.includes("credito_de_proposta.nome"))).toBe(false);
     });
 
     it("controle negativo (c): alargar a restrição de origem do convite com um valor de marketing faz a medição reprovar", async () => {
