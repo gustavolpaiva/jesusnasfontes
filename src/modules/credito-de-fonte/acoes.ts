@@ -28,10 +28,18 @@ export async function retirarCreditoAction(propostaId: unknown): Promise<Resulta
   }
 }
 
+/** O estado do formulário de retirar: vazio = nada a dizer (feito ou ainda não enviado); `erro` = o nome AINDA está publicado. */
+export type EstadoDaRetirada = { erro?: "falha" | "invalida" };
+
 /**
- * A mesma retirada, como ação de `<form>` (funciona sem JavaScript: o botão é um envio nativo e a página volta já sem o crédito).
- * O identificador vem do campo `propostaId`; o dono é sempre o da sessão.
+ * A mesma retirada, como ação de `<form>` para `useActionState` (funciona sem JavaScript: o botão é um envio nativo e a página volta já
+ * sem o crédito). O identificador vem do campo `propostaId`; o dono é sempre o da sessão. A falha NUNCA é engolida: o estado devolvido
+ * leva `erro` e a tela o mostra, porque o nome continua publicado até a retirada dar certo.
  */
-export async function retirarCreditoDoFormulario(formData: FormData): Promise<void> {
-  await retirarCreditoAction(formData.get("propostaId"));
+export async function retirarCreditoDoFormulario(
+  _anterior: EstadoDaRetirada,
+  formData: FormData,
+): Promise<EstadoDaRetirada> {
+  const r = await retirarCreditoAction(formData.get("propostaId"));
+  return r.ok ? {} : { erro: r.motivo };
 }

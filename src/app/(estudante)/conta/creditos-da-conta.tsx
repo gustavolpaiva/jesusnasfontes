@@ -1,10 +1,9 @@
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
 import { registrarErro } from "@/lib/registro";
-import { retirarCreditoDoFormulario } from "@/modules/credito-de-fonte/acoes";
 import { type CreditoDoEstudante, listarMeusCreditos } from "@/modules/credito-de-fonte/credito";
 import { CREDITO_NA_CONTA } from "@/modules/credito-de-fonte/textos";
 import { CLASSE_DO_BLOCO, CLASSE_DO_TITULO } from "@/modules/privacidade/blocos-exportar-e-apagar";
+import { RetirarCredito } from "./retirar-credito";
 
 // O bloco "Crédito nas Fontes" da página Conta (pedido do dono, 10/12/2026): as Propostas em que a pessoa pediu para ser creditada, cada
 // uma com o botão de retirar (a Proposta passa a ser anônima). Só aparece quando há crédito pedido: sem ele não há o que retirar. O nome é
@@ -58,12 +57,7 @@ export async function CreditosDaConta({
             <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">
               {`Crédito: ${c.nome} · ${CREDITO_NA_CONTA.situacao[c.situacao]}`}
             </p>
-            <form action={retirarCreditoDoFormulario}>
-              <input type="hidden" name="propostaId" value={c.propostaId} />
-              <Button type="submit" variant="secondary">
-                {CREDITO_NA_CONTA.retirar}
-              </Button>
-            </form>
+            <RetirarCredito propostaId={c.propostaId} />
           </li>
         ))}
       </ul>

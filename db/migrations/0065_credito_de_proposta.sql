@@ -73,7 +73,24 @@ grant select, insert, delete on privado.credito_de_proposta to jnf_app;
 
 -- ───────────────────────── o vínculo tarefa → ficha ─────────────────────────
 
-alter table admin.tarefa_de_ficha add column if not exists de_proposta boolean not null default false;
+-- Toda tarefa que existe até aqui nasceu de uma Proposta: a única porta que cria `admin.tarefa_de_ficha` é a função de decisão (0056), que
+-- sempre grava `proposta_id`. Se esse campo hoje é nulo, é porque a conta da pessoa foi apagada e a Proposta foi junto (`on delete set null`),
+-- e a tarefa continua sendo de Proposta: sem marcá-la ela sumiria das tarefas a ligar e perderia o "proposta por um estudante" na ficha.
+-- Por isso o preenchimento marca TODAS, e só na primeira aplicação (quando a coluna nasce): numa reaplicação, uma tarefa futura que não
+-- venha de Proposta não é remarcada à força.
+do $$
+begin
+  if not exists (
+    select 1 from information_schema.columns
+     where table_schema = 'admin' and table_name = 'tarefa_de_ficha' and column_name = 'de_proposta') then
+    alter table admin.tarefa_de_ficha add column de_proposta boolean not null default false;
+    update admin.tarefa_de_ficha set de_proposta = true;
+    if exists (select 1 from admin.tarefa_de_ficha where not de_proposta) then
+      raise exception '0065: tarefa de ficha antiga ficou sem a marca de Proposta' using errcode = '42501';
+    end if;
+  end if;
+end
+$$;
 alter table admin.tarefa_de_ficha add column if not exists fonte_id uuid null;
 
 do $$
@@ -89,9 +106,6 @@ begin
   end if;
 end
 $$;
-
--- As tarefas que já existem nasceram de Proposta (a única porta que as cria é a função de decisão).
-update admin.tarefa_de_ficha set de_proposta = true where proposta_id is not null and de_proposta = false;
 
 -- A leitura pública (só pela função `acervo.credito_da_ficha`): vem DEPOIS de `fonte_id` existir, porque a política olha a tarefa ligada.
 drop policy if exists leitura_do_credito on privado.credito_de_proposta;

@@ -544,6 +544,54 @@ describe.skipIf(emNeon())("crédito de proposta (migração 0065)", () => {
       }
     });
 
+    it("a migração marca como de Proposta TODA tarefa antiga, inclusive a de Proposta apagada com a conta; reaplicada, não remarca a futura", async () => {
+      // Estado de ANTES da 0065: sem a coluna. Uma tarefa com a Proposta ainda viva e outra cuja Proposta se foi com a conta (`proposta_id` nulo).
+      const e = await novoEstudante();
+      const viva = await aprovar(await propor(e));
+      await dono.query(`alter table ${TAREFA} drop column de_proposta`);
+      const orfa = (
+        await dono.query<{ id: string }>(
+          `insert into ${TAREFA} (autor, titulo, edicao) values ('Autor de teste', 'Tarefa órfã', 'Edição de teste') returning id`,
+        )
+      ).rows[0]?.id;
+      const aqui = path.dirname(fileURLToPath(import.meta.url));
+      const texto = readFileSync(
+        path.resolve(aqui, "../../../db/migrations/0065_credito_de_proposta.sql"),
+        "utf8",
+      );
+      const migra = new pg.Client({
+        connectionString: urlDoPapel("migra", { agrupada: false }, env),
+      });
+      await migra.connect();
+      try {
+        await migra.query(texto);
+        const marcas = await dono.query<{ id: string; de_proposta: boolean }>(
+          `select id, de_proposta from ${TAREFA} where id = any($1::uuid[])`,
+          [[viva, orfa]],
+        );
+        expect(marcas.rows).toHaveLength(2);
+        for (const l of marcas.rows) expect(l.de_proposta).toBe(true);
+        // A órfã aparece entre as tarefas a ligar (a leitura filtra por `de_proposta`).
+        const ficha = await semearFicha();
+        const origem = await lerOrigemDaFicha(admin, ficha, { porta: comAdmin });
+        expect(origem.disponiveis.map((t) => t.id)).toContain(orfa);
+        // Reaplicada, uma tarefa futura que não é de Proposta NÃO é remarcada à força.
+        const futura = (
+          await dono.query<{ id: string }>(
+            `insert into ${TAREFA} (autor, titulo, edicao, de_proposta) values ('Autor de teste', 'Tarefa futura', 'Edição de teste', false) returning id`,
+          )
+        ).rows[0]?.id;
+        await migra.query(texto);
+        const depois = await dono.query<{ de_proposta: boolean }>(
+          `select de_proposta from ${TAREFA} where id = $1`,
+          [futura],
+        );
+        expect(depois.rows[0]?.de_proposta).toBe(false);
+      } finally {
+        await migra.end().catch(() => {});
+      }
+    });
+
     it("a migração é idempotente: aplicada de novo, sem erro e sem perder o que há", async () => {
       const e = await novoEstudante();
       const propostaId = await propor(e, NOME);
