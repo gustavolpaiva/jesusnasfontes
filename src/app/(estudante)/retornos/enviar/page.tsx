@@ -67,11 +67,11 @@ export default async function PaginaEnviarRetorno({
   const prefill = lerPrefill(await searchParams);
   const sobre = prefill.marca ? await tituloDoConteudo(prefill.marca) : null;
   const marca = sobre === null ? undefined : prefill.marca;
-  const inicial: Partial<Record<"tipo" | "alvo" | "referencia", string>> = {};
+  const inicial: Partial<Record<"tipo" | "alvo", string>> = {};
   if (prefill.tipo) inicial.tipo = prefill.tipo;
+  // Com marca válida o token vai num campo escondido (dentro do formulário) e o campo "Referência" some.
   if (marca) {
     inicial.alvo = marca.alvo;
-    inicial.referencia = tokenDaMarca(marca);
   } else if (prefill.alvo && !prefill.marca) {
     inicial.alvo = prefill.alvo;
   }
@@ -86,14 +86,12 @@ export default async function PaginaEnviarRetorno({
 
       <StatusMessage tipo="informacao">{semPalavra(AVISO_DE_LEITURA)}</StatusMessage>
 
-      {marca && sobre !== null ? (
-        <p className="text-ui [overflow-wrap:anywhere]" data-slot="sobre-o-conteudo">
-          <span className="text-label text-ink-muted">Sobre: </span>
-          {sobre}
-        </p>
-      ) : null}
-
-      <FormularioDeRetorno textos={TEXTOS} ficha={emitirFicha("retorno")} inicial={inicial} />
+      <FormularioDeRetorno
+        textos={TEXTOS}
+        ficha={emitirFicha("retorno")}
+        inicial={inicial}
+        {...(marca && sobre !== null ? { marca: { token: tokenDaMarca(marca), sobre } } : {})}
+      />
 
       <Link href="/retornos" className="text-ui inline-flex min-h-11 w-fit items-center underline">
         Meus retornos

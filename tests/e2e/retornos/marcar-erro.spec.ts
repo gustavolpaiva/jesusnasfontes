@@ -45,6 +45,19 @@ const campoTexto = (page: Page) => page.getByLabel("O que você quer dizer", { e
 const campoReferencia = (page: Page) => page.getByLabel("Referência (opcional)", { exact: true });
 const sobre = (page: Page) => page.locator('[data-slot="sobre-o-conteudo"]');
 
+/** Com marca: o token vai num campo ESCONDIDO e o campo "Referência" visível não existe; há o link para a tela limpa. */
+async function esperarMarcaEscondida(page: Page, token: string): Promise<void> {
+  await expect(campoReferencia(page)).toHaveCount(0);
+  await expect(page.locator('input[name="referencia"]')).toHaveCount(0);
+  const escondido = page.locator('input[type="hidden"][name="marca"]');
+  await expect(escondido).toHaveCount(1);
+  await expect(escondido).toHaveValue(token);
+  await expect(page.getByRole("link", { name: "Não é sobre isto", exact: true })).toHaveAttribute(
+    "href",
+    "/retornos/enviar",
+  );
+}
+
 async function novoEstudante(page: Page, apelido: string): Promise<void> {
   const email = emailDeTeste(apelido);
   await convidarParaTeste(email);
@@ -91,7 +104,7 @@ test("da Passagem: link, formulário pré-preenchido, envio e link interno na fi
   await expect(page.getByRole("radio", { name: "Uma Passagem", exact: true })).toBeChecked();
   // O título sai do conteúdo ("Mateus 14:13-21"), não da abreviatura da semente.
   await expect(sobre(page)).toContainText(/Sobre: .*14:13-21/);
-  await expect(campoReferencia(page)).toHaveValue(`passagem:${PASSAGEM}`);
+  await esperarMarcaEscondida(page, `passagem:${PASSAGEM}`);
 
   await esperarHidratado(botao(page));
   for (const largura of [390, 1280]) {
@@ -130,7 +143,7 @@ test("da ficha: título lido do conteúdo, envio e link interno na fila", async 
   await expect(page.getByRole("radio", { name: "Uma ficha", exact: true })).toBeChecked();
   await expect(page.getByRole("radio", { name: "Correção", exact: true })).toBeChecked();
   await expect(sobre(page)).toContainText(titulo);
-  await expect(campoReferencia(page)).toHaveValue(`ficha:${slug}`);
+  await esperarMarcaEscondida(page, `ficha:${slug}`);
 
   const texto = `${prefixo} ficha com erro de teste`;
   await enviar(page, texto);
@@ -151,8 +164,43 @@ test("do Mapa: o nó leva ao formulário apontando o nó", async ({ page }) => {
   await page.goto(`/mapa/no/pessoa/${ELEMENTOS.pessoas.jesus.id}`);
   await page.getByRole("link", { name: "Informar um erro", exact: true }).click();
   await expect(page.getByRole("radio", { name: "O Mapa", exact: true })).toBeChecked();
-  await expect(campoReferencia(page)).toHaveValue(`mapa:pessoa/${ELEMENTOS.pessoas.jesus.id}`);
+  await esperarMarcaEscondida(page, `mapa:pessoa/${ELEMENTOS.pessoas.jesus.id}`);
   await expect(sobre(page)).toBeVisible();
+  // "Não é sobre isto": tela limpa, sem marca, com o campo de referência de volta (link comum, sem JavaScript).
+  await page.getByRole("link", { name: "Não é sobre isto", exact: true }).click();
+  await expect(page).toHaveURL(/\/retornos\/enviar$/);
+  await expect(sobre(page)).toHaveCount(0);
+  await expect(page.locator('input[name="marca"]')).toHaveCount(0);
+  await expect(campoReferencia(page)).toHaveValue("");
+});
+
+test("marca adulterada no campo escondido é ignorada: o retorno chega sem referência e sem link", async ({
+  page,
+  browser,
+}) => {
+  await novoEstudante(page, "marcar-escondido");
+  await page.goto(
+    `/retornos/enviar?tipo=correcao&alvo=passagem&ref=${encodeURIComponent(`passagem:${PASSAGEM}`)}`,
+  );
+  await esperarMarcaEscondida(page, `passagem:${PASSAGEM}`);
+  const texto = `${prefixo} marca adulterada de teste`;
+  await esperarHidratado(botao(page));
+  await campoTexto(page).fill(texto);
+  // Adultera DEPOIS de digitar (o React não reescreve o campo entre a adulteração e o envio).
+  await page.locator('input[name="marca"]').evaluate((el) => {
+    (el as HTMLInputElement).value = "<img src=x onerror=window.__xss=3>";
+  });
+  await botao(page).click();
+  await expect(page.getByRole("heading", { level: 2, name: "Retorno enviado" })).toBeVisible();
+
+  const { linha, fechar } = await naFilaDoAdmin(browser, texto);
+  try {
+    await expect(linha).toContainText("Nenhuma referência informada.");
+    await expect(linha.locator('[data-slot="conteudo-marcado"]')).toHaveCount(0);
+    await expect(linha.locator("a")).toHaveCount(0);
+  } finally {
+    await fechar();
+  }
 });
 
 test("parâmetro adulterado ou de conteúdo inexistente é ignorado e nunca aparece na página", async ({

@@ -13,6 +13,9 @@ export type Marca =
   | { alvo: "ficha"; id: string }
   | { alvo: "mapa"; tipo: string; id: string };
 
+/** O nome do campo ESCONDIDO que leva o token ao envio (emitido pelo servidor; reconferido na ação). */
+export const CAMPO_DA_MARCA = "marca";
+
 /** Os tipos de nó do Mapa (a lista fechada de `mapa/consultas.ts`, repetida aqui para o módulo ficar puro; o teste confere). */
 export const TIPOS_DE_NO_DA_MARCA = ["pessoa", "lugar", "tema", "fonte"] as const;
 

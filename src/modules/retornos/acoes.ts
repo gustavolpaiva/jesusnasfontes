@@ -12,6 +12,7 @@ import { registrarErro } from "@/lib/registro";
 import { exigirSessao } from "@/modules/identidade/sessao";
 import type { Problema } from "./campos";
 import { enviarRetorno } from "./enviar";
+import { CAMPO_DA_MARCA, lerMarca, tokenDaMarca } from "./marca";
 
 // A Server Action de envio do Retorno do Estudante (RET-01; AD6-04; T-06-23, T-06-24). Uma Server Action é um endereço que qualquer
 // pessoa pode chamar: `exigirSessao()` é a PRIMEIRA coisa (antes de ler o `FormData`), o dono do Retorno vem SEMPRE da sessão, e o corpo
@@ -56,6 +57,19 @@ function corpoDe(dados: unknown): Record<string, string> | null {
   return objeto;
 }
 
+/**
+ * A marca de conteúdo ("Informar um erro") chega num campo `marca` ESCONDIDO, emitido pelo servidor. Aqui ela é conferida DE NOVO pela
+ * mesma porta de `marca.ts`: token válido vira a `referencia`; token adulterado é ignorado (referência vazia), nunca texto livre nem link.
+ * Se a pessoa também mandou uma `referencia`, a dela vale e a marca é descartada. O campo `marca` nunca segue adiante no corpo.
+ */
+function aplicarMarca(corpo: Record<string, string>): void {
+  const bruto = corpo[CAMPO_DA_MARCA];
+  delete corpo[CAMPO_DA_MARCA];
+  if (bruto === undefined || corpo.referencia !== undefined) return;
+  const marca = lerMarca(bruto);
+  if (marca) corpo.referencia = tokenDaMarca(marca);
+}
+
 function valoresDe(corpo: Record<string, string>): ValoresDoRetorno {
   const v = (k: (typeof CHAVES)[number]) => corpo[k] ?? "";
   return { tipo: v("tipo"), alvo: v("alvo"), texto: v("texto"), referencia: v("referencia") };
@@ -67,6 +81,7 @@ export async function enviarRetornoAcao(
 ): Promise<EstadoDoRetorno> {
   const { usuario } = await exigirSessao();
   const corpo = corpoDe(dados);
+  if (corpo) aplicarMarca(corpo);
   // Verificação de humano: armadilha vazia e ficha de tempo assinada. Recusa genérica; o texto digitado volta, como em todo erro.
   if (!(dados instanceof FormData) || !conferirHumanoDoFormulario(dados, "retorno").ok) {
     return {

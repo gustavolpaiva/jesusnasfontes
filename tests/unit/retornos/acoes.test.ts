@@ -103,6 +103,48 @@ describe("guarda e dono", () => {
     });
   });
 
+  describe("campo escondido `marca` (Informar um erro)", () => {
+    const semReferencia = () => {
+      const f = formulario({ marca: "ficha:uma-obra" });
+      f.delete("referencia");
+      return f;
+    };
+
+    it("token válido vira a referência e o campo `marca` não segue no corpo", async () => {
+      await enviarRetornoAcao(INICIAL, semReferencia());
+      expect(enviarRetorno).toHaveBeenCalledWith(ESTUDANTE, {
+        tipo: "ajuste",
+        alvo: "site",
+        texto: MARCADOR,
+        referencia: "ficha:uma-obra",
+      });
+    });
+
+    it("token adulterado é ignorado: sem referência, e o envio segue", async () => {
+      for (const ruim of ["<img src=x onerror=1>", "https://mal.example/x", "ficha:A B", ""]) {
+        enviarRetorno.mockClear();
+        const f = formulario({ marca: ruim });
+        f.delete("referencia");
+        await enviarRetornoAcao(INICIAL, f);
+        expect(enviarRetorno).toHaveBeenCalledWith(ESTUDANTE, {
+          tipo: "ajuste",
+          alvo: "site",
+          texto: MARCADOR,
+        });
+      }
+    });
+
+    it("a referência da pessoa vale mais que a marca", async () => {
+      await enviarRetornoAcao(INICIAL, formulario({ marca: "ficha:uma-obra" }));
+      expect(enviarRetorno).toHaveBeenCalledWith(ESTUDANTE, {
+        tipo: "ajuste",
+        alvo: "site",
+        texto: MARCADOR,
+        referencia: "pagina 3",
+      });
+    });
+  });
+
   it("chave $ACTION_ do React não conta como campo; outra chave a mais, sim", async () => {
     await enviarRetornoAcao(INICIAL, formulario({ $ACTION_ID_abc: "x" }));
     expect(enviarRetorno).toHaveBeenCalledTimes(1);
