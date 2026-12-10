@@ -564,5 +564,64 @@ git -C "$R" update-ref refs/heads/main "$H"
 git -C "$R" cat-file commit HEAD | grep -q '^mergetag object' || { echo "FALHOU mergetag-preparo"; FALHAS=$((FALHAS+1)); }
 esperar "mergetag-com-tagger-pessoal-no-cabecalho-do-commit" vaza "$R"
 
+# --- exceções declaradas no arquivo extra (privado): commit de bump publicado e e-mail literal de fixture
+esperar_extra() { # classe esperado repo arquivo-extra
+  local rc
+  PUBLIC_GATE_EXTRA_CONFIG="$4" bash "$GATE" "$3" >/dev/null 2>&1
+  rc=$?
+  case "$2" in
+    limpo) [ $rc -eq 0 ] && echo "PASSOU $1" || { echo "FALHOU $1 (esperava 0, veio $rc)"; FALHAS=$((FALHAS+1)); } ;;
+    indeterminado) [ $rc -eq 2 ] && echo "PASSOU $1" || { echo "FALHOU $1 (esperava 2, veio $rc)"; FALHAS=$((FALHAS+1)); } ;;
+    *) [ $rc -eq 1 ] && echo "PASSOU $1" || { echo "FALHOU $1 (esperava 1, veio $rc)"; FALHAS=$((FALHAS+1)); } ;;
+  esac
+}
+extra_com() { # nome conteudo-do-bloco-gate
+  local f="$RAIZ_TMP/extra-$1.toml"
+  { printf '%s\n' '[[rules]]' 'id = "termo-fficticio"' 'regex = "xyzzy[f]oo"' ''; echo '[gate]'; printf '%s\n' "$2"; } > "$f"
+  echo "$f"
+}
+EMAIL_SERVICO="servico""@ide""iabusiness.com.br"
+R=$(novo_repo bump-aceito); base_limpa "$R"
+echo '{"version":"0.0.0"}' > "$R/package.json"; commitar "$R" "feat: package"
+echo '{"version":"0.1.0"}' > "$R/package.json"
+git -C "$R" add -A
+git -C "$R" -c user.email="$EMAIL_SERVICO" -c user.name="servico" commit -q -m "chore: bump version to 0.1.0"
+SHA_BUMP=$(git -C "$R" rev-parse HEAD)
+esperar "bump-de-servico-sem-excecao" vaza "$R"
+X=$(extra_com bump-ok "commits_aceitos = [
+  '$SHA_BUMP',
+]")
+esperar_extra "bump-de-servico-com-excecao" limpo "$R" "$X"
+# o commit aceito não vale para outro commit com a mesma identidade
+echo "mais" > "$R/NOTAS.md"
+git -C "$R" add -A
+git -C "$R" -c user.email="$EMAIL_SERVICO" -c user.name="servico" commit -q -m "feat: outro commit do servico"
+esperar_extra "excecao-nao-cobre-outro-commit-de-servico" vaza "$R" "$X"
+# commit aceito que toca mais que package.json: o portão para
+R=$(novo_repo bump-largo); base_limpa "$R"
+echo '{"version":"0.1.0"}' > "$R/package.json"; echo "x" > "$R/outro.txt"
+git -C "$R" add -A
+git -C "$R" -c user.email="$EMAIL_SERVICO" -c user.name="servico" commit -q -m "chore: bump e mais"
+X=$(extra_com bump-largo "commits_aceitos = [
+  '$(git -C "$R" rev-parse HEAD)',
+]")
+esperar_extra "excecao-de-commit-que-toca-alem-do-package-json" indeterminado "$R" "$X"
+# entrada que não é sha completo: o portão para
+X=$(extra_com sha-curto "commits_aceitos = [
+  'abc1234',
+]")
+esperar_extra "excecao-com-sha-curto" indeterminado "$R" "$X"
+# e-mail literal de fixture
+R=$(novo_repo email-fixture); base_limpa "$R"
+FIXTURE="fixt""ura@exemp""lo.com"
+echo "email: $FIXTURE" > "$R/teste.md"; commitar "$R" "test: fixture"
+esperar "email-de-fixture-sem-excecao" vaza "$R"
+X=$(extra_com email-ok "emails_aceitos = [
+  '$FIXTURE',
+]")
+esperar_extra "email-de-fixture-com-excecao" limpo "$R" "$X"
+echo "outro: ou""tro@exemp""lo.com" > "$R/teste2.md"; commitar "$R" "test: outra fixture"
+esperar_extra "excecao-de-email-nao-cobre-outro-email" vaza "$R" "$X"
+
 [ $FALHAS -eq 0 ] || { echo "autoteste: $FALHAS falha(s)" >&2; exit 1; }
 exit 0

@@ -145,6 +145,40 @@ PERMITIDOS='(@users\.noreply\.github\.com$|^noreply@('"$NOREPLY_TEXTO"')$|@([a-z
 IDENTIDADE_OK='(@users\.noreply\.github\.com|^noreply@github\.com)$'
 CPF_RE='[0-9]{3}\.[0-9]{3}\.[0-9]{3}-[0-9]{2}'
 
+# Exceções DECLARADAS, só no arquivo extra (privado, fora do repositório; o repositório não as altera):
+#   [gate] emails_aceitos  = [ '<e-mail literal de fixture de teste>' ]       entram na lista de e-mails permitidos (em texto)
+#   [gate] commits_aceitos = [ '<sha de 40 hex>' ]                            commit JÁ PUBLICADO cuja identidade de serviço
+#                                                                             (deploy-identity LEI 4) não pode ser reescrita
+# Um commit aceito só vale se tocar SOMENTE package.json e tiver um único pai; do contrário o portão para (exit 2).
+# Fica de fora APENAS dos metadados de autoria (verificações 2 e 3); o diff dele continua nas verificações 1 e 4.
+lista_toml() { # chave arquivo
+  perl -ne 'BEGIN { $k = shift @ARGV } if (/^\s*\Q$k\E\s*=\s*\[/) { $d = 1; next } if ($d && /^\s*\]/) { $d = 0 } if ($d && /\x27([^\x27]+)\x27/) { print "$1\n" }' "$1" "$2"
+}
+: > "$TMP/emails-aceitos.txt"; : > "$TMP/commits-aceitos.txt"
+if [ -n "$EXTRA" ]; then
+  lista_toml emails_aceitos "$EXTRA" > "$TMP/emails-aceitos.txt" || indisponivel "perl falhou ao ler emails_aceitos"
+  lista_toml commits_aceitos "$EXTRA" > "$TMP/commits-aceitos.txt" || indisponivel "perl falhou ao ler commits_aceitos"
+fi
+while IFS= read -r em; do
+  [ -n "$em" ] || continue
+  printf '%s' "$em" | grep -Eq '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$' || indisponivel "emails_aceitos com entrada inválida"
+  esc=$(printf '%s' "$em" | sed 's/[][\.*^$+?(){}|\/]/\\&/g')
+  PERMITIDOS="${PERMITIDOS%)}|^${esc}\$)"
+done < "$TMP/emails-aceitos.txt"
+while IFS= read -r sha; do
+  [ -n "$sha" ] || continue
+  printf '%s' "$sha" | grep -Eq '^[0-9a-f]{40}$' || indisponivel "commits_aceitos com entrada que não é sha completo"
+  [ "$(g cat-file -t "$sha" 2>/dev/null)" = commit ] || indisponivel "commit aceito inexistente no repositório"
+  [ "$(g rev-list --parents -n1 "$sha" | wc -w | tr -d ' ')" = 2 ] || indisponivel "commit aceito não tem um único pai"
+  [ "$(g diff-tree --no-commit-id --name-only -r "$sha")" = package.json ] || indisponivel "commit aceito toca algo além de package.json"
+done < "$TMP/commits-aceitos.txt"
+NACEITOS=$(grep -c . "$TMP/commits-aceitos.txt")
+# Todo commit alcançável, menos os aceitos: base dos extratores de autoria e de metadado.
+commits_sem_aceitos() { g rev-list --all | grep -vxF -f "$TMP/commits-aceitos.txt"; }
+log_sem_aceitos() { # formato
+  commits_sem_aceitos | g log --no-walk=unsorted --stdin --format="$1"
+}
+
 # CPF e e-mail fora da lista permitida em um texto; imprime o rótulo de cada achado. Exit 1 se houve.
 checar_cpf_email() { # arquivo rotulo
   local achou=0
@@ -202,7 +236,7 @@ done < "$TMP/refs.txt"
 
 # Cabeçalhos brutos de todo commit alcançável (mergetag com tagger embutido, gpgsig, encoding, cabeçalhos extras): são
 # publicados com o commit e nenhuma listagem formatada os mostra. O texto bruto entra nos metadados.
-g rev-list --all | g cat-file --batch > "$TMP/commits-brutos.txt" || indisponivel "git cat-file --batch falhou"
+commits_sem_aceitos | g cat-file --batch > "$TMP/commits-brutos.txt" || indisponivel "git cat-file --batch falhou"
 
 # --- Verificação 1
 v1_ok=1
@@ -231,8 +265,8 @@ if [ $v1_ok -eq 1 ]; then echo "verificacao 1: limpo"
 else echo "verificacao 1: VAZAMENTO segredo-ou-termo-no-diff-de-algum-commit (detalhe: gitleaks com --redact)"; VAZOU=1; fi
 
 # --- Verificação 2: autoria
-g log --all --format='%ae%n%ce' > "$TMP/emails.txt" || indisponivel "git log falhou"
-g log --all --format='%an%n%cn' > "$TMP/nomes.txt" || indisponivel "git log falhou"
+log_sem_aceitos '%ae%n%ce' > "$TMP/emails.txt" || indisponivel "git log falhou"
+log_sem_aceitos '%an%n%cn' > "$TMP/nomes.txt" || indisponivel "git log falhou"
 g for-each-ref refs/tags --format='%(taggeremail)' | tr -d '<>' | grep -v '^$' >> "$TMP/emails.txt"
 [ "${PIPESTATUS[0]}" -eq 0 ] || indisponivel "for-each-ref falhou"
 g for-each-ref refs/tags --format='%(taggername)' | grep -v '^$' >> "$TMP/nomes.txt"
@@ -251,17 +285,18 @@ if [ $? -eq 1 ]; then echo "verificacao 2: VAZAMENTO autor-casa-regra: $(paste -
 # --- Verificação 3: metadados — mensagens, conteúdo de tags, nomes de ref, autor/committer/tagger e nomes de arquivo.
 # Todo padrão (regras de texto, detectores padrão do gitleaks, CPF, e-mail fora da lista) vale para todo esse texto.
 {
-  g log --all --format=%B
+  log_sem_aceitos %B
   g for-each-ref --format='%(refname)'
   g for-each-ref refs/tags --format='%(contents)'
   g for-each-ref refs/tags --format='%(taggername) %(taggeremail)'
   cat "$TMP/tags-cadeia.txt"
   cat "$TMP/commits-brutos.txt"
-  g log --all --format='%an %ae%n%cn %ce'
+  log_sem_aceitos '%an %ae%n%cn %ce'
   cat "$TMP/arquivos.txt"
 } > "$TMP/textos.txt" 2>/dev/null || indisponivel "git log/for-each-ref falhou"
 # Controle dos extratores de metadado: cada commit rende ao menos uma linha de mensagem; contagem menor que isso é leitura cega.
 NCOMMITS=$(g rev-list --all --count 2>/dev/null) || indisponivel "git rev-list falhou"
+NCOMMITS=$((NCOMMITS - NACEITOS))
 [ "$(wc -l < "$TMP/textos.txt" | tr -d ' ')" -ge "$NCOMMITS" ] || indisponivel "extração de metadados incompleta"
 casar_regras "$TMP/regras.tsv" < "$TMP/textos.txt" > "$TMP/hit.txt"
 rc=$?
