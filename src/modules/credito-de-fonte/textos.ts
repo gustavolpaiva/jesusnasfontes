@@ -23,6 +23,7 @@ export const CREDITO_NA_CONTA = {
   frase:
     "Estas são as Propostas em que você pediu para ser creditado(a) no Acervo. Retirar o crédito deixa a Proposta anônima: a página passa a mostrar “um estudante do Jesus nas Fontes”.",
   retirar: "Retirar o crédito",
+  maisCreditos: "Mostrar mais",
   retirado: "Feito. O crédito foi retirado; a Proposta ficou anônima.",
   falha: "Erro. Não foi possível retirar o crédito agora. Tente de novo em instantes.",
   nenhum: "Você não pediu crédito em nenhuma Proposta.",
@@ -54,6 +55,7 @@ export const ORIGEM_NA_FICHA = {
   comNome: "Crédito pedido",
   escolha: "Tarefa de origem",
   nenhuma: "Nenhuma tarefa de Proposta aprovada espera ficha.",
+  maisTarefas: "Mostrar tarefas mais antigas",
   ligar: "Ligar a tarefa",
   feito: "Feito. A tarefa foi ligada a esta ficha.",
   jaLigada: "Atenção. Esta tarefa, ou esta ficha, já tem ligação. Recarregue a página.",

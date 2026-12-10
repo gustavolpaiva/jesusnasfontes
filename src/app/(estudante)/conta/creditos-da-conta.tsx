@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { registrarErro } from "@/lib/registro";
 import { retirarCreditoDoFormulario } from "@/modules/credito-de-fonte/acoes";
@@ -9,10 +10,24 @@ import { CLASSE_DO_BLOCO, CLASSE_DO_TITULO } from "@/modules/privacidade/blocos-
 // uma com o botão de retirar (a Proposta passa a ser anônima). Só aparece quando há crédito pedido: sem ele não há o que retirar. O nome é
 // texto da pessoa e entra só como texto React. A leitura falhar não derruba a Conta: o bloco some e o erro vai ao registro, sem o nome.
 
-export async function CreditosDaConta({ estudanteId }: { estudanteId: string }) {
+// A lista é paginada por cursor (link "Mostrar mais", sem JS): nenhum crédito fica inalcançável, nem o mais antigo de quem tem muitos.
+
+export async function CreditosDaConta({
+  estudanteId,
+  cursor = null,
+}: {
+  estudanteId: string;
+  cursor?: string | null;
+}) {
   let creditos: CreditoDoEstudante[] = [];
+  let proximoCursor: string | null = null;
   try {
-    creditos = await listarMeusCreditos(estudanteId);
+    let pagina = await listarMeusCreditos(estudanteId, { cursor });
+    // Página do cursor vazia (os créditos dela foram retirados): volta ao início em vez de esconder o bloco.
+    if (pagina.itens.length === 0 && cursor !== null)
+      pagina = await listarMeusCreditos(estudanteId);
+    creditos = pagina.itens;
+    proximoCursor = pagina.proximoCursor;
   } catch (erro) {
     registrarErro("conta-creditos", erro);
     return null;
@@ -52,6 +67,15 @@ export async function CreditosDaConta({ estudanteId }: { estudanteId: string }) 
           </li>
         ))}
       </ul>
+      {proximoCursor !== null ? (
+        <Link
+          href={`/conta?creditos=${proximoCursor}`}
+          data-slot="mais-creditos"
+          className="text-ui inline-flex min-h-11 items-center self-start underline"
+        >
+          {CREDITO_NA_CONTA.maisCreditos}
+        </Link>
+      ) : null}
     </section>
   );
 }

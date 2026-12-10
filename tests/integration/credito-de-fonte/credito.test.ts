@@ -262,15 +262,18 @@ describe.skipIf(emNeon())("crédito de proposta (migração 0065)", () => {
       const tarefa = await aprovar(propostaId);
       const ficha = await semearFicha();
       await ligarTarefaAFicha(admin, tarefa, ficha, { porta: comAdmin });
-      expect((await listarMeusCreditos(e, { porta: comEstudante })).map((c) => c.nome)).toEqual([
-        NOME,
-      ]);
+      expect(
+        (await listarMeusCreditos(e, { porta: comEstudante })).itens.map((c) => c.nome),
+      ).toEqual([NOME]);
       expect(await retirarMeuCredito(e, propostaId, { porta: comEstudante })).toEqual({
         ok: true,
         havia: true,
       });
       expect(await lerNaFicha(ficha)).toEqual({ nome: null });
-      expect(await listarMeusCreditos(e, { porta: comEstudante })).toEqual([]);
+      expect(await listarMeusCreditos(e, { porta: comEstudante })).toEqual({
+        itens: [],
+        proximoCursor: null,
+      });
       expect(await retirarMeuCredito(e, propostaId, { porta: comEstudante })).toEqual({
         ok: true,
         havia: false,
@@ -294,6 +297,112 @@ describe.skipIf(emNeon())("crédito de proposta (migração 0065)", () => {
         ok: false,
         motivo: "invalida",
       });
+    });
+  });
+
+  // Revisão cruzada (10/12/2026): as duas listas tinham `limit` sem paginar e escondiam um item necessário. Aqui o volume é de verdade.
+  describe("listas sem corte (paginação)", () => {
+    it("101 créditos: todos aparecem em páginas, inclusive o mais antigo, e o mais antigo se retira", async () => {
+      const e = await novoEstudante();
+      // O banco limita as Propostas PENDENTES por pessoa (0057); 101 créditos vêm de Propostas já decididas ao longo do tempo. A semeadura,
+      // como dono, desliga esse gatilho só enquanto insere e o religa sempre.
+      const gatilho = "alter table privado.proposta_de_fonte";
+      await dono.query(`${gatilho} disable trigger limitar_propostas_pendentes`);
+      try {
+        await dono.query(
+          `with p as (
+             insert into privado.proposta_de_fonte (estudante_id, autor, titulo, edicao, motivo, criada_em)
+             select $1, 'Autor de teste', 'Título em massa ' || g, 'Edição de teste', 'Motivo de teste.',
+                    now() - (g || ' seconds')::interval
+               from generate_series(1, 101) g
+             returning id)
+           insert into ${CREDITO} (proposta_id, estudante_id, nome)
+           select id, $1, 'Nome em massa' from p`,
+          [e],
+        );
+      } finally {
+        await dono.query(`${gatilho} enable trigger limitar_propostas_pendentes`);
+      }
+      const vistos: string[] = [];
+      let cursor: string | null = null;
+      let paginas = 0;
+      do {
+        const pagina = await listarMeusCreditos(e, { porta: comEstudante, cursor });
+        expect(pagina.itens.length).toBeLessThanOrEqual(50);
+        vistos.push(...pagina.itens.map((c) => c.propostaId));
+        cursor = pagina.proximoCursor;
+        paginas += 1;
+      } while (cursor !== null && paginas < 20);
+      expect(vistos).toHaveLength(101);
+      expect(new Set(vistos).size).toBe(101);
+      const maisAntigo = (
+        await dono.query<{ id: string }>(
+          `select p.id from privado.proposta_de_fonte p join ${CREDITO} c on c.proposta_id = p.id
+            where p.estudante_id = $1 order by p.criada_em asc, p.id asc limit 1`,
+          [e],
+        )
+      ).rows[0]?.id;
+      expect(vistos).toContain(maisAntigo);
+      expect(await retirarMeuCredito(e, maisAntigo, { porta: comEstudante })).toEqual({
+        ok: true,
+        havia: true,
+      });
+      const restantes = await dono.query<{ n: number }>(
+        `select count(*)::int as n from ${CREDITO} where estudante_id = $1`,
+        [e],
+      );
+      expect((restantes.rows[0] as { n: number }).n).toBe(100);
+    });
+
+    it("cursor adulterado volta à primeira página, sem erro e sem alcançar crédito alheio", async () => {
+      const dona = await novoEstudante();
+      const outra = await novoEstudante();
+      await propor(dona, NOME);
+      await propor(outra, "Outro Nome");
+      for (const ruim of ["x", "!!!", Buffer.from("a|b").toString("base64url"), "A".repeat(500)]) {
+        const p = await listarMeusCreditos(dona, { porta: comEstudante, cursor: ruim });
+        expect(p.itens.map((c) => c.nome)).toEqual([NOME]);
+      }
+    });
+
+    it("mais de 200 tarefas disponíveis: a já ligada à ficha aparece e a tela não oferece ligação impossível", async () => {
+      await dono.query(
+        `insert into ${TAREFA} (autor, titulo, edicao, de_proposta, criada_em)
+         select 'Autor de teste', 'Tarefa em massa ' || g, 'Edição de teste', true,
+                now() - interval '1 day' - (g || ' seconds')::interval
+           from generate_series(1, 205) g`,
+      );
+      const e = await novoEstudante();
+      const tarefa = await aprovar(await propor(e));
+      const ficha = await semearFicha();
+      expect(await ligarTarefaAFicha(admin, tarefa, ficha, { porta: comAdmin })).toEqual({
+        ok: true,
+      });
+      const origem = await lerOrigemDaFicha(admin, ficha, { porta: comAdmin });
+      expect(origem.ligada?.id).toBe(tarefa);
+      expect(origem.disponiveis).toEqual([]);
+      expect(origem.proximoCursor).toBeNull();
+    });
+
+    it("mais de 200 tarefas disponíveis, ficha sem ligação: as páginas cobrem todas, sem repetir", async () => {
+      const ficha = await semearFicha();
+      const total = await dono.query<{ n: number }>(
+        `select count(*)::int as n from ${TAREFA} where fonte_id is null and de_proposta`,
+      );
+      const esperado = (total.rows[0] as { n: number }).n;
+      expect(esperado).toBeGreaterThan(200);
+      const vistos: string[] = [];
+      let cursor: string | null = null;
+      let paginas = 0;
+      do {
+        const o = await lerOrigemDaFicha(admin, ficha, { porta: comAdmin, cursor });
+        expect(o.ligada).toBeNull();
+        vistos.push(...o.disponiveis.map((t) => t.id));
+        cursor = o.proximoCursor;
+        paginas += 1;
+      } while (cursor !== null && paginas < 20);
+      expect(vistos).toHaveLength(esperado);
+      expect(new Set(vistos).size).toBe(esperado);
     });
   });
 

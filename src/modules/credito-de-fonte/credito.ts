@@ -45,29 +45,74 @@ type LinhaDoCredito = {
   decisao: string | null;
 };
 
-/** Os créditos que o Estudante pediu e ainda valem (a mais nova primeiro). Só os DELE: a RLS o garante e o filtro é um cinto. */
+/** Itens por página das duas listas (Conta e origem da ficha): a página nunca esconde um item, o "Mostrar mais" leva ao resto. */
+export const TAMANHO_DA_PAGINA = 50;
+
+// Cursor estável `(criada_em, id)` no molde da fila de Retornos: o instante vai como TEXTO do banco (microssegundos, sem passar por Date),
+// em base64url, e é validado inteiro (forma do instante e uuid) antes de virar parâmetro. Cursor adulterado = primeira página.
+const INSTANTE = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d{1,6})?[+-]\d{2}(:\d{2})?$/;
+
+type Cursor = { quando: string; id: string };
+
+function codificarCursor(quando: string, id: string): string {
+  return Buffer.from(`${quando}|${id}`, "utf8").toString("base64url");
+}
+
+function lerCursor(bruto: unknown): Cursor | null {
+  if (typeof bruto !== "string" || bruto.length === 0 || bruto.length > 120) return null;
+  if (!/^[A-Za-z0-9_-]+$/.test(bruto)) return null;
+  const texto = Buffer.from(bruto, "base64url").toString("utf8");
+  const partes = texto.split("|");
+  if (partes.length !== 2) return null;
+  const [quando, id] = partes as [string, string];
+  if (!INSTANTE.test(quando) || !UUID.test(id)) return null;
+  return { quando, id: id.toLowerCase() };
+}
+
+export type PaginaDeCreditos = { itens: CreditoDoEstudante[]; proximoCursor: string | null };
+
+/**
+ * Os créditos que o Estudante pediu e ainda valem (a mais nova primeiro), em páginas: nenhum fica inalcançável. Só os DELE: a RLS o
+ * garante e o filtro é um cinto. Sem `cursor` (ou com cursor inválido) devolve a primeira página.
+ */
 export async function listarMeusCreditos(
   estudanteId: string,
-  { porta = comEstudante }: { porta?: PortaDoEstudante } = {},
-): Promise<CreditoDoEstudante[]> {
+  {
+    porta = comEstudante,
+    cursor = null,
+  }: { porta?: PortaDoEstudante; cursor?: string | null } = {},
+): Promise<PaginaDeCreditos> {
+  const c = lerCursor(cursor);
   return porta(
     estudanteId,
     async (tx) => {
       const r = await tx.execute(sql`
-        select c.proposta_id::text as proposta_id, c.nome, p.titulo, p.autor, d.decisao
+        select c.proposta_id::text as proposta_id, c.nome, p.titulo, p.autor, d.decisao,
+               p.criada_em::text as quando
           from privado.credito_de_proposta c
           join privado.proposta_de_fonte p on p.id = c.proposta_id
           left join admin.decisao_de_proposta_de_fonte d on d.proposta_id = p.id
          where c.estudante_id = ${estudanteId}::uuid
+           and (${c === null}::boolean
+                or (p.criada_em, p.id) < (${c?.quando ?? "1970-01-01 00:00:00+00"}::timestamptz, ${c?.id ?? "00000000-0000-0000-0000-000000000000"}::uuid))
          order by p.criada_em desc, p.id desc
-         limit 100`);
-      return (r.rows as LinhaDoCredito[]).map((l) => ({
-        propostaId: l.proposta_id,
-        nome: l.nome,
-        titulo: l.titulo,
-        autor: l.autor,
-        situacao: l.decisao === "aprovada" || l.decisao === "recusada" ? l.decisao : "pendente",
-      }));
+         limit ${TAMANHO_DA_PAGINA + 1}`);
+      const linhas = r.rows as (LinhaDoCredito & { quando: string })[];
+      const pagina = linhas.slice(0, TAMANHO_DA_PAGINA);
+      const ultima = pagina[pagina.length - 1];
+      return {
+        itens: pagina.map((l) => ({
+          propostaId: l.proposta_id,
+          nome: l.nome,
+          titulo: l.titulo,
+          autor: l.autor,
+          situacao: l.decisao === "aprovada" || l.decisao === "recusada" ? l.decisao : "pendente",
+        })),
+        proximoCursor:
+          linhas.length > TAMANHO_DA_PAGINA && ultima !== undefined
+            ? codificarCursor(ultima.quando, ultima.proposta_id)
+            : null,
+      };
     },
     { instantaneo: true },
   );
@@ -129,8 +174,13 @@ export type TarefaParaLigar = {
 export type OrigemDaFicha = {
   /** A tarefa já ligada a esta ficha, se houver. */
   ligada: (TarefaParaLigar & { deProposta: boolean }) | null;
-  /** As tarefas de Proposta aprovada ainda sem ficha, para o Admin escolher. */
+  /**
+   * As tarefas de Proposta aprovada ainda sem ficha, para o Admin escolher (a mais nova primeiro), UMA PÁGINA por vez. Com a ficha já
+   * ligada vem vazia: a tela não oferece ligação nova, que sempre falharia.
+   */
   disponiveis: TarefaParaLigar[];
+  /** Cursor da próxima página das disponíveis, ou `null` quando acabaram. */
+  proximoCursor: string | null;
 };
 
 type LinhaDaTarefa = {
@@ -141,26 +191,22 @@ type LinhaDaTarefa = {
   credito_nome: string | null;
   de_proposta: boolean;
   fonte_id: string | null;
+  quando: string;
 };
 
-/** Lê a origem de uma ficha para o Admin: a tarefa ligada e as que esperam ficha. Sem segundo fator, a política devolve zero linhas. */
+/**
+ * Lê a origem de uma ficha para o Admin: a tarefa ligada (consultada À PARTE, sempre mostrada) e, só quando não há ligada, as que esperam
+ * ficha, em páginas por cursor. Sem segundo fator, a política devolve zero linhas.
+ */
 export async function lerOrigemDaFicha(
   sessaoId: string,
   fonteId: string,
-  { porta = comAdmin }: { porta?: PortaDoAdmin } = {},
+  { porta = comAdmin, cursor = null }: { porta?: PortaDoAdmin; cursor?: string | null } = {},
 ): Promise<OrigemDaFicha> {
+  const c = lerCursor(cursor);
   return porta(
     sessaoId,
     async (tx) => {
-      const r = await tx.execute(sql`
-        select t.id::text as id, t.titulo, t.autor, t.edicao, c.nome as credito_nome, t.de_proposta,
-               t.fonte_id::text as fonte_id
-          from admin.tarefa_de_ficha t
-          left join privado.credito_de_proposta c on c.proposta_id = t.proposta_id
-         where t.fonte_id = ${fonteId}::uuid or (t.fonte_id is null and t.de_proposta)
-         order by t.criada_em, t.id
-         limit 200`);
-      const linhas = r.rows as LinhaDaTarefa[];
       const paraTarefa = (l: LinhaDaTarefa): TarefaParaLigar => ({
         id: l.id,
         titulo: l.titulo,
@@ -168,10 +214,41 @@ export async function lerOrigemDaFicha(
         edicao: l.edicao,
         creditoNome: l.credito_nome,
       });
-      const ligada = linhas.find((l) => l.fonte_id === fonteId);
+      const achada = await tx.execute(sql`
+        select t.id::text as id, t.titulo, t.autor, t.edicao, c.nome as credito_nome, t.de_proposta,
+               t.fonte_id::text as fonte_id, t.criada_em::text as quando
+          from admin.tarefa_de_ficha t
+          left join privado.credito_de_proposta c on c.proposta_id = t.proposta_id
+         where t.fonte_id = ${fonteId}::uuid
+         limit 1`);
+      const ligada = (achada.rows as LinhaDaTarefa[])[0];
+      if (ligada !== undefined) {
+        return {
+          ligada: { ...paraTarefa(ligada), deProposta: ligada.de_proposta },
+          disponiveis: [],
+          proximoCursor: null,
+        };
+      }
+      const r = await tx.execute(sql`
+        select t.id::text as id, t.titulo, t.autor, t.edicao, c.nome as credito_nome, t.de_proposta,
+               t.fonte_id::text as fonte_id, t.criada_em::text as quando
+          from admin.tarefa_de_ficha t
+          left join privado.credito_de_proposta c on c.proposta_id = t.proposta_id
+         where t.fonte_id is null and t.de_proposta
+           and (${c === null}::boolean
+                or (t.criada_em, t.id) < (${c?.quando ?? "1970-01-01 00:00:00+00"}::timestamptz, ${c?.id ?? "00000000-0000-0000-0000-000000000000"}::uuid))
+         order by t.criada_em desc, t.id desc
+         limit ${TAMANHO_DA_PAGINA + 1}`);
+      const linhas = r.rows as LinhaDaTarefa[];
+      const pagina = linhas.slice(0, TAMANHO_DA_PAGINA);
+      const ultima = pagina[pagina.length - 1];
       return {
-        ligada: ligada ? { ...paraTarefa(ligada), deProposta: ligada.de_proposta } : null,
-        disponiveis: linhas.filter((l) => l.fonte_id === null).map(paraTarefa),
+        ligada: null,
+        disponiveis: pagina.map(paraTarefa),
+        proximoCursor:
+          linhas.length > TAMANHO_DA_PAGINA && ultima !== undefined
+            ? codificarCursor(ultima.quando, ultima.id)
+            : null,
       };
     },
     { instantaneo: true },

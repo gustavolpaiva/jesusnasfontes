@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { StatusMessage } from "@/components/estado/status-message";
@@ -100,6 +101,15 @@ export function OrigemBloco({ fonteId, slug, origem }: Props) {
               </Button>
             </div>
           )}
+          {origem.proximoCursor !== null ? (
+            <Link
+              href={`/admin/acervo/fichas/${slug}?origem=${origem.proximoCursor}`}
+              data-slot="mais-tarefas"
+              className="text-ui inline-flex min-h-11 items-center self-start underline"
+            >
+              {ORIGEM_NA_FICHA.maisTarefas}
+            </Link>
+          ) : null}
         </>
       )}
       {aviso ? <StatusMessage tipo={aviso.tipo}>{aviso.texto}</StatusMessage> : null}

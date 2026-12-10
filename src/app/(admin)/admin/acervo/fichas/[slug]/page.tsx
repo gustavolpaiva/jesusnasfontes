@@ -72,8 +72,10 @@ function ItemComConferencia({
 
 export default async function PaginaDaFichaDoAdmin({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ origem?: string | string[] }>;
 }) {
   // A guarda vem antes de tudo: quem não é Admin com segundo fator recebe a 404 (ou a tela do segundo fator).
   const sessao = await exigirAdmin();
@@ -106,7 +108,10 @@ export default async function PaginaDaFichaDoAdmin({
   // A origem (a tarefa de Proposta ligada a esta ficha) é acessória: se a leitura falha, o bloco some e a verificação segue.
   let origem: OrigemDaFicha | null = null;
   try {
-    origem = await lerOrigemDaFicha(sessao.sessao.id, f.fonteId);
+    const { origem: bruto } = await searchParams;
+    origem = await lerOrigemDaFicha(sessao.sessao.id, f.fonteId, {
+      cursor: typeof bruto === "string" ? bruto : null,
+    });
   } catch (erro) {
     unstable_rethrow(erro);
     registrarErro("admin-ficha-origem", erro);
