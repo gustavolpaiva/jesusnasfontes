@@ -93,6 +93,13 @@ async function semearPropostas(env: Record<string, string>, conta: Conta, sessao
     "https://exemplo.invalid/obra",
   );
   const pendente = await semearProposta(env, conta, "pendente", null);
+  // 0065: o crédito pedido é dado da pessoa (o nome que ela escolheu), com o marcador da conta no nome.
+  await comoDono(env, (c) =>
+    c.query(
+      "insert into privado.credito_de_proposta (proposta_id, estudante_id, nome) values ($1, $2, $3)",
+      [aprovada, conta.id, conta.marcador],
+    ),
+  );
   propostasDe[conta.id] = { aprovada, pendente, recusada };
 }
 

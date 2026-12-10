@@ -11,6 +11,7 @@ import {
   removerBancoDeExecucao,
 } from "../../support/banco-local";
 import { comCadastroAberto } from "../../support/cadastro-aberto-e2e";
+import { comHumano } from "../../support/humano-de-teste";
 
 // Plano 06-39 (ABRE-07; AD6-14, AD6-23; T-06-73, T-06-74): os quatro tetos do cadastro aberto pelo CAMINHO REAL (`pedirCadastro`, com
 // cabeçalhos do caso), em banco descartável SÓ deste arquivo (nunca Neon, nunca cofre), com a chave ligada pelo apoio do 06-34:
@@ -106,6 +107,7 @@ describe.skipIf(emNeon())("cadastro aberto: os tetos pelo caminho real (06-39)",
     const { pedirCadastro } = await import("@/modules/identidade/cadastro-aberto/acoes");
     const dados = new FormData();
     dados.set("email", email);
+    comHumano(dados, "cadastro");
     cab.atual = cabecalhos;
     const antes = emails();
     const estado = await pedirCadastro({ etapa: "email", emailDigitado: "" }, dados);
@@ -122,6 +124,7 @@ describe.skipIf(emNeon())("cadastro aberto: os tetos pelo caminho real (06-39)",
     const { pedirEntrada } = await import("@/modules/identidade/entrada");
     const dados = new FormData();
     dados.set("email", email);
+    comHumano(dados, "entrar");
     cab.atual = cabecalhos;
     const estado = await pedirEntrada({ etapa: "email", emailDigitado: "" }, dados);
     await esperar();

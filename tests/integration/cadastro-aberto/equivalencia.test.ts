@@ -11,6 +11,7 @@ import {
   removerBancoDeExecucao,
 } from "../../support/banco-local";
 import { comCadastroAberto } from "../../support/cadastro-aberto-e2e";
+import { comHumano } from "../../support/humano-de-teste";
 
 // Plano 06-38 (ABRE-06; AD6-13, AD6-24; T-06-71, T-06-72): o pedido de cadastro responde igual e FAZ O MESMO TRABALHO DE BANCO em todo
 // caso (e-mail novo, convite do Admin, usuário sem convite, convite recusado, teto do e-mail, teto diário, fila cheia), pela ação real
@@ -145,6 +146,7 @@ describe.skipIf(emNeon())(
       const { pedirCadastro } = await import("@/modules/identidade/cadastro-aberto/acoes");
       const dados = new FormData();
       dados.set("email", email);
+      comHumano(dados, "cadastro");
       ip.atual = novoIp();
       const antes = emails();
       registro = [];

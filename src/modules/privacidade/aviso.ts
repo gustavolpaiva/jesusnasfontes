@@ -118,6 +118,15 @@ export function hashDoAviso(secoes: SecaoDoAviso[] = secoesDoAviso()): string {
   return createHash("sha256").update(textoDoAviso(secoes), "utf8").digest("hex");
 }
 
+/**
+ * PENDENTE-REVISAO-JURIDICA (pedido do dono, 10/12/2026): a frase do crédito público opcional a quem propôs uma Fonte. NÃO está em
+ * `secoesDoAviso()` e NÃO é lida por nenhuma tela: o consentimento grava o `texto_hash` do aviso (`hashDoAviso`), então publicar esta frase
+ * muda o texto, exige subir `VERSAO_AVISO` e acrescentar a mudança em `MUDANCAS_DO_AVISO`, e faz TODA pessoa consentir de novo. O dono decide o
+ * texto (e a hora) antes. Para publicar: acrescentar como parágrafo da seção "guardamos" (ou "direitos"), subir a versão e a data.
+ */
+export const FRASE_DO_CREDITO_PENDENTE_REVISAO_JURIDICA =
+  "Se você marcar a opção de crédito ao propor uma Fonte, o nome que você escolher aparece publicamente na página da obra, como quem a propôs, depois que a Fonte for aprovada. Isso só acontece por escolha sua: sem a marca, a página diz apenas que um estudante propôs. Seu e-mail nunca aparece. Você pode retirar o crédito a qualquer momento, em Conta, e apagar a conta também retira o seu nome.";
+
 /** "Aviso versão 1, de 19 de novembro de 2026." */
 export function linhaDaVersao(versao: string = VERSAO_AVISO, data: string = DATA_AVISO): string {
   return `Aviso versão ${versao}, de ${dataPorExtenso(data)}.`;

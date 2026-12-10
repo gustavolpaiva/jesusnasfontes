@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { StatusMessage } from "@/components/estado/status-message";
+import { emitirFicha } from "@/lib/humano";
 import { exigirSessao } from "@/modules/identidade/sessao";
 import { ALVOS, LIMITES, type Problema, TIPOS } from "@/modules/retornos/campos";
 import {
@@ -48,6 +49,7 @@ const TEXTOS: TextosDoFormulario = {
   mensagens: mensagens(),
   enviado: semPalavra(MENSAGENS_DO_ENVIO.enviado),
   limite: semPalavra(MENSAGENS_DO_ENVIO.limite),
+  limiteDoDia: semPalavra(MENSAGENS_DO_ENVIO.limiteDoDia),
   repetido: semPalavra(MENSAGENS_DO_ENVIO.repetido),
   falha: semPalavra(MENSAGENS_DO_ENVIO.falha),
 };
@@ -65,7 +67,7 @@ export default async function PaginaEnviarRetorno() {
 
       <StatusMessage tipo="informacao">{semPalavra(AVISO_DE_LEITURA)}</StatusMessage>
 
-      <FormularioDeRetorno textos={TEXTOS} />
+      <FormularioDeRetorno textos={TEXTOS} ficha={emitirFicha("retorno")} />
 
       <Link href="/retornos" className="text-ui inline-flex min-h-11 w-fit items-center underline">
         Meus retornos

@@ -2,6 +2,8 @@ import { and, asc, eq } from "drizzle-orm";
 import { comAcervo } from "@/db/com-acervo";
 import { ficha, fichaItem, publicacaoIaFicha, verificacaoFicha } from "@/db/schema/acervo-ficha";
 import { fonte } from "@/db/schema/texto";
+import { registrarErro } from "@/lib/registro";
+import { type CreditoDaFicha, lerCreditoDaFicha } from "@/modules/credito-de-fonte/credito";
 import type { Idioma } from "./schemas";
 
 // Leitura da ficha de uma obra da Pesquisa acadêmica pelo Estudante (ACER-03, ACER-07, D-02, D-05, D-25). Quem decide a
@@ -38,6 +40,11 @@ export type FichaLida = {
   situacao: SituacaoDaFicha;
   argumentos: ItemLido[];
   trechos: ItemLido[];
+  /**
+   * Quem propôs a Fonte (migração 0065): `null` = a ficha não veio de uma Proposta; `{ nome: null }` = veio e a pessoa não pediu crédito
+   * ("um estudante"); `{ nome }` = o nome que a pessoa ESCOLHEU. Nunca o e-mail nem o id de quem propôs.
+   */
+  credito: CreditoDaFicha | null;
 };
 
 /**
@@ -131,6 +138,14 @@ export async function lerFicha(
           } satisfies ItemLido,
         }));
 
+      // O crédito é acessório: lido em ponto de salvamento, para que uma falha dele (ou um banco ainda sem a 0065) nunca derrube a ficha.
+      let credito: CreditoDaFicha | null = null;
+      try {
+        credito = await tx.transaction((sub) => lerCreditoDaFicha(sub, achada.fonteId));
+      } catch (erro) {
+        registrarErro("acervo-ficha-credito", erro);
+      }
+
       return {
         slug: achada.slug,
         titulo: achada.titulo,
@@ -144,6 +159,7 @@ export async function lerFicha(
         situacao,
         argumentos: lidos.filter((l) => l.tipo === "argumento").map((l) => l.item),
         trechos: lidos.filter((l) => l.tipo === "trecho").map((l) => l.item),
+        credito,
       };
     },
     { instantaneo: true },

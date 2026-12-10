@@ -2,10 +2,12 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { StatusMessage } from "@/components/estado/status-message";
+import { CamposDeHumano, useFichaDeTempo } from "@/components/formulario/campos-de-humano";
 import { LimiteDeQueda, type Queda, valorDe } from "@/components/formulario/limite-de-queda";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { RECUSA_DE_HUMANO } from "@/lib/humano-comum";
 import { type EstadoEntrada, pedirEntrada } from "@/modules/identidade/entrada";
 import { FormularioCodigo } from "./formulario-codigo";
 
@@ -16,21 +18,32 @@ const ERROS = {
   malformado: "Esse e-mail parece incompleto. Confira e tente de novo.",
   limite: "Muitas tentativas em pouco tempo. Espere um minuto e tente de novo.",
   falha: "Não conseguimos enviar agora. Confira sua conexão e tente de novo.",
+  humano: RECUSA_DE_HUMANO,
 } as const;
 
 // Dois passos na mesma rota. "Usar outro e-mail" remonta o formulário do zero.
-export function FormularioEntrada() {
+export function FormularioEntrada({ ficha }: { ficha: string }) {
   const [rodada, setRodada] = useState(0);
   return (
     <LimiteDeQueda key={rodada}>
-      {(queda) => <Passos queda={queda} aoTrocarEmail={() => setRodada((n) => n + 1)} />}
+      {(queda) => (
+        <Passos queda={queda} ficha={ficha} aoTrocarEmail={() => setRodada((n) => n + 1)} />
+      )}
     </LimiteDeQueda>
   );
 }
 
 // A conexão que cai (06-51) remonta o formulário com o e-mail digitado e o mesmo erro `falha` do servidor; a ação do `<form>` segue sendo a
 // própria Server Action, para o envio antes da hidratação continuar valendo.
-function Passos({ queda, aoTrocarEmail }: { queda: Queda | null; aoTrocarEmail: () => void }) {
+function Passos({
+  queda,
+  ficha,
+  aoTrocarEmail,
+}: {
+  queda: Queda | null;
+  ficha: string;
+  aoTrocarEmail: () => void;
+}) {
   const [estado, acao, pendente] = useActionState(
     pedirEntrada,
     queda
@@ -40,6 +53,10 @@ function Passos({ queda, aoTrocarEmail }: { queda: Queda | null; aoTrocarEmail: 
           erro: "falha",
         } as EstadoEntrada)
       : INICIAL,
+  );
+  const fichaEmVigor = useFichaDeTempo(
+    ficha,
+    estado.etapa === "email" ? estado.fichaNova : undefined,
   );
   const titulo = useRef<HTMLHeadingElement>(null);
   const etapa = estado.etapa;
@@ -98,6 +115,7 @@ function Passos({ queda, aoTrocarEmail }: { queda: Queda | null; aoTrocarEmail: 
             aria-describedby={erro ? "erro-email" : undefined}
           />
         </Field>
+        <CamposDeHumano escopo="entrar" ficha={fichaEmVigor} />
         {erro ? (
           <div id="erro-email">
             <StatusMessage tipo="erro">{erro}</StatusMessage>

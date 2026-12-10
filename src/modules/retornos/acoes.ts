@@ -2,6 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
+import {
+  CAMPO_DA_ARMADILHA,
+  CAMPO_DA_FICHA,
+  conferirHumanoDoFormulario,
+  emitirFicha,
+} from "@/lib/humano";
 import { registrarErro } from "@/lib/registro";
 import { exigirSessao } from "@/modules/identidade/sessao";
 import type { Problema } from "./campos";
@@ -25,10 +31,12 @@ export type EstadoDoRetorno =
   | { situacao: "ok"; id: string }
   | {
       situacao: "erro";
-      motivo: "invalido" | "limite" | "repetido" | "falha";
+      motivo: "invalido" | "limite" | "limite-do-dia" | "repetido" | "falha" | "humano";
       campo?: string;
       problema?: Problema;
       valores?: ValoresDoRetorno;
+      /** Só na recusa `humano`: uma ficha de tempo NOVA, para o reenvio não repetir a vencida. */
+      fichaNova?: string;
     };
 
 const CHAVES = ["tipo", "alvo", "texto", "referencia"] as const;
@@ -40,6 +48,8 @@ function corpoDe(dados: unknown): Record<string, string> | null {
   for (const [chave, valor] of dados.entries()) {
     // O React acrescenta chaves `$ACTION_*` ao formulário de uma ação; não são campos da pessoa.
     if (chave.startsWith("$ACTION_")) continue;
+    // Os dois campos da verificação de humano (`humano.ts`) não são da pessoa: conferidos à parte, não entram no corpo.
+    if (chave === CAMPO_DA_ARMADILHA || chave === CAMPO_DA_FICHA) continue;
     if (typeof valor !== "string" || Object.hasOwn(objeto, chave)) return null;
     objeto[chave] = valor;
   }
@@ -57,6 +67,15 @@ export async function enviarRetornoAcao(
 ): Promise<EstadoDoRetorno> {
   const { usuario } = await exigirSessao();
   const corpo = corpoDe(dados);
+  // Verificação de humano: armadilha vazia e ficha de tempo assinada. Recusa genérica; o texto digitado volta, como em todo erro.
+  if (!(dados instanceof FormData) || !conferirHumanoDoFormulario(dados, "retorno").ok) {
+    return {
+      situacao: "erro",
+      motivo: "humano",
+      fichaNova: emitirFicha("retorno"),
+      ...(corpo ? { valores: valoresDe(corpo) } : {}),
+    };
+  }
   if (corpo === null) {
     return { situacao: "erro", motivo: "invalido", campo: "forma", problema: "forma" };
   }

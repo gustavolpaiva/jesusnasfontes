@@ -122,6 +122,9 @@ describe.skipIf(emNeon())("concorrência do Retorno (plano 06-21)", () => {
     banco = preparado.banco;
     dono = new pg.Client({ connectionString: banco.url });
     await dono.connect();
+    // O teto diário (migração 0064) tem teste e autoverificação próprios: aqui o gatilho dele sai do banco DESTE arquivo, que mede a 0060 sozinha
+    // (a contagem de gatilhos da autoverificação e o `reaplicar` da migração não conhecem o da 0064).
+    await dono.query("drop trigger if exists limitar_retornos_por_dia on privado.retorno");
     pool = new pg.Pool({
       connectionString: urlDoPapel("app", { agrupada: false }, preparado.env),
       max: 12,
