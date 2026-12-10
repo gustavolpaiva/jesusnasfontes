@@ -185,7 +185,7 @@ describe.skipIf(emNeon())("exportarDados", () => {
     expect(dados.tabelas.anotacao?.[0]?.corpo).toBe(`corpo ${t.a.marcador}`);
     expect(dados.tabelas.conclusao).toHaveLength(2);
     expect(dados.tabelas.volta_leitura?.[0]?.volta_atual).toBe(2);
-    expect(dados.tabelas.consentimento?.[0]?.versao_aviso).toBe("1");
+    expect(dados.tabelas.consentimento?.[0]?.versao_aviso).toBe("2");
     expect(dados.versaoFormato).toBe(1);
     expect(Number.isNaN(Date.parse(dados.geradoEm))).toBe(false);
     expect(dados.perfil.email).toBe(t.a.email);

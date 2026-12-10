@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { linhaDeCredito } from "@/modules/credito-de-fonte/textos";
-import { hashDoAviso, secoesDoAviso, textoDoAviso } from "@/modules/privacidade/aviso";
-import { FRASE_DO_CREDITO_PENDENTE_REVISAO_JURIDICA } from "@/modules/privacidade/aviso-pendente";
+import {
+  hashDoAviso,
+  MUDANCAS_DO_AVISO,
+  secoesDoAviso,
+  textoDoAviso,
+  VERSAO_AVISO,
+} from "@/modules/privacidade/aviso";
 import { LIMITES, lerNomeDoCredito, lerProposta } from "@/modules/propostas-de-fonte/campos";
 import { mensagemDeCampo } from "@/modules/propostas-de-fonte/textos";
 
@@ -140,18 +145,26 @@ describe("os textos do crédito", () => {
 });
 
 describe("a frase do aviso de privacidade", () => {
-  it("está redigida, marcada como pendente e NÃO publicada: o texto do aviso e o seu hash não a contêm", () => {
-    expect(FRASE_DO_CREDITO_PENDENTE_REVISAO_JURIDICA).toMatch(/retirar o crédito/);
-    expect(FRASE_DO_CREDITO_PENDENTE_REVISAO_JURIDICA).toMatch(/e-mail nunca aparece/);
-    // O aviso REAL (as sete seções, com responsável e contato fictícios): nenhuma traz a frase, então o hash que o aceite grava não muda
-    // por causa dela e ninguém precisa consentir de novo. Publicar a frase é decisão do dono (sobe VERSAO_AVISO).
+  it("está PUBLICADA (decisão do dono, 10/12/2026) na seção 'guardamos', na versão 2, com a mudança registrada", () => {
     const secoes = secoesDoAviso({
       responsavel: "Responsável de teste",
       contato: "contato@exemplo.invalid",
     });
     expect(secoes.length).toBe(7);
-    expect(textoDoAviso(secoes)).not.toContain("crédito");
-    expect(textoDoAviso(secoes)).not.toContain(FRASE_DO_CREDITO_PENDENTE_REVISAO_JURIDICA);
+    const guardamos = secoes.find((s) => s.id === "guardamos");
+    expect(guardamos?.paragrafos.length).toBe(3);
+    const frase = guardamos?.paragrafos[2] ?? "";
+    expect(frase).toMatch(/retirar o crédito/);
+    expect(frase).toMatch(/e-mail nunca aparece/);
+    expect(frase).toMatch(/apagar a conta também retira o seu nome/);
+    expect(textoDoAviso(secoes)).toContain(frase);
+    // Controle negativo: nenhuma OUTRA seção fala do crédito.
+    for (const s of secoes.filter((x) => x.id !== "guardamos")) {
+      expect(s.paragrafos.join(" ")).not.toContain("crédito");
+    }
     expect(hashDoAviso(secoes)).toMatch(/^[0-9a-f]{64}$/);
+    // O texto mudou, então a versão subiu e quem consentiu a anterior vê o que mudou.
+    expect(VERSAO_AVISO).toBe("2");
+    expect(MUDANCAS_DO_AVISO["2"]?.length).toBeGreaterThan(0);
   });
 });

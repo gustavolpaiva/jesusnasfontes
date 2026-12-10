@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import pg from "pg";
 import { urlDoPapel } from "../../src/db/url";
+import { VERSAO_AVISO } from "../../src/modules/privacidade/aviso";
 import { chavesDeLimiteDaConta } from "../../src/modules/privacidade/remover-conta";
 import { type BancoDeExecucao, criarBancoPreparado } from "./banco-local";
 
@@ -80,8 +81,8 @@ export async function semearConta(
       [id],
     );
     await c.query(
-      `insert into privado.consentimento (estudante_id, versao_aviso, texto_hash) values ($1, '1', $2)`,
-      [id, hash(marcador)],
+      `insert into privado.consentimento (estudante_id, versao_aviso, texto_hash) values ($1, $3, $2)`,
+      [id, hash(marcador), VERSAO_AVISO],
     );
     await c.query(
       `insert into privado.posicao (estudante_id, trilha_id, estudo_id) values ($1, $2, $3)`,

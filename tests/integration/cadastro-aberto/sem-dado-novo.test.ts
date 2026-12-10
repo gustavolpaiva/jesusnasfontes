@@ -31,9 +31,13 @@ import { CHAVE_DA_TRAVA_DE_PAPEIS } from "../../support/trava-de-papeis";
 
 const emNeon = () => inject("alvoBanco") === "neon";
 
-// sha256 de `src/modules/privacidade/aviso.ts` em 2ec4907. Comando: git show 2ec4907:src/modules/privacidade/aviso.ts | shasum -a 256
-const SHA256_DO_AVISO_BASE = "62b5e4dbaa6f73abd391449e0022c6ea053ac73856e7b0facf6e6982d8e18f70";
-const VERSAO_DO_AVISO_BASE = "1";
+// sha256 de `src/modules/privacidade/aviso.ts` VIGENTE. DECLARADO (10/12/2026): o dono aprovou por escrito ("libere a frase já, aprovado"; revisão
+// jurídica feita por ele) a frase do crédito público opcional a quem propôs uma Fonte, publicada como 3º parágrafo da seção "guardamos"; a versão
+// do aviso subiu de "1" para "2" e `MUDANCAS_DO_AVISO` ganhou a entrada "2". O sha256 do commit base 2ec4907 era
+// 62b5e4dbaa6f73abd391449e0022c6ea053ac73856e7b0facf6e6982d8e18f70 (versão "1"). Qualquer outra mudança no aviso volta a reprovar aqui, e
+// vale nova decisão do dono. Comando: shasum -a 256 src/modules/privacidade/aviso.ts
+const SHA256_DO_AVISO_BASE = "f7e572c23fd8fb2311f8d886cb008625c6bfbfb34ea529ed409043a1f0ba1ce4";
+const VERSAO_DO_AVISO_BASE = "2";
 const CAMINHO_DO_AVISO = join(
   dirname(fileURLToPath(import.meta.url)),
   "..",
@@ -90,8 +94,8 @@ const COLUNAS_NOVAS = [
   "admin.convite.origem",
   // 0065: o crédito opcional a quem propôs uma Fonte. DECLARADO: `privado.credito_de_proposta.nome` é dado pessoal novo (o nome que a própria
   // pessoa escolhe), guardado SÓ quando ela marca a opção e publicado por ESCOLHA dela; some com a retirada do crédito e com a conta (on delete
-  // cascade). Não é nome de cadastro nem de terceiro. A frase do aviso sobre isso está PENDENTE de revisão jurídica e NÃO é publicada
-  // (`aviso-pendente.ts`): o sha256 do aviso abaixo segue o do commit base. Além da tabela, a 0065 marca a ficha: `admin.tarefa_de_ficha`
+  // cascade). Não é nome de cadastro nem de terceiro. A frase do aviso sobre isso foi PUBLICADA em 10/12/2026 por decisão do dono
+  // (aviso versão "2"; ver o sha256 vigente acima). Além da tabela, a 0065 marca a ficha: `admin.tarefa_de_ficha`
   // ganha a marca `de_proposta` e a ligação `fonte_id` (identificadores internos, nenhum dado de pessoa). A 0064 (teto diário) não cria coluna.
   "privado.credito_de_proposta.criada_em",
   "privado.credito_de_proposta.estudante_id",
@@ -263,7 +267,7 @@ describe.skipIf(emNeon())(
       expect(novas).toEqual(COLUNAS_NOVAS);
     });
 
-    it("o texto do aviso tem o mesmo sha256 do commit base e a versão é a mesma (regra 20)", () => {
+    it("o texto do aviso tem o sha256 vigente declarado (decisão do dono, 10/12/2026) e a versão é a 2 (regra 20)", () => {
       expect(sha256(readFileSync(CAMINHO_DO_AVISO))).toBe(SHA256_DO_AVISO_BASE);
       expect(VERSAO_AVISO).toBe(VERSAO_DO_AVISO_BASE);
     });

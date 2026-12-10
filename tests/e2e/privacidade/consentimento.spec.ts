@@ -90,25 +90,37 @@ test("o aviso diz o que o contrato exige, com o responsável do ambiente, em set
     "quem administra o banco de dados e as contas da hospedagem teria acesso técnico",
   );
   expect(texto).toContain("O site impede que outros Estudantes e os Admins leiam suas Anotações");
-  expect(texto).toContain(`Aviso versão ${VERSAO_AVISO}, de 19 de novembro de 2026.`);
+  expect(texto).toContain(`Aviso versão ${VERSAO_AVISO}, de 10 de dezembro de 2026.`);
+  // A frase do crédito público opcional (publicada em 10/12/2026 por decisão do dono) está no texto que a pessoa lê.
+  expect(texto).toContain("Se você marcar a opção de crédito ao propor uma Fonte");
+  expect(texto).toContain("Seu e-mail nunca aparece.");
   expect(texto).toContain("Li o aviso e consinto com o tratamento dos meus dados");
 });
 
 test("aceite de versão anterior: o aviso mudou e a pessoa consente de novo", async ({ page }) => {
   const { id } = await entrarSemAceite(page);
+  // Versão "1" é a que valia antes da frase do crédito (10/12/2026): quem a aceitou precisa ver o que mudou.
   await escrever(
-    "insert into privado.consentimento (estudante_id, versao_aviso, texto_hash) values ($1, '0', 'antigo')",
+    "insert into privado.consentimento (estudante_id, versao_aviso, texto_hash) values ($1, '1', 'antigo')",
     [id],
   );
   await page.goto("/trilhas");
   await expect(page).toHaveURL(/\/privacidade\/aceitar$/);
   await expect(page.getByText("O aviso mudou. Leia de novo e confirme.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "O que mudou" })).toBeVisible();
+  await expect(page.getByText("crédito ao propor uma Fonte").first()).toBeVisible();
   await expect(page.getByText("Leia como cuidamos do que você escreve aqui.")).toHaveCount(0);
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Concordar e continuar" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Trilhas" })).toBeVisible();
   // O aceite antigo continua como registro; o novo é da versão atual.
   expect(await contarConsentimentos(id)).toBe(2);
+  expect(
+    await contar(
+      "select count(*) as n from privado.consentimento where estudante_id = $1 and versao_aviso = $2 and texto_hash ~ '^[0-9a-f]{64}$'",
+      [id, VERSAO_AVISO],
+    ),
+  ).toBe(1);
 });
 
 test("erro de gravação mostra a mensagem e não perde a marcação; depois funciona", async ({
