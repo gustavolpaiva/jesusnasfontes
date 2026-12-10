@@ -915,6 +915,15 @@ export const TELAS: Tela[] = [
       });
     },
   },
+  // Contribuir
+  {
+    id: "contribuir",
+    quem: "estudante",
+    abrir: async (page) => {
+      await page.goto("/contribuir");
+      await h1(page, "Contribuir");
+    },
+  },
   // Conta
   {
     id: "conta",

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { StatusMessage } from "@/components/estado/status-message";
 import { CamposDeHumano, useFichaDeTempo } from "@/components/formulario/campos-de-humano";
@@ -22,12 +23,23 @@ const ERROS = {
 } as const;
 
 // Dois passos na mesma rota. "Usar outro e-mail" remonta o formulário do zero.
-export function FormularioEntrada({ ficha }: { ficha: string }) {
+export function FormularioEntrada({
+  ficha,
+  cadastroAberto = false,
+}: {
+  ficha: string;
+  cadastroAberto?: boolean;
+}) {
   const [rodada, setRodada] = useState(0);
   return (
     <LimiteDeQueda key={rodada}>
       {(queda) => (
-        <Passos queda={queda} ficha={ficha} aoTrocarEmail={() => setRodada((n) => n + 1)} />
+        <Passos
+          queda={queda}
+          ficha={ficha}
+          aberto={cadastroAberto}
+          aoTrocarEmail={() => setRodada((n) => n + 1)}
+        />
       )}
     </LimiteDeQueda>
   );
@@ -38,10 +50,12 @@ export function FormularioEntrada({ ficha }: { ficha: string }) {
 function Passos({
   queda,
   ficha,
+  aberto,
   aoTrocarEmail,
 }: {
   queda: Queda | null;
   ficha: string;
+  aberto: boolean;
   aoTrocarEmail: () => void;
 }) {
   const [estado, acao, pendente] = useActionState(
@@ -72,7 +86,7 @@ function Passos({
           Verifique seu e-mail
         </h1>
         <p className="text-leitura">
-          Se este e-mail foi convidado, enviamos o acesso. Pode levar até um minuto para chegar.
+          Se este e-mail tiver acesso, enviamos o link. Pode levar até um minuto para chegar.
         </p>
         <p className="text-leitura">
           Você digitou{" "}
@@ -96,8 +110,9 @@ function Passos({
     <div className="flex flex-col gap-6">
       <h1 className="text-display">Entrar</h1>
       <p className="text-leitura">
-        Este site é de um grupo fechado. Digite o e-mail para o qual você recebeu o convite e
-        enviaremos o acesso.
+        {aberto
+          ? "Digite seu e-mail e enviaremos o acesso."
+          : "Este site é de um grupo fechado. Digite o e-mail para o qual você recebeu o convite e enviaremos o acesso."}
       </p>
       <form action={acao} data-queda="email" noValidate className="flex flex-col gap-6">
         <Field>
@@ -131,9 +146,19 @@ function Passos({
           Enviar acesso
         </Button>
       </form>
-      <p className="text-meta text-ink-muted">
-        Ainda não tem convite? Peça a quem organiza o grupo.
-      </p>
+      {aberto ? (
+        <p className="text-meta text-ink-muted" data-slot="convite-cadastro">
+          Ainda não tem conta?{" "}
+          <Link href="/cadastro" className="underline">
+            Crie a sua
+          </Link>{" "}
+          para contribuir com fontes e melhorias. O projeto é aberto e gratuito.
+        </p>
+      ) : (
+        <p className="text-meta text-ink-muted">
+          Ainda não tem convite? Peça a quem organiza o grupo.
+        </p>
+      )}
     </div>
   );
 }

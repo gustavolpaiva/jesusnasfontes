@@ -176,6 +176,14 @@ export default async function PaginaCreditos() {
     <div className="coluna-leitura flex flex-col gap-6">
       <h1 className="text-display">Créditos</h1>
       <p className="text-leitura">O que este site usa, de quem é e sob qual licença.</p>
+      <p className="text-leitura" data-slot="creditos-projeto-aberto">
+        O Jesus nas Fontes é um projeto filantrópico, sem fins lucrativos, gratuito e de código
+        aberto, sob a licença MIT. Quer ajudar?{" "}
+        <Link href="/contribuir" className="underline">
+          Veja como contribuir
+        </Link>
+        .
+      </p>
       <ul className="flex flex-col divide-y divide-rule border-y border-rule">
         {gerais.map((e) => (
           <Entrada key={e.nome} entrada={e} nivel={2} />

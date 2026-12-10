@@ -75,7 +75,7 @@ test("/entrar responde 200 com o título e o cabeçalho de segurança", async ({
 
 test("endereço não convidado recebe a etapa neutra", async ({ page }) => {
   await pedir(page, endereco());
-  await expect(page.getByText("Se este e-mail foi convidado, enviamos o acesso.")).toBeVisible();
+  await expect(page.getByText("Se este e-mail tiver acesso, enviamos o link.")).toBeVisible();
 });
 
 test("link inválido: o GET só mostra a tela; o toque em Entrar leva a 'não vale mais', sem erro 500", async ({

@@ -3,7 +3,13 @@ import { join, relative, sep } from "node:path";
 import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ITENS_DA_FAIXA, ITENS_DO_MENU, itensDoMenu } from "@/components/shell/itens-da-faixa";
+import { AppShell } from "@/components/shell/app-shell";
+import {
+  ITENS_DA_FAIXA,
+  ITENS_DO_MENU,
+  ITENS_SO_NO_MENU,
+  itensDoMenu,
+} from "@/components/shell/itens-da-faixa";
 import { Navegacao } from "@/components/shell/navegacao";
 import LayoutEstudante from "../../../src/app/(estudante)/layout";
 
@@ -126,6 +132,32 @@ describe("itensDoMenu({ assistente })", () => {
     expect(ITENS_DO_MENU.some((i) => i.href === "/assistente")).toBe(false);
   });
 
+  it("Contribuir vive só na folha do Menu: fora da faixa, do cabeçalho e dos itens do Menu", () => {
+    expect(ITENS_SO_NO_MENU.map((i) => [i.rotulo, i.href])).toEqual([
+      ["Contribuir", "/contribuir"],
+    ]);
+    for (const lista of [ITENS_DA_FAIXA, ITENS_DO_MENU, itensDoMenu({ assistente: true })]) {
+      expect(lista.some((i) => i.href === "/contribuir")).toBe(false);
+    }
+  });
+
+  it("a folha do Menu mostra Contribuir depois dos itens e o cabeçalho de 1024 px não", () => {
+    const shell = (props: Record<string, unknown>) =>
+      renderToStaticMarkup(createElement(AppShell, props as never, createElement("p", null, "x")));
+    const html = shell({
+      navegacao: ITENS_DA_FAIXA,
+      itensDoMenu: ITENS_DO_MENU,
+      itensSoNoMenu: ITENS_SO_NO_MENU,
+    });
+    // A folha fechada não monta o conteúdo; o que se prova é a lista entregue ao cabeçalho e à faixa.
+    const navs = [...html.matchAll(/<nav[^>]*>[\s\S]*?<\/nav>/g)].map((m) => m[0]);
+    expect(navs.length).toBeGreaterThan(0);
+    for (const nav of navs) expect(nav).not.toContain("/contribuir");
+    // E o rodapé global traz a frase do projeto e o link, visível sem sessão.
+    expect(html).toContain("Projeto filantrópico, gratuito e de código aberto.");
+    expect(html).toMatch(/<a [^>]*href="\/contribuir"[^>]*>Como contribuir<\/a>/);
+  });
+
   it("não muda a constante exportada nem a lista da faixa entre chamadas", () => {
     const antes = ITENS_DO_MENU.map((i) => i.rotulo);
     itensDoMenu({ assistente: true });
@@ -178,6 +210,7 @@ describe("layout do Estudante", () => {
     })) as ReactElement<{
       navegacao: { rotulo: string }[];
       itensDoMenu: { rotulo: string }[];
+      itensSoNoMenu: { rotulo: string }[];
     }>;
     return elemento;
   }
@@ -187,6 +220,7 @@ describe("layout do Estudante", () => {
     const e = await montar(false);
     expect(rotulos(e.props.itensDoMenu)).toEqual(ROTULOS_DO_MENU_SEM);
     expect(rotulos(e.props.navegacao)).toEqual(["Trilhas", "Acervo", "Mapa", "Caderno"]);
+    expect(rotulos(e.props.itensSoNoMenu)).toEqual(["Contribuir"]);
   });
 
   it("ligado: o Menu com Assistente e a faixa com os MESMOS quatro itens", async () => {
