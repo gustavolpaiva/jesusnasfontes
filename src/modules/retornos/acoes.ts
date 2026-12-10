@@ -61,13 +61,15 @@ function corpoDe(dados: unknown): Record<string, string> | null {
  * A marca de conteúdo ("Informar um erro") chega num campo `marca` ESCONDIDO, emitido pelo servidor. Aqui ela é conferida DE NOVO pela
  * mesma porta de `marca.ts`: token válido vira a `referencia`; token adulterado é ignorado (referência vazia), nunca texto livre nem link.
  * Se a pessoa também mandou uma `referencia`, a dela vale e a marca é descartada. O campo `marca` nunca segue adiante no corpo.
+ * A marca só vale se o `alvo` enviado BATE com o tipo dela (passagem, ficha, mapa); se não bater (a pessoa trocou o alvo, com ou sem
+ * JavaScript), é descartada e o retorno segue com o alvo escolhido, sem referência: classificação e conteúdo nunca ficam incoerentes.
  */
 function aplicarMarca(corpo: Record<string, string>): void {
   const bruto = corpo[CAMPO_DA_MARCA];
   delete corpo[CAMPO_DA_MARCA];
   if (bruto === undefined || corpo.referencia !== undefined) return;
   const marca = lerMarca(bruto);
-  if (marca) corpo.referencia = tokenDaMarca(marca);
+  if (marca && marca.alvo === corpo.alvo) corpo.referencia = tokenDaMarca(marca);
 }
 
 function valoresDe(corpo: Record<string, string>): ValoresDoRetorno {

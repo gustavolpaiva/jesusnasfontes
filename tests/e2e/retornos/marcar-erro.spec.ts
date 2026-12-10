@@ -58,6 +58,14 @@ async function esperarMarcaEscondida(page: Page, token: string): Promise<void> {
   );
 }
 
+/** Com marca o alvo é fixo: texto no bloco "Sobre", nenhum rádio de alvo, e o valor vai num campo escondido. */
+async function esperarAlvoFixo(page: Page, rotulo: string, valor: string): Promise<void> {
+  await expect(page.locator('[data-slot="alvo-fixo"]')).toHaveText(rotulo);
+  await expect(page.getByRole("radio", { name: rotulo, exact: true })).toHaveCount(0);
+  await expect(page.locator('input[type="radio"][name="alvo"]')).toHaveCount(0);
+  await expect(page.locator('input[type="hidden"][name="alvo"]')).toHaveValue(valor);
+}
+
 async function novoEstudante(page: Page, apelido: string): Promise<void> {
   const email = emailDeTeste(apelido);
   await convidarParaTeste(email);
@@ -101,7 +109,7 @@ test("da Passagem: link, formulário pré-preenchido, envio e link interno na fi
   await expect(page).toHaveURL(/\/retornos\/enviar\?/);
 
   await expect(page.getByRole("radio", { name: "Correção", exact: true })).toBeChecked();
-  await expect(page.getByRole("radio", { name: "Uma Passagem", exact: true })).toBeChecked();
+  await esperarAlvoFixo(page, "Uma Passagem", "passagem");
   // O título sai do conteúdo ("Mateus 14:13-21"), não da abreviatura da semente.
   await expect(sobre(page)).toContainText(/Sobre: .*14:13-21/);
   await esperarMarcaEscondida(page, `passagem:${PASSAGEM}`);
@@ -140,7 +148,7 @@ test("da ficha: título lido do conteúdo, envio e link interno na fila", async 
   const titulo = (await page.getByRole("heading", { level: 1 }).innerText()).trim();
   await page.getByRole("link", { name: "Informar um erro", exact: true }).click();
 
-  await expect(page.getByRole("radio", { name: "Uma ficha", exact: true })).toBeChecked();
+  await esperarAlvoFixo(page, "Uma ficha", "ficha");
   await expect(page.getByRole("radio", { name: "Correção", exact: true })).toBeChecked();
   await expect(sobre(page)).toContainText(titulo);
   await esperarMarcaEscondida(page, `ficha:${slug}`);
@@ -163,7 +171,7 @@ test("do Mapa: o nó leva ao formulário apontando o nó", async ({ page }) => {
   await novoEstudante(page, "marcar-mapa");
   await page.goto(`/mapa/no/pessoa/${ELEMENTOS.pessoas.jesus.id}`);
   await page.getByRole("link", { name: "Informar um erro", exact: true }).click();
-  await expect(page.getByRole("radio", { name: "O Mapa", exact: true })).toBeChecked();
+  await esperarAlvoFixo(page, "O Mapa", "mapa");
   await esperarMarcaEscondida(page, `mapa:pessoa/${ELEMENTOS.pessoas.jesus.id}`);
   await expect(sobre(page)).toBeVisible();
   // "Não é sobre isto": tela limpa, sem marca, com o campo de referência de volta (link comum, sem JavaScript).
@@ -198,6 +206,34 @@ test("marca adulterada no campo escondido é ignorada: o retorno chega sem refer
     await expect(linha).toContainText("Nenhuma referência informada.");
     await expect(linha.locator('[data-slot="conteudo-marcado"]')).toHaveCount(0);
     await expect(linha.locator("a")).toHaveCount(0);
+  } finally {
+    await fechar();
+  }
+});
+
+test("alvo trocado no envio (DOM, como sem JS): a marca é descartada e o retorno fica sem referência nem link", async ({
+  page,
+  browser,
+}) => {
+  await novoEstudante(page, "marcar-alvo-trocado");
+  await page.goto(
+    `/retornos/enviar?tipo=correcao&alvo=ficha&ref=${encodeURIComponent(`passagem:${PASSAGEM}`)}`,
+  );
+  await esperarAlvoFixo(page, "Uma Passagem", "passagem");
+  const texto = `${prefixo} alvo trocado de teste`;
+  await esperarHidratado(botao(page));
+  await campoTexto(page).fill(texto);
+  await page.locator('input[type="hidden"][name="alvo"]').evaluate((el) => {
+    (el as HTMLInputElement).value = "site";
+  });
+  await botao(page).click();
+  await expect(page.getByRole("heading", { level: 2, name: "Retorno enviado" })).toBeVisible();
+
+  const { linha, fechar } = await naFilaDoAdmin(browser, texto);
+  try {
+    await expect(linha).toContainText("Correção · O site");
+    await expect(linha).toContainText("Nenhuma referência informada.");
+    await expect(linha.locator('[data-slot="conteudo-marcado"]')).toHaveCount(0);
   } finally {
     await fechar();
   }

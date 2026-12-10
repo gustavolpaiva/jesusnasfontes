@@ -362,6 +362,9 @@ function FormularioDoRetorno({
             <span className="text-label text-ink-muted">Sobre: </span>
             {marca.sobre}
           </p>
+          <p className="text-meta text-ink-muted" data-slot="alvo-fixo">
+            {textos.opcoesDoAlvo.find((o) => o.valor === valores.alvo)?.rotulo}
+          </p>
           {/* Link comum para a tela limpa: funciona sem JavaScript. */}
           <Link
             href="/retornos/enviar"
@@ -418,7 +421,13 @@ function FormularioDoRetorno({
       {aviso === "humano" ? <StatusMessage tipo="erro">{RECUSA_DE_HUMANO}</StatusMessage> : null}
 
       {grupo("tipo", textos.opcoesDoTipo)}
-      {grupo("alvo", textos.opcoesDoAlvo)}
+      {marca ? (
+        // Com marca o alvo é FIXO (mostrado como texto no bloco "Sobre"); vai escondido. O servidor continua sendo a regra: se o alvo não
+        // bater com o tipo da marca, a marca é descartada (`acoes.ts`).
+        <input type="hidden" name="alvo" value={valores.alvo} />
+      ) : (
+        grupo("alvo", textos.opcoesDoAlvo)
+      )}
       {texto("texto", true)}
       {marca ? (
         // `marca` é o CAMPO_DA_MARCA de `marca.ts` (literal aqui: importar o módulo levaria a tabela de livros ao cliente).

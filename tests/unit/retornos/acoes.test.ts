@@ -105,7 +105,7 @@ describe("guarda e dono", () => {
 
   describe("campo escondido `marca` (Informar um erro)", () => {
     const semReferencia = () => {
-      const f = formulario({ marca: "ficha:uma-obra" });
+      const f = formulario({ marca: "ficha:uma-obra", alvo: "ficha" });
       f.delete("referencia");
       return f;
     };
@@ -114,7 +114,7 @@ describe("guarda e dono", () => {
       await enviarRetornoAcao(INICIAL, semReferencia());
       expect(enviarRetorno).toHaveBeenCalledWith(ESTUDANTE, {
         tipo: "ajuste",
-        alvo: "site",
+        alvo: "ficha",
         texto: MARCADOR,
         referencia: "ficha:uma-obra",
       });
@@ -130,6 +130,45 @@ describe("guarda e dono", () => {
           tipo: "ajuste",
           alvo: "site",
           texto: MARCADOR,
+        });
+      }
+    });
+
+    it("a marca só vale se o alvo enviado bate com o tipo dela; senão é descartada e o alvo escolhido segue, sem referência", async () => {
+      const casos: ReadonlyArray<[string, string]> = [
+        ["ficha:uma-obra", "site"],
+        ["ficha:uma-obra", "passagem"],
+        ["passagem:mt-5.1-12", "mapa"],
+        ["mapa:pessoa/jesus", "ficha"],
+      ];
+      for (const [marca, alvo] of casos) {
+        enviarRetorno.mockClear();
+        const f = formulario({ marca, alvo });
+        f.delete("referencia");
+        await enviarRetornoAcao(INICIAL, f);
+        expect(enviarRetorno).toHaveBeenCalledWith(ESTUDANTE, {
+          tipo: "ajuste",
+          alvo,
+          texto: MARCADOR,
+        });
+      }
+    });
+
+    it("alvo que bate com o tipo da marca: a marca vale (passagem, ficha e mapa)", async () => {
+      for (const [marca, alvo] of [
+        ["passagem:mt-5.1-12", "passagem"],
+        ["ficha:uma-obra", "ficha"],
+        ["mapa:pessoa/jesus", "mapa"],
+      ] as const) {
+        enviarRetorno.mockClear();
+        const f = formulario({ marca, alvo });
+        f.delete("referencia");
+        await enviarRetornoAcao(INICIAL, f);
+        expect(enviarRetorno).toHaveBeenCalledWith(ESTUDANTE, {
+          tipo: "ajuste",
+          alvo,
+          texto: MARCADOR,
+          referencia: marca,
         });
       }
     });
