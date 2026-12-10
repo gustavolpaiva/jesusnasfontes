@@ -623,5 +623,23 @@ esperar_extra "email-de-fixture-com-excecao" limpo "$R" "$X"
 echo "outro: ou""tro@exemp""lo.com" > "$R/teste2.md"; commitar "$R" "test: outra fixture"
 esperar_extra "excecao-de-email-nao-cobre-outro-email" vaza "$R" "$X"
 
+# --- achados da revisão cruzada: a exceção de commit não cobre a mensagem; o array aceita uma linha e aspas duplas
+R=$(novo_repo bump-mensagem); base_limpa "$R"
+echo '{"version":"0.0.0"}' > "$R/package.json"; commitar "$R" "feat: package"
+echo '{"version":"0.1.0"}' > "$R/package.json"
+git -C "$R" add -A
+SEG_MSG="gh""p_""aB3dE5gH7jK9mN1pQ3sT5vX7zC9eF1hJ3kL5"
+git -C "$R" -c user.email="$EMAIL_SERVICO" -c user.name="servico" commit -q -m "chore: bump version to 0.1.0" -m "token=$SEG_MSG"
+X=$(extra_com bump-msg "commits_aceitos = [
+  '$(git -C "$R" rev-parse HEAD)',
+]")
+esperar_extra "excecao-de-commit-nao-cobre-segredo-na-mensagem" vaza "$R" "$X"
+R=$(novo_repo array-uma-linha); base_limpa "$R"
+echo "email: $FIXTURE" > "$R/teste.md"; commitar "$R" "test: fixture"
+X=$(extra_com uma-linha "emails_aceitos = [ \"$FIXTURE\" ]")
+esperar_extra "array-de-uma-linha-com-aspas-duplas" limpo "$R" "$X"
+X=$(extra_com ilegivel "emails_aceitos = [ $FIXTURE ]")
+esperar_extra "array-com-entrada-sem-aspas-para-o-portao" indeterminado "$R" "$X"
+
 [ $FALHAS -eq 0 ] || { echo "autoteste: $FALHAS falha(s)" >&2; exit 1; }
 exit 0
