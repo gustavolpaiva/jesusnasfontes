@@ -70,7 +70,7 @@ function Passos({
           Verifique seu e-mail
         </h1>
         <p className="text-leitura">
-          Se este e-mail foi convidado, enviamos o acesso. Pode levar até um minuto para chegar.
+          Se este e-mail tiver acesso, enviamos o link. Pode levar até um minuto para chegar.
         </p>
         <p className="text-leitura">
           Você digitou{" "}

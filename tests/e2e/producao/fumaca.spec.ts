@@ -34,7 +34,7 @@ test("endereço não convidado recebe a etapa neutra", async ({ page }) => {
   await page.getByLabel("E-mail").fill(endereco());
   await page.getByRole("button", { name: "Enviar acesso" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Verifique seu e-mail" })).toBeVisible();
-  await expect(page.getByText("Se este e-mail foi convidado, enviamos o acesso.")).toBeVisible();
+  await expect(page.getByText("Se este e-mail tiver acesso, enviamos o link.")).toBeVisible();
 });
 
 for (const rota of ["/api/auth/sign-in/magic-link", "/api/auth/email-otp/send-verification-otp"]) {

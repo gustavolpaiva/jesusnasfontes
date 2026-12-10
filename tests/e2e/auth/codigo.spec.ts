@@ -193,7 +193,7 @@ test("o reenvio fica desabilitado por 60 s com contagem visível e depois envia 
 
   await reenviar.click();
   await expect(
-    page.getByText("Se este e-mail foi convidado, enviamos o acesso de novo."),
+    page.getByText("Se este e-mail tiver acesso, enviamos o link de novo."),
   ).toBeVisible();
   const segundo = await ultimoEmailPara(endereco, { depoisDe: 1 });
   expect(segundo.codigo).toMatch(/^\d{6}$/);

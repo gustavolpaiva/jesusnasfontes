@@ -60,7 +60,7 @@ test("e-mail não convidado recebe a mesma tela, sem e-mail, sem conta e sem ver
 
   // A resposta é a mesma, byte a byte, fora o eco do digitado.
   expect(telaDesconhecido).toBe(telaConvidado);
-  expect(telaDesconhecido).toContain("Se este e-mail foi convidado, enviamos o acesso.");
+  expect(telaDesconhecido).toContain("Se este e-mail tiver acesso, enviamos o link.");
 });
 
 // Mediana e intervalo de 95% (bootstrap simples) da mediana das diferenças pareadas.
