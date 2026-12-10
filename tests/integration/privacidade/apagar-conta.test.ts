@@ -85,11 +85,19 @@ async function semearPropostas(
   conta: { id: string; marcador: string },
   sessao: string,
 ): Promise<Propostas> {
-  return comoDono(env, async (c) => ({
-    aprovada: await semearProposta(c, conta, "aprovada", { sessao, valor: "aprovada" }),
-    recusada: await semearProposta(c, conta, "recusada", { sessao, valor: "recusada" }),
-    pendente: await semearProposta(c, conta, "pendente"),
-  }));
+  return comoDono(env, async (c) => {
+    const aprovada = await semearProposta(c, conta, "aprovada", { sessao, valor: "aprovada" });
+    // 0065: o crédito pedido é dado da pessoa (o nome que ela escolheu), com o marcador da conta no nome.
+    await c.query(
+      "insert into privado.credito_de_proposta (proposta_id, estudante_id, nome) values ($1, $2, $3)",
+      [aprovada, conta.id, conta.marcador],
+    );
+    return {
+      aprovada,
+      recusada: await semearProposta(c, conta, "recusada", { sessao, valor: "recusada" }),
+      pendente: await semearProposta(c, conta, "pendente"),
+    };
+  });
 }
 
 const contagemDePropostas = (ids: string[]) =>

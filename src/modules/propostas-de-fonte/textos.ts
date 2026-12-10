@@ -76,6 +76,7 @@ const VAZIO_POR_CAMPO: Record<string, string> = {
   motivo: "Escreva o motivo.",
   // O endereço é opcional: vazio é válido; esta frase cobre a combinação sem mentir sobre o campo.
   endereco: "Deixe o campo em branco ou escreva o endereço por completo.",
+  creditoNome: `Escreva o nome para o crédito, com pelo menos ${LIMITES.creditoNomeMin} caracteres, ou desmarque a caixa.`,
 };
 /** Onde a mensagem aparece: o envio da Proposta (lerProposta) ou a decisão do Admin (lerDecisao). O limite de um
  *  campo depende do contexto (o motivo tem teto e mínimo diferentes), então a mensagem nunca é por campo só. */
@@ -97,6 +98,7 @@ function limitesDe(
     edicao: LIMITES.edicao,
     motivo: LIMITES.motivo,
     endereco: LIMITES.endereco,
+    creditoNome: LIMITES.creditoNomeMax,
   };
   return { teto: tetos[campo], minimo: undefined };
 }
@@ -106,6 +108,8 @@ const MENSAGEM_DE_FORMA =
   "Este campo não pôde ser lido como texto. Reescreva o valor e tente de novo.";
 const MENSAGEM_DE_ENDERECO =
   "Use um endereço que comece com http:// ou https://, sem usuário nem senha. Ou deixe o campo em branco.";
+const MENSAGEM_DE_NOME_INADEQUADO =
+  "Use só um nome ou apelido, sem e-mail nem endereço de internet. Ou desmarque a caixa para ficar anônimo.";
 const MENSAGEM_DE_OUTRO_CAMPO =
   "O valor deste campo não pôde ser aceito. Revise-o e tente de novo.";
 
@@ -129,6 +133,7 @@ export function mensagemDeCampo(
   }
   if (problema === "caractere") return MENSAGEM_DE_CARACTERE;
   if (problema === "forma") return MENSAGEM_DE_FORMA;
+  if (problema === "inadequado") return MENSAGEM_DE_NOME_INADEQUADO;
   return campo === "endereco" ? MENSAGEM_DE_ENDERECO : MENSAGEM_DE_OUTRO_CAMPO;
 }
 

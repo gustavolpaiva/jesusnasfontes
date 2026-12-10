@@ -9,6 +9,7 @@ import {
 import { ultimoAceite } from "@/modules/privacidade/consentimento";
 import { dataLonga } from "@/modules/privacidade/sessao-recente";
 import { ENTRADAS } from "@/modules/propostas-de-fonte/textos";
+import { CreditosDaConta } from "./creditos-da-conta";
 
 // Conta: dados, exportar, apagar e sair (PRIV-03, ANOT-05). Depende da sessão: nunca gerada no build.
 export const dynamic = "force-dynamic";
@@ -55,6 +56,8 @@ export default async function PaginaConta() {
             {ENTRADAS.minhasPropostas}
           </Link>
         </section>
+        {/* Crédito opcional a quem propôs a Fonte (migração 0065): só aparece quando a pessoa pediu crédito em alguma Proposta. */}
+        <CreditosDaConta estudanteId={usuario.id} />
         {/* Entrada da Fase 6 (plano 06-24; RET-01, RET-06; AD6-21): a seção "Retornos" no molde da seção das
             Propostas, sem item de navegação. Nome da seção e textos dos links fixados pelo UI-SPEC 06 (não há
             constantes de entrada em textos.ts do retorno: o módulo é território de outros planos). */}

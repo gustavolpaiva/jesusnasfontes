@@ -11,9 +11,11 @@ import { registrarErro } from "@/lib/registro";
 import { type FichaParaAdmin, lerFichaParaAdmin } from "@/modules/acervo/consultas-admin";
 import { faltam } from "@/modules/acervo/estado-da-ficha";
 import { MENSAGENS_FICHA } from "@/modules/acervo/painel-fichas";
+import { lerOrigemDaFicha, type OrigemDaFicha } from "@/modules/credito-de-fonte/credito";
 import { exigirAdmin } from "@/modules/identidade/sessao";
 import { ConferirBotao } from "./conferir-botao";
 import { ProvedorDeConferencia } from "./estado-da-conferencia";
+import { OrigemBloco } from "./origem-bloco";
 import { VerificarBloco } from "./verificar-bloco";
 
 // Detalhe da ficha para o Admin (ACER-07, D-02, D-03, UI-SPEC tela 12): o conteúdo INTEIRO no tamanho de leitura, na
@@ -101,6 +103,15 @@ export default async function PaginaDaFichaDoAdmin({
   }
   if (!f) notFound();
 
+  // A origem (a tarefa de Proposta ligada a esta ficha) é acessória: se a leitura falha, o bloco some e a verificação segue.
+  let origem: OrigemDaFicha | null = null;
+  try {
+    origem = await lerOrigemDaFicha(sessao.sessao.id, f.fonteId);
+  } catch (erro) {
+    unstable_rethrow(erro);
+    registrarErro("admin-ficha-origem", erro);
+  }
+
   const meta = [f.autor, f.ano === null ? null : String(f.ano), f.editora]
     .filter(Boolean)
     .join(", ");
@@ -171,6 +182,8 @@ export default async function PaginaDaFichaDoAdmin({
             <p className="text-leitura [overflow-wrap:anywhere]">{f.limitesPt}</p>
           </Secao>
         ) : null}
+
+        {origem ? <OrigemBloco fonteId={f.fonteId} slug={f.slug} origem={origem} /> : null}
 
         <VerificarBloco
           slug={f.slug}

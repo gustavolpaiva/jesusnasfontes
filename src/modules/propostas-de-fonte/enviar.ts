@@ -77,6 +77,13 @@ export async function enviarProposta(
       );
       const linha = r.rows[0] as { id?: unknown } | undefined;
       if (typeof linha?.id !== "string") throw new Error("insercao sem id");
+      // O crédito opcional (0065) vai na MESMA transação: sem a Proposta, não há crédito; sem pedido, não há linha (anônimo).
+      if (p.creditoNome !== null) {
+        await tx.execute(
+          sql`insert into privado.credito_de_proposta (proposta_id, estudante_id, nome)
+              values (${linha.id}::uuid, ${estudanteId}::uuid, ${p.creditoNome})`,
+        );
+      }
       return linha.id;
     });
     return { ok: true, id };

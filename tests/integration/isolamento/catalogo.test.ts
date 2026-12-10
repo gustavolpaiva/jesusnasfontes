@@ -25,7 +25,14 @@ type LinhaTabela = {
 
 // Lista FECHADA das tabelas de `privado` em que o Admin com segundo fator lê por política `admin_le`
 // (Fase 5, 0055; Fase 6, 0058 `retorno`): uma `admin_le` em qualquer outra tabela de `privado` reprova.
-const ADMIN_LE_PERMITIDA = new Set(["proposta_de_fonte", "retorno"]);
+// 0065 (`credito_de_proposta`): o Admin lê o nome pedido antes de aprovar.
+const ADMIN_LE_PERMITIDA = new Set(["proposta_de_fonte", "retorno", "credito_de_proposta"]);
+// 0065: duas políticas sem identidade, ambas só em `credito_de_proposta` e de forma exata. `admin_zera` deixa o Admin (com segundo fator)
+// remover só o crédito pedido; `leitura_do_credito` só abre a linha quando a função `acervo.credito_da_ficha` fixa o alvo na GUC
+// `app.credito_alvo` E a Proposta tem tarefa ligada a uma ficha. Qualquer outra tabela, comando ou forma reprova.
+const ADMIN_ZERA_PERMITIDA = new Set(["credito_de_proposta"]);
+const LEITURA_DO_CREDITO =
+  /^\(\(\(proposta_id\)::text = NULLIF\(current_setting\('app\.credito_alvo'::text, true\), ''::text\)\) AND \(EXISTS \( SELECT 1\s+FROM admin\.tarefa_de_ficha t\s+WHERE \(\(t\.proposta_id = credito_de_proposta\.proposta_id\) AND \(t\.fonte_id IS NOT NULL\)\)\)\)\)$/;
 // A forma exata que o catálogo devolve para o molde da 0020: sem `or true`, sem outro predicado.
 const PREDICADO_ADMIN_MFA =
   /^\(\( SELECT acervo\.exigir_admin_mfa\(\(NULLIF\(current_setting\('app\.sessao_admin'::text, true\), ''::text\)\)::uuid\) AS exigir_admin_mfa\) IS NOT NULL\)$/;
@@ -47,6 +54,25 @@ function violacoesDePoliticas(t: Pick<LinhaTabela, "tabela" | "politicas">): str
         PREDICADO_ADMIN_MFA.test(p.qual ?? "");
       if (!ok)
         v.push(`${rotulo}: admin_le fora da lista fechada ou fora do molde exigir_admin_mfa`);
+      continue;
+    }
+    if (p.nome === "admin_zera") {
+      const ok =
+        ADMIN_ZERA_PERMITIDA.has(t.tabela) &&
+        p.cmd === "d" &&
+        p.check === null &&
+        PREDICADO_ADMIN_MFA.test(p.qual ?? "");
+      if (!ok)
+        v.push(`${rotulo}: admin_zera fora da lista fechada ou fora do molde exigir_admin_mfa`);
+      continue;
+    }
+    if (p.nome === "leitura_do_credito") {
+      const ok =
+        t.tabela === "credito_de_proposta" &&
+        p.cmd === "r" &&
+        p.check === null &&
+        LEITURA_DO_CREDITO.test(p.qual ?? "");
+      if (!ok) v.push(`${rotulo}: leitura_do_credito fora da tabela ou da forma exata`);
       continue;
     }
     // r/d: o predicado está no USING; a: só no WITH CHECK; w (update) e * (all): USING, e o

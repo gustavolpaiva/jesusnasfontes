@@ -12,10 +12,12 @@ import {
 import { StatusMessage } from "@/components/estado/status-message";
 import { Algarismos } from "@/components/ui/algarismos";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { CAMPO_DA_ARMADILHA, CAMPO_DA_FICHA, RECUSA_DE_HUMANO } from "@/lib/humano-comum";
+import { CREDITO_NA_PROPOSTA } from "@/modules/credito-de-fonte/textos";
 import { enviarPropostaAction } from "@/modules/propostas-de-fonte/acoes";
 
 // Formulário de envio da Proposta de fonte (PROP-01, PROP-02; AD5-05, AD5-10; UI-SPEC Tela 1; T-05-42, T-05-43).
@@ -34,6 +36,8 @@ export type TextosDoFormulario = {
   tetos: Record<Campo, number>;
   /** Mensagem por campo e problema, já montada por `mensagemDeCampo` (sem a palavra de abertura). */
   mensagens: Record<Campo, Record<string, string>>;
+  /** O crédito opcional: o teto do nome e a mensagem por problema (montada por `mensagemDeCampo`, sem a palavra de abertura). */
+  credito: { teto: number; mensagens: Record<string, string> };
   enviada: string;
   limite: string;
   limiteDoDia: string;
@@ -99,6 +103,11 @@ function FormularioDaProposta({
   const [aviso, setAviso] = useState<Aviso>(null);
   const [enviando, setEnviando] = useState(false);
   const [enviada, setEnviada] = useState(false);
+  // O crédito é opcional e começa DESMARCADO (anônimo): só a pessoa o pede, e o nome é o que ela escolher (nunca o e-mail da conta).
+  const [creditar, setCreditar] = useState(false);
+  const [nomeCredito, setNomeCredito] = useState("");
+  const [erroCredito, setErroCredito] = useState<string | undefined>(undefined);
+  const [barradoCredito, setBarradoCredito] = useState(false);
   // O botão só vale depois de a página hidratar: enviado antes, o POST nativo não levaria o texto à URL (`method="post"`), mas ninguém o trataria.
   const [pronto, setPronto] = useState(false);
   useEffect(() => setPronto(true), []);
@@ -107,6 +116,18 @@ function FormularioDaProposta({
 
   const idDe = (c: Campo) => `propor-${c}`;
   const foco = (c: Campo) => document.getElementById(idDe(c))?.focus();
+  const focoDoCredito = () => document.getElementById("propor-credito-nome")?.focus();
+
+  function aoDigitarCredito(v: string) {
+    // Mesma regra dos outros campos: o que passaria do teto (em pontos de código) é rejeitado inteiro e o aviso fixo aparece.
+    if (contar(v) > textos.credito.teto) {
+      setBarradoCredito(true);
+      return;
+    }
+    setBarradoCredito(false);
+    setNomeCredito(v);
+    if (erroCredito) setErroCredito(undefined);
+  }
 
   useEffect(() => {
     if (enviada) confirmacao.current?.focus();
@@ -142,10 +163,18 @@ function FormularioDaProposta({
     for (const c of OBRIGATORIOS) {
       if (valores[c].trim() === "") vazios[c] = textos.mensagens[c].vazio;
     }
+    if (creditar && nomeCredito.trim() === "") {
+      mostrarErros(vazios);
+      setErroCredito(textos.credito.mensagens.vazio);
+      if (Object.keys(vazios).length === 0) setTimeout(() => focoDoCredito(), 0);
+      return;
+    }
     if (Object.keys(vazios).length > 0) {
+      setErroCredito(undefined);
       mostrarErros(vazios);
       return;
     }
+    setErroCredito(undefined);
     setErros({});
     setEnviando(true);
     const dados: Record<string, string> = {
@@ -156,6 +185,8 @@ function FormularioDaProposta({
       origem,
     };
     if (valores.endereco.trim() !== "") dados.endereco = valores.endereco;
+    // Só vai quando a caixa está marcada: ausente = anônimo. O servidor valida o nome pela mesma porta dos outros campos.
+    if (creditar) dados.creditoNome = nomeCredito;
     // Os dois campos da verificação de humano são lidos do formulário (a armadilha só quem a preenche altera) e seguem junto, fora dos textos.
     // Lidos pelo elemento, não por `FormData`: a guarda de arquivo do plano 05-21 acusa o identificador, e aqui só há texto.
     for (const nome of [CAMPO_DA_ARMADILHA, CAMPO_DA_FICHA]) {
@@ -166,7 +197,12 @@ function FormularioDaProposta({
       const r = await enviarPropostaAction(dados);
       if (r.ok) {
         setValores(VAZIOS);
+        setCreditar(false);
+        setNomeCredito("");
         setEnviada(true);
+      } else if (r.motivo === "invalida" && r.campo === "creditoNome") {
+        setErroCredito(textos.credito.mensagens[r.problema] ?? textos.credito.mensagens.forma);
+        setTimeout(() => focoDoCredito(), 0);
       } else if (r.motivo === "invalida") {
         const c = CAMPOS.find((x) => x === r.campo);
         const msg = c ? textos.mensagens[c][r.problema] : undefined;
@@ -321,6 +357,73 @@ function FormularioDaProposta({
       {campo("edicao")}
       {campo("motivo", true)}
       {campo("endereco")}
+      <fieldset
+        data-slot="credito-na-proposta"
+        className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0"
+      >
+        <div className="flex items-start gap-1">
+          <Checkbox
+            id="propor-credito"
+            checked={creditar}
+            disabled={enviando}
+            aria-describedby="propor-credito-ajuda"
+            onCheckedChange={(v) => {
+              setCreditar(v === true);
+              if (v !== true) setErroCredito(undefined);
+            }}
+          />
+          <div className="flex min-w-0 flex-col gap-1 pt-2.5">
+            <FieldLabel htmlFor="propor-credito">{CREDITO_NA_PROPOSTA.caixa}</FieldLabel>
+            <FieldDescription id="propor-credito-ajuda">
+              {CREDITO_NA_PROPOSTA.ajudaDaCaixa}
+            </FieldDescription>
+          </div>
+        </div>
+        {creditar ? (
+          <Field>
+            <FieldLabel htmlFor="propor-credito-nome">
+              {CREDITO_NA_PROPOSTA.rotuloDoNome}
+            </FieldLabel>
+            <Input
+              id="propor-credito-nome"
+              name="creditoNome"
+              type="text"
+              autoComplete="off"
+              value={nomeCredito}
+              readOnly={enviando}
+              aria-invalid={erroCredito ? true : undefined}
+              aria-describedby={[
+                "propor-credito-nome-ajuda",
+                "propor-credito-nome-contador",
+                erroCredito ? "propor-credito-nome-erro" : "",
+                barradoCredito ? "propor-credito-nome-limite" : "",
+              ]
+                .filter(Boolean)
+                .join(" ")}
+              onKeyDown={semEnter}
+              onChange={(e) => aoDigitarCredito(e.target.value)}
+            />
+            <FieldDescription id="propor-credito-nome-ajuda">
+              {CREDITO_NA_PROPOSTA.ajudaDoNome}
+            </FieldDescription>
+            <Contador
+              id="propor-credito-nome-contador"
+              texto={nomeCredito}
+              teto={textos.credito.teto}
+            />
+            {barradoCredito ? (
+              <p id="propor-credito-nome-limite" role="status" className="text-meta text-ink">
+                {`O limite de ${textos.credito.teto} caracteres foi atingido; o que passaria dele não foi inserido.`}
+              </p>
+            ) : null}
+            {erroCredito ? (
+              <div id="propor-credito-nome-erro">
+                <StatusMessage tipo="erro">{erroCredito}</StatusMessage>
+              </div>
+            ) : null}
+          </Field>
+        ) : null}
+      </fieldset>
       {humano}
 
       <Button

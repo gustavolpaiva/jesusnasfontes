@@ -23,7 +23,14 @@ export const metadata = { title: "Propor uma Fonte" };
 /** A StatusMessage já abre com a palavra ("Aviso.", "Atenção.", "Feito.", "Erro."); o texto do contrato a traz inteira. */
 const semPalavra = (t: string) => t.replace(/^\S+\.\s+/, "");
 
-const PROBLEMAS: readonly Problema[] = ["vazio", "longo", "caractere", "forma", "endereco"];
+const PROBLEMAS: readonly Problema[] = [
+  "vazio",
+  "longo",
+  "caractere",
+  "forma",
+  "endereco",
+  "inadequado",
+];
 const CAMPOS = ["autor", "titulo", "edicao", "motivo", "endereco"] as const;
 
 function mensagens(): TextosDoFormulario["mensagens"] {
@@ -57,6 +64,12 @@ const TEXTOS: TextosDoFormulario = {
     endereco: LIMITES.endereco,
   },
   mensagens: mensagens(),
+  credito: {
+    teto: LIMITES.creditoNomeMax,
+    mensagens: Object.fromEntries(
+      PROBLEMAS.map((p) => [p, mensagemDeCampo("creditoNome", p, "proposta")]),
+    ),
+  },
   enviada: semPalavra(MENSAGENS_DO_ENVIO.enviada),
   limite: semPalavra(MENSAGENS_DO_ENVIO.limite),
   limiteDoDia: semPalavra(MENSAGENS_DO_ENVIO.limiteDoDia),
