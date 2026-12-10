@@ -13,6 +13,8 @@ type Props = {
   navegacao?: readonly ItemDeNavegacao[];
   // Itens do Menu e do cabeçalho de 1024 px em diante (a faixa mais a Conta). Padrão: os da faixa.
   itensDoMenu?: readonly ItemDeNavegacao[];
+  // Itens só da folha do Menu (depois dos `itensDoMenu`); o cabeçalho de 1024 px não os mostra, para não quebrar os rótulos.
+  itensSoNoMenu?: readonly ItemDeNavegacao[];
   // Destinos de administração (só para Admin): bloco "Administração" no Menu e, a partir de 1024 px, um
   // link "Administração" no cabeçalho. Sem itens, nada disso é renderizado.
   itensAdministracao?: readonly ItemDeNavegacao[];
@@ -26,6 +28,7 @@ export function AppShell({
   children,
   navegacao = [],
   itensDoMenu = navegacao,
+  itensSoNoMenu = [],
   itensAdministracao = [],
   acaoSair,
 }: Props) {
@@ -37,7 +40,7 @@ export function AppShell({
       <Cabecalho
         slotMenu={
           <MenuSheet
-            itens={itensDoMenu}
+            itens={[...itensDoMenu, ...itensSoNoMenu]}
             itensAdministracao={itensAdministracao}
             acaoSair={acaoSair}
           />
@@ -54,6 +57,9 @@ export function AppShell({
       <footer
         className={`text-label flex flex-wrap items-center justify-center gap-x-2 border-t border-rule py-3 text-ink-muted ${margens}`}
       >
+        <p className="basis-full pt-1 text-center">
+          Projeto filantrópico, gratuito e de código aberto.
+        </p>
         <Link
           href="/privacidade"
           className="inline-flex min-h-11 items-center px-2 text-ink-muted underline"
@@ -66,6 +72,13 @@ export function AppShell({
           className="inline-flex min-h-11 items-center px-2 text-ink-muted underline"
         >
           Créditos
+        </Link>
+        <span aria-hidden="true">·</span>
+        <Link
+          href="/contribuir"
+          className="inline-flex min-h-11 items-center px-2 text-ink-muted underline"
+        >
+          Como contribuir
         </Link>
       </footer>
     </div>
