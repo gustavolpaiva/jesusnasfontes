@@ -85,14 +85,14 @@ export function modeloEntrada(dados: {
 // Convite: traz só o endereço do site e a instrução de pedir o acesso. Nenhum link de entrada.
 export function modeloConvite(dados: { para: string; urlEntrar: string }): Mensagem {
   const texto = [
-    "Você foi convidado para o Jesus nas Fontes, um grupo fechado de estudo.",
+    "Você foi convidado para o Jesus nas Fontes, um projeto de estudo aberto, gratuito e filantrópico.",
     "",
     `Para entrar, abra ${dados.urlEntrar}, digite este mesmo e-mail e toque em Enviar acesso. Você receberá um segundo e-mail com o link de entrada.`,
     "",
     "Não responda a este e-mail: ninguém lê as respostas.",
   ].join("\n");
   const url = escaparHtml(dados.urlEntrar);
-  const html = `<div ${ESTILO}><p>Você foi convidado para o Jesus nas Fontes, um grupo fechado de estudo.</p><p>Para entrar, abra <a href="${url}">${url}</a>, digite este mesmo e-mail e toque em Enviar acesso. Você receberá um segundo e-mail com o link de entrada.</p><p>Não responda a este e-mail: ninguém lê as respostas.</p></div>`;
+  const html = `<div ${ESTILO}><p>Você foi convidado para o Jesus nas Fontes, um projeto de estudo aberto, gratuito e filantrópico.</p><p>Para entrar, abra <a href="${url}">${url}</a>, digite este mesmo e-mail e toque em Enviar acesso. Você receberá um segundo e-mail com o link de entrada.</p><p>Não responda a este e-mail: ninguém lê as respostas.</p></div>`;
   return { para: dados.para, assunto: ASSUNTO_CONVITE, texto, html };
 }
 
@@ -103,9 +103,9 @@ export function modeloReautenticacao(dados: { para: string; codigo: string }): M
   const texto = [
     `Para apagar sua conta no Jesus nas Fontes, digite este código de 6 dígitos na tela de confirmação: ${dados.codigo}`,
     "",
-    "O código vale por 10 minutos. Se você não pediu isso, ignore esta mensagem e avise quem organiza o grupo.",
+    "O código vale por 10 minutos. Se você não pediu isso, ignore esta mensagem e escreva para o contato que está no Aviso de privacidade do site.",
     "Não responda a este e-mail: ninguém lê as respostas.",
   ].join("\n");
-  const html = `<div ${ESTILO}><p>Para apagar sua conta no Jesus nas Fontes, digite este código de 6 dígitos na tela de confirmação: <strong>${escaparHtml(dados.codigo)}</strong></p><p>O código vale por 10 minutos. Se você não pediu isso, ignore esta mensagem e avise quem organiza o grupo.</p><p>Não responda a este e-mail: ninguém lê as respostas.</p></div>`;
+  const html = `<div ${ESTILO}><p>Para apagar sua conta no Jesus nas Fontes, digite este código de 6 dígitos na tela de confirmação: <strong>${escaparHtml(dados.codigo)}</strong></p><p>O código vale por 10 minutos. Se você não pediu isso, ignore esta mensagem e escreva para o contato que está no Aviso de privacidade do site.</p><p>Não responda a este e-mail: ninguém lê as respostas.</p></div>`;
   return { para: dados.para, assunto: ASSUNTO_REAUTENTICACAO, texto, html };
 }

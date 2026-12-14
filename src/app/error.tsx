@@ -11,8 +11,8 @@ export default function Erro({ reset }: { error: Error & { digest?: string }; re
       <div className="coluna-leitura flex flex-col items-start gap-6">
         <h1 className="text-display">Algo deu errado</h1>
         <p className="text-leitura">
-          Não conseguimos abrir esta página. Tente de novo. Se continuar, avise quem organiza o
-          grupo.
+          Não conseguimos abrir esta página. Tente de novo. Se continuar, escreva para o contato que
+          está no Aviso de privacidade.
         </p>
         <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
           <Button variant="primary" onClick={() => reset()}>

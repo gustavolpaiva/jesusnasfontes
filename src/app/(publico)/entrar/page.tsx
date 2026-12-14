@@ -24,7 +24,8 @@ export default async function PaginaEntrar({
   else if (semAcesso === "1")
     aviso = {
       tipo: "erro",
-      texto: "Esta conta não tem mais acesso. Fale com quem organiza o grupo.",
+      texto:
+        "Esta conta não tem mais acesso. Se acha que é um engano, escreva para o contato que está no Aviso de privacidade.",
     };
 
   // O marcador na URL não prova que a pessoa saiu: um link ou favorito com `?saiu=1`, aberto por quem continua entrado,
