@@ -37,4 +37,14 @@ test("o histórico da chave distingue Ligado de Desligado pelo cadeado, em taman
     expect(caixa?.width ?? 0).toBeGreaterThanOrEqual(18);
     expect(caixa?.width ?? 99).toBeLessThanOrEqual(22);
   }
+
+  // Demanda 6452edb6 (as duas BAIXA da revisão de telas-cadastro): (1) cada mudança diz QUEM a fez, no rótulo anônimo que o banco já
+  // devolve ("Admin" ou "conta apagada"), nunca o nome; (2) a referência da ordem, que pode ser uma palavra longa sem espaço, quebra
+  // dentro da coluna em vez de estourar a largura (o overflow-wrap precisa ser `anywhere`, não o padrão `normal`).
+  for (const linha of [ligado, desligado]) {
+    await expect(linha.getByText(/^Por: (Admin|conta apagada)$/)).toBeVisible();
+  }
+  const referencia = ligado.getByText(/^Referência: /);
+  await expect(referencia).toBeVisible();
+  expect(await referencia.evaluate((el) => getComputedStyle(el).overflowWrap)).toBe("anywhere");
 });

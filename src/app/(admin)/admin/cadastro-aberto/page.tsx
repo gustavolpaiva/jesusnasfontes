@@ -122,8 +122,13 @@ export default async function PaginaDaChave() {
                     <p className="text-meta text-ink-muted">
                       {emBrasilia(m.em) ?? "Data desconhecida"}
                     </p>
+                    {/* Quem mudou, no rótulo anônimo que o banco já devolve ("Admin" ou "conta apagada"); nunca o nome. */}
+                    <p className="text-meta text-ink-muted">Por: {m.por}</p>
+                    {/* A referência pode ser uma palavra longa sem espaço: quebra dentro da coluna em vez de estourar a largura. */}
                     {m.aberto && m.referencia ? (
-                      <p className="text-meta text-ink-muted">Referência: {m.referencia}</p>
+                      <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">
+                        Referência: {m.referencia}
+                      </p>
                     ) : null}
                   </li>
                 ))}
