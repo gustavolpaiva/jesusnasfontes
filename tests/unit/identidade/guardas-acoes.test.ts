@@ -47,6 +47,7 @@ const GUARDA_DO_ARQUIVO = new Map<string, RegExp>([
   ["modules/propostas-de-fonte/acoes.ts", ESTUDANTE],
   ["modules/propostas-de-fonte/acoes-admin.ts", ADMIN],
   ["modules/credito-de-fonte/acoes.ts", ESTUDANTE],
+  ["modules/identidade/conta-do-menu.ts", ESTUDANTE],
   ["modules/credito-de-fonte/acoes-admin.ts", ADMIN],
   ["modules/identidade/segundo-fator.ts", PRIMEIRO_FATOR],
   ["modules/identidade/cadastro-aberto/acoes-moderacao.ts", ADMIN],

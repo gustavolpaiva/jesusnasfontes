@@ -2,7 +2,7 @@
 
 import { Menu, X } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   Sheet,
   SheetClose,
@@ -12,6 +12,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { AppearanceControls } from "./appearance-controls";
+import { ContaDoMenu } from "./conta-do-menu";
 import type { ItemDeNavegacao } from "./navegacao";
 
 type Props = {
@@ -21,6 +22,9 @@ type Props = {
   itensAdministracao?: readonly ItemDeNavegacao[];
   // Ação de sair (Server Action do plano de autenticação). Sem ela, o item não aparece.
   acaoSair?: () => Promise<void>;
+  // Lê o e-mail da própria sessão para o "Entrou como …" (Server Action). Chamada só ao ABRIR o Menu, para o e-mail nunca ir no
+  // HTML das telas. Ausente nas áreas públicas.
+  lerConta?: () => Promise<string>;
 };
 
 const ligacao =
@@ -28,7 +32,23 @@ const ligacao =
 
 // Menu: folha pela direita com navegação, Aparência, Créditos, Aviso de privacidade e Sair.
 // Esc fecha e o foco volta ao botão de Menu (comportamento do Radix).
-export function MenuSheet({ itens = [], itensAdministracao = [], acaoSair }: Props) {
+export function MenuSheet({ itens = [], itensAdministracao = [], acaoSair, lerConta }: Props) {
+  const [conta, definirConta] = useState<string | null>(null);
+  // Cada abertura relê a sessão: em outra aba a pessoa pode ter saído e entrado com outra conta, e o rótulo guardado da abertura
+  // anterior mentiria. Limpa enquanto consulta; a resposta de uma abertura antiga que chegue atrasada é descartada pelo número.
+  const abertura = useRef(0);
+  const aoAbrirOuFechar = (aberto: boolean) => {
+    if (!aberto || !lerConta) return;
+    const esta = ++abertura.current;
+    definirConta(null);
+    // Falha de rede só omite a linha; o Menu segue funcionando.
+    lerConta().then(
+      (email) => {
+        if (esta === abertura.current) definirConta(email);
+      },
+      () => {},
+    );
+  };
   // Pista de rolagem: a folha rola, mas o rodapé "Sair" é fixo e esconde o que sobra abaixo; sem pista, a lista parecia
   // terminar ali (D1, plano 06-46.1). `maisAbaixo` é verdadeiro enquanto há conteúdo por rolar.
   const [maisAbaixo, definirMaisAbaixo] = useState(false);
@@ -36,7 +56,7 @@ export function MenuSheet({ itens = [], itensAdministracao = [], acaoSair }: Pro
     definirMaisAbaixo(el.scrollHeight - el.scrollTop - el.clientHeight > 1);
   };
   return (
-    <Sheet>
+    <Sheet onOpenChange={aoAbrirOuFechar}>
       <SheetTrigger asChild>
         <button
           type="button"
@@ -66,6 +86,7 @@ export function MenuSheet({ itens = [], itensAdministracao = [], acaoSair }: Pro
           </SheetClose>
         </SheetHeader>
         <div className="flex flex-col gap-6 px-4 pb-6">
+          {conta ? <ContaDoMenu rotulo={conta} /> : null}
           {itens.length > 0 ? (
             <nav aria-label="Navegação do menu">
               <ul className="flex flex-col gap-2">

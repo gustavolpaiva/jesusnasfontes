@@ -20,6 +20,8 @@ type Props = {
   itensAdministracao?: readonly ItemDeNavegacao[];
   // Ação de sair, entregue pelo plano de autenticação; sem ela o Menu não mostra "Sair".
   acaoSair?: () => Promise<void>;
+  // Lê o e-mail da própria sessão ao abrir o Menu ("Entrou como …"); o layout autenticado entrega a ação, nunca o e-mail.
+  lerConta?: () => Promise<string>;
 };
 
 const margens = "px-6 sm:px-8 md:px-12";
@@ -31,6 +33,7 @@ export function AppShell({
   itensSoNoMenu = [],
   itensAdministracao = [],
   acaoSair,
+  lerConta,
 }: Props) {
   const noCabecalho =
     itensAdministracao.length > 0 ? [...itensDoMenu, ENTRADA_DA_ADMINISTRACAO] : itensDoMenu;
@@ -43,6 +46,7 @@ export function AppShell({
             itens={[...itensDoMenu, ...itensSoNoMenu]}
             itensAdministracao={itensAdministracao}
             acaoSair={acaoSair}
+            lerConta={lerConta}
           />
         }
         navegacao={

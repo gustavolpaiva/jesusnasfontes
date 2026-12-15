@@ -3,6 +3,7 @@ import { AppShell } from "@/components/shell/app-shell";
 import { ITENS_DA_FAIXA, ITENS_SO_NO_MENU, itensDoMenu } from "@/components/shell/itens-da-faixa";
 import { DESTINOS_DE_ADMINISTRACAO } from "@/modules/acervo/navegacao-admin";
 import { assistenteLigado } from "@/modules/assistente/ligado";
+import { lerContaDoMenu } from "@/modules/identidade/conta-do-menu";
 import { exigirSessao, sair } from "@/modules/identidade/sessao";
 
 // Tudo sob este grupo exige sessão; a página também confere (o layout não roda em toda navegação).
@@ -19,6 +20,7 @@ export default async function LayoutEstudante({ children }: { children: ReactNod
       itensSoNoMenu={ITENS_SO_NO_MENU}
       itensAdministracao={usuario.papel === "admin" ? DESTINOS_DE_ADMINISTRACAO : undefined}
       acaoSair={sair}
+      lerConta={lerContaDoMenu}
     >
       {children}
     </AppShell>
