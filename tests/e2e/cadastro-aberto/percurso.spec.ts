@@ -229,9 +229,12 @@ test("percurso: Admin liga, duas pessoas pedem, uma é aprovada e consente, outr
       expect(await chave()).toBe("false");
       expect(await efetivo()).toBe("false");
       expect(await historico()).toBe(partida.historico + 2);
-      await expect(page.locator('[data-slot="mudanca-da-chave"]')).toHaveCount(
-        partida.historico + 2,
-      );
+      // A tela lista só as mudanças mais recentes (teto), então o total não é observável nela; o total fica no banco (acima).
+      // Aqui vale a ordem: a mudança mais nova é o "Desligado" desta execução e a seguinte, o "Ligado" com a referência dela.
+      const mudancas = page.locator('[data-slot="mudanca-da-chave"]');
+      await expect(mudancas.first()).toContainText("Desligado");
+      await expect(mudancas.nth(1)).toContainText("Ligado");
+      await expect(mudancas.nth(1)).toContainText(`Referência: ${REFERENCIA}`);
       await pessoaB.goto("/cadastro");
       await expect(
         pessoaB.getByRole("heading", { level: 1, name: "Página não encontrada" }),

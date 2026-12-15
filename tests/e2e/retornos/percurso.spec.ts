@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { expect as esperar, type Locator, type Page, test } from "@playwright/test";
+import { seguirAteAchar } from "../../support/fila-paginada";
 import { esperarHidratado } from "../../support/hidratacao";
 import { entrarComoAdmin } from "../../support/login-admin-e2e";
 import {
@@ -79,13 +80,7 @@ async function enviar(
 /** A fila pagina por cursor: segue "Mostrar mais" até achar a linha da própria execução. */
 async function acharNaFila(page: Page, filtro: string, t: string): Promise<Locator> {
   await page.goto(`${FILA}?filtro=${filtro}`);
-  for (let i = 0; i < 10; i++) {
-    if ((await linhaDaFila(page, t).count()) > 0) break;
-    const mais = page.getByRole("link", { name: "Mostrar mais" });
-    if ((await mais.count()) === 0) break;
-    await mais.first().click();
-    await page.waitForLoadState("domcontentloaded");
-  }
+  await seguirAteAchar(page, linhaDaFila(page, t), 10);
   return linhaDaFila(page, t);
 }
 
@@ -110,7 +105,11 @@ async function decidir(
   await expect(dialogo(page)).toHaveCount(0);
 }
 
-// Tabelas que o percurso NÃO pode mexer (Acervo e demanda); as duas que ele DEVE mexer são contadas à parte.
+// Tabelas que o percurso NÃO pode mexer (Acervo e demanda). Outros testes rodam em paralelo no mesmo banco e mexem nelas, então a
+// foto NÃO conta a tabela inteira: conta só o que seria rastro DESTE percurso. Prova: nenhuma linha dessas tabelas carrega o marcador
+// único desta execução (texto, referência ou motivo, em qualquer coluna) e nenhuma Proposta (nem tarefa/decisão ligada a ela) é dos
+// dois Estudantes daqui. Falha se o produto gravar o Retorno ou a decisão em Acervo/demanda. NÃO prova que nenhuma linha alheia mudou:
+// isso é inafirmável com testes paralelos no mesmo banco.
 const FORA_DO_PERCURSO = [
   "acervo.fonte",
   "acervo.ficha",
@@ -118,11 +117,29 @@ const FORA_DO_PERCURSO = [
   "privado.proposta_de_fonte",
   "admin.decisao_de_proposta_de_fonte",
 ];
-async function fotoDasOutrasTabelas(): Promise<string> {
+async function fotoDasOutrasTabelas(donoA: string, donoB: string): Promise<string> {
   const partes: string[] = [];
   for (const t of FORA_DO_PERCURSO) {
-    partes.push(`${t}=${await contar(`select count(*) as n from ${t}`)}`);
+    partes.push(
+      `${t}=${await contar(`select count(*) as n from ${t} x where row_to_json(x)::text like $1`, [`%${marca}%`])}`,
+    );
   }
+  const dosDois = [donoA, donoB];
+  const propostas = await contar(
+    "select count(*) as n from privado.proposta_de_fonte where estudante_id in ($1, $2)",
+    dosDois,
+  );
+  const tarefas = await contar(
+    `select count(*) as n from admin.tarefa_de_ficha t join privado.proposta_de_fonte p on p.id = t.proposta_id
+      where p.estudante_id in ($1, $2)`,
+    dosDois,
+  );
+  const decisoes = await contar(
+    `select count(*) as n from admin.decisao_de_proposta_de_fonte d join privado.proposta_de_fonte p on p.id = d.proposta_id
+      where p.estudante_id in ($1, $2)`,
+    dosDois,
+  );
+  partes.push(`dosDois=${propostas}/${tarefas}/${decisoes}`);
   return partes.join(";");
 }
 
@@ -156,7 +173,8 @@ test("o percurso inteiro: o Estudante envia, o Admin decide com segundo fator, o
       );
     expect(await retornosDeA()).toBe(0);
     expect(await decisoesDeA()).toBe(0);
-    const antes = await fotoDasOutrasTabelas();
+    const donoB = donos[1] as string;
+    const antes = await fotoDasOutrasTabelas(donoA, donoB);
 
     // 1) A envia os dois pela tela (tipos e alvos diferentes) e os vê Pendentes.
     await enviar(page, "Ajuste", "Uma Passagem", TEXTO_1, REFERENCIA_1);
@@ -260,7 +278,7 @@ test("o percurso inteiro: o Estudante envia, o Admin decide com segundo fator, o
     // 6) Banco: 2 retornos, 2 decisões; nenhuma outra tabela do Acervo ou de demanda mudou.
     expect(await retornosDeA()).toBe(2);
     expect(await decisoesDeA()).toBe(2);
-    expect(await fotoDasOutrasTabelas()).toBe(antes);
+    expect(await fotoDasOutrasTabelas(donoA, donoB)).toBe(antes);
   } finally {
     await contextoDoAdmin.close();
     await contextoDeB.close();

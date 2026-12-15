@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { expect as esperar, type Page, test } from "@playwright/test";
+import { seguirAteAchar } from "../../support/fila-paginada";
 import { entrarComoAdmin } from "../../support/login-admin-e2e";
 import {
   convidarParaTeste,
@@ -161,6 +162,7 @@ test("o Admin lê pendentes, aprovadas e recusadas, sem e-mail, sem link e com a
     "true",
   );
   const la = linhaDe(page, aprovada.titulo);
+  await seguirAteAchar(page, la);
   await expect(la).toHaveCount(1);
   await expect(la.getByText("Tarefa de ficha em rascunho")).toBeVisible();
   await expect(la).toContainText(aprovada.motivoDaDecisao);
@@ -170,6 +172,7 @@ test("o Admin lê pendentes, aprovadas e recusadas, sem e-mail, sem link e com a
   // Recusadas: o motivo da decisão e nenhum selo de tarefa.
   await page.goto(`${FILA}?filtro=recusadas`);
   const lr = linhaDe(page, recusada.titulo);
+  await seguirAteAchar(page, lr);
   await expect(lr).toHaveCount(1);
   await expect(lr).toContainText(recusada.motivoDaDecisao);
   await expect(lr).toContainText("Recusada");

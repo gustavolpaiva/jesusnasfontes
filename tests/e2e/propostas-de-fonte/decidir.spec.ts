@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { expect as esperar, type Locator, type Page, test } from "@playwright/test";
+import { esperarRefreshDaDecisao, seguirAteAchar } from "../../support/fila-paginada";
 import { esperarHidratado } from "../../support/hidratacao";
 import { entrarComoAdmin } from "../../support/login-admin-e2e";
 import {
@@ -92,6 +93,8 @@ const linhaDe = (page: Page, t: string) =>
 const dialogo = (page: Page) => page.getByRole("alertdialog");
 
 async function abrir(page: Page, t: string, verbo: "Aprovar" | "Recusar"): Promise<Locator> {
+  // Propostas pendentes de testes paralelos podem empurrar a desta execução para além da primeira página da fila.
+  await seguirAteAchar(page, linhaDe(page, t));
   const botao = linhaDe(page, t).getByRole("button", { name: verbo, exact: true });
   await esperarHidratado(botao);
   await expect(botao).toBeEnabled();
@@ -191,6 +194,7 @@ test("recusar: decisão com motivo, nenhuma tarefa, e a Proposta vai a Recusadas
   await d.getByLabel("Motivo da decisão").fill("Já temos uma edição desta obra no Acervo.");
   await d.getByRole("button", { name: "Recusar", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: MENSAGEM_RECUSADA })).toBeVisible();
+  await esperarRefreshDaDecisao(linhaDe(page, titulo(2)));
 
   expect(await decisaoNoBanco(id)).toBe("recusada|Já temos uma edição desta obra no Acervo.");
   expect(await tarefas(id)).toBe(0);
@@ -531,6 +535,7 @@ for (const largura of [360, 390, 768, 1280]) {
     });
     await page.goto(FILA);
     const linha = linhaDe(page, t);
+    await seguirAteAchar(page, linha);
     for (const b of await linha.getByRole("button").all()) {
       await expect
         .poll(async () => (await b.boundingBox())?.height ?? 0)

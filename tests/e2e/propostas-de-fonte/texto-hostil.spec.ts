@@ -4,6 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { mensagemDeCampo } from "../../../src/modules/propostas-de-fonte/textos";
 import { procurarNoLog, procurarNoLogEmQualquerForma, vazaEm } from "../../support/captura-logs";
+import { esperarRefreshDaDecisao, seguirAteAchar } from "../../support/fila-paginada";
 import { esperarHidratado } from "../../support/hidratacao";
 import { entrarComoAdmin } from "../../support/login-admin-e2e";
 import {
@@ -325,13 +326,7 @@ const linhaDaFila = (page: Page, id: string) => page.locator(`[data-proposta="${
 async function acharNaFila(page: Page, filtro: string, id: string): Promise<Locator> {
   await page.goto(`${FILA}?filtro=${filtro}`);
   await expect(page.getByRole("heading", { level: 1, name: "Propostas de fonte" })).toBeVisible();
-  for (let i = 0; i < 20; i++) {
-    if ((await linhaDaFila(page, id).count()) > 0) break;
-    const mais = page.getByRole("link", { name: "Mostrar mais" });
-    if ((await mais.count()) === 0) break;
-    await mais.first().click();
-    await page.waitForLoadState("domcontentloaded");
-  }
+  await seguirAteAchar(page, linhaDaFila(page, id), 20);
   return linhaDaFila(page, id);
 }
 
@@ -422,6 +417,8 @@ async function decidirPeloDialogo(
       .filter({ hasText: verbo === "Aprovar" ? MENSAGEM_APROVADA : MENSAGEM_RECUSADA }),
   ).toBeVisible();
   await expect(admin.getByRole("alertdialog")).toHaveCount(0);
+  // O `router.refresh()` da decisão ainda está em voo: a linha sair dos Pendentes é o sinal de que pousou, antes do próximo `goto`.
+  await esperarRefreshDaDecisao(linhaDaFila(admin, id));
 }
 
 // ------------------------------------------------------------------------------------------------------------------------------
