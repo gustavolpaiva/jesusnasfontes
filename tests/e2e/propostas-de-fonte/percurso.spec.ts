@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { expect as esperar, type Locator, type Page, test } from "@playwright/test";
-import { seguirAteAchar } from "../../support/fila-paginada";
+import { esperarRefreshDaDecisao, seguirAteAchar } from "../../support/fila-paginada";
 import { esperarHidratado } from "../../support/hidratacao";
 import { entrarComoAdmin } from "../../support/login-admin-e2e";
 import {
@@ -120,6 +120,9 @@ async function decidir(
   await d.getByRole("button", { name: verbo, exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: mensagem })).toBeVisible();
   await expect(dialogo(page)).toHaveCount(0);
+  // A tela chama `router.refresh()` depois de decidir; o `goto` seguinte era interrompido por ele (rodada de 16/12, a mesma classe
+  // de retornos/percurso). A linha sair dos Pendentes é o sinal de que o refresh pousou.
+  await esperarRefreshDaDecisao(linha);
 }
 
 const idDaProposta = (titulo: string) =>
