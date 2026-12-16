@@ -312,6 +312,10 @@ async function enviarPeloFormulario(page: Page, item: ItemHostil, vigia: Vigia):
   await expect(enviar).toBeEnabled();
   await enviar.click();
   await expect(page.getByRole("heading", { level: 2, name: "Proposta enviada" })).toBeVisible();
+  // O envio deixa pedidos em voo depois do título (resposta da ação, pré-carga das ligações da confirmação). O `goto` do item seguinte
+  // os abortava; no WebKit o fetch abortado vira "TypeError: Load failed" na tela e o overlay de desenvolvimento, ao buscar a pilha
+  // durante a saída, gera um erro de página (medido: 5 de 28 lotes no celular, 15/12). Assentar a rede antes de sair.
+  await page.waitForLoadState("networkidle");
   expect(await violacoes(page.locator("main"), criterio), `${item.id}: depois do envio`).toEqual(
     [],
   );

@@ -421,8 +421,10 @@ test("a lista de rotas lida do disco: nenhuma abre só com o primeiro fator; as 
 }) => {
   // O teste cresce com o número de rotas (cada uma é renderizada duas vezes no servidor de desenvolvimento): com a lista de
   // graus (plano 02-21) o WebKit sob carga passava dos 30 s padrão sem nenhuma asserção falhar.
-  test.setTimeout(90_000);
+  // O teto fixo de 90 s era de quando o app tinha 9 rotas; com 50 (15/12) e a suíte inteira em paralelo ele estourava no meio do
+  // laço, sem asserção reprovada (medido: rodada completa de 14/12). O teto acompanha a lista: 4 s por rota, nunca menos que 90 s.
   const rotas = rotasDoApp();
+  test.setTimeout(Math.max(90_000, rotas.length * 4_000));
   expect(rotas).toEqual(expect.arrayContaining(["/trilhas", "/admin", "/admin/segundo-fator"]));
   const protegidas = rotas.filter((r) => !PUBLICAS.has(r) && !ISENTAS.has(r));
   expect(protegidas).toEqual(expect.arrayContaining(["/trilhas", "/admin"]));

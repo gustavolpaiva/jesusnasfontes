@@ -85,6 +85,12 @@ function vigiar(page: Page): Vigia {
   return v;
 }
 
+// Antes de sair da página, espera o vigia terminar de ler os corpos já recebidos: navegar com a leitura em voo descarta a resposta e
+// o corpo volta "ilegível" (medido: rodada completa de 14/12, sob carga). A asserção final segue exigindo zero corpos ilegíveis.
+async function assentar(v: Vigia) {
+  await Promise.all(v.leituras);
+}
+
 async function anotar(page: Page, v: Vigia) {
   v.titulos.push(await page.title());
   v.hrefs.push(
@@ -142,12 +148,14 @@ test("envio válido e as três recusas (longo demais, repetido, sexto pendente):
 
   // 1. Envio válido.
   const ok = nova("ok");
+  await assentar(vigia);
   await enviar(page, ok.t, ok.r);
   await expect(page.getByRole("heading", { level: 2, name: "Retorno enviado" })).toBeVisible();
   await anotar(page, vigia);
   expect(await contarDono()).toBe(1);
 
   // 2. Repetido: o mesmo texto, tipo e alvo.
+  await assentar(vigia);
   await enviar(page, ok.t, ok.r);
   await expect(
     page.getByRole("status").filter({ hasText: semPalavra(MENSAGENS_DO_ENVIO.repetido) }),
@@ -162,6 +170,7 @@ test("envio válido e as três recusas (longo demais, repetido, sexto pendente):
   expect(Array.from(longo).length).toBe(LIMITES.texto + 1);
   const refLonga = marcador("reflongo");
   marcas["ref-longo"] = refLonga;
+  await assentar(vigia);
   await enviar(page, longo, refLonga);
   await expect(
     page.getByText(`Use no máximo ${LIMITES.texto} caracteres neste campo.`),
@@ -172,11 +181,13 @@ test("envio válido e as três recusas (longo demais, repetido, sexto pendente):
   // 4. Sexto pendente: mais quatro distintos completam o limite; o seguinte é recusado.
   for (let i = 0; i < 4; i++) {
     const n = nova(`n${i}`);
+    await assentar(vigia);
     await enviar(page, n.t, n.r, i % 2 ? "O Mapa" : "Uma ficha");
     await expect(page.getByRole("heading", { level: 2, name: "Retorno enviado" })).toBeVisible();
   }
   expect(await contarDono()).toBe(5);
   const sexto = nova("sexto");
+  await assentar(vigia);
   await enviar(page, sexto.t, sexto.r);
   await expect(
     page.getByRole("status").filter({ hasText: semPalavra(MENSAGENS_DO_ENVIO.limite) }),
@@ -185,6 +196,7 @@ test("envio válido e as três recusas (longo demais, repetido, sexto pendente):
   expect(await contarDono()).toBe(5);
 
   // Leitura do que o Estudante vê em /retornos: o texto aparece na tela, mas nunca em href, URL nem título.
+  await assentar(vigia);
   await page.goto("/retornos");
   await expect(page.getByText(ok.r)).toBeVisible();
   await anotar(page, vigia);
