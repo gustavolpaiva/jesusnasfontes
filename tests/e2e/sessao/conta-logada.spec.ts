@@ -27,6 +27,8 @@ test("a conta logada aparece no Menu e na página Conta", async ({ page }, info)
   // Conta sem nome: o e-mail inteiro, sem corte.
   await expect(rotulo).toHaveText(email);
   await expect(rotulo).toBeInViewport();
+  // O papel da conta, ao lado do e-mail: convite comum entra como Estudante.
+  await expect(page.getByRole("dialog").getByTestId("menu-conta-papel")).toHaveText("Estudante");
   // A folha desliza da direita: só depois de assentar a medição vale (dentro da janela, sem corte).
   const largura = page.viewportSize()?.width ?? 0;
   await expect(async () => {

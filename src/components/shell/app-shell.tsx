@@ -21,7 +21,7 @@ type Props = {
   // Ação de sair, entregue pelo plano de autenticação; sem ela o Menu não mostra "Sair".
   acaoSair?: () => Promise<void>;
   // Lê o e-mail da própria sessão ao abrir o Menu ("Entrou como …"); o layout autenticado entrega a ação, nunca o e-mail.
-  lerConta?: () => Promise<string>;
+  lerConta?: () => Promise<{ email: string; papel: "estudante" | "admin" }>;
 };
 
 const margens = "px-6 sm:px-8 md:px-12";

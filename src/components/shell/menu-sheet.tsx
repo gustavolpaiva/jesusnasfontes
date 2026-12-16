@@ -12,7 +12,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { AppearanceControls } from "./appearance-controls";
-import { ContaDoMenu } from "./conta-do-menu";
+import { ContaDoMenu, type PapelDaConta } from "./conta-do-menu";
 import type { ItemDeNavegacao } from "./navegacao";
 
 type Props = {
@@ -24,7 +24,7 @@ type Props = {
   acaoSair?: () => Promise<void>;
   // Lê o e-mail da própria sessão para o "Entrou como …" (Server Action). Chamada só ao ABRIR o Menu, para o e-mail nunca ir no
   // HTML das telas. Ausente nas áreas públicas.
-  lerConta?: () => Promise<string>;
+  lerConta?: () => Promise<{ email: string; papel: PapelDaConta }>;
 };
 
 const ligacao =
@@ -33,7 +33,7 @@ const ligacao =
 // Menu: folha pela direita com navegação, Aparência, Créditos, Aviso de privacidade e Sair.
 // Esc fecha e o foco volta ao botão de Menu (comportamento do Radix).
 export function MenuSheet({ itens = [], itensAdministracao = [], acaoSair, lerConta }: Props) {
-  const [conta, definirConta] = useState<string | null>(null);
+  const [conta, definirConta] = useState<{ email: string; papel: PapelDaConta } | null>(null);
   // Cada abertura relê a sessão: em outra aba a pessoa pode ter saído e entrado com outra conta, e o rótulo guardado da abertura
   // anterior mentiria. Limpa enquanto consulta; a resposta de uma abertura antiga que chegue atrasada é descartada pelo número.
   const abertura = useRef(0);
@@ -43,8 +43,8 @@ export function MenuSheet({ itens = [], itensAdministracao = [], acaoSair, lerCo
     definirConta(null);
     // Falha de rede só omite a linha; o Menu segue funcionando.
     lerConta().then(
-      (email) => {
-        if (esta === abertura.current) definirConta(email);
+      (lida) => {
+        if (esta === abertura.current) definirConta(lida);
       },
       () => {},
     );
@@ -86,7 +86,7 @@ export function MenuSheet({ itens = [], itensAdministracao = [], acaoSair, lerCo
           </SheetClose>
         </SheetHeader>
         <div className="flex flex-col gap-6 px-4 pb-6">
-          {conta ? <ContaDoMenu rotulo={conta} /> : null}
+          {conta ? <ContaDoMenu rotulo={conta.email} papel={conta.papel} /> : null}
           {itens.length > 0 ? (
             <nav aria-label="Navegação do menu">
               <ul className="flex flex-col gap-2">
