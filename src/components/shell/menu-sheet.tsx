@@ -1,6 +1,6 @@
 "use client";
 
-import { Menu, X } from "lucide-react";
+import { ChevronDown, Menu, X } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import {
@@ -150,13 +150,27 @@ export function MenuSheet({ itens = [], itensAdministracao = [], acaoSair, lerCo
         {/* Sair fica preso ao rodapé da folha: continua o último item, mas sempre à vista. Dentro da
             rolagem ele ficava abaixo da dobra em tela de notebook, e nada indicava que havia mais. */}
         {acaoSair ? (
-          <div className="sticky bottom-0 z-10 mt-auto border-t border-border bg-background px-4 py-3">
+          // Pista forte (demanda 6452edb6): a 390 o gradiente sozinho passava por tom de fundo. Enquanto há mais abaixo, o rodapé ganha
+          // sombra (há algo por baixo dele), o gradiente é mais alto e uma seta diz "continua"; tudo some no fim da rolagem.
+          <div
+            data-slot="menu-rodape"
+            className={`sticky bottom-0 z-10 mt-auto border-t border-border bg-background px-4 py-3 ${
+              maisAbaixo ? "shadow-[0_-6px_12px_-4px_rgb(0_0_0/0.18)]" : ""
+            }`}
+          >
             {maisAbaixo ? (
               <div
                 aria-hidden="true"
                 data-slot="menu-pista-de-rolagem"
-                className="pointer-events-none absolute inset-x-0 bottom-full h-8 bg-linear-to-t from-background to-transparent"
-              />
+                className="pointer-events-none absolute inset-x-0 bottom-full flex h-12 items-end justify-center bg-linear-to-t from-background via-background/80 to-transparent pb-1"
+              >
+                <ChevronDown
+                  data-slot="menu-pista-seta"
+                  aria-hidden="true"
+                  strokeWidth={1.75}
+                  className="size-5 text-ink-muted"
+                />
+              </div>
             ) : null}
             <form action={acaoSair}>
               <button type="submit" className={`${ligacao} w-full text-left`}>
