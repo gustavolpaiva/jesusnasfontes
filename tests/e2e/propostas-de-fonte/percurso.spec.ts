@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { expect as esperar, type Locator, type Page, test } from "@playwright/test";
+import { seguirAteAchar } from "../../support/fila-paginada";
 import { esperarHidratado } from "../../support/hidratacao";
 import { entrarComoAdmin } from "../../support/login-admin-e2e";
 import {
@@ -95,13 +96,8 @@ async function propor(page: Page, v: ReturnType<typeof campos>) {
 async function acharNaFila(page: Page, filtro: string, t: string): Promise<Locator> {
   await page.goto(`${FILA}?filtro=${filtro}`);
   await expect(page.getByRole("heading", { level: 1, name: "Propostas de fonte" })).toBeVisible();
-  for (let i = 0; i < 10; i++) {
-    if ((await linhaDaFila(page, t).count()) > 0) break;
-    const mais = page.getByRole("link", { name: "Mostrar mais" });
-    if ((await mais.count()) === 0) break;
-    await mais.first().click();
-    await page.waitForLoadState("domcontentloaded");
-  }
+  // O apoio comum espera a URL nova depois de cada "Mostrar mais": sem isso, a navegação suave em voo prendia a decisão seguinte.
+  await seguirAteAchar(page, linhaDaFila(page, t), 30);
   return linhaDaFila(page, t);
 }
 

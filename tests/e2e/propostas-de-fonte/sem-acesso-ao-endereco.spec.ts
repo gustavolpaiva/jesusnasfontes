@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { expect as esperar, type Locator, type Page, test } from "@playwright/test";
 import { mensagemDeCampo } from "../../../src/modules/propostas-de-fonte/textos";
+import { seguirAteAchar } from "../../support/fila-paginada";
 import { esperarHidratado } from "../../support/hidratacao";
 import { entrarComoAdmin } from "../../support/login-admin-e2e";
 import {
@@ -202,13 +203,9 @@ async function preencher(page: Page, v: Record<string, string>) {
 async function acharNaFila(page: Page, filtro: string, t: string): Promise<Locator> {
   await page.goto(`${FILA}?filtro=${filtro}`);
   await expect(page.getByRole("heading", { level: 1, name: "Propostas de fonte" })).toBeVisible();
-  for (let i = 0; i < 10; i++) {
-    if ((await linhaDaFila(page, t).count()) > 0) break;
-    const mais = page.getByRole("link", { name: "Mostrar mais" });
-    if ((await mais.count()) === 0) break;
-    await mais.first().click();
-    await page.waitForLoadState("domcontentloaded");
-  }
+  // O laço local clicava "Mostrar mais" sem esperar a URL mudar: a navegação suave seguia em voo e a decisão submetida logo depois
+  // ficava presa em "Decidindo…" (medido: rodada completa de 16/12). O apoio comum espera a URL nova antes de olhar de novo.
+  await seguirAteAchar(page, linhaDaFila(page, t), 30);
   return linhaDaFila(page, t);
 }
 
