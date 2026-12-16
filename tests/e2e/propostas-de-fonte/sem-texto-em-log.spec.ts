@@ -370,6 +370,9 @@ test("o percurso inteiro (enviar, ler, decidir, ler a decisão) e os caminhos de
       motivo: marcador("motivob"),
       endereco: `https://exemplo.invalid/${marcador("endb")}`,
     };
+    // Cada leitura de corpo termina ANTES da próxima navegação: navegar com a leitura em voo perde o corpo ("navigated away"),
+    // e o detector acusa corpo não lido (rodada de 16/12; o mesmo defeito do `assentar` de retornos/sem-texto-em-log).
+    await Promise.all(vigia.leituras);
     await abrir(page);
     await preencher(page, f2);
     await botao(page).click();
@@ -392,6 +395,7 @@ test("o percurso inteiro (enviar, ler, decidir, ler a decisão) e os caminhos de
       motivo: marcador("motivol"),
       endereco: `https://exemplo.invalid/${marcador("endl")}`,
     };
+    await Promise.all(vigia.leituras);
     await abrir(page);
     await preencher(page, f3);
     await botao(page).click();
