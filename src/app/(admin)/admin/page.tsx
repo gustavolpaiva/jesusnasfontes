@@ -8,7 +8,7 @@ import {
 import { contarPropostasPendentes } from "@/modules/acervo/consultas-graus";
 import { metaDaLinhaDePropostas } from "@/modules/acervo/navegacao-admin";
 import { estadoDoPainel } from "@/modules/assistente/admin-estado";
-import { listarConvites } from "@/modules/convites/consultas";
+import { contarConvites } from "@/modules/convites/consultas";
 import { lerEstadoDaChave } from "@/modules/identidade/cadastro-aberto/chave";
 import { contarCadastrosAguardando } from "@/modules/identidade/cadastro-aberto/moderacao-leitura";
 import { exigirAdmin } from "@/modules/identidade/sessao";
@@ -39,8 +39,7 @@ async function contar<T>(
 export default async function PaginaAdministracao() {
   const sessao = await exigirAdmin();
   const [convites, fontes, fichas, graus, propostas, mapa, assistente] = await Promise.all([
-    contar(listarConvites, (l) => {
-      const n = l.filter((c) => c.estado === "pendente").length;
+    contar(contarConvites, ({ pendentes: n }) => {
       return n === 0 ? "Nenhuma pendência" : plural(n, "convite pendente", "convites pendentes");
     }),
     contar(listarFontesDoPainel, (l) => {
