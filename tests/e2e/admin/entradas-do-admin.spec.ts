@@ -208,7 +208,15 @@ for (const [largura, altura] of LARGURAS_DO_MENU) {
     expect(rola).toBe(true);
     // No topo, com mais conteúdo abaixo, a pista aparece; o tamanho dela é medido (não só presente no DOM).
     await expect(pista).toBeVisible();
-    expect((await pista.boundingBox())?.height ?? 0).toBeGreaterThan(8);
+    // Demanda 6452edb6: a 390 o gradiente sozinho passava por tom de fundo (leitura visual do 06-46.1). A pista agora tem altura de
+    // pelo menos 40 px, uma seta legível (pelo menos 16 px) e sombra no topo do rodapé "Sair"; tudo some no fim da rolagem.
+    expect((await pista.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(40);
+    const seta = folha.locator('[data-slot="menu-pista-seta"]');
+    await expect(seta).toBeVisible();
+    expect((await seta.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(16);
+    const rodape = folha.locator('[data-slot="menu-rodape"]');
+    const sombra = () => rodape.evaluate((el) => getComputedStyle(el).boxShadow);
+    expect(await sombra()).not.toBe("none");
 
     for (const rotulo of ORDEM_DO_MENU) {
       const item = bloco.getByRole("link", { name: rotulo, exact: true });
@@ -226,5 +234,7 @@ for (const [largura, altura] of LARGURAS_DO_MENU) {
       el.scrollTop = el.scrollHeight;
     });
     await expect(pista).toBeHidden();
+    await expect(seta).toBeHidden();
+    await expect.poll(sombra).toBe("none");
   });
 }
