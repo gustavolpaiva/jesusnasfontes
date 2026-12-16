@@ -162,12 +162,6 @@ test("cinza: os três estados de convite diferem por palavra e por borda", async
     await expect(page.getByRole("listitem").filter({ hasText: e })).toBeVisible();
     if (sql) await escrever(sql, [e.toLowerCase()]);
   }
-  await page.goto("/admin/convites");
-  // A lista pagina de 50 em 50: convites criados em paralelo podem empurrar o mais antigo dos três para a página seguinte.
-  await seguirAteAchar(
-    page,
-    page.getByRole("listitem").filter({ hasText: enderecos.pendente as string }),
-  );
   const rotulos: string[] = [];
   const bordas: string[] = [];
   for (const [estado, palavra] of [
@@ -175,10 +169,12 @@ test("cinza: os três estados de convite diferem por palavra e por borda", async
     ["aceito", "Aceito"],
     ["revogado", "Revogado"],
   ] as const) {
-    const chip = page
-      .getByRole("listitem")
-      .filter({ hasText: enderecos[estado] as string })
-      .getByText(palavra, { exact: true });
+    // A lista pagina de 50 em 50: convites criados em paralelo podem separar os três em páginas diferentes. Cada um é procurado
+    // desde a primeira página (revisão cruzada de 16/12: buscar só o mais antigo deixava o teste numa página sem os outros).
+    const linha = page.getByRole("listitem").filter({ hasText: enderecos[estado] as string });
+    await page.goto("/admin/convites");
+    await seguirAteAchar(page, linha);
+    const chip = linha.getByText(palavra, { exact: true });
     await expect(chip).toBeVisible();
     rotulos.push((await chip.textContent()) ?? "");
     // O texto do chip vai num span interno (`texto-da-peca`, fix do Badge): a moldura é do Badge.
