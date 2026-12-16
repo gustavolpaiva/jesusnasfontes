@@ -1,5 +1,6 @@
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 import { emailsPara } from "../../support/caixa-de-email";
+import { seguirAteAchar } from "../../support/fila-paginada";
 import { esperarHidratado } from "../../support/hidratacao";
 import { entrarComoAdmin } from "../../support/login-admin-e2e";
 import {
@@ -285,6 +286,8 @@ test("o Admin não tem ação sobre o próprio convite e o servidor recusa o ped
   const vitima = emailDeTeste("alvo");
   await aceitarNoBanco(vitima);
   await page.goto("/admin/convites");
+  // A lista pagina de 50 em 50: convites criados em paralelo podem empurrar o do Admin para a página seguinte.
+  await seguirAteAchar(page, aoConvite(page, endereco));
   await expect(aoConvite(page, endereco).getByText("Seu convite")).toBeVisible();
   await expect(aoConvite(page, endereco).getByRole("button")).toHaveCount(0);
 
@@ -441,4 +444,52 @@ test("Estudante: o Menu não tem o bloco Administração (controle negativo)", a
   await expect(folha.getByRole("link", { name: "Convites" })).toHaveCount(0);
   // Nem o link do cabeçalho de computador.
   await expect(page.getByRole("link", { name: "Administração" })).toHaveCount(0);
+});
+
+// A lista pagina (16/12/2026): o cadastro aberto cria um convite por cadastro público e a tela que listava todos crescia sem limite.
+// Critério escrito antes: (a) a primeira página tem exatamente 50 linhas e "Mostrar mais" quando há mais de 50; (b) a página seguinte
+// não repete nenhuma linha da primeira e oferece a volta ao início; (c) cursor adulterado mostra a lista vazia com aviso, sem erro;
+// (d) o título conta TODOS os convites, não a página. Os 51 convites semeados ficam no ano 2000: nunca tomam o topo da lista de quem
+// roda em paralelo, e saem no fim pelo prefixo desta execução.
+test("a lista de convites pagina de 50 em 50, segue por Mostrar mais sem repetir e recusa cursor adulterado", async ({
+  page,
+}) => {
+  const prefixo = `pagina-${Date.now().toString(36)}`;
+  const semeados = Array.from({ length: 51 }, (_, i) => `${prefixo}-${i}@convite.example`);
+  await escrever(
+    `insert into admin.convite (email_norm, estado, criado_em)
+     select e, 'pendente', timestamptz '2000-01-01 00:00:00+00' + make_interval(secs => n)
+       from unnest($1::text[]) with ordinality as t(e, n)`,
+    [`{${semeados.join(",")}}`],
+  );
+  try {
+    await entrarComoAdmin(page, "admin-paginacao");
+    await page.goto("/admin/convites");
+    const linhas = page.locator("li[data-estado]");
+    const enderecos = () =>
+      linhas.evaluateAll((els) => els.map((el) => el.querySelector("p")?.textContent ?? ""));
+    await expect(linhas).toHaveCount(50);
+    const titulo = page.getByRole("heading", { level: 2, name: /^Convidados \(\d+\)$/ });
+    const total = Number((await titulo.innerText()).replace(/\D/g, ""));
+    expect(total).toBeGreaterThanOrEqual(52);
+    const primeira = new Set(await enderecos());
+
+    const antes = page.url();
+    await page.getByRole("link", { name: "Mostrar mais" }).click();
+    await page.waitForURL((u) => u.href !== antes && u.searchParams.has("cursor"));
+    await expect(
+      page.getByRole("link", { name: "Voltar aos convites mais recentes" }),
+    ).toBeVisible();
+    await expect(linhas.first()).toBeVisible();
+    const segunda = await enderecos();
+    expect(segunda.filter((t) => primeira.has(t))).toEqual([]);
+    // Outros testes convidam em paralelo: o total só pode crescer, e continua contando tudo (não as linhas desta página).
+    expect(Number((await titulo.innerText()).replace(/\D/g, ""))).toBeGreaterThanOrEqual(total);
+
+    await page.goto("/admin/convites?cursor=adulterado");
+    await expect(page.getByText("Não há mais convites nesta lista.")).toBeVisible();
+    await expect(linhas).toHaveCount(0);
+  } finally {
+    await escrever("delete from admin.convite where email_norm like $1", [`${prefixo}-%`]);
+  }
 });

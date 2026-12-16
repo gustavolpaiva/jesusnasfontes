@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { EmptyState } from "@/components/estado/empty-state";
 import { StatusMessage } from "@/components/estado/status-message";
@@ -14,6 +15,12 @@ import { RevogarDialogo } from "./revogar-dialogo";
 type Props = {
   // null: a carga falhou (a página só chega aqui depois de provar que é Admin).
   convites: ConviteListado[] | null;
+  // Todos os convites, contados no banco (a lista mostra só uma página de cada vez).
+  total: number;
+  // Cursor da página seguinte; null na última.
+  proximo: string | null;
+  // Esta página veio de "Mostrar mais" (a lista não começa no convite mais recente).
+  continuacao: boolean;
 };
 
 const ROTULO = { pendente: "Pendente", aceito: "Aceito", revogado: "Revogado" } as const;
@@ -42,7 +49,7 @@ function dataDoEstado(c: ConviteListado): string {
   return `convidado em ${FORMATO_DE_DATA.format(c.criadoEm)}`;
 }
 
-export function ListaConvites({ convites }: Props) {
+export function ListaConvites({ convites, total, proximo, continuacao }: Props) {
   const [mensagem, setMensagem] = useState<Mensagem | null>(null);
   const [reenviando, setReenviando] = useState<string | null>(null);
   const aviso = useRef<HTMLDivElement>(null);
@@ -95,18 +102,27 @@ export function ListaConvites({ convites }: Props) {
   return (
     <section aria-labelledby="titulo-convidados" className="flex flex-col gap-4">
       <h2 id="titulo-convidados" className="text-label text-ink-muted">
-        <Algarismos>{`Convidados (${convites.length})`}</Algarismos>
+        <Algarismos>{`Convidados (${total})`}</Algarismos>
       </h2>
       {mensagem ? (
         <div ref={aviso} tabIndex={-1} className="outline-none">
           <StatusMessage tipo={mensagem.tipo}>{mensagem.texto}</StatusMessage>
         </div>
       ) : null}
+      {continuacao ? (
+        <Link href="/admin/convites" className="text-meta self-start underline underline-offset-4">
+          Voltar aos convites mais recentes
+        </Link>
+      ) : null}
       {convites.length === 0 ? (
-        <EmptyState
-          titulo="Nenhum convite ainda"
-          descricao="Convide a primeira pessoa pelo campo acima."
-        />
+        continuacao ? (
+          <p className="text-leitura text-ink-muted">Não há mais convites nesta lista.</p>
+        ) : (
+          <EmptyState
+            titulo="Nenhum convite ainda"
+            descricao="Convide a primeira pessoa pelo campo acima."
+          />
+        )
       ) : (
         <ul className="flex flex-col divide-y divide-rule border-y border-rule">
           {convites.map((c) => (
@@ -155,6 +171,13 @@ export function ListaConvites({ convites }: Props) {
           ))}
         </ul>
       )}
+      {proximo ? (
+        <Button asChild variant="secondary" className="self-start">
+          <Link href={`/admin/convites?cursor=${encodeURIComponent(proximo)}`} scroll={false}>
+            Mostrar mais
+          </Link>
+        </Button>
+      ) : null}
     </section>
   );
 }

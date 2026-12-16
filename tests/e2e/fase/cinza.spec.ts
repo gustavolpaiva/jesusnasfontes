@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import { esperarEstudoAssentado, usarVozImediata } from "../../support/estudo-assentado";
+import { seguirAteAchar } from "../../support/fila-paginada";
 import { esperarHidratado } from "../../support/hidratacao";
 import { convidarParaTeste, emailDeTeste, entrarPorLink, escrever } from "../../support/login-e2e";
 import { entrarComo, prepararTela, slugDeCapitulo, TELAS, test } from "./telas";
@@ -162,6 +163,11 @@ test("cinza: os três estados de convite diferem por palavra e por borda", async
     if (sql) await escrever(sql, [e.toLowerCase()]);
   }
   await page.goto("/admin/convites");
+  // A lista pagina de 50 em 50: convites criados em paralelo podem empurrar o mais antigo dos três para a página seguinte.
+  await seguirAteAchar(
+    page,
+    page.getByRole("listitem").filter({ hasText: enderecos.pendente as string }),
+  );
   const rotulos: string[] = [];
   const bordas: string[] = [];
   for (const [estado, palavra] of [
