@@ -127,11 +127,20 @@ test("o Admin lê pendentes, aprovadas e recusadas, sem e-mail, sem link e com a
       "aria-current",
       "true",
     );
+    // Pendentes saem da mais antiga para a mais nova e a página seguinte SUBSTITUI a anterior (cursor): pendentes deixadas por outros
+    // testes em paralelo empurram as desta execução para depois da primeira página (medido: 0 linhas, rodada completa de 14/12).
+    await seguirAteAchar(page, linhaDe(page, `${prefixo} obra pendente 1`));
     await expect(linhaDe(page, `${prefixo} obra pendente 1`)).toHaveCount(1);
   }
+  // Controle positivo: a linha sem endereço diz que não há (lida aqui, enquanto a pendente 1 está na página).
+  await expect(linhaDe(page, `${prefixo} obra pendente 1`)).toContainText(
+    "Nenhum endereço informado.",
+  );
 
   // Todas as pendentes pelo prefixo: sem e-mail do Estudante nem do Admin, identificador de 8 hexadecimais.
   const linha = linhaDe(page, `${prefixo} obra pendente 2`);
+  // A pendente 2 é mais nova que a 1: está na mesma página ou numa seguinte.
+  await seguirAteAchar(page, linha);
   await expect(linha).toHaveCount(1);
   await expect(linha.locator("code").first()).toHaveText(/^[0-9a-f]{8}$/);
   const corpo = ((await page.locator("body").textContent()) ?? "").toLowerCase();
@@ -147,10 +156,6 @@ test("o Admin lê pendentes, aprovadas e recusadas, sem e-mail, sem link e com a
   await expect(linha.locator("a")).toHaveCount(0);
   await expect(linha.locator("b")).toHaveCount(0);
   await expect(linha.locator('[data-slot="motivo-da-proposta"]')).toContainText(MARCACAO);
-  // Controle positivo: a linha sem endereço diz que não há.
-  await expect(linhaDe(page, `${prefixo} obra pendente 1`)).toContainText(
-    "Nenhum endereço informado.",
-  );
 
   // Aprovadas: selo da tarefa de ficha e o motivo da decisão.
   const aprovada = semeadas.aprovadas[0];
@@ -191,6 +196,8 @@ for (const largura of [320, 390, 768, 1280]) {
     await page.setViewportSize({ width: largura, height: 900 });
     await page.goto(FILA);
     const longa = linhaDe(page, tituloLongo);
+    // A mesma fila paginada por cursor: a linha desta execução pode estar depois da primeira página.
+    await seguirAteAchar(page, longa);
     await expect(longa).toHaveCount(1);
     expect(await page.locator("h1").count()).toBe(1);
     expect(

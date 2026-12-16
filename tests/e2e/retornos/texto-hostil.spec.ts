@@ -287,7 +287,10 @@ async function todaAFila(filtro: LinhaDoCorpus["filtro"]): Promise<void> {
   for (let i = 0; i < 12; i++) {
     const mais = admin.getByRole("link", { name: "Mostrar mais" });
     if ((await mais.count()) === 0) break;
+    // Navegação suave: espera a URL nova antes de olhar de novo (sem isso a navegação em voo atrapalha o passo seguinte).
+    const antes = admin.url();
     await mais.first().click();
+    await admin.waitForURL((u) => u.href !== antes);
     await admin.waitForLoadState("domcontentloaded");
   }
 }
@@ -299,7 +302,9 @@ async function todosOsMeus(page: Page): Promise<void> {
   for (let i = 0; i < 6; i++) {
     const mais = page.getByRole("link", { name: "Mostrar mais" });
     if ((await mais.count()) === 0) break;
+    const antes = page.url();
     await mais.first().click();
+    await page.waitForURL((u) => u.href !== antes);
     await page.waitForLoadState("domcontentloaded");
   }
 }

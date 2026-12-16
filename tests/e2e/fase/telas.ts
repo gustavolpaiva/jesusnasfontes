@@ -1381,7 +1381,9 @@ export const TELAS: Tela[] = [
     abrir: async (page) => {
       await page.goto("/admin/cadastro-aberto");
       await h1(page, "Cadastro aberto");
-      await expect(page.getByText("Cadastro aberto: não")).toBeVisible();
+      // Sinal de tela carregada, não de estado: a chave é global e testes do cadastro aberto a ligam em paralelo (medido: rodada
+      // completa de 14/12, "Cadastro aberto: não" ausente). As varreduras medem a tela nos dois estados.
+      await expect(page.getByText(/^Cadastro aberto: (sim|não)$/)).toBeVisible();
     },
   },
   {

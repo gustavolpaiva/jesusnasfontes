@@ -401,7 +401,9 @@ test("Admin: o bloco Administração do Menu leva à lista de convites e a faixa
   // A faixa tem os mesmos quatro itens para todos (Mapa entrou, Conta saiu para o Menu: plano 03-40); Convites saiu dela.
   const faixa = page.getByRole("navigation", { name: "Seções" }).filter({ visible: true });
   // (Na largura de computador o cabeçalho acrescenta a Conta e depois o link "Administração".)
-  const itens = await faixa.getByRole("link").allInnerTexts();
+  // "Assistente" só entra na faixa com a chave global do Assistente ligada, e outros testes a ligam em paralelo no mesmo banco
+  // (medido: rodada completa de 14/12). Este teste é sobre Convites, não sobre o Assistente: o item dele sai da comparação.
+  const itens = (await faixa.getByRole("link").allInnerTexts()).filter((t) => t !== "Assistente");
   expect(itens.slice(0, 4)).toEqual(["Trilhas", "Acervo", "Mapa", "Caderno"]);
   expect(itens.slice(4)).toEqual(
     (page.viewportSize()?.width ?? 0) >= 1024 ? ["Conta", "Administração"] : [],

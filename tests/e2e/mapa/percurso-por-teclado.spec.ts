@@ -84,6 +84,9 @@ test.describe("mapa percurso por teclado", () => {
     await page.goto("/mapa");
     const botaoBuscar = page.getByRole("button", { name: BUSCA.botaoBuscar, exact: true });
     await esperarHidratado(botaoBuscar);
+    // O botão nasce desabilitado e só se habilita no efeito pós-hidratação (`pronto`): o React já ligado ao elemento não basta. Sob
+    // carga o Tab chegava antes e pulava o botão desabilitado (medido: rodada completa de 14/12, foco em "Como ler os rótulos").
+    await expect(botaoBuscar).toBeEnabled();
     const noCampo = await foco(page);
     expect(noCampo.nome).toBe(BUSCA.campo);
     exigirFocoVisivel(noCampo);
