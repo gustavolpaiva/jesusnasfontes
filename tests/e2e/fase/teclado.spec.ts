@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { esperarHidratado } from "../../support/hidratacao";
 import { prepararTela, TELAS, test } from "./telas";
 
 // UI-04 (plano 01-19): o percurso só com teclado. Tab segue a ordem visual, não tem armadilha, o foco é
@@ -142,6 +143,12 @@ for (const tela of TELAS) {
     await prepararTela(page, tela);
     const dialogo = COM_DIALOGO.has(tela.id);
     if (!dialogo) {
+      // A página assenta antes (18/12/2026): com âncora no endereço (acervo-secao, `#p-18.63`), a âncora
+      // reaplicada depois da hidratação devolvia o ponto de partida ao parágrafo, e o 1º Tab ia a "Origem e
+      // licença". Rede parada e o React ligado no cabeçalho, então a volta ao topo vale.
+      await page.waitForLoadState("networkidle");
+      const menu = page.getByRole("button", { name: "Abrir menu" });
+      if ((await menu.count()) > 0) await esperarHidratado(menu.first());
       // Volta o ponto de partida do Tab ao topo do documento: o Chromium parte do último elemento que
       // teve foco ou clique, e o estado das telas foi montado por cliques. Um nó descartável no topo,
       // focado e removido, é o ponto de partida.
