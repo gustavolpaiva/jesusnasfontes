@@ -196,17 +196,26 @@ test.afterAll(async () => {
 // Instrumentos
 // ------------------------------------------------------------------------------------------------------------------------------
 
-type Vigia = { urls: string[]; dialogos: string[]; erros: number };
+type Vigia = { urls: string[]; dialogos: string[]; erros: string[] };
 function vigiar(page: Page): Vigia {
-  const v: Vigia = { urls: [], dialogos: [], erros: 0 };
+  const v: Vigia = { urls: [], dialogos: [], erros: [] };
   page.on("request", (r) => v.urls.push(r.url()));
   page.on("framenavigated", (f) => v.urls.push(f.url()));
   page.on("dialog", (d) => {
     v.dialogos.push(d.type());
     void d.dismiss();
   });
-  page.on("pageerror", () => {
-    v.erros += 1;
+  // A mensagem fica guardada: só a contagem não diz se o erro veio do texto hostil ou da navegação.
+  // Única exceção, medida em 18/12/2026 (4 de 4 erros em 3 lotes reprovados, só no WebKit): o painel de erros do Next em
+  // DESENVOLVIMENTO busca a pilha em `/__nextjs_original-stack-frames` da própria origem e o WebKit bloqueia a busca quando a página
+  // sai (de /trilhas ao entrar, de /acervo/propor). Não existe em produção nem nasce do texto hostil; qualquer outro erro reprova.
+  const doPainelDeDesenvolvimento = (m: string) =>
+    /^Fetch API cannot load http:\s*\/+localhost:\d+\/__nextjs_original-stack-frames due to access control checks\.$/.test(
+      m,
+    );
+  page.on("pageerror", (e) => {
+    if (doPainelDeDesenvolvimento(e.message)) return;
+    v.erros.push(`${e.name}: ${e.message} @ ${page.url()}`);
   });
   return v;
 }
@@ -508,7 +517,7 @@ for (let n = 0; n < LOTES; n++) {
       // 5) Nada executou nem saiu: diálogos, rede, servidor de controle, URL, título e log.
       expect(vigia.dialogos, "nenhum diálogo do navegador (Estudante)").toEqual([]);
       expect(dialogosDoAdmin.length, "nenhum diálogo do navegador (Admin)").toBe(dialogosAntes);
-      expect(vigia.erros, "nenhum erro de página no Estudante").toBe(0);
+      expect(vigia.erros, "nenhum erro de página no Estudante").toEqual([]);
       expect(foraDoServidor(vigia.urls, origem)).toEqual([]);
       expect(foraDoServidor(urlsDoAdmin.slice(urlsAntes), origem)).toEqual([]);
       expect(vigia.urls.length, "controle positivo: houve tráfego do Estudante").toBeGreaterThan(5);

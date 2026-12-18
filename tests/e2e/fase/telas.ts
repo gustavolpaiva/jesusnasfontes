@@ -403,6 +403,9 @@ export async function entrarComo(page: Page, quem: Quem): Promise<void> {
 export async function prepararTela(page: Page, tela: Tela): Promise<void> {
   await entrarComo(page, tela.quem);
   await tela.abrir(page);
+  // Numa transição pelo cliente o título da página chega depois do conteúdo (18/12/2026: o axe pegou "Este link não vale mais" já
+  // desenhado e o <title> ainda vazio, `document-title`). Espera o título; uma tela sem título nunca o terá e reprova aqui mesmo.
+  await expect.poll(() => page.title(), { timeout: 15_000 }).not.toBe("");
   // As animações de entrada (folhas, diálogos) terminam antes de medir: contraste lido no meio de um
   // desvanecer é medida falsa, não da tela.
   await page.evaluate(() =>
