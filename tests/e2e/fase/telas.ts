@@ -604,8 +604,12 @@ export const TELAS: Tela[] = [
       const botao = page.getByRole("button", { name: "Marcar como concluído" });
       await esperarHidratado(botao);
       await botao.click();
+      // A transição só termina quando o cliente aplica a árvore revalidada que volta com a ação
+      // (revalidatePath). Em 18/12, na rodada completa do MacBook (1,8 h, servidor de dev sob carga),
+      // o POST voltou 200 em menos de 0,7 s e o botão seguiu em "Marcando…" por mais de 20 s;
+      // isolado, 15 de 15 passaram em 2 s. O prazo cobre a carga, não um defeito.
       await expect(page.getByRole("status").filter({ hasText: "Estudo concluído." })).toBeVisible({
-        timeout: 20_000,
+        timeout: 45_000,
       });
     },
   },
