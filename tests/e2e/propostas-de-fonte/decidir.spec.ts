@@ -552,7 +552,28 @@ for (const largura of [360, 390, 768, 1280]) {
         .first()
         .textContent()
         .catch(() => null);
-      throw new Error(`A linha não apareceu na fila. URL=${page.url()} h1=${h1} admin: ${estado}`);
+      // 18/12/2026, rodada 4: Admin íntegro e fila na página 1 sem a linha. Separa "a tela leu vazio" de "a proposta sumiu".
+      const daProposta = await lerTexto(
+        `select concat_ws(' | ',
+                 'existe=' || exists (select 1 from privado.proposta_de_fonte where id = $1::uuid),
+                 'decisao=' || coalesce((select decisao::text from admin.decisao_de_proposta_de_fonte where proposta_id = $1::uuid), 'nenhuma'),
+                 'pendentes_no_banco=' || (select count(*) from privado.proposta_de_fonte p
+                                            where not exists (select 1 from admin.decisao_de_proposta_de_fonte d where d.proposta_id = p.id))) as t`,
+        [id],
+      ).catch((e: unknown) => `leitura falhou: ${String(e)}`);
+      const naTela = await page.locator('[data-slot="proposta-da-fila"]').count();
+      const mais = await page.getByRole("link", { name: "Mostrar mais" }).count();
+      const principal = (
+        (await page
+          .locator("main")
+          .textContent()
+          .catch(() => "")) ?? ""
+      )
+        .replace(/\s+/g, " ")
+        .slice(0, 240);
+      throw new Error(
+        `A linha não apareceu na fila. URL=${page.url()} h1=${h1} linhas_na_tela=${naTela} mostrar_mais=${mais} main="${principal}" proposta: ${daProposta} admin: ${estado}`,
+      );
     }
     for (const b of await linha.getByRole("button").all()) {
       await expect
