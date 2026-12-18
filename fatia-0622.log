@@ -1,0 +1,257 @@
+[0m
+> build · glm-5.3
+[0m→ [0mRead /Users/gustavolopespaiva/dev/Jesus/.planning/phases/06-retorno-e-abertura/06-GATES.md 
+[0m→ [0mRead /Users/gustavolopespaiva/dev/Jesus/.planning/phases/06-retorno-e-abertura/06-22-PLAN.md 
+> build · glm-5.3
+[0m→ [0mRead tests/support/propostas-hostis.ts 
+[0m→ [0mRead tests/support/retornos-e2e.ts 
+[0m→ [0mRead tests/e2e/propostas-de-fonte/texto-hostil.spec.ts 
+> build · glm-5.3
+[0m→ [0mRead tests/e2e/retornos/meus.spec.ts 
+[0m→ [0mRead tests/e2e/retornos/enviar.spec.ts 
+> build · glm-5.3
+[0m→ [0mRead tests/e2e/retornos/limite-e-repeticao.spec.ts 
+[0m→ [0mRead tests/e2e/retornos/sem-texto-em-log.spec.ts 
+> build · glm-5.3
+[0m✱ [0mGlob "src/app/**/retornos/**/*.tsx" [90min . · 8 matches[0m
+[0m✱ [0mGlob "tests/e2e/retornos/*.ts" [90min . · 8 matches[0m
+[0m✱ [0mGlob "src/modules/retornos/*.ts" [90min . · 9 matches[0m
+> build · glm-5.3
+[0m→ [0mRead tests/e2e/retornos/fila.spec.ts 
+[0m→ [0mRead src/app/(admin)/admin/retornos/lista-de-retornos.tsx 
+> build · glm-5.3
+[0m→ [0mRead src/modules/retornos/campos.ts 
+[0m→ [0mRead src/app/(estudante)/retornos/lista-dos-meus.tsx 
+> build · glm-5.3
+[0m→ [0mRead tests/support/login-admin-e2e.ts 
+[0m→ [0mRead src/modules/retornos/admin-leitura.ts 
+[0m✱ [0mGlob "db/migrations/005[89]*.sql" [90min . · 2 matches[0m
+> build · glm-5.3
+[0m→ [0mRead db/migrations/0058_retorno.sql 
+[0m→ [0mRead src/modules/retornos/meus.ts 
+> build · glm-5.3
+[0m→ [0mRead src/app/(estudante)/retornos/page.tsx 
+[0m→ [0mRead src/app/(admin)/admin/retornos/decidir-dialogo.tsx 
+[0m→ [0mRead src/app/(admin)/admin/retornos/page.tsx 
+> build · glm-5.3
+[0m→ [0mRead tests/support/captura-logs.ts 
+[0m→ [0mRead src/components/ui/algarismos.tsx 
+[0m→ [0mRead src/components/ui/badge.tsx 
+> build · glm-5.3
+[0m→ [0mRead tests/support/servidor-de-controle.ts 
+[0m→ [0mRead tests/support/hidratacao.ts 
+[0m→ [0mRead tests/support/login-e2e.ts 
+> build · glm-5.3
+[0m→ [0mRead tests/e2e/retornos/percurso.spec.ts [90m[limit=120][0m
+[0m→ [0mRead db/migrations/0059_retorno_decisao.sql [90m[limit=80][0m
+> build · glm-5.3
+[0m→ [0mRead tests/support/propostas-de-fonte-e2e.ts [90m[limit=120][0m
+[0m✱ [0mGlob "playwright.config.*" [90min . · 1 match[0m
+> build · glm-5.3
+[0m→ [0mRead playwright.config.ts 
+[0m✱ [0mGrep "vencerSegundoFatorDe" [90min . · 5 matches[0m
+> build · glm-5.3
+[0m→ [0mRead tests/support/propostas-de-fonte-e2e.ts [90m[offset=430, limit=80][0m
+[0m→ [0mRead tests/e2e/retornos/decidir.spec.ts [90m[offset=1, limit=120][0m
+> build · glm-5.3
+[0m→ [0mRead db/migrations/0060_retorno_limite.sql 
+> build · glm-5.3
+[0m→ [0mRead tsconfig.json 
+[0m✱ [0mGlob "biome.json*" [90min . · 1 match[0m
+> build · glm-5.3
+[0m→ [0mRead biome.json 
+> build · glm-5.3
+Li o plano, os gates e os modelos. Agora vou registrar o batimento e verificar o estado do git antes de escrever o teste.
+[0m$ [0mmkdir -p "/private/tmp/claude-501/-Users-gustavolopespaiva-dev-Jesus/5ad44534-d697-4009-9767-be47f04e0f39/scratchpad/fatia" && date "+%H:%M" && echo "plan+gates+modelos lidos (06-22-PLAN, 06-GATES, enviar/meus/fila/limite/sem-texto specs, retornos-e2e.ts, propostas-hostis.ts, 0058-0060, telas do retorno); sem comando"
+01:13
+plan+gates+modelos lidos (06-22-PLAN, 06-GATES, enviar/meus/fila/limite/sem-texto specs, retornos-e2e.ts, propostas-hostis.ts, 0058-0060, telas do retorno); sem comando
+[0m$ [0mgit -C /Users/gustavolopespaiva/dev/Jesus/jesusnasfontes status --short && git -C /Users/gustavolopespaiva/dev/Jesus/jesusnasfontes log --oneline -8 && git -C /Users/gustavolopespaiva/dev/Jesus/jesusnasfontes branch --show-current
+M src/modules/identidade/retorno-segundo-fator.ts
+ M tests/unit/identidade/retorno-segundo-fator.test.ts
+?? fatia-0622.log
+?? fatia-0622.progresso
+?? fatia-0623.log
+?? fatia-0623.progresso
+?? fatia-0624.log
+?? fatia-0624.progresso
+?? src/app/(admin)/admin/cadastro-aberto/
+?? src/modules/identidade/cadastro-aberto/acoes-chave.ts
+?? tests/e2e/cadastro-aberto/
+28b1b6f feat(06-30): fila de moderacao sem e-mail e decisao pelo id do convite
+d0bd30d test(06-26): testes da 0062 convivem com o gatilho de limite da 0063
+55c5eb4 feat(06-29): convite sabe da moderacao sem mudar o significado de ativo
+2c87d24 feat(06-28): migracao 0063, chave e tetos de contas do cadastro aberto no banco
+9acb6d9 feat(06-27): modulo da chave do cadastro aberto, leitura que falha fechada e alteracao
+7f110c2 test(06-20): texto do retorno fora de log, erro e URL (RET-08)
+cd51484 test(06-25): apagar-conta aceita as colunas por do cadastro aberto
+e691053 feat(06-26): migracao 0062, origem e moderacao no convite e admin.moderar_cadastro
+main
+> build · glm-5.3
+O plano está claro. Vou registrar o início no batimento e checar os últimos helpers antes de escrever o teste.
+[0m→ [0mRead tests/support/sessao-admin-banco.ts 
+[0m$ [0mprintf '%s\n' "01:13 leitura completa (plano 06-22, 06-GATES, specs-modelo, helper retornos-e2e, corpus propostas-hostis, migrações 0058-0060, telas) — sem comando, exit n/a" >> "/private/tmp/claude-501/-Users-gustavolopespaiva-dev-Jesus/5ad44534-d697-4009-9767-be47f04e0f39/scratchpad/fatia/batimento-0622.txt" && cat "/private/tmp/claude-501/-Users-gustavolopespaiva-dev-Jesus/5ad44534-d697-4009-9767-be47f04e0f39/scratchpad/fatia/batimento-0622.txt"
+01:13 leitura completa (plano 06-22, 06-GATES, specs-modelo, helper retornos-e2e, corpus propostas-hostis, migrações 0058-0060, telas) — sem comando, exit n/a
+> build · glm-5.3
+Antes de escrever, vou confirmar que as páginas têm `<main>` (o controle de "nada plantado" depende disso) e que nenhum componente do retorno usa HTML cru.
+[0m✱ [0mGrep "<main" [90min src/app · 0 matches[0m
+[0m✱ [0mGrep "dangerouslySetInnerHTML" [90min src · 0 matches[0m
+> build · glm-5.3
+[0m✱ [0mGrep "main" [90min src · 4 matches[0m
+> build · glm-5.3
+`<main id="conteudo">` existe no AppShell (todas as telas) e nenhum `dangerouslySetInnerHTML` em `src` — o controle de página e o molde são viáveis. Escrevendo o teste:
+[0m← [0mWrite tests/e2e/retornos/texto-hostil.spec.ts
+Created file successfully: tests/e2e/retornos/texto-hostil.spec.ts
+> build · glm-5.3
+Arquivo criado. Agora typecheck e biome (os dois comandos permitidos):
+[0m$ [0mpnpm typecheck 2>&1 | tail -40
+$ tsc --noEmit
+> build · glm-5.3
+[0m$ [0mpnpm exec biome check tests/e2e/retornos/texto-hostil.spec.ts 2>&1 | tail -40; echo "biome exit: ${PIPESTATUS[0]}"
+421 │ + ······marcador:·item.marcador,
+        422 │ + ······literais:·[literal],
+        423 │ + ····};
+    406 424 │       const escapado = linhaDeTeste(createElement("p", null, literal));
+    407 425 │       expect(
+    ······· │ 
+    436 454 │     };
+    437 455 │     expect(await violacoes(row, criterioReal), "a tela real, intacta, passa").toEqual([]);
+    438     │ - ··await·row.locator('[data-slot="texto-do-retorno"]·p').first().evaluate((p)·=>·{
+    439     │ - ····p.innerHTML·=·p.textContent·??·"";
+    440     │ - ··});
+        456 │ + ··await·row
+        457 │ + ····.locator('[data-slot="texto-do-retorno"]·p')
+        458 │ + ····.first()
+        459 │ + ····.evaluate((p)·=>·{
+        460 │ + ······p.innerHTML·=·p.textContent·??·"";
+        461 │ + ····});
+    441 462 │     const acusadas = await violacoes(row, criterioReal);
+    442 463 │     expect(acusadas, "a tela real mutilada é acusada").toContain("perigosa:script");
+    ······· │ 
+    463 484 │       .toBe(1);
+    464 485 │     await expect.poll(() => controle.contagem().requisicoes).toBeGreaterThan(0);
+    465     │ - ··expect(vigia.urls.some((u)·=>·u.startsWith(controle.url())),·"o·tráfego·do·navegador·foi·visto").toBe(
+    466     │ - ····true,
+    467     │ - ··);
+        486 │ + ··expect(
+        487 │ + ····vigia.urls.some((u)·=>·u.startsWith(controle.url())),
+        488 │ + ····"o·tráfego·do·navegador·foi·visto",
+        489 │ + ··).toBe(true);
+    468 490 │     expect(
+    469 491 │       foraDoServidor(vigia.urls, new URL(controle.url()).origin),
+  
+
+Checked 1 file in 47ms. No fixes applied.
+Found 2 errors.
+check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Some errors were emitted while running checks.
+  
+
+biome exit: 1
+[0m$ [0mpnpm typecheck > /dev/null 2>&1; echo "typecheck exit: $?"
+typecheck exit: 0
+> build · glm-5.3
+Só formatação. Aplico o formatador do Biome no meu arquivo e reconfiro:
+[0m$ [0mpnpm exec biome check --write tests/e2e/retornos/texto-hostil.spec.ts 2>&1 | tail -8; echo "write exit: ${PIPESTATUS[0]}" && pnpm exec biome check tests/e2e/retornos/texto-hostil.spec.ts 2>&1 | tail -8; echo "biome exit: ${PIPESTATUS[0]}"
+Checked 1 file in 13ms. Fixed 1 file.
+write exit: 0
+Checked 1 file in 6ms. No fixes applied.
+biome exit: 0
+> build · glm-5.3
+[0m→ [0mRead tests/e2e/retornos/texto-hostil.spec.ts [90m[offset=404, limit=100][0m
+[0m$ [0mpnpm typecheck > /dev/null 2>&1; echo "typecheck exit: $?"
+typecheck exit: 0
+> build · glm-5.3
+Os dois comandos passam. Revisão final do arquivo inteiro antes do commit:
+[0m→ [0mRead tests/e2e/retornos/texto-hostil.spec.ts [90m[limit=250][0m
+> build · glm-5.3
+[0m→ [0mRead tests/e2e/retornos/texto-hostil.spec.ts [90m[limit=155, offset=251][0m
+> build · glm-5.3
+O arquivo está íntegro. Registrando no batimento e fazendo o commit atômico (só o meu arquivo, pelo nome):
+[0m$ [0mprintf '%s\n' "$(date "+%H:%M") escrevi tests/e2e/retornos/texto-hostil.spec.ts (corpus F5 inteiro como texto+referencia+motivo, decisao pela funcao real, detector da Proposta, 3 testes com controles); pnpm typecheck exit 0; biome check --write + biome check exit 0" >> "/private/tmp/claude-501/-Users-gustavolopespaiva-dev-Jesus/5ad44534-d697-4009-9767-be47f04e0f39/scratchpad/fatia/batimento-0622.txt"
+(no output)
+[0m$ [0mgit add tests/e2e/retornos/texto-hostil.spec.ts && git status --short | head -15
+M src/modules/identidade/retorno-segundo-fator.ts
+A  tests/e2e/retornos/texto-hostil.spec.ts
+ M tests/unit/identidade/retorno-segundo-fator.test.ts
+?? fatia-0622.log
+?? fatia-0622.progresso
+?? fatia-0623.log
+?? fatia-0623.progresso
+?? fatia-0624.log
+?? fatia-0624.progresso
+?? src/app/(admin)/admin/cadastro-aberto/
+?? src/modules/identidade/cadastro-aberto/acoes-chave.ts
+?? tests/e2e/cadastro-aberto/
+> build · glm-5.3
+Só o meu arquivo está staged. Commit atômico:
+[0m$ [0mgit commit -m "test(06-22): texto hostil no retorno" && git log -1 --format="%H%n%B" && git status --short | head -12
+[main 2a33ecf] test(06-22): texto hostil no retorno
+ 1 file changed, 501 insertions(+)
+ create mode 100644 tests/e2e/retornos/texto-hostil.spec.ts
+2a33ecfb129cafbcfa7aa5416f0eac1596c5b68f
+test(06-22): texto hostil no retorno
+
+ M src/modules/identidade/retorno-segundo-fator.ts
+ M tests/unit/identidade/retorno-segundo-fator.test.ts
+?? fatia-0622.log
+?? fatia-0622.progresso
+?? fatia-0623.log
+?? fatia-0623.progresso
+?? fatia-0624.log
+?? fatia-0624.progresso
+?? src/app/(admin)/admin/cadastro-aberto/
+?? src/modules/identidade/cadastro-aberto/acoes-chave.ts
+?? tests/e2e/cadastro-aberto/
+> build · glm-5.3
+Commit `2a33ecf` criado. Captura final dos dois comandos (com a prova por grep exigida pela regra 3):
+[0m$ [0mpnpm exec biome check tests/e2e/retornos/texto-hostil.spec.ts; echo "biome exit: $?"
+Checked 1 file in 37ms. No fixes applied.
+biome exit: 0
+[0m$ [0mpnpm typecheck 2>&1 | tee /tmp/tc-0622.txt; echo "typecheck exit: ${PIPESTATUS[0]}"; grep -c "texto-hostil" /tmp/tc-0622.txt; echo "grep exit: $?"
+$ tsc --noEmit
+typecheck exit: 0
+0
+grep exit: 1
+> build · glm-5.3
+Ambos verdes e a prova por grep feita (nenhuma menção ao meu arquivo no typecheck — saída toda limpa). Batimento final:
+[0m$ [0mB="/private/tmp/claude-501/-Users-gustavolopespaiva-dev-Jesus/5ad44534-d697-4009-9767-be47f04e0f39/scratchpad/fatia/batimento-0622.txt"
+printf '%s\n' "$(date "+%H:%M") commit atomico: git add tests/e2e/retornos/texto-hostil.spec.ts (pelo nome) + git commit -m 'test(06-22): texto hostil no retorno'; exit 0; sem coautoria, sem push, arquivos de outros workers intactos (continuam untracked/modified)" >> "$B"
+printf '%s\n' "$(date "+%H:%M") re-verificacao pos-commit: pnpm typecheck exit 0 (saida inteira limpa; grep 'texto-hostil' no output = 0 ocorrencias, exit 1); pnpm exec biome check tests/e2e/retornos/texto-hostil.spec.ts exit 0" >> "$B"
+printf '%s\n' "" >> "$B"
+printf '%s\n' "STATUS DONE" >> "$B"
+printf '%s\n' "commit: 2a33ecfb129cafbcfa7aa5416f0eac1596c5b68f (2a33ecf, main, 1 arquivo, 501 insercoes)" >> "$B"
+printf '%s\n' "pnpm typecheck => '\$ tsc --noEmit' / exit 0" >> "$B"
+printf '%s\n' "pnpm exec biome check tests/e2e/retornos/texto-hostil.spec.ts => 'Checked 1 file in 37ms. No fixes applied.' / exit 0" >> "$B"
+printf '%s\n' "observacoes: e2e/Playwright NAO rodado (regra 3 do brief: o orquestrador roda); 06-22-SUMMARY.md NAO criado (regra 1 do brief manda tocar somente a spec); decisoes passam pela funcao real admin.decidir_retorno via decidirParaTeste; item de 1500 caracteres documentado no cabecalho da spec (so cabe no texto: aparece na fila)" >> "$B"
+cat "$B"
+01:13 leitura completa (plano 06-22, 06-GATES, specs-modelo, helper retornos-e2e, corpus propostas-hostis, migrações 0058-0060, telas) — sem comando, exit n/a
+01:19 escrevi tests/e2e/retornos/texto-hostil.spec.ts (corpus F5 inteiro como texto+referencia+motivo, decisao pela funcao real, detector da Proposta, 3 testes com controles); pnpm typecheck exit 0; biome check --write + biome check exit 0
+01:20 commit atomico: git add tests/e2e/retornos/texto-hostil.spec.ts (pelo nome) + git commit -m 'test(06-22): texto hostil no retorno'; exit 0; sem coautoria, sem push, arquivos de outros workers intactos (continuam untracked/modified)
+01:20 re-verificacao pos-commit: pnpm typecheck exit 0 (saida inteira limpa; grep 'texto-hostil' no output = 0 ocorrencias, exit 1); pnpm exec biome check tests/e2e/retornos/texto-hostil.spec.ts exit 0
+
+STATUS DONE
+commit: 2a33ecfb129cafbcfa7aa5416f0eac1596c5b68f (2a33ecf, main, 1 arquivo, 501 insercoes)
+pnpm typecheck => '$ tsc --noEmit' / exit 0
+pnpm exec biome check tests/e2e/retornos/texto-hostil.spec.ts => 'Checked 1 file in 37ms. No fixes applied.' / exit 0
+observacoes: e2e/Playwright NAO rodado (regra 3 do brief: o orquestrador roda); 06-22-SUMMARY.md NAO criado (regra 1 do brief manda tocar somente a spec); decisoes passam pela funcao real admin.decidir_retorno via decidirParaTeste; item de 1500 caracteres documentado no cabecalho da spec (so cabe no texto: aparece na fila)
+> build · glm-5.3
+**STATUS DONE** — brief 06-22 executado integralmente.
+
+**O que foi feito**
+
+Novo e2e `tests/e2e/retornos/texto-hostil.spec.ts` (501 linhas, molde da Proposta + helpers do retorno), com 3 testes:
+
+1. **Fila do Admin** — o corpus hostil aceito da Fase 5 (`propostas-hostis.ts`, 31 itens) gravado como **texto e referência** de retornos de um Estudante da execução aparece literal nos três filtros (pendentes/acatados/recusados), medido pelo MESMO detector da Proposta (`coletarInstantaneo`/`avaliarInstantaneo`): nenhum `script`/`img`/`iframe`/`a`/`b`, nenhum `href`, nenhum diálogo, nenhum erro de página, zero acessos ao servidor de controle, nada fora do servidor do teste, marcadores fora do log.
+2. **/retornos do Estudante** — as mesmas linhas conferidas pela referência e pelo motivo da decisão (decididas **pela função real `admin.decidir_retorno`**, via `decidirParaTeste`, com o motivo hostil do corpus); pendente sem motivo.
+3. **Controles do instrumento** — escapado não é acusado / `dangerouslySetInnerHTML` mutilado é acusado (≥10 itens detectáveis); **a tela real mutilada no navegador é acusada** (controle pedido no plano); HTML interpretado **executa**, acessa o servidor de controle e abre `alert` (os vigias veem); acesso de verdade é contado; detector do registro vê marcador posto de propósito.
+
+**Decisões de contorno** (documentadas no cabeçalho da spec): decisões entram primeiro e as 5 pendentes por último (gatilho 0060); quem não cabe na referência (uma linha, 200) vai ao motivo quando cabe (1.000); o item de 1.500 caracteres — teto exato do texto — só cabe no texto (a tela do Estudante não reexibe texto, e motivo/referência têm tetos menores): aparece na fila, e a linha dele em `/retornos` mostra o motivo hostil do corpus. Limpeza por prefixo, com a linha do teto saindo pelo literal exato.
+
+**Verificação e commit**
+
+- `pnpm typecheck` → `$ tsc --noEmit` / **exit 0** (saída toda limpa; grep por `texto-hostil` = 0 ocorrências)
+- `pnpm exec biome check tests/e2e/retornos/texto-hostil.spec.ts` → `Checked 1 file in 37ms. No fixes applied.` / **exit 0**
+- Commit `2a33ecfb129cafbcfa7aa5416f0eac1596c5b68f` — `test(06-22): texto hostil no retorno`, sem coautoria, `git add` pelo nome, sem push; arquivos de outros workers intactos.
+
+Playwright/e2e não rodado (regra 3 — orquestrador roda) e `06-22-SUMMARY.md` não criado (regra 1 do brief manda tocar somente a spec) — ambos declarados no batimento em `/private/tmp/claude-501/-Users-gustavolopespaiva-dev-Jesus/5ad44534-d697-4009-9767-be47f04e0f39/scratchpad/fatia/batimento-0622.txt`.

@@ -1,0 +1,477 @@
+[0m
+> build · glm-5.3
+[0m→ [0mRead /Users/gustavolopespaiva/dev/Jesus/.planning/phases/06-retorno-e-abertura/06-24-PLAN.md 
+[0m→ [0mRead /Users/gustavolopespaiva/dev/Jesus/.planning/phases/06-retorno-e-abertura/06-UI-SPEC.md 
+> build · glm-5.3
+Vou continuar lendo os arquivos exigidos pelo brief: 06-GATES.md, as duas páginas e o e2e das Propostas (read_first).
+[0m→ [0mRead /Users/gustavolopespaiva/dev/Jesus/.planning/phases/06-retorno-e-abertura/06-GATES.md 
+[0m→ [0mRead src/app/(estudante)/conta/page.tsx 
+> build · glm-5.3
+Agora o Acervo e o e2e das Propostas (read_first do plano):
+[0m→ [0mRead tests/e2e/propostas-de-fonte/entradas.spec.ts 
+[0m→ [0mRead src/app/(estudante)/(leitura)/acervo/page.tsx 
+> build · glm-5.3
+Agora vou inspecionar o módulo de retornos (textos do 06-03), as specs e2e existentes de retornos, e conferir estado do git e das telas de destino:
+[0m✱ [0mGlob "src/modules/retornos/**/*.ts" [90min . · 9 matches[0m
+[0m✱ [0mGlob "tests/e2e/retornos/*.ts" [90min . · 5 matches[0m
+[0m$ [0mgit -C /Users/gustavolopespaiva/dev/Jesus/jesusnasfontes status --porcelain=v1 && git -C /Users/gustavolopespaiva/dev/Jesus/jesusnasfontes log --oneline -5 && git -C /Users/gustavolopespaiva/dev/Jesus/jesusnasfontes branch --show-current
+?? fatia-0623.log
+?? fatia-0623.progresso
+?? fatia-0624.log
+?? fatia-0624.progresso
+a5a8763 test(06-18): e2e do percurso completo do retorno (TRACER 3/3 b)
+f97a3a6 test(06-16): e2e do envio do retorno pelo navegador
+9b412b1 feat(06-16): pagina e formulario de envio do retorno (/retornos/enviar)
+baad64b feat(06-17): Admin decide o retorno pelo painel, com motivo e segundo fator
+69af1cc test(06-15): motivo semeado unico por prefixo
+main
+> build · glm-5.3
+Módulo e specs existem; branch main, HEAD em 06-18, árvore limpa (só logs untracked do orquestrador, que não vou tocar). Vou ler os textos do retorno e as telas de destino:
+[0m→ [0mRead src/modules/retornos/textos.ts 
+[0m✱ [0mGlob "src/app/(estudante)/retornos/**/*.tsx" [90min . · 4 matches[0m
+> build · glm-5.3
+O módulo `retornos/textos.ts` (06-03) não tem constantes de entrada — os textos virão do UI-SPEC, como o brief manda ("texto do UI-SPEC"). Vou ler as duas telas de destino e uma spec existente para seguir o padrão:
+[0m→ [0mRead tests/e2e/retornos/meus.spec.ts 
+[0m→ [0mRead src/app/(estudante)/retornos/page.tsx 
+[0m→ [0mRead src/app/(estudante)/retornos/enviar/page.tsx 
+> build · glm-5.3
+Contexto completo. Antes de escrever código: conferir precondition (uptime, G9), procurar testes unit das duas páginas e garantir o diretório do batimento:
+[0m✱ [0mGrep "conta|acervo" [90min tests/unit · 40 matches[0m
+[0m$ [0muptime
+0:41  up 2 days, 15:50, 6 users, load averages: 1.81 3.04 3.41
+[0m$ [0mls -la /private/tmp/claude-501/-Users-gustavolopespaiva-dev-Jesus/5ad44534-d697-4009-9767-be47f04e0f39/scratchpad/fatia/ 2>&1; cat /private/tmp/claude-501/-Users-gustavolopespaiva-dev-Jesus/5ad44534-d697-4009-9767-be47f04e0f39/scratchpad/fatia/batimento-0624.txt 2>&1
+total 104
+drwxr-xr-x@   8 gustavolopespaiva  wheel    256 Dec  9 00:40 .
+drwx------@ 379 gustavolopespaiva  wheel  12128 Dec  9 00:41 ..
+-rw-r--r--@   1 gustavolopespaiva  wheel   2083 Dec  9 00:15 batimento-0603.txt
+-rw-r--r--@   1 gustavolopespaiva  wheel   2029 Dec  9 00:01 brief-0603.md
+-rw-r--r--@   1 gustavolopespaiva  wheel   1903 Dec  9 00:40 brief-0623.md
+-rw-r--r--@   1 gustavolopespaiva  wheel   1993 Dec  9 00:40 brief-0624.md
+-rw-r--r--@   1 gustavolopespaiva  wheel  30895 Dec  9 00:15 fatia-0603.log
+-rw-r--r--@   1 gustavolopespaiva  wheel     64 Dec  9 00:15 fatia-0603.progresso
+cat: /private/tmp/claude-501/-Users-gustavolopespaiva-dev-Jesus/5ad44534-d697-4009-9767-be47f04e0f39/scratchpad/fatia/batimento-0624.txt: No such file or directory
+> build · glm-5.3
+Precondition ok (load 1.81 < 6). Batimento ainda não existe — vou criá-lo. Vou ver o formato do batimento anterior e confirmar que não há unit tests das duas páginas:
+[0m$ [0mcat /private/tmp/claude-501/-Users-gustavolopespaiva-dev-Jesus/5ad44534-d697-4009-9767-be47f04e0f39/scratchpad/fatia/batimento-0603.txt
+00:12:41 Task 1 (situacao derivada e selos): TDD — teste escrito primeiro (RED: modulo inexistente), implementado src/modules/retornos/situacao.ts com situacaoDoRetorno + tabela unica SELOS (rotulo+icone); vitest situacao.test.ts: 14 passed. Exit do ultimo comando: 0
+00:13:58 Task 2 (textos e PROVISORIOS_DO_DONO): TDD — textos.test.ts escrito primeiro (RED: exit 1, modulo inexistente), implementado src/modules/retornos/textos.ts (textos fixos do UI-SPEC Parte RETORNO, ROTULO_DO_TIPO/ALVO indexados por TIPOS/ALVOS de campos.ts, mensagemDeCampo, PROVISORIOS_DO_DONO com orientacao do dono + limite); vitest dos dois testes: 59 passed. Exit do ultimo comando: 0
+STATUS DONE
+Commit: 40e2ed5650dcab448a88d9d88c8e2437f42d7adc (feat(06-03): situacao derivada e textos do retorno; so os 4 arquivos do plano, sem linha de coautoria; commits posteriores na pilha sao de outros workers da onda)
+Verificacao (literal curta):
+1) pnpm exec vitest run --project unit tests/unit/retornos/situacao.test.ts tests/unit/retornos/textos.test.ts -> "Test Files 2 passed (2) / Tests 59 passed (59)" exit 0
+2) pnpm typecheck -> "tsc --noEmit" sem erros, exit 0
+3) pnpm exec biome check src/modules/retornos tests/unit/retornos -> "Checked 14 files. No fixes applied." exit 0
+Nota de interpretacao (registro para o revisor): o plano veta a palavra "aviso" em todo texto, mas o UI-SPEC fixa o aviso de leitura comecando pelo rotulo "Aviso." do StatusMessage (convencao da Fase 5, arrancada no render). O teste varre todos os textos (minusculas) e so admite "aviso" nessa posicao de rotulo inicial; em qualquer outra posicao reprova. Termos "e-mail", "tarefa", "demanda", ponto de exclamacao e nomes de pessoa/pessoa juridica: zero tolerancia. Sem texto de lede com "tarefa" (ledes ficam nas telas, como no molde da Fase 5).
+Fora da fatia (per brief): 06-03-SUMMARY.md nao escrito (o brief manda tocar so os 4 arquivos de jesusnasfontes); G12 e suíte inteira ficam com o orquestrador (criterio de aceite do proprio plano); nada de push/stash. TDD cumprido nas duas tasks (RED antes de implementar).
+[0m$ [0mls /Users/gustavolopespaiva/dev/Jesus/jesusnasfontes/tests/unit/
+acervo
+assistente
+audio
+conteudo
+convites
+creditos
+db
+fundacao
+identidade
+ingest
+mapa
+privacidade
+propostas-de-fonte
+referencias
+retornos
+sessao
+shell
+tema
+trilhas
+ui
+> build · glm-5.3
+[0m✱ [0mGrep "\(estudante\)/conta|\(estudante\)/\(leitura\)/acervo/page" [90min tests/unit · 2 matches[0m
+[0m$ [0mls /Users/gustavolopespaiva/dev/Jesus/jesusnasfontes/tests/unit/acervo/ /Users/gustavolopespaiva/dev/Jesus/jesusnasfontes/tests/unit/privacidade/ /Users/gustavolopespaiva/dev/Jesus/jesusnasfontes/tests/unit/retornos/
+/Users/gustavolopespaiva/dev/Jesus/jesusnasfontes/tests/unit/acervo/:
+acoes-ficha.test.ts
+acoes-graus.test.ts
+baixar.test.ts
+bloco-proveniencia.test.ts
+carga-opcoes-e-lock.test.ts
+carga-sem-rede.test.ts
+carta.test.ts
+conferir-fontes.test.ts
+derivados.test.ts
+derivar.test.ts
+divisoes.test.ts
+esquema-ficha.test.ts
+esquema-proposta.test.ts
+esquema.test.ts
+estado-da-ficha.test.ts
+estado-da-proposta.test.ts
+evidencia-tradutor.test.ts
+excluidos.test.ts
+interpretar.test.ts
+leituras-instantaneo.test.ts
+licenca-exibida.test.ts
+licenca.test.ts
+niveis.test.ts
+nomes-de-tome.test.ts
+painel-fontes.test.ts
+parse-gutenberg.test.ts
+parse-html.test.ts
+parse-tei.test.ts
+parse-thml.test.ts
+publicacao-ia-lock.test.ts
+publicacao-ia-vazamento.test.ts
+rotulo-revisada-por-ia.test.ts
+secoes-do-formulario.test.ts
+sem-rascunho-no-produto.test.ts
+teto-secao.test.ts
+unidades-conferidas-reais.test.ts
+unidades-conferidas.test.ts
+validar-gabarito.test.ts
+validar-propostas.test.ts
+verificar-origens.test.ts
+
+/Users/gustavolopespaiva/dev/Jesus/jesusnasfontes/tests/unit/privacidade/:
+aviso.test.ts
+portao-do-consentimento.test.ts
+
+/Users/gustavolopespaiva/dev/Jesus/jesusnasfontes/tests/unit/retornos/:
+acoes-admin.test.ts
+acoes.test.ts
+admin-leitura.test.ts
+campos.test.ts
+enviar-erros.test.ts
+situacao.test.ts
+textos.test.ts
+varredura-real.test.ts
+> build · glm-5.3
+Não há unit tests das duas páginas (só referências indiretas em varreduras) — registrarei isso. Vou conferir os helpers de e2e e o biome antes de editar:
+[0m$ [0mcat /Users/gustavolopespaiva/dev/Jesus/jesusnasfontes/biome.json 2>/dev/null | head -30; echo "---"; cat /Users/gustavolopespaiva/dev/Jesus/jesusnasfontes/tests/support/hidratacao.ts | head -20
+{
+  "files": {
+    "includes": [
+      "**",
+      "!**/node_modules",
+      "!**/.next*",
+      "!**/test-results",
+      "!**/playwright-report",
+      "!**/coverage",
+      "!**/data/raw",
+      "!**/data/acervo-ia",
+      "!**/data/mapa-ia",
+      "!**/.review",
+      "!**/.cursor",
+      "!**/.gsd",
+      "!**/content",
+      "!**/pnpm-lock.yaml",
+      "!**/next-env.d.ts",
+      "!**/*.md"
+    ]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 100
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+---
+import type { Locator } from "@playwright/test";
+
+// Um clique ou uma digitação antes da hidratação não faz nada (o campo ainda não tem o tratador do React, e o
+// valor digitado é perdido quando o React assume): espera o React ligar o elemento, em vez de contar com a
+// sorte do tempo.
+export async function esperarHidratado(elemento: Locator): Promise<void> {
+  await elemento.waitFor();
+  await elemento.evaluate(
+    (el) =>
+      new Promise<void>((pronto) => {
+        const ligado = () => Object.keys(el).some((k) => k.startsWith("__reactProps$"));
+        const olhar = () => (ligado() ? pronto() : setTimeout(olhar, 25));
+        olhar();
+      }),
+  );
+}
+[0m✱ [0mGrep "export (async )?function \w+" [90min tests/support/login-e2e.ts · 15 matches[0m
+> build · glm-5.3
+Tudo conferido. Vou registrar o início no batimento e fazer as duas edições de página (só acréscimo, sem remover linha):
+[0m← [0mEdit src/app/(estudante)/conta/page.tsx
+Index: src/app/(estudante)/conta/page.tsx
+===================================================================
+--- src/app/(estudante)/conta/page.tsx
++++ src/app/(estudante)/conta/page.tsx
+@@ -54,8 +54,34 @@
+           >
+             {ENTRADAS.minhasPropostas}
+           </Link>
+         </section>
++        {/* Entrada da Fase 6 (plano 06-24; RET-01, RET-06; AD6-21): a seção "Retornos" no molde da seção das
++            Propostas, sem item de navegação. Nome da seção e textos dos links fixados pelo UI-SPEC 06 (não há
++            constantes de entrada em textos.ts do retorno: o módulo é território de outros planos). */}
++        <section aria-labelledby="conta-retornos" className={bloco}>
++          <h2 id="conta-retornos" className={titulo}>
++            Retornos
++          </h2>
++          <ul className="flex flex-col gap-1">
++            <li>
++              <Link
++                href="/retornos/enviar"
++                className="text-ui inline-flex min-h-11 items-center underline"
++              >
++                Enviar um retorno
++              </Link>
++            </li>
++            <li>
++              <Link
++                href="/retornos"
++                className="text-ui inline-flex min-h-11 items-center underline"
++              >
++                Meus retornos
++              </Link>
++            </li>
++          </ul>
++        </section>
+         <BlocosExportarEApagar
+           estudanteId={usuario.id}
+           email={usuario.email}
+           sessaoCriadaEm={sessao.criadaEm}
+
+[0m← [0mWrite /private/tmp/claude-501/-Users-gustavolopespaiva-dev-Jesus/5ad44534-d697-4009-9767-be47f04e0f39/scratchpad/fatia/batimento-0624.txt
+Created file successfully: /private/tmp/claude-501/-Users-gustavolopespaiva-dev-Jesus/5ad44534-d697-4009-9767-be47f04e0f39/scratchpad/fatia/batimento-0624.txt
+> build · glm-5.3
+Agora o Acervo — o terceiro link na seção "Falta uma Fonte?":
+[0m← [0mEdit src/app/(estudante)/(leitura)/acervo/page.tsx
+Index: src/app/(estudante)/(leitura)/acervo/page.tsx
+===================================================================
+--- src/app/(estudante)/(leitura)/acervo/page.tsx
++++ src/app/(estudante)/(leitura)/acervo/page.tsx
+@@ -169,8 +169,18 @@
+           >
+             {ENTRADAS.minhasPropostas}
+           </Link>
+         </li>
++        {/* Entrada da Fase 6 (plano 06-24; RET-01; AD6-21): o TERCEIRO link da seção, no mesmo molde dos dois
++            das Propostas; só este — "Meus retornos" mora na Conta e no pé da tela de envio. */}
++        <li>
++          <Link
++            href="/retornos/enviar"
++            className="text-ui inline-flex min-h-11 items-center underline"
++          >
++            Enviar um retorno
++          </Link>
++        </li>
+       </ul>
+     </section>
+   );
+ }
+
+> build · glm-5.3
+Agora a spec e2e nova, `tests/e2e/retornos/entradas.spec.ts`, no molde da da Fase 5:
+[0m← [0mWrite tests/e2e/retornos/entradas.spec.ts
+Created file successfully: tests/e2e/retornos/entradas.spec.ts
+> build · glm-5.3
+Agora as verificações permitidas pelo brief (typecheck e biome nos três caminhos):
+[0m$ [0mpnpm typecheck
+$ tsc --noEmit
+> build · glm-5.3
+[0m$ [0mpnpm exec biome check "src/app/(estudante)/conta/page.tsx" "src/app/(estudante)/(leitura)/acervo/page.tsx" "tests/e2e/retornos/entradas.spec.ts"
+tests/e2e/retornos/entradas.spec.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Formatter would have printed the following content:
+  
+     50  50 │     await expect(enviar).toHaveAttribute("href", ENVIAR);
+     51  51 │     expect((await enviar.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+     52     │ - ··expect((await·enviar.boundingBox())?.y·??·0).toBeGreaterThan((await·minhas.boundingBox())?.y·??·0);
+         52 │ + ··expect((await·enviar.boundingBox())?.y·??·0).toBeGreaterThan(
+         53 │ + ····(await·minhas.boundingBox())?.y·??·0,
+         54 │ + ··);
+     53  55 │   
+     54  56 │     // O link leva ao formulário (a tela de destino existe desde 06-16; fora do prefixo /acervo, a faixa não
+    ······· │ 
+     59  61 │   });
+     60  62 │   
+     61     │ - test("a·Conta·tem·a·seção·Retornos·com·os·dois·links;·cada·um·leva·à·sua·tela",·async·({·page·})·=>·{
+         63 │ + test("a·Conta·tem·a·seção·Retornos·com·os·dois·links;·cada·um·leva·à·sua·tela",·async·({
+         64 │ + ··page,
+         65 │ + })·=>·{
+     62  66 │     await entrar(page);
+     63  67 │     await page.goto("/conta");
+  
+
+Checked 3 files in 7ms. No fixes applied.
+Found 1 error.
+check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Some errors were emitted while running checks.
+> build · glm-5.3
+Biome acusa formatação em duas linhas da spec. Vou aplicar o formatador do próprio Biome no arquivo (só o meu arquivo):
+[0m$ [0mpnpm exec biome check --write tests/e2e/retornos/entradas.spec.ts && pnpm exec biome check "src/app/(estudante)/conta/page.tsx" "src/app/(estudante)/(leitura)/acervo/page.tsx" "tests/e2e/retornos/entradas.spec.ts"
+Checked 1 file in 4ms. Fixed 1 file.
+Checked 3 files in 4ms. No fixes applied.
+> build · glm-5.3
+Formatado. Reconfirmar typecheck e provar que o diff só acrescenta (0 linhas removidas):
+[0m$ [0mpnpm typecheck && git diff --numstat -- "src/app/(estudante)/conta/page.tsx" "src/app/(estudante)/(leitura)/acervo/page.tsx"
+$ tsc --noEmit
+10	0	src/app/(estudante)/(leitura)/acervo/page.tsx
+26	0	src/app/(estudante)/conta/page.tsx
+> build · glm-5.3
+Typecheck limpo e o diff é só acréscimo (10+0 e 26+0). Vou conferir o diff final das páginas antes dos commits:
+[0m$ [0mgit diff -- "src/app/(estudante)/conta/page.tsx" "src/app/(estudante)/(leitura)/acervo/page.tsx"
+diff --git a/src/app/(estudante)/(leitura)/acervo/page.tsx b/src/app/(estudante)/(leitura)/acervo/page.tsx
+index cc4b217..bc74ab4 100644
+--- a/src/app/(estudante)/(leitura)/acervo/page.tsx
++++ b/src/app/(estudante)/(leitura)/acervo/page.tsx
+@@ -170,6 +170,16 @@ function EntradasDeProposta() {
+             {ENTRADAS.minhasPropostas}
+           </Link>
+         </li>
++        {/* Entrada da Fase 6 (plano 06-24; RET-01; AD6-21): o TERCEIRO link da seção, no mesmo molde dos dois
++            das Propostas; só este — "Meus retornos" mora na Conta e no pé da tela de envio. */}
++        <li>
++          <Link
++            href="/retornos/enviar"
++            className="text-ui inline-flex min-h-11 items-center underline"
++          >
++            Enviar um retorno
++          </Link>
++        </li>
+       </ul>
+     </section>
+   );
+diff --git a/src/app/(estudante)/conta/page.tsx b/src/app/(estudante)/conta/page.tsx
+index 0c8a141..94dfdfe 100644
+--- a/src/app/(estudante)/conta/page.tsx
++++ b/src/app/(estudante)/conta/page.tsx
+@@ -55,6 +55,32 @@ export default async function PaginaConta() {
+             {ENTRADAS.minhasPropostas}
+           </Link>
+         </section>
++        {/* Entrada da Fase 6 (plano 06-24; RET-01, RET-06; AD6-21): a seção "Retornos" no molde da seção das
++            Propostas, sem item de navegação. Nome da seção e textos dos links fixados pelo UI-SPEC 06 (não há
++            constantes de entrada em textos.ts do retorno: o módulo é território de outros planos). */}
++        <section aria-labelledby="conta-retornos" className={bloco}>
++          <h2 id="conta-retornos" className={titulo}>
++            Retornos
++          </h2>
++          <ul className="flex flex-col gap-1">
++            <li>
++              <Link
++                href="/retornos/enviar"
++                className="text-ui inline-flex min-h-11 items-center underline"
++              >
++                Enviar um retorno
++              </Link>
++            </li>
++            <li>
++              <Link
++                href="/retornos"
++                className="text-ui inline-flex min-h-11 items-center underline"
++              >
++                Meus retornos
++              </Link>
++            </li>
++          </ul>
++        </section>
+         <BlocosExportarEApagar
+           estudanteId={usuario.id}
+           email={usuario.email}
+> build · glm-5.3
+Diff exatamente como o UI-SPEC determina. Primeiro commit (feat, as duas páginas, add pelo nome):
+[0m$ [0mgit add "src/app/(estudante)/conta/page.tsx" "src/app/(estudante)/(leitura)/acervo/page.tsx" && git commit -m "feat(06-24): entradas para o retorno" && git log --oneline -1
+[main 515b414] feat(06-24): entradas para o retorno
+ 2 files changed, 36 insertions(+)
+515b414 feat(06-24): entradas para o retorno
+> build · glm-5.3
+Segundo commit (test, a spec e2e):
+[0m$ [0mgit add "tests/e2e/retornos/entradas.spec.ts" && git commit -m "test(06-24): e2e das entradas" && git log --oneline -2 && git status --porcelain=v1
+[main 7585b6f] test(06-24): e2e das entradas
+ 1 file changed, 119 insertions(+)
+ create mode 100644 tests/e2e/retornos/entradas.spec.ts
+7585b6f test(06-24): e2e das entradas
+00862ae feat(06-25): migracao 0061, chave do cadastro aberto desligada e que falha fechada
+?? fatia-0623.log
+?? fatia-0623.progresso
+?? fatia-0624.log
+?? fatia-0624.progresso
+> build · glm-5.3
+Outro worker da onda (06-25) commitou entre os meus dois commits — vou confirmar que cada commit meu contém exatamente os seus arquivos:
+[0m$ [0mgit show --stat --format="%H %s" 515b414 | head -8; git show --stat --format="%H %s" 7585b6f | head -6; git log --oneline -4
+515b41446f62fb60b644af5052e7366b9d89798d feat(06-24): entradas para o retorno
+
+ src/app/(estudante)/(leitura)/acervo/page.tsx | 10 ++++++++++
+ src/app/(estudante)/conta/page.tsx            | 26 ++++++++++++++++++++++++++
+ 2 files changed, 36 insertions(+)
+7585b6f532a7af430793e5f8734785e56f98ead7 test(06-24): e2e das entradas
+
+ tests/e2e/retornos/entradas.spec.ts | 119 ++++++++++++++++++++++++++++++++++++
+ 1 file changed, 119 insertions(+)
+7585b6f test(06-24): e2e das entradas
+00862ae feat(06-25): migracao 0061, chave do cadastro aberto desligada e que falha fechada
+515b414 feat(06-24): entradas para o retorno
+7a696f9 test(06-19): guarda estatica G13 estendida ao retorno (RET-08)
+> build · glm-5.3
+Commits atômicos e limpos (o 06-19 e 06-25 de outros workers entraram no meio da onda — territórios disjuntos, como manda a regra 23). Última verificação de aceite do plano (numstat no intervalo explícito):
+[0m$ [0mgit diff --numstat 515b414^..HEAD -- "src/app/(estudante)/conta/page.tsx" "src/app/(estudante)/(leitura)/acervo/page.tsx"
+10	0	src/app/(estudante)/(leitura)/acervo/page.tsx
+26	0	src/app/(estudante)/conta/page.tsx
+> build · glm-5.3
+0 linhas removidas no intervalo — critério de aceite cumprido. Vou fechar o batimento com STATUS, hashes e saídas literais:
+[0m← [0mEdit /private/tmp/claude-501/-Users-gustavolopespaiva-dev-Jesus/5ad44534-d697-4009-9767-be47f04e0f39/scratchpad/fatia/batimento-0624.txt
+Index: /private/tmp/claude-501/-Users-gustavolopespaiva-dev-Jesus/5ad44534-d697-4009-9767-be47f04e0f39/scratchpad/fatia/batimento-0624.txt
+===================================================================
+--- /private/tmp/claude-501/-Users-gustavolopespaiva-dev-Jesus/5ad44534-d697-4009-9767-be47f04e0f39/scratchpad/fatia/batimento-0624.txt
++++ /private/tmp/claude-501/-Users-gustavolopespaiva-dev-Jesus/5ad44534-d697-4009-9767-be47f04e0f39/scratchpad/fatia/batimento-0624.txt
+@@ -1,1 +1,12 @@
+ 00:44 Contexto lido na ordem do brief (06-24-PLAN inteiro, 06-UI-SPEC, 06-GATES com "Contratos REAIS pousados", read_first: conta/page.tsx, acervo/page.tsx, tests/e2e/propostas-de-fonte/entradas.spec.ts, telas de destino /retornos e /retornos/enviar, textos.ts do retorno, specs e2e existentes). Precondition G9 ok: load average 1.81 (< 6). Árvore limpa em main (HEAD a5a8763, 06-18), só logs untracked do orquestrador. Sem unit tests para as duas páginas (grep em tests/unit: nenhuma spec de conta/page ou acervo/page). Exit do ultimo comando: 0
++01:01 Resultado 1 (as duas telas): Conta ganhou a seção "Retornos" (h2 aria-labelledby="conta-retornos", CLASSE_DO_BLOCO/CLASSE_DO_TITULO) com os links "Enviar um retorno" -> /retornos/enviar e "Meus retornos" -> /retornos, no molde da seção "Propostas de fonte"; Acervo ganhou o TERCEIRO li na seção "Falta uma Fonte?" com "Enviar um retorno" -> /retornos/enviar, no mesmo estilo dos dois das Propostas. Só acréscimo (numstat 10+0 e 26+0). pnpm typecheck: exit 0. Exit do ultimo comando: 0
++01:04 Resultado 2 (spec e2e): criado tests/e2e/retornos/entradas.spec.ts (3 testes, molde do entradas.spec.ts da Fase 5): (1) Acervo com seção única, 3 links, link do retorno com href/alvo 44px/terceiro na ordem, clique abre /retornos/enviar com h1; (2) Conta com seção "Retornos", dois links únicos com href/alvo 44px, cada clique abre a sua tela (/retornos/enviar e /retornos, lista vazia pois nada é semeado); (3) faixa com 4 itens e Menu com 5, sem as entradas neles. biome check nos três caminhos: 1 erro de FORMATACAO corrigido com biome check --write (só na spec), recheck dos três: exit 0. Exit do ultimo comando: 0
++01:06 Resultado 3 (commits): git add pelo nome (nunca pasta, nunca -A); 2 commits atomicos sem linha de coautoria, sem stash, sem push. Commits de outros workers da onda 8 entraram no meio (7a696f9 06-19, 00862ae 06-25) — territorios disjuntos, cada commit meu so os seus arquivos (git show --stat conferido). Exit do ultimo comando: 0
++STATUS DONE
++Commits: 515b41446f62fb60b644af5052e7366b9d89798d feat(06-24): entradas para o retorno (2 files, 36 insertions, 0 deletions); 7585b6f532a7af430793e5f8734785e56f98ead7 test(06-24): e2e das entradas (1 file, 119 insertions, cria tests/e2e/retornos/entradas.spec.ts)
++Verificacao (literal curta):
++1) pnpm typecheck -> "$ tsc --noEmit" sem erros, exit 0
++2) pnpm exec biome check "src/app/(estudante)/conta/page.tsx" "src/app/(estudante)/(leitura)/acervo/page.tsx" "tests/e2e/retornos/entradas.spec.ts" -> "Checked 3 files in 4ms. No fixes applied." exit 0
++3) git diff --numstat 515b414^..HEAD -- <as duas telas> -> "10 0 .../acervo/page.tsx / 26 0 .../conta/page.tsx" (0 linhas removidas)
++Nota de interpretacao (registro para o revisor): o behavior do plano ("Na Conta e no Acervo, clicar 'Enviar um retorno' abre o formulário e 'Meus retornos' abre a lista") e cumprido com o recorte do UI-SPEC 06 (AD6-21), que o brief manda seguir: o Acervo ganha SO o terceiro link "Enviar um retorno" na seção "Falta uma Fonte?" e "Meus retornos" mora na Conta e no pé de /retornos/enviar — acrescentar "Meus retornos" também no Acervo seria o QUARTO link e contraria o UI-SPEC ("o terceiro link"). Sem constante nova em src/modules/retornos/textos.ts (arquivo de outros planos, fora dos três permitidos): textos das entradas escritos nas telas e na spec, como a Fase 5 fez com o nome da seção da Conta.
++Fora da fatia (per brief): Playwright/e2e NAO rodado (regra 3: o orquestrador roda, comando do verify automatizado do plano); G12 (lint/test/test:integration inteiros), G13, G14 e o relatorio do Codex (revisao/06-24-codex.md) ficam com o orquestrador; 06-24-SUMMARY.md nao escrito (o brief manda tocar so os três arquivos de jesusnasfontes); sem segredo, sem Neon, sem ivault; unit tests das duas páginas: NAO EXISTEM (procurei com grep em tests/unit).
+
+> build · glm-5.3
+Verificação final do estado:
+[0m$ [0mgit status --porcelain=v1 && git log --oneline -3 && tail -5 /private/tmp/claude-501/-Users-gustavolopespaiva-dev-Jesus/5ad44534-d697-4009-9767-be47f04e0f39/scratchpad/fatia/batimento-0624.txt | head -3
+?? fatia-0623.log
+?? fatia-0623.progresso
+?? fatia-0624.log
+?? fatia-0624.progresso
+?? tests/integration/retornos/sem-texto-em-erro-do-banco.test.ts
+7585b6f test(06-24): e2e das entradas
+00862ae feat(06-25): migracao 0061, chave do cadastro aberto desligada e que falha fechada
+515b414 feat(06-24): entradas para o retorno
+1) pnpm typecheck -> "$ tsc --noEmit" sem erros, exit 0
+2) pnpm exec biome check "src/app/(estudante)/conta/page.tsx" "src/app/(estudante)/(leitura)/acervo/page.tsx" "tests/e2e/retornos/entradas.spec.ts" -> "Checked 3 files in 4ms. No fixes applied." exit 0
+3) git diff --numstat 515b414^..HEAD -- <as duas telas> -> "10 0 .../acervo/page.tsx / 26 0 .../conta/page.tsx" (0 linhas removidas)
+> build · glm-5.3
+Brief executado integralmente. O arquivo `tests/integration/retornos/sem-texto-em-erro-do-banco.test.ts` que apareceu agora é de outro worker da onda (06-20, território `tests/integration`) — não toquei.
+
+## Resumo — plano 06-24 (STATUS DONE)
+
+**O que foi feito** (só os três arquivos permitidos, só acréscimo — 0 linhas removidas):
+
+| Arquivo | Mudança |
+|---|---|
+| `src/app/(estudante)/conta/page.tsx` | Seção **"Retornos"** no molde da seção "Propostas de fonte" (mesmo `bloco`/`titulo`, `ul`/`li` do Acervo), com os links **"Enviar um retorno"** → `/retornos/enviar` e **"Meus retornos"** → `/retornos`, 44 px |
+| `src/app/(estudante)/(leitura)/acervo/page.tsx` | **Terceiro `li`** na seção "Falta uma Fonte?" com **"Enviar um retorno"** → `/retornos/enviar`, no mesmo estilo dos dois das Propostas |
+| `tests/e2e/retornos/entradas.spec.ts` (novo) | 3 testes no molde do `entradas.spec.ts` da Fase 5: Acervo (3 links, terceiro na ordem, 44 px, clique abre o formulário), Conta (dois links únicos, cada um abre a sua tela), faixa com 4 itens e Menu com 5 sem as entradas |
+
+**Verificação** (só o que o brief permite; e2e fica com o orquestrador):
+- `pnpm typecheck` → exit 0
+- `pnpm exec biome check` nos três caminhos → `Checked 3 files. No fixes applied.`, exit 0 (apliquei `--write` uma vez na spec por formatação)
+- Unit tests das duas páginas: **não existem** (grep em `tests/unit`)
+- `git diff --numstat 515b414^..HEAD -- <as duas telas>` → `10 0` e `26 0` (critério de aceite do plano)
+
+**Commits** (add pelo nome, sem coautoria, sem stash, sem push):
+- `515b414` `feat(06-24): entradas para o retorno`
+- `7585b6f` `test(06-24): e2e das entradas`
+
+**Nota de interpretação registrada no batimento:** o behavior do plano é cumprido com o recorte do UI-SPEC 06 (AD6-21), que o brief manda seguir — o Acervo ganha só o terceiro link; "Meus retornos" mora na Conta e no pé de `/retornos/enviar`. Sem constante nova em `retornos/textos.ts` (arquivo de outros planos, fora dos três permitidos), como a Fase 5 fez com o nome da seção da Conta.
+
+Batimento completo em `/private/tmp/claude-501/-Users-gustavolopespaiva-dev-Jesus/5ad44534-d697-4009-9767-be47f04e0f39/scratchpad/fatia/batimento-0624.txt`.

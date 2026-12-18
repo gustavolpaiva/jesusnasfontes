@@ -1,0 +1,305 @@
+[0m
+> build · glm-5.3
+[0m→ [0mRead /Users/gustavolopespaiva/dev/Jesus/.planning/phases/06-retorno-e-abertura/06-23-PLAN.md 
+[0m→ [0mRead /Users/gustavolopespaiva/dev/Jesus/.planning/phases/06-retorno-e-abertura/06-GATES.md 
+> build · glm-5.3
+[0m→ [0mRead tests/support/retornos-e2e.ts 
+[0m→ [0mRead tests/e2e/propostas-de-fonte/limite-e-duplicata.spec.ts 
+[0m→ [0mRead tests/e2e/retornos/enviar.spec.ts 
+> build · glm-5.3
+[0m→ [0mRead tests/e2e/retornos/percurso.spec.ts 
+[0m→ [0mRead src/modules/retornos/textos.ts 
+> build · glm-5.3
+[0m→ [0mRead src/modules/retornos/enviar.ts 
+[0m→ [0mRead tests/e2e/retornos/meus.spec.ts 
+> build · glm-5.3
+[0m→ [0mRead tests/support/login-e2e.ts 
+[0m✱ [0mGlob "src/app/**/retornos/**/*.tsx" [90min . · 8 matches[0m
+> build · glm-5.3
+[0m→ [0mRead src/app/(estudante)/retornos/enviar/formulario-retorno.tsx 
+> build · glm-5.3
+[0m→ [0mRead src/modules/retornos/acoes.ts 
+[0m→ [0mRead src/components/estado/status-message.tsx 
+> build · glm-5.3
+[0m→ [0mRead tests/support/captura-logs.ts 
+[0m→ [0mRead src/app/(estudante)/retornos/enviar/page.tsx 
+> build · glm-5.3
+Agora, deixe-me verificar a restrição de duplicata no banco de dados e o módulo `fields`:
+[0m→ [0mRead src/modules/retornos/campos.ts 
+[0m✱ [0mGrep "retorno_duplicado" [90min db · 1 match[0m
+> build · glm-5.3
+[0m→ [0mRead db/migrations/0058_retorno.sql 
+> build · glm-5.3
+Vou verificar a migração do limite (0060) e as specs de e2e existentes na pasta retornos, além de checar o precondition uptime:
+[0m✗ [0mRead db/migrations/0060_limite_de_retornos.sql failed
+[91m[1mError: [0mFile not found: /Users/gustavolopespaiva/dev/Jesus/jesusnasfontes/db/migrations/0060_limite_de_retornos.sql
+[0m✱ [0mGlob "*.ts" [90min tests/e2e/retornos · 6 matches[0m
+[0m$ [0muptime
+0:44  up 2 days, 15:53, 6 users, load averages: 2.89 2.75 3.20
+> build · glm-5.3
+[0m$ [0mls /Users/gustavolopespaiva/dev/Jesus/jesusnasfontes/db/migrations/ | tail -20
+0042_acervo_mapa_ligacao.sql
+0043_acervo_mapa_revisao_do_admin.sql
+0044_acervo_assistente_cota.sql
+0045_acervo_assistente_recuperar_trechos.sql
+0046_acervo_mapa_revisao_exige_versiculo.sql
+0047_acervo_assistente_vetor.sql
+0048_privado_assistente.sql
+0049_acervo_assistente_grafo.sql
+0050_acervo_assistente_aprovacao.sql
+0051_assistente_retencao.sql
+0052_privado_assistente_leitura_do_admin.sql
+0053_assistente_escrita_exige_conta.sql
+0054_acervo_assistente_vetor_obsoleto.sql
+0055_proposta_de_fonte.sql
+0056_proposta_de_fonte_decisao.sql
+0057_proposta_de_fonte_limite.sql
+0058_retorno.sql
+0059_retorno_decisao.sql
+0060_retorno_limite.sql
+0061_cadastro_aberto_chave.sql
+> build · glm-5.3
+[0m→ [0mRead db/migrations/0060_retorno_limite.sql 
+> build · glm-5.3
+`uptime` carrega 2.89 < 6 — precondition (G9) OK. Agora, deixe-me verificar o `git state` e o diretório `batimento`:
+[0m$ [0mls -la /private/tmp/claude-501/-Users-gustavolopespaiva-dev-Jesus/5ad44534-d697-4009-9767-be47f04e0f39/scratchpad/fatia/ 2>&1 || echo "DIR_MISSING"
+total 112
+drwxr-xr-x@   9 gustavolopespaiva  wheel    288 Dec  9 00:43 .
+drwx------@ 391 gustavolopespaiva  wheel  12512 Dec  9 00:44 ..
+-rw-r--r--@   1 gustavolopespaiva  wheel   2083 Dec  9 00:15 batimento-0603.txt
+-rw-r--r--@   1 gustavolopespaiva  wheel   3885 Dec  9 00:45 batimento-0624.txt
+-rw-r--r--@   1 gustavolopespaiva  wheel   2029 Dec  9 00:01 brief-0603.md
+-rw-r--r--@   1 gustavolopespaiva  wheel   1903 Dec  9 00:40 brief-0623.md
+-rw-r--r--@   1 gustavolopespaiva  wheel   1993 Dec  9 00:40 brief-0624.md
+-rw-r--r--@   1 gustavolopespaiva  wheel  30895 Dec  9 00:15 fatia-0603.log
+-rw-r--r--@   1 gustavolopespaiva  wheel     64 Dec  9 00:15 fatia-0603.progresso
+[0m$ [0mgit -C /Users/gustavolopespaiva/dev/Jesus/jesusnasfontes status --short --branch | head -20 && git -C /Users/gustavolopespaiva/dev/Jesus/jesusnasfontes log --oneline -3
+## main...origin/main [ahead 25]
+?? fatia-0623.log
+?? fatia-0623.progresso
+?? fatia-0624.log
+?? fatia-0624.progresso
+?? tests/integration/retornos/sem-texto-em-erro-do-banco.test.ts
+7585b6f test(06-24): e2e das entradas
+00862ae feat(06-25): migracao 0061, chave do cadastro aberto desligada e que falha fechada
+515b414 feat(06-24): entradas para o retorno
+> build · glm-5.3
+[0m→ [0mRead /private/tmp/claude-501/-Users-gustavolopespaiva-dev-Jesus/5ad44534-d697-4009-9767-be47f04e0f39/scratchpad/fatia/batimento-0624.txt 
+> build · glm-5.3
+Deixe-me verificar as funções auxiliares `vazaEm`/`vazou` e `esperarHidratado`:
+[0m→ [0mRead tests/support/vazamento-do-texto.ts 
+[0m→ [0mRead tests/support/hidratacao.ts 
+> build · glm-5.3
+Agora, deixe-me verificar a configuração do biome e a config do playwright para convenções de projeto:
+[0m$ [0mcat /Users/gustavolopespaiva/dev/Jesus/jesusnasfontes/biome.json 2>/dev/null | head -40; grep -n '"computador"\|projects\|testDir' /Users/gustavolopespaiva/dev/Jesus/jesusnasfontes/playwright.config.ts | head -20
+{
+  "files": {
+    "includes": [
+      "**",
+      "!**/node_modules",
+      "!**/.next*",
+      "!**/test-results",
+      "!**/playwright-report",
+      "!**/coverage",
+      "!**/data/raw",
+      "!**/data/acervo-ia",
+      "!**/data/mapa-ia",
+      "!**/.review",
+      "!**/.cursor",
+      "!**/.gsd",
+      "!**/content",
+      "!**/pnpm-lock.yaml",
+      "!**/next-env.d.ts",
+      "!**/*.md"
+    ]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 100
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended"
+    }
+  },
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
+  },
+  "overrides": [
+    {
+34:  testDir: "tests/e2e/preview",
+52:  projects: [
+66:  testDir: "tests/e2e/producao",
+73:  projects: [{ name: "producao", use: { browserName: "chromium" as const } }],
+77:  testDir: "tests/e2e",
+106:  projects: [
+119:      name: "computador",
+> build · glm-5.3
+Agora escrevo a primeira linha de batimento e depois a especificação:
+[0m$ [0mprintf '%s\n' "$(date +%H:%M) Contexto lido na ordem do brief (06-23-PLAN inteiro, 06-GATES com 'Contratos REAIS pousados', read_first: tests/e2e/propostas-de-fonte/limite-e-duplicata.spec.ts e tests/support/retornos-e2e.ts; moldes: enviar/percurso/meus.spec.ts + formulario-retorno.tsx, acoes.ts, enviar.ts, textos.ts, campos.ts, migrações 0058/0060, support login-e2e/captura-logs/hidratacao/vazamento-do-texto). Precondition G9 ok: load average 2.89 (< 6). Branch main confirmada (HEAD 7585b6f); untracked de outros workers (fatia-*.log, tests/integration) intocados. Exit do ultimo comando: 0" >> /private/tmp/claude-501/-Users-gustavolopespaiva-dev-Jesus/5ad44534-d697-4009-9767-be47f04e0f39/scratchpad/fatia/batimento-0623.txt && cat /private/tmp/claude-501/-Users-gustavolopespaiva-dev-Jesus/5ad44534-d697-4009-9767-be47f04e0f39/scratchpad/fatia/batimento-0623.txt
+00:46 Contexto lido na ordem do brief (06-23-PLAN inteiro, 06-GATES com 'Contratos REAIS pousados', read_first: tests/e2e/propostas-de-fonte/limite-e-duplicata.spec.ts e tests/support/retornos-e2e.ts; moldes: enviar/percurso/meus.spec.ts + formulario-retorno.tsx, acoes.ts, enviar.ts, textos.ts, campos.ts, migrações 0058/0060, support login-e2e/captura-logs/hidratacao/vazamento-do-texto). Precondition G9 ok: load average 2.89 (< 6). Branch main confirmada (HEAD 7585b6f); untracked de outros workers (fatia-*.log, tests/integration) intocados. Exit do ultimo comando: 0
+> build · glm-5.3
+[0m← [0mWrite tests/e2e/retornos/limite-e-repeticao.spec.ts
+Created file successfully: tests/e2e/retornos/limite-e-repeticao.spec.ts
+> build · glm-5.3
+Agora os dois comandos de verificação permitidos:
+[0m$ [0mpnpm typecheck 2>&1 | tail -5
+$ tsc --noEmit
+tests/integration/retornos/sem-texto-em-erro-do-banco.test.ts(228,9): error TS2322: Type 'Promise<unknown>' is not assignable to type 'Promise<void>'.
+  Type 'unknown' is not assignable to type 'void'.
+[ELIFECYCLE] Command failed with exit code 2.
+> build · glm-5.3
+O erro de typecheck está no arquivo não rastreado de outro worker (`tests/integration/retornos/sem-texto-em-erro-do-banco.test.ts`), não no meu. Vou ver o resultado completo para confirmar:
+[0m$ [0mpnpm typecheck 2>&1 | grep -c "error TS"; pnpm typecheck 2>&1 | grep "error TS" | grep -v "tests/integration" || echo "NO_ERROR_OUTSIDE_INTEGRATION"
+1
+NO_ERROR_OUTSIDE_INTEGRATION
+> build · glm-5.3
+Apenas 1 erro, no arquivo do outro worker. Agora o biome check no meu arquivo:
+[0m$ [0mpnpm exec biome check tests/e2e/retornos/limite-e-repeticao.spec.ts
+tests/e2e/retornos/limite-e-repeticao.spec.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Formatter would have printed the following content:
+  
+    104 104 │     const prefixo = `Limite ${randomBytes(4).toString("hex")}`;
+    105 105 │     // O cenário é o do dono (item 4): o número do banco e o número do aviso são o MESMO 5.
+    106     │ - ··const·limite·=·Number(
+    107     │ - ····await·lerTexto("select·privado.limite_de_retornos_pendentes()::text·as·t"),
+    108     │ - ··);
+        106 │ + ··const·limite·=·Number(await·lerTexto("select·privado.limite_de_retornos_pendentes()::text·as·t"));
+    109 107 │     expect(limite).toBe(5);
+    110 108 │   
+  
+
+Checked 1 file in 39ms. No fixes applied.
+Found 1 error.
+check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Some errors were emitted while running checks.
+> build · glm-5.3
+Correção de formatação:
+[0m← [0mEdit tests/e2e/retornos/limite-e-repeticao.spec.ts
+Index: tests/e2e/retornos/limite-e-repeticao.spec.ts
+===================================================================
+--- tests/e2e/retornos/limite-e-repeticao.spec.ts
++++ tests/e2e/retornos/limite-e-repeticao.spec.ts
+@@ -102,11 +102,9 @@
+ }) => {
+   const id = await novoEstudante(page, "limite");
+   const prefixo = `Limite ${randomBytes(4).toString("hex")}`;
+   // O cenário é o do dono (item 4): o número do banco e o número do aviso são o MESMO 5.
+-  const limite = Number(
+-    await lerTexto("select privado.limite_de_retornos_pendentes()::text as t"),
+-  );
++  const limite = Number(await lerTexto("select privado.limite_de_retornos_pendentes()::text as t"));
+   expect(limite).toBe(5);
+ 
+   const semeados = await semearRetornos(prefixo, id, { pendentes: 5, acatados: 0, recusados: 0 });
+   registros.push({ prefixo, semeados });
+
+> build · glm-5.3
+[0m$ [0mpnpm exec biome check tests/e2e/retornos/limite-e-repeticao.spec.ts && pnpm typecheck 2>&1 | grep "error TS" | grep -v "tests/integration" || echo "TYPECHECK_SEM_ERRO_NO_MEU_ARQUIVO"
+Checked 1 file in 31ms. No fixes applied.
+TYPECHECK_SEM_ERRO_NO_MEU_ARQUIVO
+> build · glm-5.3
+Ambas as verificações estão limpas para o meu arquivo. Vou executar os dois comandos exatos do brief separadamente para registrar os exit codes reais, e revisar o arquivo final:
+[0m$ [0mpnpm typecheck > /private/var/folders/0s/w7p98h1j7yg2grj6ts4cz9dw0000gn/T/opencode/tc-0623.txt 2>&1; echo "EXIT_TYPECHECK=$?"; pnpm exec biome check tests/e2e/retornos/limite-e-repeticao.spec.ts; echo "EXIT_BIOME=$?"
+EXIT_TYPECHECK=1
+Checked 1 file in 7ms. No fixes applied.
+EXIT_BIOME=0
+> build · glm-5.3
+[0m$ [0mcat /private/var/folders/0s/w7p98h1j7yg2grj6ts4cz9dw0000gn/T/opencode/tc-0623.txt; git -C /Users/gustavolopespaiva/dev/Jesus/jesusnasfontes status --short | head
+$ tsc --noEmit
+tests/integration/retornos/sem-texto-em-erro-do-banco.test.ts(228,9): error TS2322: Type 'Promise<unknown>' is not assignable to type 'Promise<void>'.
+  Type 'unknown' is not assignable to type 'void'.
+[ELIFECYCLE] Command failed with exit code 1.
+ M src/db/schema/entrada.ts
+ M tests/integration/privacidade/cobertura-catalogo.test.ts
+?? db/migrations/0062_cadastro_aberto_moderacao.sql
+?? fatia-0623.log
+?? fatia-0623.progresso
+?? fatia-0624.log
+?? fatia-0624.progresso
+?? tests/e2e/retornos/limite-e-repeticao.spec.ts
+?? tests/e2e/retornos/sem-texto-em-log.spec.ts
+?? tests/integration/cadastro-aberto/moderacao-banco.test.ts
+> build · glm-5.3
+O único erro de `typecheck` está no arquivo não rastreado (untracked) de outro worker — minha spec está limpa. Deixe-me revisar o arquivo final antes de fazer o commit:
+[0m→ [0mRead tests/e2e/retornos/limite-e-repeticao.spec.ts 
+> build · glm-5.3
+O arquivo está consistente com o molde e com os contratos reais. Registro o resultado 1 no batimento e faço o commit atômico:
+[0m$ [0mprintf '%s\n' "$(date +%H:%M) Resultado 1 (spec e2e): criado tests/e2e/retornos/limite-e-repeticao.spec.ts (2 testes, molde do limite-e-duplicata.spec.ts da Proposta adaptado ao helper retornos-e2e): (1) limite — 5 pendentes semeados por semearRetornos, 6o pela tela mostra MENSAGENS_DO_ENVIO.limite (com o 5 lido de privado.limite_de_retornos_pendentes()) com link 'Ver meus retornos' -> /retornos, texto/referencia/radios intactos e botao habilitado, contagens 5/5; decidirParaTeste (admin.decidir_retorno real) recusa uma -> pendentes 4; o MESMO formulario envia de novo -> 'Retorno enviado', contagens 6/5/1; sem eco em log/URL/titulo/tela (procurarNoLogEmQualquerForma + vazaEm). (2) repetido — 1 pendente semeada (tipo ajuste/alvo site), mesmo texto com outra caixa e espacos e OUTRA referencia -> MENSAGENS_DO_ENVIO.repetido com link, texto fica, contagens 1/1; segundo Estudante em outro contexto envia o MESMO texto e grava (duplicata e por Estudante). Limpeza por prefixo: limparRetornosPorPrefixo (semente, por ID) + delete por dono+prefixo (criados pelo formulario), decisoes em cascata. biome check: 1 erro de FORMATACAO corrigido (Number() em uma linha), recheck exit 0. pnpm typecheck: o UNICO erro TS2322 esta em tests/integration/retornos/sem-texto-em-erro-do-banco.test.ts:228, arquivo UNTRACKED de outro worker (territorio dele, regra 1 do brief — nao toco); nenhum erro no meu arquivo nem em nenhum outro caminho (grep -v tests/integration: vazio). Exit do ultimo comando: 0" >> /private/tmp/claude-501/-Users-gustavolopespaiva-dev-Jesus/5ad44534-d697-4009-9767-be47f04e0f39/scratchpad/fatia/batimento-0623.txt
+(no output)
+> build · glm-5.3
+[0m$ [0mgit add tests/e2e/retornos/limite-e-repeticao.spec.ts && git commit -m "test(06-23): limite e repeticao do retorno" && git log --oneline -1 && git show --stat --format= HEAD
+[main b73c6a6] test(06-23): limite e repeticao do retorno
+ 1 file changed, 238 insertions(+)
+ create mode 100644 tests/e2e/retornos/limite-e-repeticao.spec.ts
+b73c6a6 test(06-23): limite e repeticao do retorno
+ tests/e2e/retornos/limite-e-repeticao.spec.ts | 238 ++++++++++++++++++++++++++
+ 1 file changed, 238 insertions(+)
+> build · glm-5.3
+Commit atômico criado. Vou conferir a mensagem do commit (sem linha de co-autoria) e o estado final:
+[0m$ [0mgit log -1 --format="%H%n%an <%ae>%n---%n%B---" && git status --short | grep -v "^??" || true
+b73c6a6e62384977ead207c8c9ae459cd2341ecb
+gustavolpaiva <4885417+gustavolpaiva@users.noreply.github.com>
+---
+test(06-23): limite e repeticao do retorno
+---
+ M src/db/schema/entrada.ts
+ M tests/integration/privacidade/cobertura-catalogo.test.ts
+> build · glm-5.3
+Agora a verificação final para o registro (saídas literais e exit codes dos dois comandos):
+[0m$ [0mpnpm typecheck 2>&1 | tail -3; echo "EXIT_TYPECHECK=${PIPESTATUS[0]:-$?}"; pnpm exec biome check tests/e2e/retornos/limite-e-repeticao.spec.ts; echo "EXIT_BIOME=$?"
+tests/integration/retornos/sem-texto-em-erro-do-banco.test.ts(228,9): error TS2322: Type 'Promise<unknown>' is not assignable to type 'Promise<void>'.
+  Type 'unknown' is not assignable to type 'void'.
+[ELIFECYCLE] Command failed with exit code 2.
+EXIT_TYPECHECK=2
+Checked 1 file in 48ms. No fixes applied.
+EXIT_BIOME=0
+> build · glm-5.3
+Tudo confirmado. Escrevo o fechamento do batimento:
+[0m$ [0mcat >> /private/tmp/claude-501/-Users-gustavolopespaiva-dev-Jesus/5ad44534-d697-4009-9767-be47f04e0f39/scratchpad/fatia/batimento-0623.txt << 'EOF'
+STATUS DONE
+Commit: b73c6a6e62384977ead207c8c9ae459cd2341ecb test(06-23): limite e repeticao do retorno (1 file, 238 insertions, cria tests/e2e/retornos/limite-e-repeticao.spec.ts; git add pelo nome, sem stash, sem push, sem linha de coautoria — mensagem e autor conferidos com git log -1)
+Verificacao (literal curta):
+1) pnpm typecheck -> "$ tsc --noEmit" + "tests/integration/retornos/sem-texto-em-erro-do-banco.test.ts(228,9): error TS2322: Type 'Promise<unknown>' is not assignable to type 'Promise<void>'." + "[ELIFECYCLE] Command failed with exit code 2." exit 2 — o UNICO erro do tsc inteiro; arquivo UNTRACKED de outro worker da onda (tests/integration, territorio dele pela regra 1; nao toquei nem consertei); fora dele, ZERO erros, inclusive na minha spec (grep 'error TS' | grep -v tests/integration -> vazio; so um erro no total). Nao e defeito de produto revelado pelo meu teste (regra 2): e tipo em teste alheio em andamento; quando ele commitar a correcao, o typecheck volta a 0.
+2) pnpm exec biome check tests/e2e/retornos/limite-e-repeticao.spec.ts -> "Checked 1 file in 48ms. No fixes applied." exit 0
+3) git show --stat do commit -> "tests/e2e/retornos/limite-e-repeticao.spec.ts | 238 + | 1 file changed, 238 insertions(+)" (so o meu arquivo)
+Fora da fatia (per brief): Playwright/e2e NAO rodado (regra 3: o orquestrador roda o verify automatizado do plano, test:e2e --workers=1 --project=computador); G5 fica com o orquestrador; G8 (relatorio do Codex em revisao/06-23-codex.md) e 06-23-SUMMARY.md nao escritos (o brief manda tocar SO a spec); sem segredo, sem Neon dev/producao, sem ivault — so o banco descartavel do helper (conferirBancoDescartavel em toda funcao da semente e antes do delete do afterAll); nenhum pacote novo (T-06-SC). Untracked/modificados de outros workers (db/migrations, tests/integration, src/db/schema, sem-texto-em-log.spec.ts, fatia-*.log) intocados.
+EOF
+tail -12 /private/tmp/claude-501/-Users-gustavolopespaiva-dev-Jesus/5ad44534-d697-4009-9767-be47f04e0f39/scratchpad/fatia/batimento-0623.txt
+00:46 Contexto lido na ordem do brief (06-23-PLAN inteiro, 06-GATES com 'Contratos REAIS pousados', read_first: tests/e2e/propostas-de-fonte/limite-e-duplicata.spec.ts e tests/support/retornos-e2e.ts; moldes: enviar/percurso/meus.spec.ts + formulario-retorno.tsx, acoes.ts, enviar.ts, textos.ts, campos.ts, migrações 0058/0060, support login-e2e/captura-logs/hidratacao/vazamento-do-texto). Precondition G9 ok: load average 2.89 (< 6). Branch main confirmada (HEAD 7585b6f); untracked de outros workers (fatia-*.log, tests/integration) intocados. Exit do ultimo comando: 0
+00:50 Resultado 1 (spec e2e): criado tests/e2e/retornos/limite-e-repeticao.spec.ts (2 testes, molde do limite-e-duplicata.spec.ts da Proposta adaptado ao helper retornos-e2e): (1) limite — 5 pendentes semeados por semearRetornos, 6o pela tela mostra MENSAGENS_DO_ENVIO.limite (com o 5 lido de privado.limite_de_retornos_pendentes()) com link 'Ver meus retornos' -> /retornos, texto/referencia/radios intactos e botao habilitado, contagens 5/5; decidirParaTeste (admin.decidir_retorno real) recusa uma -> pendentes 4; o MESMO formulario envia de novo -> 'Retorno enviado', contagens 6/5/1; sem eco em log/URL/titulo/tela (procurarNoLogEmQualquerForma + vazaEm). (2) repetido — 1 pendente semeada (tipo ajuste/alvo site), mesmo texto com outra caixa e espacos e OUTRA referencia -> MENSAGENS_DO_ENVIO.repetido com link, texto fica, contagens 1/1; segundo Estudante em outro contexto envia o MESMO texto e grava (duplicata e por Estudante). Limpeza por prefixo: limparRetornosPorPrefixo (semente, por ID) + delete por dono+prefixo (criados pelo formulario), decisoes em cascata. biome check: 1 erro de FORMATACAO corrigido (Number() em uma linha), recheck exit 0. pnpm typecheck: o UNICO erro TS2322 esta em tests/integration/retornos/sem-texto-em-erro-do-banco.test.ts:228, arquivo UNTRACKED de outro worker (territorio dele, regra 1 do brief — nao toco); nenhum erro no meu arquivo nem em nenhum outro caminho (grep -v tests/integration: vazio). Exit do ultimo comando: 0
+STATUS DONE
+Commit: b73c6a6e62384977ead207c8c9ae459cd2341ecb test(06-23): limite e repeticao do retorno (1 file, 238 insertions, cria tests/e2e/retornos/limite-e-repeticao.spec.ts; git add pelo nome, sem stash, sem push, sem linha de coautoria — mensagem e autor conferidos com git log -1)
+Verificacao (literal curta):
+1) pnpm typecheck -> "$ tsc --noEmit" + "tests/integration/retornos/sem-texto-em-erro-do-banco.test.ts(228,9): error TS2322: Type 'Promise<unknown>' is not assignable to type 'Promise<void>'." + "[ELIFECYCLE] Command failed with exit code 2." exit 2 — o UNICO erro do tsc inteiro; arquivo UNTRACKED de outro worker da onda (tests/integration, territorio dele pela regra 1; nao toquei nem consertei); fora dele, ZERO erros, inclusive na minha spec (grep 'error TS' | grep -v tests/integration -> vazio; so um erro no total). Nao e defeito de produto revelado pelo meu teste (regra 2): e tipo em teste alheio em andamento; quando ele commitar a correcao, o typecheck volta a 0.
+2) pnpm exec biome check tests/e2e/retornos/limite-e-repeticao.spec.ts -> "Checked 1 file in 48ms. No fixes applied." exit 0
+3) git show --stat do commit -> "tests/e2e/retornos/limite-e-repeticao.spec.ts | 238 + | 1 file changed, 238 insertions(+)" (so o meu arquivo)
+Fora da fatia (per brief): Playwright/e2e NAO rodado (regra 3: o orquestrador roda o verify automatizado do plano, test:e2e --workers=1 --project=computador); G5 fica com o orquestrador; G8 (relatorio do Codex em revisao/06-23-codex.md) e 06-23-SUMMARY.md nao escritos (o brief manda tocar SO a spec); sem segredo, sem Neon dev/producao, sem ivault — so o banco descartavel do helper (conferirBancoDescartavel em toda funcao da semente e antes do delete do afterAll); nenhum pacote novo (T-06-SC). Untracked/modificados de outros workers (db/migrations, tests/integration, src/db/schema, sem-texto-em-log.spec.ts, fatia-*.log) intocados.
+> build · glm-5.3
+Brief executado integralmente. Resumo:
+
+## STATUS DONE — commit `b73c6a6`
+
+**O que foi feito** (arquivo único tocado, conforme regra 1): `tests/e2e/retornos/limite-e-repeticao.spec.ts` — 238 linhas, 2 testes no molde da Proposta (`limite-e-duplicata.spec.ts`), adaptados ao helper `retornos-e2e.ts` e aos contratos reais de 06-GATES:
+
+1. **Limite** — 5 pendentes semeados por `semearRetornos`; o 6º pela tela mostra `MENSAGENS_DO_ENVIO.limite` (com o 5, lido de `privado.limite_de_retornos_pendentes()`) **com link "Ver meus retornos" → `/retornos`**; texto, referência e rádios ficam intactos, botão habilitado, contagens 5/5 (nada gravado). `decidirParaTeste` (a função real `admin.decidir_retorno`) decide uma → pendentes 4; **o MESMO formulário envia de novo e grava** → contagens 6/5/1. Sem eco em log/URL/título/tela.
+2. **Repetido** — pendente semeada (ajuste/site); o mesmo texto com outra caixa/espaços (referência diferente, que não entra na chave de duplicata) → `MENSAGENS_DO_ENVIO.repetido` com link, texto fica, contagens 1/1; um segundo Estudante envia o MESMO texto e grava (duplicata é por Estudante).
+
+Limpeza por prefixo: `limparRetornosPorPrefixo` (semente, por ID) + delete por dono+prefixo para o que o formulário criou; só banco descartável do helper.
+
+**Verificação** (só os dois comandos permitidos):
+- `pnpm exec biome check tests/e2e/retornos/limite-e-repeticao.spec.ts` → `Checked 1 file in 48ms. No fixes applied.` **exit 0** (um erro de formatação corrigido antes)
+- `pnpm typecheck` → **exit 2**, mas o **único** erro é `tests/integration/retornos/sem-texto-em-erro-do-banco.test.ts(228,9)` — arquivo **untracked de outro worker** da onda (território dele pela regra 1; não toquei nem consertei). Zero erros em qualquer outro caminho, inclusive na minha spec (confirmado por filtro). Não é defeito de produto revelado pelo meu teste — é tipo em teste alheio em andamento.
+
+**Commit**: `b73c6a6e6238` `test(06-23): limite e repeticao do retorno` — `git add` pelo nome, 1 arquivo/238 inserções (conferido com `git show --stat`), sem coautoria, sem stash, sem push. Arquivos de outros workers (db/migrations, tests/integration, src/db/schema, `sem-texto-em-log.spec.ts`) intocados.
+
+**Fora da fatia** (per brief): Playwright/e2e não rodado (o orquestrador roda o G5), G8/relatório do Codex e 06-23-SUMMARY.md não escritos, sem segredo/Neon/ivault, nenhum pacote novo.
+
+O batimento completo (hora, resultados, exit codes, STATUS, hash e saídas literais) está em `/private/tmp/claude-501/-Users-gustavolopespaiva-dev-Jesus/5ad44534-d697-4009-9767-be47f04e0f39/scratchpad/fatia/batimento-0623.txt`.
