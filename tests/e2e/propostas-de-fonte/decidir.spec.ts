@@ -508,7 +508,7 @@ for (const largura of [360, 390, 768, 1280]) {
   test(`o diálogo cabe em ${largura} px, com o foco em Cancelar e o critério provisório visível`, async ({
     page,
   }) => {
-    await entrarComoAdmin(page, `admin-decide-${largura}`);
+    const admin = await entrarComoAdmin(page, `admin-decide-${largura}`);
     await page.setViewportSize({ width: largura, height: 720 });
     const t = `${prefixo} visual ${largura}`;
     const email = emailDeTeste(`visual-${largura}`);
@@ -536,6 +536,24 @@ for (const largura of [360, 390, 768, 1280]) {
     await page.goto(FILA);
     const linha = linhaDe(page, t);
     await seguirAteAchar(page, linha);
+    if ((await linha.count()) === 0) {
+      // Diagnóstico (demanda 14e592ab): em 2 de ~6 rodadas completas o Admin desta tela caiu em /trilhas ou na 404 sem causa
+      // explicada. Em vez de esperar 120 s calado, reprova já com a URL e o estado do Admin no banco.
+      const estado = await lerTexto(
+        `select concat_ws(' | ', 'papel=' || u.role,
+                 'convite=' || coalesce(c.estado || '/' || c.origem || '/' || coalesce(c.moderacao::text, '-'), 'nenhum'),
+                 'sessoes=' || (select count(*) from auth.session s where s.user_id = u.id),
+                 'mfa=' || (select count(*) from admin.sessao_mfa m join auth.session s on s.id = m.session_id where s.user_id = u.id)) as t
+           from auth."user" u left join admin.convite c on c.email_norm = u.email where u.email = $1`,
+        [admin.endereco.toLowerCase()],
+      ).catch((e: unknown) => `leitura falhou: ${String(e)}`);
+      const h1 = await page
+        .getByRole("heading", { level: 1 })
+        .first()
+        .textContent()
+        .catch(() => null);
+      throw new Error(`A linha não apareceu na fila. URL=${page.url()} h1=${h1} admin: ${estado}`);
+    }
     for (const b of await linha.getByRole("button").all()) {
       await expect
         .poll(async () => (await b.boundingBox())?.height ?? 0)

@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { expect as esperar, type Locator, type Page, test } from "@playwright/test";
 import { mensagemDeCampo } from "../../../src/modules/propostas-de-fonte/textos";
-import { seguirAteAchar } from "../../support/fila-paginada";
+import { esperarRefreshDaDecisao, seguirAteAchar } from "../../support/fila-paginada";
 import { esperarHidratado } from "../../support/hidratacao";
 import { entrarComoAdmin } from "../../support/login-admin-e2e";
 import {
@@ -307,6 +307,8 @@ test("PROP-02: o endereço da Proposta nunca é acessado, com controle positivo,
     await expect(
       admin.getByRole("status").filter({ hasText: "Tarefa de ficha criada em rascunho" }),
     ).toBeVisible();
+    // O `router.refresh()` da decisão ainda está em voo e interrompia o `goto` seguinte (rodada completa de 18/12, celular).
+    await esperarRefreshDaDecisao(linha);
     const aprovada = await acharNaFila(admin, "aprovadas", v.titulo);
     await expect(aprovada).toHaveCount(1);
     await registrarCriados(v.titulo, dono, registro, 1); // agora com o ID da tarefa de ficha
