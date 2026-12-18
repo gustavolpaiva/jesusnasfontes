@@ -78,7 +78,8 @@ describe("o parâmetro de uma consulta que falha não vaza", () => {
 
   it("(a) rota da biblioteca com erro de banco: o token de sessão não vai à saída", async () => {
     const pool = obterPool();
-    pool.on("connect", (c) => void c.query("set statement_timeout = 100"));
+    const limitar = (c: pg.PoolClient) => void c.query("set statement_timeout = 100");
+    pool.on("connect", limitar);
     const dono = new pg.Client({ connectionString: process.env.DATABASE_URL_OWNER });
     await dono.connect();
     await dono.query("begin");
@@ -100,6 +101,25 @@ describe("o parâmetro de uma consulta que falha não vaza", () => {
       solta();
       await dono.query("rollback");
       await dono.end();
+      // O limite de 100 ms fica na conexão, não no teste (18/12/2026): sem devolvê-lo, o (b) reusava uma conexão do pool ainda
+      // limitada e, com a máquina carregada pela suíte inteira, o insert caía por tempo (57014) em vez da unicidade (23505).
+      pool.off("connect", limitar);
+      const conexoes = await Promise.all(
+        Array.from({ length: Math.max(pool.totalCount, 1) }, () => pool.connect()),
+      );
+      // Se a conexão limitada sobrevive depende do acaso (a que estourou o tempo costuma ser descartada; outra aberta no mesmo
+      // instante fica): por isso todas as do pool voltam ao padrão, e nenhuma pode ficar limitada.
+      try {
+        await Promise.all(conexoes.map((c) => c.query("reset statement_timeout")));
+        const depois = await Promise.all(
+          conexoes.map(
+            async (c) => (await c.query("show statement_timeout")).rows[0]?.statement_timeout,
+          ),
+        );
+        expect(depois).not.toContain("100ms");
+      } finally {
+        for (const c of conexoes) c.release();
+      }
     }
     // Controles positivos: o marcador foi mesmo parâmetro da consulta e o erro aconteceu.
     expect(parametrosVistos.some((p) => p.includes(marcador))).toBe(true);

@@ -9,6 +9,7 @@ import {
   ligarAssistenteDeTeste,
   tomarOEstadoDoAssistente,
 } from "../../support/assistente-ligado";
+import { seguirAteAchar } from "../../support/fila-paginada";
 import { esperarHidratado } from "../../support/hidratacao";
 import { entrarComoAdmin } from "../../support/login-admin-e2e";
 import {
@@ -458,6 +459,8 @@ test.describe("fila do Admin", () => {
     await entrarComoAdmin(page, "visual-fila");
     await page.goto("/admin/acervo/propostas?filtro=aprovadas");
     const linha = linhaDaFila(page, `${prefixoDoDono} obra aprovada 1`);
+    // Decisões de testes paralelos entram na frente e empurram a linha desta execução para outra página.
+    await seguirAteAchar(page, linha);
     await expect(linha).toBeVisible();
     await expect(page.getByText("Tarefa de ficha em rascunho").first()).toBeVisible();
     await expect(
@@ -471,6 +474,7 @@ test.describe("fila do Admin", () => {
     await entrarComoAdmin(page, "visual-fila");
     await page.goto("/admin/acervo/propostas?filtro=recusadas");
     const linha = linhaDaFila(page, `${prefixoDoDono} obra recusada 1`);
+    await seguirAteAchar(page, linha);
     await expect(linha).toBeVisible();
     await expect(
       page.locator('[data-slot="selo-de-situacao"]').filter({ hasText: "Recusada" }).first(),
@@ -485,6 +489,7 @@ test.describe("fila do Admin", () => {
     await entrarComoAdmin(page, "visual-fila");
     await page.goto("/admin/acervo/propostas");
     const linha = linhaDaFila(page, `${prefixoDoDono} obra pendente 1`);
+    await seguirAteAchar(page, linha);
     const recusar = linha.getByRole("button", { name: "Recusar", exact: true });
     await expect(recusar).toBeVisible();
     await esperarHidratado(recusar);
