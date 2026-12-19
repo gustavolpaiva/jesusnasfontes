@@ -14,11 +14,29 @@ import { expect, type Locator, type Page } from "@playwright/test";
  * assentando, o toque caiu noutro link e o Admin foi parar em /trilhas; "qualquer URL nova" aceitava isso, o laço não achava mais
  * "Mostrar mais" e o teste esperava 120 s por um botão que não viria. Agora a URL tem de ser a do link clicado.
  */
+//
+// Ausência só conta depois de ESPERAR (18/12/2026, rodada 5 no Mac Studio): a linha existia no banco, pendente, na página 2 (21
+// pendentes, 20 por página), e o laço saiu na página 1 sem segui-la; ao fim, a mesma página 1 mostrava "Mostrar mais". Uma olhada
+// instantânea num instante em que nem a linha nem o link estavam desenhados (a fila tem `loading.tsx`) valia como "última página".
+// Agora o laço espera um dos dois até 10 s; e, se percorrer tudo sem achar, recomeça uma vez da primeira página.
 export async function seguirAteAchar(page: Page, linha: Locator, maximo = 30): Promise<void> {
+  const inicio = page.url();
+  for (let passada = 0; passada < 2; passada++) {
+    if (passada > 0) await page.goto(inicio);
+    if (await percorrer(page, linha, maximo)) return;
+  }
+}
+
+async function percorrer(page: Page, linha: Locator, maximo: number): Promise<boolean> {
+  const mais = page.getByRole("link", { name: "Mostrar mais" });
   for (let i = 0; i < maximo; i++) {
-    if ((await linha.count()) > 0) return;
-    const mais = page.getByRole("link", { name: "Mostrar mais" });
-    if ((await mais.count()) === 0) return;
+    await linha
+      .or(mais)
+      .first()
+      .waitFor({ timeout: 10_000 })
+      .catch(() => undefined);
+    if ((await linha.count()) > 0) return true;
+    if ((await mais.count()) === 0) return false;
     const href = await mais.first().getAttribute("href");
     if (!href)
       throw new Error('"Mostrar mais" sem href: a fila não deu o endereço da próxima página.');
@@ -27,6 +45,7 @@ export async function seguirAteAchar(page: Page, linha: Locator, maximo = 30): P
     await expect(page.locator(`a[href="${href}"]`)).toHaveCount(0);
     await page.waitForLoadState("domcontentloaded");
   }
+  return (await linha.count()) > 0;
 }
 
 /**
