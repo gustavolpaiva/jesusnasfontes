@@ -1,4 +1,13 @@
-import { readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -200,17 +209,20 @@ describe("rótulos de origem e estado da Ligação", () => {
   });
 
   it("controle positivo: o detector reprova um componente que copia o prefixo (T-03-06)", () => {
-    const copiado = join(SRC, "modules", "mapa", "componente-que-copia.ts");
-    rmSync(copiado, { force: true });
+    // O componente falso nasce numa pasta temporária, nunca dentro de src (18/12/2026): outro arquivo de teste, em paralelo,
+    // varre a árvore real e lia o arquivo no instante em que este o apagava (ENOENT). O detector varre src e a pasta juntos.
+    const temporaria = mkdtempSync(join(tmpdir(), "jnf-rotulos-"));
+    const copiado = join(temporaria, "modules", "mapa", "componente-que-copia.ts");
+    mkdirSync(dirname(copiado), { recursive: true });
     writeFileSync(copiado, `export const COPIA = "${ROTULO_EXTRAIDA}OpenBible";\n`);
     try {
-      const copias = arquivos(SRC)
+      const copias = [...arquivos(SRC), ...arquivos(temporaria)]
         .filter((c) => c !== ROTULOS_TS)
         .filter((c) => readFileSync(c, "utf8").includes(ROTULO_EXTRAIDA));
       // O detector viu o componente que copiou: com ele no lugar, o teste de cima reprova.
       expect(copias).toEqual([copiado]);
     } finally {
-      rmSync(copiado);
+      rmSync(temporaria, { recursive: true, force: true });
     }
   });
 });
