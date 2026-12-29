@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
 import type { CSSProperties, ReactNode } from "react";
-import { urlBase } from "@/lib/env";
 import { escalaDoPasso, lerPreferencias } from "@/modules/aparencia/preferencias";
 import { DESCRICAO_DO_SITE } from "@/modules/apresentacao/textos";
+import { urlPublica } from "@/modules/apresentacao/url-publica";
 import "./globals.css";
 import { tipografiaCorpo, tipografiaExibicao } from "./tipografia";
 
@@ -12,7 +12,7 @@ import { tipografiaCorpo, tipografiaExibicao } from "./tipografia";
 // numa conversa mostram. A imagem vem de `opengraph-image.tsx`. As telas de quem entrou nunca chegam a um robô (levam
 // à entrada), então a descrição geral não expõe nada delas.
 export const metadata: Metadata = {
-  metadataBase: new URL(urlBase()),
+  metadataBase: urlPublica(),
   title: "Jesus nas Fontes",
   description: DESCRICAO_DO_SITE,
   openGraph: {

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { registrarErro } from "@/lib/registro";
 import type { CitacaoDaAfirmacao } from "@/modules/acervo/citacoes-tipos";
 import { Convite } from "@/modules/apresentacao/convite";
+import { lerEstudoAberto } from "@/modules/apresentacao/estudo-aberto";
 import {
   AFIRMACAO_DA_VITRINE,
   COMO_E_FEITO,
@@ -11,13 +12,11 @@ import {
   NIVEIS,
   O_QUE_HA,
   QUEM_FEZ,
-  SLUG_DO_ESTUDO_ABERTO,
   TRILHAS,
   VITRINE,
 } from "@/modules/apresentacao/textos";
 import { Afirmacao } from "@/modules/conteudo/afirmacao";
 import { CitacaoAfirmacao } from "@/modules/conteudo/citacao-afirmacao";
-import { lerEstudoPorSlug } from "@/modules/conteudo/estudo";
 import { cadastroAberto } from "@/modules/identidade/cadastro-aberto/chave";
 
 // A página inicial de quem ainda não entrou. Fica fora de `page.tsx`, que é chamador cru da sessão (guarda G14: lista
@@ -32,7 +31,7 @@ type Vitrine = { id: string; texto: string; citacao: CitacaoDaAfirmacao };
  */
 async function lerVitrine(): Promise<Vitrine | null> {
   try {
-    const estudo = await lerEstudoPorSlug(SLUG_DO_ESTUDO_ABERTO);
+    const estudo = await lerEstudoAberto();
     const comCitacao = estudo?.afirmacoes.filter((a) => a.citacao !== null) ?? [];
     const escolhida = comCitacao.find((a) => a.id === AFIRMACAO_DA_VITRINE) ?? comCitacao[0];
     if (!escolhida?.citacao) return null;

@@ -2,13 +2,13 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Algarismos } from "@/components/ui/algarismos";
 import { Convite } from "@/modules/apresentacao/convite";
-import { ESTUDO_ABERTO, SLUG_DO_ESTUDO_ABERTO } from "@/modules/apresentacao/textos";
+import { lerEstudoAberto } from "@/modules/apresentacao/estudo-aberto";
+import { ESTUDO_ABERTO } from "@/modules/apresentacao/textos";
 import { OuvirProvider } from "@/modules/audio/contexto";
 import { OuvirControl } from "@/modules/audio/ouvir-control";
 import { estudoParaFala } from "@/modules/audio/texto-para-fala";
 import { dividirEmTrechos } from "@/modules/audio/trechos";
 import { CorpoEstudo } from "@/modules/conteudo/corpo-estudo";
-import { lerEstudoPorSlug } from "@/modules/conteudo/estudo";
 import { cadastroAberto } from "@/modules/identidade/cadastro-aberto/chave";
 import { estimarVersiculos } from "@/modules/trilhas/estimativa-da-leitura";
 import { PassagemCarregando } from "@/modules/trilhas/passagem-biblica";
@@ -31,10 +31,7 @@ const ID_DO_ESTUDO = "estudo";
 
 export default async function PaginaEstudoAberto() {
   // Slug ausente do banco é a página comum de não encontrado; falha de banco sobe para o `error.tsx`.
-  const [estudo, aberto] = await Promise.all([
-    lerEstudoPorSlug(SLUG_DO_ESTUDO_ABERTO),
-    cadastroAberto(),
-  ]);
+  const [estudo, aberto] = await Promise.all([lerEstudoAberto(), cadastroAberto()]);
   if (!estudo) notFound();
 
   const trechosDoEstudo = dividirEmTrechos(estudoParaFala(estudo, { volta: 1 }));
