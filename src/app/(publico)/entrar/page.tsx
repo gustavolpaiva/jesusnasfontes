@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { StatusMessage } from "@/components/estado/status-message";
 import { emitirFicha } from "@/lib/humano";
 import { LimparRascunhos } from "@/modules/caderno/limpar-rascunhos";
@@ -38,6 +39,12 @@ export default async function PaginaEntrar({
       <LimparRascunhos apagar={semSessao && (saiu === "1" || apagada === "1")} />
       {aviso ? <StatusMessage tipo={aviso.tipo}>{aviso.texto}</StatusMessage> : null}
       <EntradaDoSite ficha={emitirFicha("entrar")} />
+      {/* Quem chega direto aqui (link antigo, favorito) tem como saber o que é o site antes de entrar. */}
+      <p className="text-ui" data-slot="link-da-apresentacao">
+        <Link href="/" className="inline-flex min-h-11 items-center underline">
+          O que é o Jesus nas Fontes?
+        </Link>
+      </p>
     </div>
   );
 }

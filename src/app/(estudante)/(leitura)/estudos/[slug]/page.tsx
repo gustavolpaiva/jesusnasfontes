@@ -1,29 +1,21 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Algarismos } from "@/components/ui/algarismos";
-import { registrarErro } from "@/lib/registro";
 import { OuvirProvider } from "@/modules/audio/contexto";
 import { OuvirControl } from "@/modules/audio/ouvir-control";
-import { estudoParaFala, passagemParaFala } from "@/modules/audio/texto-para-fala";
+import { estudoParaFala } from "@/modules/audio/texto-para-fala";
 import { dividirEmTrechos } from "@/modules/audio/trechos";
 import { AnotacaoEditor } from "@/modules/caderno/anotacao-editor";
 import { lerAnotacaoDoEstudo } from "@/modules/caderno/anotacao-nucleo";
 import { CorpoEstudo } from "@/modules/conteudo/corpo-estudo";
 import { type EstudoCompleto, lerEstudoPorSlug } from "@/modules/conteudo/estudo";
 import { exigirSessao } from "@/modules/identidade/sessao";
-import { paraEndereco } from "@/modules/mapa/endereco-da-passagem";
-import { decompor, formatarReferencia, LIVROS, referenciaParaFala } from "@/modules/referencias";
-import { lerPassagem } from "@/modules/texto";
 import { AcoesDoEstudo } from "@/modules/trilhas/acoes-do-estudo";
 import { lerEstadoDoEstudo, TRILHA_LEITURA_CONTINUA } from "@/modules/trilhas/consultas";
 import { estimarVersiculos } from "@/modules/trilhas/estimativa-da-leitura";
 import { eyebrowDoEstudo, vizinhos } from "@/modules/trilhas/navegacao";
-import {
-  PassagemBiblica,
-  PassagemCarregando,
-  PassagemErro,
-  type PassagemParaTela,
-} from "@/modules/trilhas/passagem-biblica";
+import { PassagemCarregando } from "@/modules/trilhas/passagem-biblica";
+import { PassagemDoEstudo } from "@/modules/trilhas/passagem-do-estudo";
 import { registrarPosicao } from "@/modules/trilhas/posicao";
 
 // A posição muda a cada abertura e a resposta é de uma pessoa só: nunca é guardada em cache
@@ -31,61 +23,6 @@ import { registrarPosicao } from "@/modules/trilhas/posicao";
 export const dynamic = "force-dynamic";
 
 const ID_DO_ESTUDO = "estudo";
-
-const NOME_DA_EDICAO: Record<string, string> = {
-  n4: "texto crítico, Nestle 1904",
-  tr: "Textus Receptus",
-};
-
-const nomeDoLivro = (numero: number) => LIVROS.find((l) => l.numero === numero)?.nome ?? "";
-
-// O texto bíblico chega separado do resto da página (Suspense): o Estudo aparece mesmo se a leitura
-// do texto demorar ou falhar, e a falha vira o erro do próprio bloco, com "Tentar de novo".
-async function PassagemDoEstudo({ estudo }: { estudo: EstudoCompleto }) {
-  let passagem: PassagemParaTela;
-  try {
-    const lida = await lerPassagem(estudo.passagens);
-    const falaveis = lida.trechos.map((trecho, indice) => ({
-      referenciaFalada: referenciaFalada(estudo.passagens[indice]?.referenciaTexto ?? ""),
-      capitulos: trecho.capitulos.map((c) => ({
-        subtitulo: trecho.capitulos.length > 1 ? `${nomeDoLivro(c.livro)} ${c.capitulo}` : null,
-        versiculos: c.versiculos.map((v) => ({ conteudo: v.conteudo })),
-      })),
-    }));
-    passagem = {
-      trechosParaOuvir: dividirEmTrechos(passagemParaFala(falaveis)),
-      edicao: NOME_DA_EDICAO[lida.edicao] ?? lida.edicao,
-      trechos: lida.trechos.map((trecho, indice) => ({
-        referencia: formatarReferencia(estudo.passagens[indice]?.referenciaTexto ?? ""),
-        capitulos: trecho.capitulos.map((c) => ({
-          subtitulo: trecho.capitulos.length > 1 ? `${nomeDoLivro(c.livro)} ${c.capitulo}` : null,
-          versiculos: c.versiculos.map((v) => ({
-            chave: v.chave,
-            numero: v.numero,
-            conteudo: v.conteudo,
-          })),
-        })),
-        mesclados: trecho.mesclados.map((m) => decompor(m.chave).versiculo),
-        // O link "Ver ligações desta Passagem" (MAPA-10): o endereço nasce aqui, o navegador não leva a tabela dos livros.
-        enderecoDasLigacoes: paraEndereco(trecho.inicio, trecho.fim),
-      })),
-    };
-  } catch (erro) {
-    // Só o contexto, o código e a classe vão para o registro: o erro do banco não entra nele.
-    registrarErro("estudo-passagem", erro);
-    return <PassagemErro />;
-  }
-  return <PassagemBiblica passagem={passagem} idDoEstudo={ID_DO_ESTUDO} />;
-}
-
-// A referência falada nunca derruba a leitura: texto que o interpretador não entende fica sem ela.
-function referenciaFalada(texto: string): string {
-  try {
-    return referenciaParaFala(texto);
-  } catch {
-    return "";
-  }
-}
 
 function metaDoEstudo(estudo: EstudoCompleto): string {
   const duracao =
@@ -152,7 +89,7 @@ export default async function PaginaEstudo({ params }: { params: Promise<{ slug:
           <Suspense
             fallback={<PassagemCarregando versiculos={estimarVersiculos(estudo.passagens)} />}
           >
-            <PassagemDoEstudo estudo={estudo} />
+            <PassagemDoEstudo estudo={estudo} idDoEstudo={ID_DO_ESTUDO} ligacoes />
           </Suspense>
         ) : null}
         {/* Destino do link "Ir para o Estudo": recebe o foco ao ser alcançado. */}

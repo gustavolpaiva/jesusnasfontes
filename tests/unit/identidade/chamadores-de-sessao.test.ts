@@ -25,11 +25,16 @@ const LEITORES_CRUS = new Set(["lerSessao", "getSession"]);
 /** Rotas SEM guarda própria nem de layout: a razão de cada uma é o que as autoriza. Lista fechada. */
 const ROTAS_PUBLICAS = new Map<string, string>([
   ["app/layout.tsx", "layout raiz: só estrutura, tema e nonce; nenhum dado"],
-  [
-    "app/page.tsx",
-    "só redireciona (lerSessao decide /trilhas ou /entrar; as Trilhas têm a guarda)",
-  ],
   ["app/(publico)/layout.tsx", "casca das telas públicas; nenhum dado"],
+  [
+    "app/(publico)/page.tsx",
+    "página inicial: com sessão redireciona a /trilhas (que têm a guarda); sem sessão mostra a apresentação, só com o Estudo aberto e a chave do cadastro",
+  ],
+  [
+    "app/(publico)/estudo-aberto/page.tsx",
+    "UM Estudo de slug fixo (nunca do endereço), o mesmo conteúdo do repositório público; nenhum dado de conta",
+  ],
+  ["app/(publico)/sobre/page.tsx", "quem fez: só constantes de texto"],
   ["app/(publico)/entrar/page.tsx", "entrada; lerSessao só decide se limpa rascunhos locais"],
   [
     "app/(publico)/entrar/confirmar/page.tsx",
@@ -69,7 +74,7 @@ const ARQUIVOS_PERMITIDOS = new Map<string, "guarda" | "texto">([
 /** Chamadores diretos de `lerSessao`/`getSession`: arquivo → módulos de dado que ele pode importar além de `identidade/sessao`. */
 const CHAMADORES_DE_SESSAO = new Map<string, Set<string>>([
   ["modules/identidade/sessao.ts", new Set()],
-  ["app/page.tsx", new Set()],
+  ["app/(publico)/page.tsx", new Set()],
   // Só limpa rascunhos locais do navegador; não lê dado de conta.
   ["app/(publico)/entrar/page.tsx", new Set(["caderno/limpar-rascunhos"])],
 ]);

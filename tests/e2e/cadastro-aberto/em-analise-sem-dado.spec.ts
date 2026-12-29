@@ -105,7 +105,9 @@ function acharMarcadores(texto: string, lista: string[]): string[] {
 
 // Rotas de página do sistema de arquivos (`page.tsx`), sem os grupos `(x)`. A lista de públicas e de exceções é fechada e justificada.
 const PUBLICAS_FORA_DA_VARREDURA = new Set([
-  "/", // só redireciona (lerSessao)
+  "/", // com sessão só redireciona (lerSessao); sem sessão, a apresentação pública
+  "/estudo-aberto", // UM Estudo de slug fixo, o mesmo conteúdo do repositório público
+  "/sobre", // quem fez: só texto
   "/entrar", // entrada pública
   "/entrar/confirmar", // tela do botão, sem banco
   "/privacidade", // aviso público
