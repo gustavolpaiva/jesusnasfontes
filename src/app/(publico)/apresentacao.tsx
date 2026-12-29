@@ -36,11 +36,18 @@ async function lerVitrine(): Promise<Vitrine | null> {
     const comCitacao = estudo?.afirmacoes.filter((a) => a.citacao !== null) ?? [];
     const escolhida = comCitacao.find((a) => a.id === AFIRMACAO_DA_VITRINE) ?? comCitacao[0];
     if (!escolhida?.citacao) return null;
-    return { id: escolhida.id, texto: escolhida.texto, citacao: escolhida.citacao };
+    return { id: escolhida.id, texto: comoFrase(escolhida.texto), citacao: escolhida.citacao };
   } catch (erro) {
     registrarErro("apresentacao-vitrine", erro);
     return null;
   }
+}
+
+/** A Afirmação é um trecho de frase do Estudo ("a história pode dizer…"); sozinha na página, vira frase: maiúscula e ponto. */
+function comoFrase(texto: string): string {
+  const limpo = texto.trim();
+  const frase = limpo.charAt(0).toLocaleUpperCase("pt-BR") + limpo.slice(1);
+  return /[.!?…]$/.test(frase) ? frase : `${frase}.`;
 }
 
 const tituloDeSecao = "text-heading";
