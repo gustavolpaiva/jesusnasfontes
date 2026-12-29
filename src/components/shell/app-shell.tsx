@@ -65,6 +65,13 @@ export function AppShell({
           Projeto filantrópico, gratuito e de código aberto.
         </p>
         <Link
+          href="/sobre"
+          className="inline-flex min-h-11 items-center px-2 text-ink-muted underline"
+        >
+          Quem fez
+        </Link>
+        <span aria-hidden="true">·</span>
+        <Link
           href="/privacidade"
           className="inline-flex min-h-11 items-center px-2 text-ink-muted underline"
         >

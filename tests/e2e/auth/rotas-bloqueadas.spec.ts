@@ -61,6 +61,8 @@ test("sem sessão, as telas de quem entrou levam à entrada", async ({ page }) =
   await page.goto("/trilhas");
   await expect(page).toHaveURL(/\/entrar\?motivo=sessao/);
   await expect(page.getByText("Sua sessão terminou. Entre de novo.")).toBeVisible();
+  // A raiz não é tela de quem entrou: sem sessão mostra a apresentação pública e fica em `/`.
   await page.goto("/");
-  await expect(page).toHaveURL(/\/entrar$/);
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator("[data-slot='apresentacao']")).toBeVisible();
 });

@@ -103,12 +103,15 @@ function ItemDaCitacao({
   origem,
   rotulo,
   mostrarNivel,
+  leituraAberta,
 }: {
   item: ItemDeCitacao;
   grau: CitacaoDaAfirmacao["grau"];
   origem: CitacaoDaAfirmacao["origem"];
   rotulo: string;
   mostrarNivel: boolean;
+  /** Estudo aberto (sem sessão): os três links levam a telas de quem entrou, então saem e fica uma linha que diz isso. */
+  leituraAberta: boolean;
 }) {
   // Na ficha só revisada por IA, o rótulo e o aviso de edição e páginas ocupam o lugar de "Verificada em"; o rótulo não repete.
   const fichaDeIa = item.tipo === "ficha" && item.situacao.tipo === "revisada-ia";
@@ -200,7 +203,12 @@ function ItemDaCitacao({
 
       <LinhaDoGrau grau={grau} origem={origem} rotuloJaMostrado={fichaDeIa} />
 
-      {item.tipo === "paragrafo" ? (
+      {leituraAberta ? (
+        <span data-slot="citacao-sem-link" className="text-meta block text-ink-muted">
+          Com uma conta você lê a Fonte inteira e as ligações desta Passagem.
+        </span>
+      ) : null}
+      {!leituraAberta && item.tipo === "paragrafo" ? (
         <Link href={item.href} className={CLASSE_DO_LINK} data-slot="citacao-link">
           <span>
             Ler na Fonte: {item.obra} {item.ref}
@@ -208,14 +216,14 @@ function ItemDaCitacao({
           <ArrowRight aria-hidden="true" strokeWidth={1.5} className="size-5 shrink-0" />
         </Link>
       ) : null}
-      {item.tipo === "ficha" ? (
+      {!leituraAberta && item.tipo === "ficha" ? (
         <Link href={item.href} className={CLASSE_DO_LINK} data-slot="citacao-link">
           <span>Ver a ficha de {item.obra}</span>
           <ArrowRight aria-hidden="true" strokeWidth={1.5} className="size-5 shrink-0" />
         </Link>
       ) : null}
       {/* D-16 e decisão 7 da Fase 2: a Passagem citada leva à tela de ligações dela (MAPA-10). */}
-      {item.tipo === "passagem" && item.endereco ? (
+      {!leituraAberta && item.tipo === "passagem" && item.endereco ? (
         <Link
           href={`/passagem/${item.endereco}`}
           className={CLASSE_DO_LINK}
@@ -237,10 +245,12 @@ export function CitacaoAfirmacao({
   afirmacaoId,
   citacao,
   ordinal,
+  leituraAberta = false,
 }: {
   afirmacaoId: string;
   citacao: CitacaoDaAfirmacao;
   ordinal: number | null;
+  leituraAberta?: boolean;
 }) {
   const [aberto, setAberto] = useState(false);
   const painelId = useId();
@@ -315,6 +325,7 @@ export function CitacaoAfirmacao({
                         origem={citacao.origem}
                         rotulo={`Citação ${i + 1} de ${itens.length}`}
                         mostrarNivel
+                        leituraAberta={leituraAberta}
                       />
                     </span>
                   ))}
@@ -327,6 +338,7 @@ export function CitacaoAfirmacao({
                 origem={citacao.origem}
                 rotulo="Citação"
                 mostrarNivel={false}
+                leituraAberta={leituraAberta}
               />
             ) : null}
           </span>

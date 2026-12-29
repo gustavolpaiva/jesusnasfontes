@@ -361,6 +361,8 @@ test("recuperação pelo dono do banco: tudo do segundo fator antigo morre e a p
 // Todas as páginas e rotas do app, lidas do disco: nenhuma abre só com o primeiro fator.
 const PUBLICAS = new Set([
   "/",
+  "/estudo-aberto",
+  "/sobre",
   "/entrar",
   "/entrar/confirmar",
   "/privacidade",

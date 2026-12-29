@@ -43,7 +43,7 @@ const ELEMENTOS = [
 // quando a Afirmação tem Citação aprovada e continua sendo o chip "Fonte em preparação", sem mudança, quando não tem (D-12).
 type CitacoesPorId = ReadonlyMap<string, CitacaoDaAfirmacao>;
 
-const componentes = (citacoes: CitacoesPorId): Components => ({
+const componentes = (citacoes: CitacoesPorId, leituraAberta: boolean): Components => ({
   // Título de seção em Rótulo (versalete); `h1` do Markdown não existe: a tela tem um só `h1`.
   h1: ({ children }) => (
     <h2 className="text-label mt-2 text-ink-muted">
@@ -81,7 +81,14 @@ const componentes = (citacoes: CitacoesPorId): Components => ({
       const id = p["data-afirmacao-id"];
       const citacao = typeof id === "string" ? citacoes.get(id) : undefined;
       if (citacao && typeof id === "string")
-        return <CitacaoAfirmacao afirmacaoId={id} citacao={citacao} ordinal={ordinalValido} />;
+        return (
+          <CitacaoAfirmacao
+            afirmacaoId={id}
+            citacao={citacao}
+            ordinal={ordinalValido}
+            leituraAberta={leituraAberta}
+          />
+        );
       return <ChipFonte variante="preparacao" ordinal={ordinalValido} />;
     }
     const id = p["data-afirmacao-id"];
@@ -162,12 +169,21 @@ const CAPITULAR =
 
 const TRILHA_DAS_PERGUNTAS = "leitura-continua";
 
-export function CorpoEstudo({ estudo, volta = 1 }: { estudo: EstudoCompleto; volta?: number }) {
+export function CorpoEstudo({
+  estudo,
+  volta = 1,
+  leituraAberta = false,
+}: {
+  estudo: EstudoCompleto;
+  volta?: number;
+  /** Estudo aberto, lido sem sessão: as Citações saem sem os links para as telas de quem entrou. */
+  leituraAberta?: boolean;
+}) {
   const secoes = dividirEmSecoes(estudo.corpoMd);
   const citacoes: CitacoesPorId = new Map(
     estudo.afirmacoes.flatMap((a) => (a.citacao ? [[a.id, a.citacao] as const] : [])),
   );
-  const componentesDoEstudo = componentes(citacoes);
+  const componentesDoEstudo = componentes(citacoes, leituraAberta);
   // D-25: alguma Citação do Estudo é só proposta por IA, e o resumo recolhido diz isso com o rótulo exato.
   const citacoesDeIa = [...citacoes.values()].some((c) => c.origem === "ia");
   // Os resumos recolhidos vêm antes da primeira seção que tem o que explicar, uma vez por Estudo cada um: o de "Fonte
