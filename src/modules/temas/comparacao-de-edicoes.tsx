@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Algarismos } from "@/components/ui/algarismos";
 import { ChipPropostaPorIa } from "./nota";
 import { COMPARACAO } from "./textos";
 import type { LinhaDeComparacao, NotaLida } from "./tipos";
@@ -14,7 +15,9 @@ const GRADE =
 function Coluna({ edicao, rotulo, texto }: { edicao: "n4" | "tr"; rotulo: string; texto: string }) {
   return (
     <div data-slot="comparacao-coluna" data-edicao={edicao} className="flex min-w-0 flex-col gap-1">
-      <h4 className="text-label text-ink-muted">{rotulo}</h4>
+      <h4 className="text-label text-ink-muted">
+        <Algarismos>{rotulo}</Algarismos>
+      </h4>
       {texto === "" ? (
         <p className="text-meta text-ink-muted">{COMPARACAO.semVersiculo}</p>
       ) : (
