@@ -15,6 +15,18 @@ import type { CitacaoDaNota, EstudoDoTema, FonteDoTema, NotaLida, TemaPublico } 
 
 export const VALIDADE_DO_TEMA_S = 300;
 
+/** Ficha localizada por versículo guarda a chave numérica (40005022): o leitor vê a referência, não a chave. */
+function localizadorLegivel(localizador: string): string {
+  const m = /^versículo ([0-9]{8})$/.exec(localizador);
+  if (!m) return localizador;
+  try {
+    const chave = Number(m[1]);
+    return referenciaDaPassagem(chave, chave);
+  } catch {
+    return localizador;
+  }
+}
+
 // Um único intervalo garante a comparação de TODO Mt 5–7, mesmo sem Estudos ou notas para algum versículo.
 const INTERVALOS_DA_COMPARACAO = [{ inicio: 40005001, fim: 40007029 }] as const;
 
@@ -80,7 +92,9 @@ async function notasVisiveis(
       trecho: c.trecho,
       idioma: c.idioma,
       localizador:
-        c.inicio !== null && c.fim !== null ? referenciaDaPassagem(c.inicio, c.fim) : c.localizador,
+        c.inicio !== null && c.fim !== null
+          ? referenciaDaPassagem(c.inicio, c.fim)
+          : localizadorLegivel(c.localizador),
     });
     porNota.set(c.notaId, lista);
     if (c.fonte) fontes.set(c.fonte.slug, { ...c.fonte, edicaoConsultada: c.edicaoConsultada });

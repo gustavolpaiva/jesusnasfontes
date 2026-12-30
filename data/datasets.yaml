@@ -69,6 +69,14 @@ biblia-livre:
       }
     - {
         edicao: tr,
+        arquivo: mat.txt,
+        linha: 561,
+        de: "perseguem”. Comparar com Lucas 6:27,28",
+        para: [],
+        motivo: "Mt 5:44: resto de nota de rodapé sem marcação, colado ao fim do versículo",
+      }
+    - {
+        edicao: tr,
         arquivo: joao.txt,
         linha: 2149,
         de: "\\added ",
