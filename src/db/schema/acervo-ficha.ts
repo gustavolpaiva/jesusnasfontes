@@ -19,6 +19,8 @@ export const ficha = acervo.table("ficha", {
   tesePt: text("tese_pt").notNull(),
   origemDoRascunho: text("origem_do_rascunho").notNull(),
   idiomaTrechos: text("idioma_trechos").notNull(),
+  /** Onde, na obra, o item aponta: pagina, verbete, testemunho ou versiculo (0066). Fora do hash da ficha. */
+  localizador: text("localizador").notNull().default("pagina"),
   conteudoHash: text("conteudo_hash").notNull(),
   atualizadoEm: timestamp("atualizado_em", { withTimezone: true }).notNull().defaultNow(),
 });
