@@ -12,12 +12,14 @@ import {
   NIVEIS,
   O_QUE_HA,
   QUEM_FEZ,
+  TEMA_NA_APRESENTACAO,
   TRILHAS,
   VITRINE,
 } from "@/modules/apresentacao/textos";
 import { Afirmacao } from "@/modules/conteudo/afirmacao";
 import { CitacaoAfirmacao } from "@/modules/conteudo/citacao-afirmacao";
 import { cadastroAberto } from "@/modules/identidade/cadastro-aberto/chave";
+import { CAMINHO_DO_TEMA } from "@/modules/temas/textos";
 
 // A página inicial de quem ainda não entrou. Fica fora de `page.tsx`, que é chamador cru da sessão (guarda G14: lista
 // fechada de imports). Lê do banco só o que já é público: o Estudo aberto, que é o mesmo de `/estudo-aberto` e está no
@@ -126,6 +128,13 @@ export async function Apresentacao() {
             </li>
           ))}
         </ol>
+        <p className="text-leitura">{TEMA_NA_APRESENTACAO.texto}</p>
+        <Link
+          href={CAMINHO_DO_TEMA}
+          className="text-ui inline-flex min-h-11 w-fit items-center underline"
+        >
+          {TEMA_NA_APRESENTACAO.link}
+        </Link>
         <dl className="flex flex-col gap-4">
           {O_QUE_HA.itens.map((item) => (
             <div key={item.nome} className="flex flex-col gap-1">

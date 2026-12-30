@@ -25,24 +25,26 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 //      apaga, nunca leva o conteúdo para trás, recusa com o código 3 a ficha que um Admin verificou ou o que passaria do teto)
 //      e as publica como "revisadas por IA", pelas funções do banco que só o papel de carga executa. Nunca marca nada como
 //      verificado nem aprovado;
-//   6. Mapa (plano 03-16): carrega os conjuntos do Mapa SÓ dos derivados e dos dados de IA versionados
+//   6. Temas: carrega o índice editorial e as notas conferidas, depois dos Estudos e dos alvos das Citações;
+//      alvo ausente sai 3 e vira aviso, sem interromper o build;
+//   7. Mapa (plano 03-16): carrega os conjuntos do Mapa SÓ dos derivados e dos dados de IA versionados
 //      (`data/mapa-derivados`, `data/mapa-ia`), com o mesmo desenho do passo do Acervo: os dois locks e o crédito de cada
 //      conjunto conferidos ANTES de abrir conexão, uma transação sob trava própria, no ambiente marcado, e a geração
 //      monótona (um build antigo nunca escreve por cima de um mais novo; ele pula o alvo com aviso, saída 0). Sem rede e
 //      sem credencial nova (só o papel de carga). Nunca apaga. Passo novo do Mapa entra em `scripts/mapa/passos.ts`;
-//   7. Vetores do Acervo (plano 04-25, ASST-04): `scripts/assistente/vetorizar.ts`. É o ÚNICO passo que usa a rede, e só quando
+//   8. Vetores do Acervo (plano 04-25, ASST-04): `scripts/assistente/vetorizar.ts`. É o ÚNICO passo que usa a rede, e só quando
 //      `CLOUDFLARE_API_TOKEN` existe no ambiente do build (o dono o põe pelo Sync do cofre, ou não põe): sem o token o passo sai 0
 //      sem abrir rede nem banco ("pulado: sem credencial do provedor") e nenhum deploy depende dele. Isto muda a regra "build sem
 //      rede" SÓ neste ponto, por decisão registrada na pergunta 4 da pesquisa; o dono pode preferir gerar os vetores em
 //      desenvolvimento e versioná-los (a pergunta está no SUMMARY do plano 04-25). O passo é idempotente, retomável e tem teto de
 //      neurons por execução. Com token, `ASSISTENTE_MOTORES` precisa existir no ambiente do build (o endereço do provedor);
 //      sem ele o passo sai 1 e o build para: configuração pela metade não passa em silêncio;
-//   8. Aprovação do Assistente (plano 04-25, ASST-13): `scripts/assistente/carregar-aprovacao.ts` registra o atestado público
+//   9. Aprovação do Assistente (plano 04-25, ASST-13): `scripts/assistente/carregar-aprovacao.ts` registra o atestado público
 //      `data/assistente-aprovacao.json` (só hashes e contagens) pela função do banco que só o papel de carga executa. Arquivo
 //      ausente é normal (ainda não houve portão: sai 0, sem conectar). Atestado inválido sai 1: este passo NÃO tolera nada;
-//   9. Admin inicial (ADMIN_EMAIL_INICIAL), sem enviar e-mail.
+//   10. Admin inicial (ADMIN_EMAIL_INICIAL), sem enviar e-mail.
 // Qualquer falha sai diferente de 0 e o build para: a produção segue na versão anterior. As únicas exceções são o código 3 dos passos
-// do Acervo, das fichas por IA e do Mapa (Fonte recusada porque foi editada no painel, ou porque passaria do teto
+// do Acervo, das fichas por IA, dos Temas e do Mapa (alvo ausente, Fonte editada no painel ou acima do teto
 // de unidades, ou conflito de carga do Mapa com revisão do Admin, e nada foi sobrescrito): vira AVISO impresso, uma
 // linha por conflito, e o build segue. Conflito com a edição do painel não pode impedir a produção de receber uma correção
 // de segurança; o painel mostra o conflito. E o código 3 do passo dos vetores (provedor de embeddings fora ou recusando; o que
@@ -88,6 +90,13 @@ export const PASSO_DA_PUBLICACAO_IA: Passo = {
   script: "scripts/acervo/carregar-revisadas-ia.ts",
   argumentos: [],
   codigosTolerados: [CODIGO_DE_CONFLITO_COM_O_PAINEL],
+};
+
+export const PASSO_DOS_TEMAS: Passo = {
+  nome: "Temas",
+  script: "scripts/temas/carregar.ts",
+  argumentos: [],
+  codigosTolerados: [3],
 };
 
 export const PASSO_DO_MAPA: Passo = {
@@ -136,6 +145,7 @@ export const PASSOS: readonly Passo[] = [
   { nome: "conteúdo", script: "scripts/content/carregar.ts", argumentos: [] },
   PASSO_DO_ACERVO,
   PASSO_DA_PUBLICACAO_IA,
+  PASSO_DOS_TEMAS,
   PASSO_DO_MAPA,
   PASSO_DAS_VETORES,
   PASSO_DA_APROVACAO,

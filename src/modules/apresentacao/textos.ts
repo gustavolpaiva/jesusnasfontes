@@ -180,3 +180,9 @@ export const CONVITE = {
   },
   entrar: "Já tenho conta",
 } as const;
+
+export const TEMA_NA_APRESENTACAO = {
+  texto:
+    "Um Tema reúne Estudos, notas sobre o texto e Fontes. As notas do Sermão do Monte são abertas, sem conta.",
+  link: "Conhecer o Tema Sermão do Monte",
+} as const;

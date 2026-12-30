@@ -1,3 +1,4 @@
+import { CAMINHO_DO_TEMA, PAGINA_DO_TEMA } from "@/modules/temas/textos";
 import type { ItemDeNavegacao } from "./navegacao";
 
 // A faixa de navegação (até 1023 px) tem quatro itens para todos: com cinco, a palavra "Caderno" em versalete
@@ -24,7 +25,14 @@ export const ITENS_DO_MENU: readonly ItemDeNavegacao[] = [...ITENS_DA_FAIXA, CON
 // Itens que vivem SÓ na folha do Menu, depois dos de `itensDoMenu`, e nunca no cabeçalho de 1024 px: medido no plano da página
 // Contribuir, "Contribuir" (133 px) no cabeçalho do Admin quebra os rótulos em duas linhas a 1024 e a 1100 px (sem ele, uma linha
 // com 46 px de folga a 1024 px), e com o sétimo item do interruptor ligado quebra também para o Estudante a 1024 px.
+export const ITEM_DO_TEMA: ItemDeNavegacao = {
+  href: CAMINHO_DO_TEMA,
+  rotulo: PAGINA_DO_TEMA.menu,
+  prefixosExtras: ["/temas"],
+};
+
 export const ITENS_SO_NO_MENU: readonly ItemDeNavegacao[] = [
+  ITEM_DO_TEMA,
   { href: "/contribuir", rotulo: "Contribuir" },
 ];
 

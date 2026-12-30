@@ -43,7 +43,7 @@ function Linha({ linha, nota }: { linha: LinhaDeComparacao; nota: NotaLida | nul
         <p data-slot="o-que-muda" className="flex flex-col items-start gap-1">
           <span className="text-label text-ink-muted">O que muda</span>
           <span lang="pt-BR" className="text-leitura [overflow-wrap:anywhere]">
-            {iguais ? COMPARACAO.mesmoTexto : nota.resumo}
+            {nota.resumo}
           </span>
           <ChipPropostaPorIa />
         </p>

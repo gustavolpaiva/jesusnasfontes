@@ -122,7 +122,13 @@ test("o buscador e a prévia de link têm o que ler: descrição, imagem, robots
   const mapa = await request.get("/sitemap.xml");
   expect(mapa.status()).toBe(200);
   const xml = await mapa.text();
-  for (const caminho of ["/estudo-aberto", "/sobre", "/creditos", "/privacidade"]) {
+  for (const caminho of [
+    "/estudo-aberto",
+    "/sobre",
+    "/creditos",
+    "/privacidade",
+    "/temas/sermao-do-monte",
+  ]) {
     expect(xml, caminho).toContain(`${caminho}</loc>`);
   }
   // Nenhuma tela de quem entrou entra no sitemap.

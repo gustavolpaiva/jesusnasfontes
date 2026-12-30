@@ -34,6 +34,10 @@ const ROTAS_PUBLICAS = new Map<string, string>([
     "app/(publico)/estudo-aberto/page.tsx",
     "UM Estudo de slug fixo (nunca do endereço), o mesmo conteúdo do repositório público; nenhum dado de conta",
   ],
+  [
+    "app/(publico)/temas/[tema]/page.tsx",
+    "Página pública do Tema (D7-05): índice de Estudos, notas e Fontes já publicados no repositório; o id vem de lista fechada (TEMAS_PUBLICOS), leitura guardada por 300 s; não lê sessão.",
+  ],
   ["app/(publico)/sobre/page.tsx", "quem fez: só constantes de texto"],
   ["app/(publico)/entrar/page.tsx", "entrada; lerSessao só decide se limpa rascunhos locais"],
   [

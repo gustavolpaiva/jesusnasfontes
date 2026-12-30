@@ -463,6 +463,34 @@ async function fazerCheckIn(page: Page): Promise<void> {
 }
 
 export const TELAS: Tela[] = [
+  {
+    id: "tema-publico",
+    quem: "anonimo",
+    abrir: async (page) => {
+      await page.goto("/temas/sermao-do-monte");
+      await h1(page, "Sermão do Monte");
+      const nota = page.locator('[data-slot="nota-gatilho"]').first();
+      await esperarHidratado(nota);
+      await nota.click();
+      await expect(nota).toHaveAttribute("aria-expanded", "true");
+    },
+  },
+  {
+    id: "estudo-com-notas",
+    quem: "estudante",
+    abrir: async (page) => {
+      await page.goto("/estudos/as-bem-aventurancas");
+      await h1(page, "As bem-aventuranças");
+      const bloco = page.locator('[data-slot="notas-da-passagem"]');
+      const gatilho = bloco.getByRole("button", { name: /^Notas sobre o texto/ });
+      await esperarHidratado(gatilho);
+      await gatilho.click();
+      await expect(gatilho).toHaveAttribute("aria-expanded", "true");
+      const nota = bloco.locator('[data-slot="nota-gatilho"]').first();
+      await nota.click();
+      await expect(nota).toHaveAttribute("aria-expanded", "true");
+    },
+  },
   // Entrar
   {
     id: "entrar-1-email",

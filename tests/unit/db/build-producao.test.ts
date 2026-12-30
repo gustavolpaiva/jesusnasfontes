@@ -18,6 +18,7 @@ import {
   PASSO_DAS_VETORES,
   PASSO_DO_ACERVO,
   PASSO_DO_MAPA,
+  PASSO_DOS_TEMAS,
   PASSOS,
   type Passo,
   type ResultadoDoPasso,
@@ -62,6 +63,7 @@ describe("passo de build de produção", () => {
       "conteúdo",
       "Acervo",
       "Fichas e Graus revisados por IA",
+      "Temas",
       "Mapa",
       "Vetores do Acervo",
       "Aprovação do Assistente",
@@ -74,8 +76,11 @@ describe("passo de build de produção", () => {
     expect(PASSO_DA_PUBLICACAO_IA.argumentos).toEqual([]);
     expect(PASSO_DO_ACERVO.script).toBe("scripts/acervo/carregar.ts");
     expect(PASSO_DO_ACERVO.argumentos).toEqual([]);
-    // O Mapa vem logo depois das fichas por IA (plano 03-16): as Fontes e as Citações que as Ligações apontam já estão no banco.
-    expect(PASSOS[5]).toBe(PASSO_DO_MAPA);
+    expect(PASSOS[5]).toBe(PASSO_DOS_TEMAS);
+    expect(PASSO_DOS_TEMAS.script).toBe("scripts/temas/carregar.ts");
+    expect(PASSO_DOS_TEMAS.argumentos).toEqual([]);
+    expect(existsSync(PASSO_DOS_TEMAS.script)).toBe(true);
+    expect(PASSOS[6]).toBe(PASSO_DO_MAPA);
     expect(PASSO_DO_MAPA.script).toBe("scripts/mapa/carregar.ts");
     expect(PASSO_DO_MAPA.argumentos).toEqual([]);
   });
@@ -94,8 +99,14 @@ describe("passo de build de produção", () => {
     }
   });
 
-  it("o código 3 é tolerado SÓ nos passos do Acervo, das fichas e Graus por IA, do Mapa e dos vetores; qualquer outro código, em qualquer passo, para o build", () => {
-    const quemTolera = ["Acervo", "Fichas e Graus revisados por IA", "Mapa", "Vetores do Acervo"];
+  it("o código 3 é tolerado SÓ nos passos do Acervo, das fichas e Graus por IA, dos Temas, do Mapa e dos vetores; qualquer outro código, em qualquer passo, para o build", () => {
+    const quemTolera = [
+      "Acervo",
+      "Fichas e Graus revisados por IA",
+      "Temas",
+      "Mapa",
+      "Vetores do Acervo",
+    ];
     for (const codigo of [0, 1, 2, 3, 4, -1, null]) {
       for (const passo of PASSOS) {
         const d = decidirSobreOCodigo(passo, codigo, CONFLITO);
@@ -105,12 +116,13 @@ describe("passo de build de produção", () => {
         expect(d.avisos.length > 0, `${passo.nome} com código ${codigo}`).toBe(tolerado);
       }
     }
-    // Só estes quatro passos declaram código tolerado, e só o 3.
+    // Só estes cinco passos declaram código tolerado, e só o 3.
     expect(PASSOS.filter((p) => (p.codigosTolerados?.length ?? 0) > 0).map((p) => p.nome)).toEqual(
       quemTolera,
     );
     expect(PASSO_DA_PUBLICACAO_IA.codigosTolerados).toEqual([CODIGO_DE_CONFLITO_COM_O_PAINEL]);
     expect(PASSO_DO_ACERVO.codigosTolerados).toEqual([CODIGO_DE_CONFLITO_COM_O_PAINEL]);
+    expect(PASSO_DOS_TEMAS.codigosTolerados).toEqual([3]);
     expect(PASSO_DO_MAPA.codigosTolerados).toEqual([CODIGO_DE_CONFLITO_COM_O_PAINEL]);
   });
 
@@ -137,6 +149,15 @@ describe("passo de build de produção", () => {
     expect(linhasDeConflito("  conflito: x\nnão é conflito: y\nConflito: z")).toEqual([
       "conflito: x",
     ]);
+  });
+
+  it("Temas com alvo ausente gera aviso e fica fora do ensaio em Preview", () => {
+    const recusada = "recusada: nota-de-teste: alvo ausente";
+    expect(decidirSobreOCodigo(PASSO_DOS_TEMAS, 3, recusada)).toEqual({
+      seguir: true,
+      avisos: [recusada],
+    });
+    expect(decidirPasso("preview", "1").passos).not.toContain(PASSO_DOS_TEMAS);
   });
 
   it("o código tolerado é o mesmo que o carregador devolve para conflito com o painel, e a linha é a que ele imprime", () => {

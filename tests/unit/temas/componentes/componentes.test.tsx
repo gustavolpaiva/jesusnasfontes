@@ -143,6 +143,23 @@ describe("ComparacaoDeEdicoes", () => {
     expect(html.match(/Ver a nota/g)).toHaveLength(1);
   });
 
+  it("O1: mesmo quando só a marca difere, 'O que muda' preserva o resumo da nota", () => {
+    const primeira = LINHAS[0];
+    if (!primeira) throw new Error("Fixture de comparação vazia");
+    const linha = {
+      ...primeira,
+      exibida: "Mesmo texto",
+      recebida: "Mesmo texto",
+      duvidosoNaExibida: true,
+      notaId: NOTA_DE_VARIANTE.id,
+    };
+    const html = renderToStaticMarkup(
+      <ComparacaoDeEdicoes linhas={[linha]} notas={[NOTA_DE_VARIANTE]} credito={null} />,
+    );
+    expect(html).toContain(NOTA_DE_VARIANTE.resumo);
+    expect(html).toContain("marcado como ausente");
+  });
+
   it("versículo ausente numa edição não deixa coluna vazia", () => {
     expect(html).toContain("Esta edição não traz este versículo.");
   });

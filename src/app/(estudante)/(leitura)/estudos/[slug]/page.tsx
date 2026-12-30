@@ -10,6 +10,8 @@ import { lerAnotacaoDoEstudo } from "@/modules/caderno/anotacao-nucleo";
 import { CorpoEstudo } from "@/modules/conteudo/corpo-estudo";
 import { type EstudoCompleto, lerEstudoPorSlug } from "@/modules/conteudo/estudo";
 import { exigirSessao } from "@/modules/identidade/sessao";
+import { lerNotasDosIntervalos } from "@/modules/temas/consultas";
+import { NotasDaPassagem } from "@/modules/temas/notas-da-passagem";
 import { AcoesDoEstudo } from "@/modules/trilhas/acoes-do-estudo";
 import { lerEstadoDoEstudo, TRILHA_LEITURA_CONTINUA } from "@/modules/trilhas/consultas";
 import { estimarVersiculos } from "@/modules/trilhas/estimativa-da-leitura";
@@ -34,6 +36,11 @@ function metaDoEstudo(estudo: EstudoCompleto): string {
   return [duracao, estudo.passagens.length > 0 ? null : "sem leitura bíblica neste Estudo"]
     .filter(Boolean)
     .join(" · ");
+}
+
+async function NotasDoEstudo({ estudo }: { estudo: EstudoCompleto }) {
+  const notas = await lerNotasDosIntervalos(estudo.passagens);
+  return <NotasDaPassagem notas={notas} />;
 }
 
 export default async function PaginaEstudo({ params }: { params: Promise<{ slug: string }> }) {
@@ -92,6 +99,9 @@ export default async function PaginaEstudo({ params }: { params: Promise<{ slug:
             <PassagemDoEstudo estudo={estudo} idDoEstudo={ID_DO_ESTUDO} ligacoes />
           </Suspense>
         ) : null}
+        <Suspense fallback={null}>
+          <NotasDoEstudo estudo={estudo} />
+        </Suspense>
         {/* Destino do link "Ir para o Estudo": recebe o foco ao ser alcançado. */}
         <div id={ID_DO_ESTUDO} tabIndex={-1} className="scroll-mt-6 outline-none">
           <CorpoEstudo estudo={estudo} volta={estado.volta} />

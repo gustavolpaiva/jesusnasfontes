@@ -126,3 +126,12 @@ export function metaDoTema(estudos: number, notas: readonly NotaLida[]): string 
   }
   return partes.join(" · ");
 }
+
+export const PAGINA_DO_TEMA = {
+  eyebrow: "Tema",
+  comecar: "Começar",
+  carregando: "Carregando o Tema.",
+  erro: "Não foi possível abrir o Tema agora. Tente de novo.",
+  tentarDeNovo: "Tentar de novo",
+  menu: "Temas",
+} as const;

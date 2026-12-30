@@ -362,6 +362,7 @@ test("recuperação pelo dono do banco: tudo do segundo fator antigo morre e a p
 const PUBLICAS = new Set([
   "/",
   "/estudo-aberto",
+  "/temas/[tema]",
   "/sobre",
   "/entrar",
   "/entrar/confirmar",

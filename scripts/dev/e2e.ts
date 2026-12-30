@@ -19,6 +19,8 @@ import {
   semearTexto,
 } from "../../tests/support/preparar-banco";
 
+import { semearTemas } from "../../tests/support/temas-e2e";
+
 // Executor de e2e isolado: cada execução tem banco, porta e diretório de build próprios,
 // então duas execuções ao mesmo tempo não se atrapalham.
 
@@ -65,6 +67,7 @@ async function main(): Promise<number> {
     await semearFontesDoRegistro(path.resolve("content/acervo/fontes"), envBanco);
     // A semente do Mapa (plano 03-35): sete versículos com texto de teste, falas, lemas, nós e Ligações dos cenários nomeados.
     await semearMapaDeTeste(envBanco);
+    await semearTemas(envBanco);
     cloudflareFicticia = await iniciarCloudflareFicticia({ roteiro: roteiroEco });
     const porta = await portaLivre();
     const filho = spawn("pnpm", ["exec", "playwright", "test", ...process.argv.slice(2)], {
