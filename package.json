@@ -74,6 +74,8 @@
     "ingest:biblia": "tsx scripts/ingest/biblia-livre.ts",
     "content:validate": "tsx scripts/content/validar.ts",
     "content:load": "tsx scripts/content/carregar.ts",
+    "temas:validate": "tsx scripts/temas/validar.ts",
+    "temas:carregar": "tsx scripts/temas/carregar.ts",
     "acervo:baixar": "tsx scripts/ingest/acervo-baixar.ts",
     "acervo:derivar": "tsx scripts/ingest/acervo-derivar.ts",
     "acervo:extrato": "tsx scripts/acervo/extrato-fonte.ts",

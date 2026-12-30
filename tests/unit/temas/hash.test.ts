@@ -1,9 +1,15 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
-import { esquemaNotasDoTema, hashDaNota, type NotaDoArquivo } from "@/modules/temas/esquema";
+import {
+  esquemaNotasDoTema,
+  hashDaNota,
+  hashDoGlossario,
+  type NotaDoArquivo,
+} from "@/modules/temas/esquema";
 
 const PASTA = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -67,5 +73,38 @@ describe("hashDaNota", () => {
     const n = nota("nota-variante-teste");
     const { termo: _t, eco: _e, ...semCampos } = n;
     expect(hashDaNota(semCampos as NotaDoArquivo)).toBe(hashDaNota(n));
+  });
+});
+
+describe("hashDoGlossario", () => {
+  const termo = { termo: "Termo sintético", definicao: "Uma definição." };
+  const termos = [termo];
+
+  it("fixa o prefixo e o JSON canônico da receita O9", () => {
+    const esperado = createHash("sha256")
+      .update(
+        'jnf-glossario-v1\n[{"definicao":"Uma definição.","termo":"Termo sintético"}]',
+        "utf8",
+      )
+      .digest("hex");
+    expect(hashDoGlossario(termos)).toBe(esperado);
+  });
+
+  it("normaliza espaços e ordena chaves sem mudar o carimbo", () => {
+    expect(hashDoGlossario([{ definicao: " Uma  definição.\n", termo: "Termo   sintético" }])).toBe(
+      hashDoGlossario(termos),
+    );
+  });
+
+  it("muda com a definição, o termo, a inclusão ou a ordem da lista", () => {
+    const outro = { termo: "Outro termo", definicao: "Outra definição." };
+    expect(hashDoGlossario([{ ...termo, definicao: "Definição alterada." }])).not.toBe(
+      hashDoGlossario(termos),
+    );
+    expect(hashDoGlossario([{ ...termo, termo: "Termo diferente" }])).not.toBe(
+      hashDoGlossario(termos),
+    );
+    expect(hashDoGlossario([...termos, outro])).not.toBe(hashDoGlossario(termos));
+    expect(hashDoGlossario([...termos, outro])).not.toBe(hashDoGlossario([outro, ...termos]));
   });
 });

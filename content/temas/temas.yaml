@@ -1,0 +1,9 @@
+- id: sermao-do-monte
+  nome: Sermão do Monte
+  resumo: Cinco Estudos para acompanhar a leitura do Sermão do Monte.
+  estudos:
+    - as-bem-aventurancas
+    - a-justica-maior
+    - em-segredo-esmola-oracao-jejum
+    - tesouro-e-ansiedade
+    - ouvir-e-praticar

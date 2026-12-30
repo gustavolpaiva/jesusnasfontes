@@ -298,3 +298,10 @@ export function hashDaNota(nota: NotaDoArquivo): string {
     .update(`jnf-nota-v1\n${canonico(conteudo)}`, "utf8")
     .digest("hex");
 }
+
+/** Carimbo da lista de termos, com a mesma normalização usada nas notas. */
+export function hashDoGlossario(termos: readonly { termo: string; definicao: string }[]): string {
+  return createHash("sha256")
+    .update(`jnf-glossario-v1\n${canonico(termos)}`, "utf8")
+    .digest("hex");
+}
