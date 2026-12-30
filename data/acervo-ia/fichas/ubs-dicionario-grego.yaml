@@ -44,14 +44,14 @@ itens:
     trecho_original: "pertaining to being perfect in the sense of not lacking any moral quality"
     confianca: alta
   - tipo: trecho
-    texto_pt: "Comentário do verbete de teleios. Admite que em Mateus 5:48 a palavra possa indicar também maturidade de conduta, mas diz que ela costuma ser lida como perfeito, porque a comparação é com Deus."
-    pagina: "88.36"
-    trecho_original: "it is possible that τέλειος also means maturity of behavior, but it is usually interpreted as ‘being perfect,’ since the comparison is made with God"
+    texto_pt: "Comentário do verbete de teleios no sentido de maduro. Admite que em Mateus 5:48 a palavra possa indicar também maturidade de conduta, mas diz que ela costuma ser lida como perfeito, porque a comparação é com Deus."
+    pagina: "88.100"
+    trecho_original: "also means maturity of behavior, but it is usually interpreted as ‘being perfect,’ since the comparison is made with God"
     confianca: alta
   - tipo: trecho
     texto_pt: "Comentário do verbete de epiousios, cujo sentido principal no dicionário é diário. Admite outros sentidos para Mateus 6:11 e aponta, como uma razão da dificuldade, que a palavra pode ter sido criada pelos autores dos evangelhos, observação que atribui a Orígenes."
     pagina: "67.183"
-    trecho_original: "One reason for the difficulties involved in determining the meaning of ἐπιούσιος is the fact that, as Origen stated, it may very well have been coined by the Gospel writers."
+    trecho_original: "as Origen stated, it may very well have been coined by the Gospel writers"
     confianca: alta
   - tipo: trecho
     texto_pt: "Verbete de mamonas. Define a palavra como riqueza e bens, com conotação fortemente negativa. Cita Mateus 6:24."

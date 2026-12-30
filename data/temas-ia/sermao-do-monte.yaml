@@ -1,0 +1,253 @@
+tema: sermao-do-monte
+revisao: 1
+proposta: { fornecedor: anthropic, modelo: "Claude Fable 5.2" }
+glossario:
+  conferencia: { fornecedor: openai, modelo: "gpt-6.1-sol", data: "2026-12-30", veredito: sustenta, hash: f54db284f1897f88d52d34f81c5f2bfa83060341061b98dc3db2c43b532d4b0b }
+  termos:
+    - termo: Manuscrito
+      definicao: Cópia do texto feita à mão. Os evangelhos chegaram até nós em cópias, não nos originais, e as cópias nem sempre trazem as mesmas palavras.
+    - termo: Testemunho
+      definicao: Um manuscrito citado como prova de uma leitura. Dizer que um testemunho traz uma frase é dizer que ela está escrita naquela cópia.
+    - termo: Variante
+      definicao: Ponto do texto em que os manuscritos não trazem as mesmas palavras. Cada forma encontrada é uma leitura.
+    - termo: Primeira mão
+      definicao: O que o copista escreveu ao produzir o manuscrito, antes de qualquer correção.
+    - termo: Corretor
+      definicao: Quem alterou um manuscrito depois de escrito, acrescentando, riscando ou trocando palavras. As transcrições lidas distinguem a primeira mão das correções que identificam.
+    - termo: Transcrição
+      definicao: O texto de um manuscrito copiado para leitura por quem o estudou, com marcas do que está apagado, corrigido, abreviado ou reconstruído. Não é a imagem do manuscrito.
+    - termo: Edição do texto grego
+      definicao: Texto grego do Novo Testamento impresso por editores, que escolhem uma leitura em cada variante. Edições diferentes fazem escolhas diferentes.
+    - termo: Textus Receptus
+      definicao: Nome de uma forma impressa do texto grego do Novo Testamento. Nas notas aparece como TR. Na tabela de edições que as notas citam, o TR é a edição de Scrivener, de 1894.
+    - termo: Texto Bizantino
+      definicao: Nome de uma forma do texto grego do Novo Testamento. Nas notas aparece como Bizantino. Na tabela de edições que as notas citam, é a edição de Robinson e Pierpont, de 2005.
+    - termo: Doxologia
+      definicao: Frase curta de louvor a Deus que encerra uma oração.
+    - termo: Léxico
+      definicao: Dicionário de uma língua antiga, que registra os sentidos de cada palavra e os lugares em que ela ocorre.
+    - termo: Transliteração
+      definicao: Escrita de uma palavra grega com letras do nosso alfabeto, para quem não lê grego.
+notas:
+  - id: sdm-mt-5-3-p1
+    conferencia: { fornecedor: openai, modelo: "gpt-6.1-sol", data: "2026-12-30", veredito: sustenta, hash: 982da0db2b2143d28f01c54af0c5f7665ae01426eada9a547e5f581e500402f4 }
+    tipo: palavra
+    versiculo: "Mt 5:3"
+    termo: μακάριος
+    titulo: "\"Bem-aventurados\" em Mateus 5:3"
+    resumo: A palavra grega que abre cada bem-aventurança é makarios. Um léxico a explica com as palavras inglesas blessed e happy, e outro só com happy. O primeiro registra o uso em felicitações.
+    texto: O léxico de Abbott-Smith explica makarios com duas palavras inglesas, blessed e happy, que aqui vertemos por abençoado e feliz. Ele acrescenta que o termo aparece sobretudo em felicitações e que, nelas, o verbo de ligação costuma ficar de fora. É o que se vê em Mateus 5:3 e nos versículos seguintes, que começam pela palavra e só depois dizem quem é felicitado. O dicionário das Sociedades Bíblicas Unidas dá só happy e define o termo como estar feliz, com a ideia de desfrutar de circunstâncias favoráveis. A nota não diz qual das duas palavras portuguesas traduz melhor o versículo. A passagem do inglês dos léxicos para o português é nossa, não deles.
+    grau: consenso
+    citacoes:
+      - { alvo: ficha, ficha: abbott-smith, item: trecho-3, trecho: "esp. in congratulations, usually with the omission of the copula", idioma: en }
+      - { alvo: ficha, ficha: ubs-dicionario-grego, item: trecho-2, trecho: "pertaining to being happy, with the implication of enjoying favorable circumstances", idioma: en }
+      - { alvo: passagem, referencia: "Mt 5:3", edicao: n4 }
+  - id: sdm-mt-5-18-p1
+    conferencia: { fornecedor: openai, modelo: "gpt-6.1-sol", data: "2026-12-30", veredito: sustenta, hash: 2faa5cde63fb3e90ff440b6942219444511a82bc91ea646c4058e39b80fefbc6 }
+    tipo: palavra
+    versiculo: "Mt 5:18"
+    termo: ἰῶτα
+    titulo: "\"Nem um i\" em Mateus 5:18"
+    resumo: O "i" de Mateus 5:18 é, no grego, iota, o nome de uma letra. O léxico lido a descreve como a menor letra, e a Bíblia Livre anota ao pé do versículo que o literal é a letra iota.
+    texto: A Bíblia Livre traduz "nem um i" e explica em nota que, literalmente, o texto traz a letra grega iota. O léxico de Abbott-Smith define a palavra como iota, liga-a à letra hebraica correspondente e a descreve como a menor letra, citando este versículo. A imagem do versículo, portanto, é a do menor sinal da escrita. A nota não trata da segunda palavra da frase, que a Bíblia Livre traduz por "til". O verbete dela não foi lido.
+    grau: consenso
+    citacoes:
+      - { alvo: ficha, ficha: abbott-smith, item: trecho-1, trecho: "iota (Heb. י, i.e. the smallest letter): Mt 5:18", idioma: en }
+      - { alvo: passagem, referencia: "Mt 5:18", edicao: n4 }
+  - id: sdm-mt-5-20-p1
+    conferencia: { fornecedor: openai, modelo: "gpt-6.1-sol", data: "2026-12-30", veredito: sustenta, hash: 9ab5eb48d151dd279ebd97f6365d2bdfe41db0f339a27bdb5f8a465a191f835f }
+    tipo: palavra
+    versiculo: "Mt 5:20"
+    termo: δικαιοσύνη
+    titulo: "\"Justiça\" em Mateus 5:20"
+    resumo: Dikaiosyne é a palavra que a Bíblia Livre verte por justiça. Nos léxicos lidos ela nomeia a conduta conforme a vontade de Deus. Em Mateus 6:1 ela volta, mas só em parte dos manuscritos.
+    texto: O léxico de Abbott-Smith define dikaiosyne, em sentido amplo, como retidão, a conformidade com a vontade divina em propósito, pensamento e ação. O dicionário das Sociedades Bíblicas Unidas a define, para este versículo, como o ato de fazer o que Deus requer. A mesma palavra reaparece em Mateus 6:1, mas apenas na leitura de parte dos manuscritos. Outros trazem ali a palavra para esmola, como mostra a nota de variante daquele versículo. Para 6:1, o dicionário registra dois sentidos possíveis, as práticas que a religião exige e a doação a quem precisa. A Bíblia Livre TR anota ali que o literal da outra leitura é "justiça".
+    grau: consenso
+    citacoes:
+      - { alvo: ficha, ficha: abbott-smith, item: trecho-4, trecho: "righteousness, conformity to the Divine will in purpose, thought and action", idioma: en }
+      - { alvo: ficha, ficha: ubs-dicionario-grego, item: trecho-3, trecho: "the act of doing what God requires", idioma: en }
+      - { alvo: ficha, ficha: ubs-dicionario-grego, item: trecho-4, trecho: "observances or practices required by one’s religion", idioma: en }
+      - { alvo: ficha, ficha: ubs-dicionario-grego, item: trecho-5, trecho: "giving to those in need as an act of mercy", idioma: en }
+      - { alvo: passagem, referencia: "Mt 5:20", edicao: n4 }
+      - { alvo: passagem, referencia: "Mt 6:1", edicao: tr }
+  - id: sdm-mt-5-22-v1
+    conferencia: { fornecedor: openai, modelo: "gpt-6.1-sol", data: "2026-12-30", veredito: sustenta, hash: 39bd04bfd98019c07833b62a35afa295f3c43c805231877df3d4c58e166ffd8f }
+    tipo: variante
+    versiculo: "Mt 5:22"
+    titulo: "\"Sem razão\" em Mateus 5:22"
+    resumo: Parte dos manuscritos traz "sem razão" depois de "irar contra seu irmão". Dos cinco testemunhos lidos, dois trazem a expressão e três não. Num deles, um corretor a acrescentou.
+    texto: Lemos a transcrição de cinco manuscritos neste versículo. O Vaticano não traz a palavra grega eike, que a Bíblia Livre TR verte por "sem razão". O Sinaítico também não a trazia na primeira mão, e um corretor a acrescentou depois. O papiro P64 está preservado só em parte, com letras reconstruídas, e no que resta a palavra não aparece. Beza e o Washingtoniano a trazem. Segundo o TAGNT, as edições que imprimem a palavra são as que ele lista como Treg, TR e Byz, sendo as duas últimas o Textus Receptus e o texto Bizantino. As duas edições da Bíblia Livre divergem aqui, e cada uma registra a outra leitura em nota. A nota fala só destes cinco testemunhos. Ela não diz qual leitura é a mais antiga nem quando a palavra entrou no texto.
+    grau: consenso
+    testemunhos:
+      - { sigla: "01", nome: Sinaítico, leitura: omite, detalhe: "A primeira mão omite. Um corretor acrescenta a palavra.", datacao: "século IV no catálogo do INTF" }
+      - { sigla: "03", nome: Vaticano, leitura: omite, datacao: "século IV no catálogo do INTF" }
+      - { sigla: "05", nome: Beza, leitura: traz, datacao: "século V no catálogo do INTF" }
+      - { sigla: "032", nome: Washingtoniano, leitura: traz, datacao: "século V no catálogo do INTF" }
+      - { sigla: "P64", nome: Papiro 64, leitura: omite, detalhe: "Texto preservado em parte, com letras reconstruídas na transcrição.", datacao: "século III no catálogo do INTF" }
+    citacoes:
+      - { alvo: ficha, ficha: ntvmr-transcricoes, item: trecho-1 }
+      - { alvo: ficha, ficha: ntvmr-transcricoes, item: trecho-2 }
+      - { alvo: ficha, ficha: ntvmr-transcricoes, item: trecho-3, trecho: "αυτου εικη ενοχος εσται τη κρισει", idioma: grc }
+      - { alvo: ficha, ficha: ntvmr-transcricoes, item: trecho-4 }
+      - { alvo: ficha, ficha: ntvmr-transcricoes, item: trecho-5 }
+      - { alvo: ficha, ficha: tagnt-stepbible, item: trecho-1, trecho: "'in vain' is only in traditional manuscripts (Treg+TR+Byz)", idioma: en }
+      - { alvo: passagem, referencia: "Mt 5:22", edicao: n4 }
+      - { alvo: passagem, referencia: "Mt 5:22", edicao: tr }
+  - id: sdm-mt-5-41-p1
+    conferencia: { fornecedor: openai, modelo: "gpt-6.1-sol", data: "2026-12-30", veredito: sustenta, hash: 0075e20c0faebf3f02be830992d4a0385e31258148574e50402fcf97403d6dd2 }
+    tipo: palavra
+    versiculo: "Mt 5:41"
+    termo: ἀγγαρεύω
+    titulo: "\"Obrigar a caminhar\" em Mateus 5:41"
+    resumo: O verbo de Mateus 5:41 é angareuo, que os léxicos lidos definem como requisitar alguém para um serviço. Epicteto usa o substantivo da mesma família para um soldado que toma um animal.
+    texto: O léxico de Abbott-Smith define angareuo como recrutar para o serviço público e, daí, obrigar alguém a prestar um serviço. O dicionário das Sociedades Bíblicas Unidas é mais concreto e fala em forçar civis a carregar uma carga por alguma distância, acrescentando que soldados romanos tinham autoridade para exigir esse serviço. O filósofo Epicteto não usa o verbo, e sim o substantivo angareia. Ele aconselha a não resistir quando houver requisição e um soldado puser a mão no jumento. O tradutor George Long anota que a palavra tem origem persa, que ali significa a tomada de animais para uso militar, e remete a Mateus 5:41. A nota não data o texto de Epicteto, porque essa data não foi lida na origem.
+    grau: consenso
+    citacoes:
+      - { alvo: ficha, ficha: abbott-smith, item: trecho-2, trecho: "to impress into public service, employ a courier; hence, to compel to perform a service", idioma: en }
+      - { alvo: ficha, ficha: ubs-dicionario-grego, item: trecho-1, trecho: "to force civilians to carry a load for some distance (in NT times Roman soldiers had the authority to enforce such service)", idioma: en }
+      - { alvo: ficha, ficha: epicteto-discursos, item: trecho-1, trecho: "ἂν δʼ ἀγγαρεία ᾖ καὶ στρατιώτης ἐπιλάβηται, ἄφες", idioma: grc }
+      - { alvo: ficha, ficha: epicteto-discursos, item: trecho-2, trecho: "It means here the seizure of animals for military purposes when it is necessary.", idioma: en }
+      - { alvo: passagem, referencia: "Mt 5:41", edicao: n4 }
+  - id: sdm-mt-5-44-v1
+    conferencia: { fornecedor: openai, modelo: "gpt-6.1-sol", data: "2026-12-30", veredito: sustenta, hash: 8f0a21edb9e23267593841e6785b6ff94305c5bfaf81356138bc98067736856e }
+    tipo: variante
+    versiculo: "Mt 5:44"
+    titulo: A frase longa de Mateus 5:44
+    resumo: Parte dos manuscritos traz "bendizei os que vos maldizem, fazei bem aos que vos odeiam" entre o amor aos inimigos e a oração. Dos quatro testemunhos lidos, dois trazem a frase e dois não.
+    texto: Lemos a transcrição de quatro manuscritos neste versículo. O Sinaítico e o Vaticano trazem a forma curta, em que o amor aos inimigos é seguido diretamente pela oração pelos que perseguem. Beza e o Washingtoniano trazem a forma longa, com as duas ordens a mais e com "maltratam" ao lado de "perseguem". Em Beza, um corretor trocou uma palavra dentro dessa frase. Segundo o TAGNT, a forma longa é a do Textus Receptus e do texto Bizantino. A Bíblia Livre traz a forma curta e registra a longa em nota, com a indicação de comparar com Lucas 6:27 e 28. A Bíblia Livre TR traz a longa. A nota fala só destes quatro testemunhos. Ela não diz qual forma é a mais antiga.
+    grau: consenso
+    testemunhos:
+      - { sigla: "01", nome: Sinaítico, leitura: omite, detalhe: "Forma curta, na primeira mão.", datacao: "século IV no catálogo do INTF" }
+      - { sigla: "03", nome: Vaticano, leitura: omite, detalhe: "Forma curta.", datacao: "século IV no catálogo do INTF" }
+      - { sigla: "05", nome: Beza, leitura: traz, detalhe: "Forma longa. Um corretor troca uma palavra dentro dela.", datacao: "século V no catálogo do INTF" }
+      - { sigla: "032", nome: Washingtoniano, leitura: traz, detalhe: "Forma longa.", datacao: "século V no catálogo do INTF" }
+    citacoes:
+      - { alvo: ficha, ficha: ntvmr-transcricoes, item: trecho-6 }
+      - { alvo: ficha, ficha: ntvmr-transcricoes, item: trecho-7 }
+      - { alvo: ficha, ficha: ntvmr-transcricoes, item: trecho-8 }
+      - { alvo: ficha, ficha: ntvmr-transcricoes, item: trecho-9, trecho: "ευλογειται τους καταρωμενους υμας καλως ποιειται τοις μισουσιν υμας προσευχεσθαι υπερ των επηρεαζοντων υμας και διωκοντων υμας", idioma: grc }
+      - { alvo: ficha, ficha: tagnt-stepbible, item: trecho-2, trecho: "'mistreating you and' is only in traditional manuscripts (TR+Byz)", idioma: en }
+      - { alvo: passagem, referencia: "Mt 5:44", edicao: n4 }
+      - { alvo: passagem, referencia: "Mt 5:44", edicao: tr }
+  - id: sdm-mt-5-48-p1
+    tipo: palavra
+    versiculo: "Mt 5:48"
+    termo: τέλειος
+    titulo: "\"Perfeitos\" em Mateus 5:48"
+    resumo: Teleios é a palavra vertida por perfeitos. Nos léxicos lidos, ela pode significar maduro, completo ou perfeito. Para este versículo, os dois apontam o sentido de perfeito.
+    texto: O léxico de Abbott-Smith abre o verbete de teleios com uma lista de sentidos, que vai de acabado e maduro a completo e perfeito. Para Mateus 5:48 ele escolhe completo, perfeito, e explica que ali a palavra exprime a ideia simples de bondade completa, sem referência à maturidade. O dicionário das Sociedades Bíblicas Unidas põe o versículo no sentido de perfeito, entendido como não faltar nenhuma qualidade moral. O mesmo dicionário admite que a palavra possa indicar aqui também a maturidade de conduta, mas diz que ela costuma ser lida como perfeito, porque a comparação é feita com Deus. A nota registra as duas leituras e não escolhe entre elas.
+    grau: posicao-majoritaria
+    citacoes:
+      - { alvo: ficha, ficha: abbott-smith, item: trecho-5, trecho: "complete, perfect (expressing the simple idea of complete goodness, without reference either to maturity", idioma: en }
+      - { alvo: ficha, ficha: ubs-dicionario-grego, item: trecho-6, trecho: "pertaining to being perfect in the sense of not lacking any moral quality", idioma: en }
+      - { alvo: ficha, ficha: ubs-dicionario-grego, item: trecho-7, trecho: "also means maturity of behavior, but it is usually interpreted as ‘being perfect,’ since the comparison is made with God", idioma: en }
+      - { alvo: passagem, referencia: "Mt 5:48", edicao: n4 }
+  - id: sdm-mt-6-1-v1
+    conferencia: { fornecedor: openai, modelo: "gpt-6.1-sol", data: "2026-12-30", veredito: sustenta, hash: 2c8b5eb6e9eec67f9646fcbd6ced3c4527d97e81a5038211041b6494b3c34243 }
+    tipo: variante
+    versiculo: "Mt 6:1"
+    titulo: "\"Justiça\" ou \"esmola\" em Mateus 6:1"
+    resumo: Os manuscritos divergem numa palavra do primeiro versículo do capítulo 6. Dos quatro testemunhos lidos, três trazem a palavra para justiça e um traz a palavra para esmola.
+    texto: Lemos a transcrição de quatro manuscritos neste versículo. O Vaticano e Beza trazem dikaiosyne, a palavra para justiça. O Sinaítico também a traz na primeira mão. Nele, um corretor a trocou por outra palavra e um segundo corretor restaurou a leitura original. O Washingtoniano traz eleemosyne, a palavra para esmola. Segundo o TAGNT, as edições que ele lista como NA28, NA27, Tyn, SBL, WH e Treg imprimem a palavra para justiça, enquanto o Textus Receptus e o texto Bizantino imprimem a palavra para esmola. A Bíblia Livre traduz por "boa ação" e a Bíblia Livre TR por "esmola", com nota que registra a diferença. A nota fala só destes quatro testemunhos e não discute o sentido da palavra, que está na nota de Mateus 5:20.
+    grau: consenso
+    testemunhos:
+      - { sigla: "01", nome: Sinaítico, leitura: outra, detalhe: "Justiça na primeira mão. Um corretor troca a palavra e outro a restaura.", datacao: "século IV no catálogo do INTF" }
+      - { sigla: "03", nome: Vaticano, leitura: outra, detalhe: "Traz a palavra para justiça.", datacao: "século IV no catálogo do INTF" }
+      - { sigla: "05", nome: Beza, leitura: outra, detalhe: "Traz a palavra para justiça.", datacao: "século V no catálogo do INTF" }
+      - { sigla: "032", nome: Washingtoniano, leitura: outra, detalhe: "Traz a palavra para esmola.", datacao: "século V no catálogo do INTF" }
+    citacoes:
+      - { alvo: ficha, ficha: ntvmr-transcricoes, item: trecho-10 }
+      - { alvo: ficha, ficha: ntvmr-transcricoes, item: trecho-11 }
+      - { alvo: ficha, ficha: ntvmr-transcricoes, item: trecho-12 }
+      - { alvo: ficha, ficha: ntvmr-transcricoes, item: trecho-13, trecho: "προσεχετε την ελεημοσυνην υμων μη ποιειν", idioma: grc }
+      - { alvo: ficha, ficha: tagnt-stepbible, item: trecho-3, trecho: "'righteousness' in older manuscripts (NA28+NA27+Tyn+SBL+WH+Treg)", idioma: en }
+      - { alvo: passagem, referencia: "Mt 6:1", edicao: n4 }
+      - { alvo: passagem, referencia: "Mt 6:1", edicao: tr }
+  - id: sdm-mt-6-4-v1
+    conferencia: { fornecedor: openai, modelo: "gpt-6.1-sol", data: "2026-12-30", veredito: sustenta, hash: 9de7ccaf541ad9073d4ad591a1d4ee45349b1a9137a99ab9b921e13495698d27 }
+    tipo: variante
+    versiculo: "Mt 6:4"
+    titulo: "\"Em público\" em Mateus 6:4, 6:6 e 6:18"
+    resumo: Três versículos terminam, em parte dos manuscritos, com "em público" depois de "te recompensará". Dos quatro testemunhos lidos, só um traz a expressão, e só em 6:4 e 6:6.
+    texto: A mesma diferença aparece três vezes no capítulo 6, sobre a esmola, a oração e o jejum. Lemos a transcrição de quatro manuscritos em cada versículo. Em 6:4 e em 6:6, o Sinaítico, o Vaticano e Beza terminam a frase na recompensa, e só o Washingtoniano acrescenta "em público". Em 6:18, nenhum dos quatro traz a expressão. Segundo o TAGNT, em 6:4 e 6:6 ela está no Textus Receptus e no texto Bizantino, e em 6:18 só no Textus Receptus. A Bíblia Livre TR traz "em público" nos três versículos, com nota em cada um, e a Bíblia Livre não traz em nenhum. A nota fala só destes quatro testemunhos. Ela não diz como a expressão entrou no texto.
+    grau: consenso
+    testemunhos:
+      - { sigla: "01", nome: Sinaítico, leitura: omite, detalhe: "Omite nos três versículos.", datacao: "século IV no catálogo do INTF" }
+      - { sigla: "03", nome: Vaticano, leitura: omite, detalhe: "Omite nos três versículos.", datacao: "século IV no catálogo do INTF" }
+      - { sigla: "05", nome: Beza, leitura: omite, detalhe: "Omite nos três versículos.", datacao: "século V no catálogo do INTF" }
+      - { sigla: "032", nome: Washingtoniano, leitura: traz, detalhe: "Traz em 6:4 e 6:6. Omite em 6:18.", datacao: "século V no catálogo do INTF" }
+    citacoes:
+      - { alvo: ficha, ficha: ntvmr-transcricoes, item: trecho-14 }
+      - { alvo: ficha, ficha: ntvmr-transcricoes, item: trecho-15 }
+      - { alvo: ficha, ficha: ntvmr-transcricoes, item: trecho-16 }
+      - { alvo: ficha, ficha: ntvmr-transcricoes, item: trecho-17, trecho: "εν τω κρυπτω αυτος αποδωσι σοι εν τω φανερω", idioma: grc }
+      - { alvo: ficha, ficha: tagnt-stepbible, item: trecho-4, trecho: "'in <the> public.' is only in traditional manuscripts (TR+Byz)", idioma: en }
+      - { alvo: ficha, ficha: tagnt-stepbible, item: trecho-6, trecho: "'in <the> public.' is only in traditional manuscripts (TR)", idioma: en }
+      - { alvo: passagem, referencia: "Mt 6:4", edicao: n4 }
+      - { alvo: passagem, referencia: "Mt 6:4", edicao: tr }
+  - id: sdm-mt-6-11-p1
+    tipo: palavra
+    versiculo: "Mt 6:11"
+    termo: ἐπιούσιος
+    titulo: "\"De cada dia\" em Mateus 6:11"
+    resumo: Epiousios, a palavra vertida por "de cada dia", só aparece, no Novo Testamento, na frase sobre o pão. Um léxico registra três derivações possíveis, cada uma com um sentido diferente.
+    texto: O léxico de Abbott-Smith, que trata do grego do Novo Testamento, diz que epiousios só é encontrada na expressão do pão, em Mateus 6:11 e em Lucas 11:3. Ele registra que várias derivações encontram apoio e que cada uma aponta para um sentido. Conforme a derivação, o pão seria o do dia seguinte, o necessário para a subsistência ou o que pertence ao dia. O léxico informa ainda que a tradução por "de cada dia" se apoia na versão latina. O dicionário das Sociedades Bíblicas Unidas dá "diário" como sentido e admite os outros. Ele aponta como uma razão da dificuldade a possibilidade de a palavra ter sido criada pelos próprios evangelistas, e atribui essa observação a Orígenes. A nota não escolhe entre os sentidos.
+    grau: disputada
+    citacoes:
+      - { alvo: ficha, ficha: abbott-smith, item: trecho-6, trecho: "Several derivations find support, each pointing to a different meaning.", idioma: en }
+      - { alvo: ficha, ficha: ubs-dicionario-grego, item: trecho-8, trecho: "as Origen stated, it may very well have been coined by the Gospel writers", idioma: en }
+      - { alvo: passagem, referencia: "Mt 6:11", edicao: n4 }
+  - id: sdm-mt-6-13-v1
+    conferencia: { fornecedor: openai, modelo: "gpt-6.1-sol", data: "2026-12-30", veredito: sustenta, hash: 73bcc348e37db686d99486d064187b018912fe0bfc61e4fb6b5f4c9662fd5fdb }
+    tipo: variante
+    versiculo: "Mt 6:13"
+    titulo: O fim do Pai Nosso em Mateus 6:13
+    resumo: Parte dos manuscritos encerra a oração com "porque teu é o Reino, o poder e a glória". Dos quatro testemunhos lidos, três terminam em "livra-nos do mal" e um traz a frase final.
+    texto: Lemos a transcrição de quatro manuscritos neste versículo. O Sinaítico, o Vaticano e Beza terminam a oração no pedido de livramento do mal. O Washingtoniano traz em seguida a doxologia, com o reino, o poder e a glória. Segundo o TAGNT, a doxologia está no Textus Receptus e no texto Bizantino. As duas edições da Bíblia Livre trazem a frase. A Bíblia Livre a põe entre sinais e informa em nota que ela vem dessas duas bases, e a Bíblia Livre TR a traz sem sinais. A Didaquê, na tradução inglesa de Lightfoot que está no Acervo, encerra a mesma oração com uma forma mais curta, que fala do poder e da glória e não menciona o reino. O grego da Didaquê não foi lido. A nota não diz quando a frase passou a ser copiada no evangelho.
+    grau: consenso
+    testemunhos:
+      - { sigla: "01", nome: Sinaítico, leitura: omite, datacao: "século IV no catálogo do INTF" }
+      - { sigla: "03", nome: Vaticano, leitura: omite, datacao: "século IV no catálogo do INTF" }
+      - { sigla: "05", nome: Beza, leitura: omite, datacao: "século V no catálogo do INTF" }
+      - { sigla: "032", nome: Washingtoniano, leitura: traz, datacao: "século V no catálogo do INTF" }
+    citacoes:
+      - { alvo: ficha, ficha: ntvmr-transcricoes, item: trecho-18 }
+      - { alvo: ficha, ficha: ntvmr-transcricoes, item: trecho-19 }
+      - { alvo: ficha, ficha: ntvmr-transcricoes, item: trecho-20 }
+      - { alvo: ficha, ficha: ntvmr-transcricoes, item: trecho-21, trecho: "οτι σου εστιν η βασιλεια και η δυναμεις και η δοξα εις τους αιωνας αμην", idioma: grc }
+      - { alvo: ficha, ficha: tagnt-stepbible, item: trecho-5, trecho: "'Since of you is the kingdom and the power and the glory into the ages Amen.' is only in traditional manuscripts (TR+Byz)", idioma: en }
+      - { alvo: paragrafo, fonte: didaque, ref: "ii.xii-p48.3", trecho: "for Thine is the power and the glory for ever and ever", idioma: en }
+      - { alvo: passagem, referencia: "Mt 6:13", edicao: n4 }
+      - { alvo: passagem, referencia: "Mt 6:13", edicao: tr }
+  - id: sdm-mt-6-24-p1
+    conferencia: { fornecedor: openai, modelo: "gpt-6.1-sol", data: "2026-12-30", veredito: sustenta, hash: 5d5284b8a9a04e4b2c1a492ee4598b36fb169380c77af9114e3980420f9bfab9 }
+    tipo: palavra
+    versiculo: "Mt 6:24"
+    termo: μαμωνᾶς
+    titulo: "\"Riquezas\" em Mateus 6:24"
+    resumo: A palavra grega de Mateus 6:24 é mamonas. Um léxico a registra como palavra de origem aramaica e a explica como riqueza. Um dicionário a define como riqueza com tom fortemente negativo.
+    texto: O versículo opõe o serviço a Deus ao serviço a mamonas. O léxico de Abbott-Smith registra a palavra como de origem aramaica e a explica com duas palavras inglesas, mammon e riches, citando este versículo e três passagens de Lucas 16. O dicionário das Sociedades Bíblicas Unidas a define como riqueza e bens, com conotação fortemente negativa. A nota registra a origem que o primeiro dá e o sentido que os dois dão. Ela não afirma por que o evangelho conserva a palavra em vez de traduzi-la, porque nenhum dos verbetes lidos trata disso.
+    grau: consenso
+    citacoes:
+      - { alvo: ficha, ficha: abbott-smith, item: trecho-7, trecho: "(Aram. מָמוֺנָא), mammon, riches: Mt 6:24, Lk 16:9, 11, 13.", idioma: en }
+      - { alvo: ficha, ficha: ubs-dicionario-grego, item: trecho-9, trecho: "wealth and riches, with a strongly negative connotation", idioma: en }
+      - { alvo: passagem, referencia: "Mt 6:24", edicao: n4 }
+  - id: sdm-mt-6-33-v1
+    conferencia: { fornecedor: openai, modelo: "gpt-6.1-sol", data: "2026-12-30", veredito: sustenta, hash: bf2f46713f1c0a6434f2339d3a4ab5797ef6d73ec7d9977b883a95aa5296245e }
+    tipo: variante
+    versiculo: "Mt 6:33"
+    titulo: "\"De Deus\" em Mateus 6:33"
+    resumo: Os manuscritos divergem em "o reino de Deus". Dos três testemunhos lidos, um traz "de Deus" e dois não. As edições do texto grego também se dividem neste ponto.
+    texto: Lemos a transcrição de três manuscritos neste versículo. O Sinaítico traz "o reino e a justiça dele", sem "de Deus". O Vaticano também não traz "de Deus" e inverte a ordem, pondo a justiça antes do reino. O Washingtoniano traz "o reino de Deus". A transcrição de Beza veio sem texto para este versículo, e por isso ele não foi lido. Aqui as edições não se separam como nos outros casos. Segundo o TAGNT, trazem "de Deus" as edições que ele lista como NA28, NA27, Tyn e Treg, além do Textus Receptus e do texto Bizantino, e não o trazem SBL e WH. A Bíblia Livre TR traduz "reino de Deus". A Bíblia Livre traduz "seu reino" e marca "seu" como palavra acrescentada.
+    grau: consenso
+    testemunhos:
+      - { sigla: "01", nome: Sinaítico, leitura: omite, datacao: "século IV no catálogo do INTF" }
+      - { sigla: "03", nome: Vaticano, leitura: omite, detalhe: "Omite e inverte a ordem, com a justiça antes do reino.", datacao: "século IV no catálogo do INTF" }
+      - { sigla: "032", nome: Washingtoniano, leitura: traz, datacao: "século V no catálogo do INTF" }
+    citacoes:
+      - { alvo: ficha, ficha: ntvmr-transcricoes, item: trecho-22 }
+      - { alvo: ficha, ficha: ntvmr-transcricoes, item: trecho-23 }
+      - { alvo: ficha, ficha: ntvmr-transcricoes, item: trecho-24, trecho: "ζητειται δε πρωτον την βασιλειαν του *θυ* και την δικαιωσυνην αυτου", idioma: grc }
+      - { alvo: ficha, ficha: tagnt-stepbible, item: trecho-7, trecho: "NA28+NA27+Tyn+Treg+TR+Byz", idioma: en }
+      - { alvo: passagem, referencia: "Mt 6:33", edicao: n4 }
+      - { alvo: passagem, referencia: "Mt 6:33", edicao: tr }

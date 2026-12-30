@@ -4,12 +4,12 @@
   "teto_fichas": 50,
   "teto_graus": 80,
   "retiradas": [],
-  "geracao": 2,
+  "geracao": 4,
   "arquivos": {
     "fichas/abbott-smith.yaml": {
-      "sha256": "c45fda5853e28d4a4fdc6b07ea2082e6d37944270168cd1802e2aba450dac051",
-      "bytes": 3930,
-      "revisao": 2
+      "sha256": "c343face5d7f1eb25e7c002cb096a73914de9b40036298c10da219e0b138ed61",
+      "bytes": 3616,
+      "revisao": 3
     },
     "fichas/allison-constructing-jesus.yaml": {
       "sha256": "1f9b245e9999c529f30faa9fa0eed1402bb735f5d39a6be4071b32fa7be36f42",
@@ -97,9 +97,9 @@
       "revisao": 1
     },
     "fichas/epicteto-discursos.yaml": {
-      "sha256": "652209705d63a378ddbf2b3e9fee02a7af66c079d65554c6b6d8c14dc879f6b3",
-      "bytes": 1957,
-      "revisao": 2
+      "sha256": "d80dbe287fd6e4b3034a87cfa0a0ca046d2d96f3f4b5384c43028b246ec3eb8a",
+      "bytes": 1878,
+      "revisao": 3
     },
     "fichas/evans-fabricating-jesus.yaml": {
       "sha256": "37613eabaee2d7f0b1470a7a96e1b00d9545aaaf60c1bac3b7e2e0b358e79ad4",
@@ -162,9 +162,9 @@
       "revisao": 1
     },
     "fichas/ntvmr-transcricoes.yaml": {
-      "sha256": "91ec3486c405f02b79942fd5fce052730dc9be84a0cbc61878d83e8471e89c42",
-      "bytes": 6448,
-      "revisao": 2
+      "sha256": "d02e2b4be48b79dc813ac6e5eb1390bf3a7a7ea70e6c4a3dc9a06017ca2dbcee",
+      "bytes": 6449,
+      "revisao": 3
     },
     "fichas/sanders-historical-figure-of-jesus.yaml": {
       "sha256": "e87aa5cd99cad754ba12b62e2db39907b09d6f6e054bb835ce099e32949ffef5",
@@ -182,9 +182,9 @@
       "revisao": 1
     },
     "fichas/tagnt-stepbible.yaml": {
-      "sha256": "a62335c395b4137b149b49d2b8fdacaaee578ac1e478bb9bc90c9895255f19bb",
-      "bytes": 3571,
-      "revisao": 2
+      "sha256": "ce2d4a0850a566de023d175edaaf97adad1f7410391984b24b29186b37f5c1a4",
+      "bytes": 3464,
+      "revisao": 3
     },
     "fichas/theissen-merz-historical-jesus.yaml": {
       "sha256": "023c82154686fb989de241a7d9a13fdfc2a1d17f414a07b6a4832406c7f66116",
@@ -192,9 +192,9 @@
       "revisao": 1
     },
     "fichas/ubs-dicionario-grego.yaml": {
-      "sha256": "9c93fa0acdf67d06d9f187e5a6cbf9ee3430d19247c4ec9a05af58922acc375f",
-      "bytes": 4180,
-      "revisao": 2
+      "sha256": "a46d5d6a5d2200f345d81967b9963712ede5100b6735d19f319dab00412266a7",
+      "bytes": 4057,
+      "revisao": 4
     },
     "fichas/van-voorst-jesus-outside-the-nt.yaml": {
       "sha256": "8200442583e72d36a55e9fd2855a0b55cebd425264dff0a465df4015392dfa4f",

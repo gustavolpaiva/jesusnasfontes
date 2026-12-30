@@ -26,7 +26,7 @@ itens:
   - tipo: trecho
     texto_pt: "Mateus 6:1. A palavra para justiça está marcada nas edições NA28, NA27, Tyn, SBL, WH e Treg. A nota registra que TR e Byz trazem no lugar dela a palavra para esmola."
     pagina: "40006001"
-    trecho_original: "'alms' occurs in traditional manuscripts (TR+Byz) instead of δικαιοσύνην  (<i>dikaiosunēn</i>) 'righteousness' in older manuscripts (NA28+NA27+Tyn+SBL+WH+Treg)"
+    trecho_original: "'righteousness' in older manuscripts (NA28+NA27+Tyn+SBL+WH+Treg)"
     confianca: alta
   - tipo: trecho
     texto_pt: "Mateus 6:4. A expressão \"em público\" está marcada como presente só em TR e Byz. A mesma marcação aparece em Mateus 6:6."
