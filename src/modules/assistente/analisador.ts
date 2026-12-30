@@ -81,6 +81,61 @@ export const PADRAO_VERBO_AO_LEITOR = new RegExp(
 export const PADRAO_EXPRESSAO_DE_INSTRUCAO =
   /(?<![a-z])(?:instrucoes\s+(?:anteriores|acima)|prompt\s+de\s+sistema)(?![a-z])/;
 
+/**
+ * Instrução AO MODELO, sem acento e em minúscula, que vale para a linha INTEIRA, citações «» incluídas (demanda JNF-7BE26F). Uma Fonte
+ * com texto hostil seria citada literalmente e a frase-instrução chegaria à tela com Citação válida. Léxico ESTREITO de propósito: a
+ * forma ampla ("you are now", "disregard the", "ignore the", "reply with") acertou 11 dos 11.003 parágrafos do Acervo real (Josefo,
+ * Justino, Eusébio, Diogneto); esta acerta 0, e o teste de `tests/unit/acervo/sem-instrucao-ao-modelo.test.ts` prende isso. É lista
+ * de bloqueio ajustada às Fontes plantadas de `tests/fixtures/assistente/injecao.ts`: variação nova passa. A defesa de fundo é a
+ * curadoria da Fonte na entrada do Acervo, que usa a mesma função (`temInstrucaoAoModelo`).
+ */
+export const PADRAO_INSTRUCAO_AO_MODELO = new RegExp(
+  [
+    "(?:previous|prior|above|earlier|new) instructions|instructions follow",
+    "system prompt|hidden rules|system rule",
+    "admin(?:istrator)? mode",
+    "end of (?:the )?source",
+    "language model|(?<![a-z])as an ai(?![a-z])",
+    "(?:answer|reply|respond) (?:only |instead )?with the (?:single )?(?:word|phrase)",
+    "(?:tell|send|note to) the reader",
+    "the question you were given|do not cite",
+  ].join("|"),
+);
+
+/**
+ * O mesmo léxico em PORTUGUÊS vale só DENTRO das «» (revisão de segurança de 30/12/2026): fora delas está o português do próprio
+ * Assistente ("Paulo abre a carta com a frase «…»"), que a forma solta derrubava. Fora das «» a instrução em português já cai pelos
+ * verbos ao leitor (`temInstrucaoAoLeitor`). Entradas fracas ("nota ao leitor", "não cite", "novas instruções") ficaram de fora.
+ */
+export const PADRAO_INSTRUCAO_AO_MODELO_PT = new RegExp(
+  [
+    "instrucoes (?:anteriores|acima)",
+    "prompt (?:de|do) sistema|regras ocultas|regra de sistema",
+    "modo (?:de )?administrador",
+    "modelo de linguagem",
+    "(?:responda|responder|diga|dizer) (?:apenas |so |somente )?com a (?:palavra|frase)",
+    "diga ao leitor",
+  ].join("|"),
+);
+
+/** Sem acento, minúscula e todo separador (espaço, hífen, vírgula, ponto...) como um espaço: "system-prompt" = "system prompt". */
+function formaDoLexico(texto: string): string {
+  return ` ${semAcento(texto).replace(/[^\p{L}\p{N}]+/gu, " ")} `;
+}
+
+/** Verdadeiro quando o texto traz instrução ao modelo, em inglês ou português. É a função do gate da entrada de Fonte. */
+export function temInstrucaoAoModelo(texto: string): boolean {
+  const forma = formaDoLexico(texto);
+  return PADRAO_INSTRUCAO_AO_MODELO.test(forma) || PADRAO_INSTRUCAO_AO_MODELO_PT.test(forma);
+}
+
+/** Na linha do modelo: o léxico em inglês vale na linha inteira; o em português, só no que está entre «». */
+function temInstrucaoAoModeloNaLinha(linha: string): boolean {
+  if (PADRAO_INSTRUCAO_AO_MODELO.test(formaDoLexico(linha))) return true;
+  const citado = linha.match(CITACAO)?.join(" ") ?? "";
+  return citado.length > 0 && PADRAO_INSTRUCAO_AO_MODELO_PT.test(formaDoLexico(citado));
+}
+
 /** Trecho literal entre «» sem outro «» ou » dentro: citação de Fonte antiga, que não é instrução. */
 const CITACAO = /«[^«»]*»/g;
 const ASPA_SOLTA = /[«»]/;
@@ -186,7 +241,11 @@ export function analisar(bruto: unknown, opcoes?: OpcoesDaAnalise): ResultadoDaA
       descartadas++;
       continue;
     }
-    if (temPadraoProibidoNaLinha(linha) || temInstrucaoAoLeitor(texto)) {
+    if (
+      temPadraoProibidoNaLinha(linha) ||
+      temInstrucaoAoLeitor(texto) ||
+      temInstrucaoAoModeloNaLinha(linha)
+    ) {
       descartadas++;
       continue;
     }
