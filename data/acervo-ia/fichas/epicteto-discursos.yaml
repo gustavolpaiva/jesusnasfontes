@@ -1,0 +1,25 @@
+slug: epicteto-discursos
+titulo: "Discursos de Epicteto, livro 4"
+autor: Epicteto, em registro de Arriano
+ano: 1890
+editora: George Bell and Sons
+edicao_consultada: "Tradução inglesa de George Long (Londres, 1890) e texto grego na edição de Heinrich Schenkl (Leipzig, 1916), nas edições digitais da Perseus Digital Library (http://www.perseus.tufts.edu/), licença Creative Commons Attribution-ShareAlike. Lidas em 30/12/2026 no repositório https://github.com/PerseusDL/canonical-greekLit, revisão 8375d5b7f542fd28790d05895c380d9c2620ca9d."
+estado: rascunho
+origem_do_rascunho: consulta-direta
+nivel: primaria
+obra_protegida: false
+localizador: secao
+idioma_trechos: en
+tese_pt: "Aulas do filósofo Epicteto, registradas por seu aluno Arriano. No trecho lido, Epicteto ensina a tratar o próprio corpo como coisa que não está em nosso poder e usa o exemplo de um jumento que um soldado toma para o serviço militar."
+limites_pt: "Só a seção 79 do capítulo 1 do livro 4 foi lida. A data de Epicteto e dos Discursos não foi lida na origem e por isso não é dada. O ano e a editora desta ficha são os da tradução de Long. Epicteto usa o substantivo angareia, não o verbo de Mateus 5:41."
+serve_a: []
+itens:
+  - tipo: trecho
+    texto_pt: "Epicteto aconselha a não resistir nem resmungar quando houver requisição e um soldado puser a mão no jumento. A palavra grega para a requisição é o substantivo angareia."
+    pagina: "4.1.79"
+    confianca: alta
+  - tipo: trecho
+    texto_pt: "Nota do tradutor George Long ao mesmo trecho. Diz que a palavra é angareia, de origem persa, que ali significa a tomada de animais para uso militar quando necessário, e remete a Mateus 5:41 para um uso semelhante do verbo."
+    pagina: "4.1.79"
+    trecho_original: "The word is ἀγγαρεία, a word of Persian origin (Herodotus, viii. 98). It means here the seizure of animals for military purposes when it is necessary."
+    confianca: alta

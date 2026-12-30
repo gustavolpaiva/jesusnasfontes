@@ -98,8 +98,8 @@ describe.skipIf(emNeon())("leitura da ficha pelo Estudante", () => {
     expect(verificadaEm).toBeInstanceOf(Date);
     expect(Math.abs((verificadaEm?.getTime() ?? 0) - Date.now())).toBeLessThan(5 * 60_000);
     expect(f?.argumentos.map((i) => i.pagina)).toEqual([
-      { inicio: 10, fim: 10, texto: null },
-      { inicio: 12, fim: 14, texto: null },
+      { inicio: 10, fim: 10, texto: null, localizador: "pagina" },
+      { inicio: 12, fim: 14, texto: null, localizador: "pagina" },
     ]);
     expect(f?.trechos).toHaveLength(1);
     expect(f?.trechos[0]).toMatchObject({

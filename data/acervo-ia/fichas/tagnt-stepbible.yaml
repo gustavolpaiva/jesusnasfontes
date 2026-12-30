@@ -1,0 +1,50 @@
+slug: tagnt-stepbible
+titulo: "Translators Amalgamated Greek New Testament (TAGNT), Mateus a João"
+autor: Tyndale House Cambridge e STEPBible.org
+ano: 2026
+edicao_consultada: "Dados criados por www.STEPBible.org com base no trabalho da Tyndale House Cambridge, licença CC BY 4.0. Lidos em 30/12/2026 no repositório https://github.com/STEPBible/STEPBible-Data (fonte indicada pelo detentor: STEPBible.github.io/STEPBible-Data), na revisão 5de0a47f35f0fc13dfe1430d104e5db8a4285f9c."
+estado: rascunho
+origem_do_rascunho: consulta-direta
+nivel: academica
+obra_protegida: false
+localizador: versiculo
+idioma_trechos: en
+tese_pt: "Tabela que reúne, palavra por palavra, o texto grego do Novo Testamento em várias edições impressas e diz quais edições trazem cada palavra. Serve para saber em que edições uma palavra ou frase aparece, não em que manuscritos."
+limites_pt: "É uma compilação de edições, não uma transcrição de manuscritos. As siglas são as do próprio arquivo: TR é o Textus Receptus e Byz é o texto Bizantino. As demais siglas (NA28, NA27, Tyn, SBL, WH, Treg) nomeiam outras edições do texto grego. Foram lidas só as linhas dos versículos das notas."
+serve_a: []
+itens:
+  - tipo: trecho
+    texto_pt: "Mateus 5:22. A palavra grega eike (\"sem razão\") está marcada como presente nas edições Treg, TR e Byz, com a nota de que só os manuscritos tradicionais a trazem."
+    pagina: "40005022"
+    trecho_original: "'in vain' is only in traditional manuscripts (Treg+TR+Byz)"
+    confianca: alta
+  - tipo: trecho
+    texto_pt: "Mateus 5:44. As palavras da forma longa do versículo estão marcadas como presentes só em TR e Byz. A nota citada é a do trecho \"vos maltratam e\"."
+    pagina: "40005044"
+    trecho_original: "'mistreating you and' is only in traditional manuscripts (TR+Byz)"
+    confianca: alta
+  - tipo: trecho
+    texto_pt: "Mateus 6:1. A palavra para justiça está marcada nas edições NA28, NA27, Tyn, SBL, WH e Treg. A nota registra que TR e Byz trazem no lugar dela a palavra para esmola."
+    pagina: "40006001"
+    trecho_original: "'alms' occurs in traditional manuscripts (TR+Byz) instead of δικαιοσύνην  (<i>dikaiosunēn</i>) 'righteousness' in older manuscripts (NA28+NA27+Tyn+SBL+WH+Treg)"
+    confianca: alta
+  - tipo: trecho
+    texto_pt: "Mateus 6:4. A expressão \"em público\" está marcada como presente só em TR e Byz. A mesma marcação aparece em Mateus 6:6."
+    pagina: "40006004"
+    trecho_original: "'in <the> public.' is only in traditional manuscripts (TR+Byz)"
+    confianca: alta
+  - tipo: trecho
+    texto_pt: "Mateus 6:13. A doxologia do fim da oração está marcada como presente só em TR e Byz."
+    pagina: "40006013"
+    trecho_original: "'Since of you is the kingdom and the power and the glory into the ages Amen.' is only in traditional manuscripts (TR+Byz)"
+    confianca: alta
+  - tipo: trecho
+    texto_pt: "Mateus 6:18. A expressão \"em público\" está marcada como presente só em TR. O texto Bizantino não a traz neste versículo."
+    pagina: "40006018"
+    trecho_original: "'in <the> public.' is only in traditional manuscripts (TR)"
+    confianca: alta
+  - tipo: trecho
+    texto_pt: "Mateus 6:33. As palavras gregas para \"de Deus\" estão marcadas como presentes nas edições NA28, NA27, Tyn, Treg, TR e Byz. As siglas SBL e WH não estão na lista, isto é, essas duas edições não trazem as palavras. O arquivo não traz nota para estas linhas."
+    pagina: "40006033"
+    trecho_original: "NA28+NA27+Tyn+Treg+TR+Byz"
+    confianca: alta

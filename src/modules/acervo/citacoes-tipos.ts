@@ -1,3 +1,4 @@
+import type { PaginaDoItem } from "./consultas-ficha";
 import type { Idioma, Nivel } from "./schemas";
 
 // Tipos e funções PURAS da Citação no Estudo, sem nada de servidor: o componente de cliente os importa (o arquivo
@@ -5,7 +6,7 @@ import type { Idioma, Nivel } from "./schemas";
 
 export type Grau = "consenso" | "posicao-majoritaria" | "disputada";
 
-export type PaginaDeCitacao = { inicio: number | null; fim: number | null; texto: string | null };
+export type PaginaDeCitacao = PaginaDoItem;
 
 export type ItemDeCitacao =
   | {

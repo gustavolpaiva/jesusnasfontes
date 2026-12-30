@@ -616,3 +616,65 @@ describe("comando pnpm acervo:rascunhos", () => {
     }
   });
 });
+
+describe.skipIf(emNeon())("carga dos localizadores de ficha", () => {
+  it.each(["pagina", "verbete", "testemunho", "versiculo", "secao"] as const)(
+    "grava %s, atualiza os metadados da Fonte e preserva o hash canônico",
+    async (localizador) => {
+      const f: FichaYaml = {
+        ...ficha(),
+        slug: `obra-localizador-${localizador}`,
+        localizador,
+        nivel: "primaria",
+        obra_protegida: false,
+        itens: [
+          {
+            tipo: "trecho",
+            texto_pt: "Descrição de uma leitura de teste.",
+            pagina: "01",
+            confianca: "alta",
+          },
+        ],
+      };
+      await carregarRascunhos([f], { cliente: carga });
+      const ler = async () =>
+        (
+          await migra.query(
+            `select fo.nivel, fo.obra_protegida, fi.localizador, fi.conteudo_hash,
+                i.pagina_inicio, i.pagina_fim, i.pagina_texto, i.trecho_original, i.idioma_trecho
+           from acervo.fonte fo join acervo.ficha fi on fi.fonte_id = fo.id
+           join acervo.ficha_item i on i.ficha_id = fi.fonte_id where fo.slug = $1`,
+            [f.slug],
+          )
+        ).rows[0];
+      expect(await ler()).toEqual({
+        nivel: "primaria",
+        obra_protegida: false,
+        localizador,
+        conteudo_hash: hashDaFicha(f, itensDaFicha(f)),
+        pagina_inicio: localizador === "pagina" ? 1 : null,
+        pagina_fim: localizador === "pagina" ? 1 : null,
+        pagina_texto: localizador === "pagina" ? null : "01",
+        trecho_original: null,
+        idioma_trecho: null,
+      });
+      const atualizado: FichaYaml = {
+        ...f,
+        nivel: "academica",
+        obra_protegida: true,
+        localizador: localizador === "pagina" ? "testemunho" : "pagina",
+      };
+      await carregarRascunhos([atualizado], { cliente: carga });
+      expect(await ler()).toMatchObject({
+        nivel: "academica",
+        obra_protegida: true,
+        localizador: atualizado.localizador,
+        conteudo_hash: hashDaFicha(atualizado, itensDaFicha(atualizado)),
+        pagina_inicio: atualizado.localizador === "pagina" ? 1 : null,
+        pagina_texto: atualizado.localizador === "pagina" ? null : "01",
+      });
+      const repetida = await carregarRascunhos([atualizado], { cliente: carga });
+      expect(repetida).toMatchObject({ inseridas: 0, atualizadas: 0, inalteradas: 3 });
+    },
+  );
+});

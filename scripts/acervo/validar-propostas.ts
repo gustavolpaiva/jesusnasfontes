@@ -60,7 +60,7 @@ export type RelatorioDeValidacao = {
 };
 
 const paginaIgual = (a: string, b: ReturnType<typeof interpretarPagina>): boolean => {
-  const p = interpretarPagina(a);
+  const p = b.texto === null ? interpretarPagina(a) : { inicio: null, fim: null, texto: a };
   return p.inicio === b.inicio && p.fim === b.fim && p.texto === b.texto;
 };
 

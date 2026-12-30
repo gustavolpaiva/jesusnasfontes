@@ -365,7 +365,13 @@ describe.skipIf(emNeon())("o passo do Acervo do build sem rede", () => {
     expect(r.stdout).toContain(`fontes=${slugs.length} `);
     // O passo das fichas e Graus por IA roda junto, só dos arquivos versionados, e diz que não marca nada como verificado.
     expect(r.stdout).toContain("nenhuma ficha é marcada como verificada por este passo");
-    expect(r.stdout).toMatch(/marcas de ficha: marcadas=37 /);
+    const lockIa = JSON.parse(readFileSync(path.resolve("data/acervo-ia.lock.json"), "utf8")) as {
+      arquivos: Record<string, unknown>;
+    };
+    const totalFichas = Object.keys(lockIa.arquivos).filter((nome) =>
+      nome.startsWith("fichas/"),
+    ).length;
+    expect(r.stdout).toContain(`marcas de ficha: marcadas=${totalFichas} `);
     expect(r.stdout).not.toContain("conflito: ficha");
     // Três processos (o build e os dois carregadores que ele abriu), nenhum deles com tentativa de rede nem download.
     const relatorios = semTentativa(r, 3);
@@ -380,12 +386,14 @@ describe.skipIf(emNeon())("o passo do Acervo do build sem rede", () => {
     // Nenhuma verificação nem aprovação nasceu; as fichas e os Graus ficaram marcados como revisados por IA.
     expect(await contar("select count(*)::int as n from acervo.verificacao_ficha")).toBe(0);
     expect(await contar("select count(*)::int as n from acervo.aprovacao_afirmacao")).toBe(0);
-    expect(await contar("select count(*)::int as n from acervo.publicacao_ia_ficha")).toBe(37);
+    expect(await contar("select count(*)::int as n from acervo.publicacao_ia_ficha")).toBe(
+      totalFichas,
+    );
     expect(relatorios.find((x) => x.programa === "carregar.ts")?.permitidas).toBeGreaterThanOrEqual(
       1,
     );
-    // As Fontes de texto integral dos derivados, mais as 37 fichas (Fonte de ficha, nunca publicada: a marca de IA é outra coisa).
-    expect(await fontesNoBanco()).toBe(slugs.length + 37);
+    // As Fontes de texto integral dos derivados, mais as fichas do lock (Fonte de ficha, nunca publicada: a marca de IA é outra coisa).
+    expect(await fontesNoBanco()).toBe(slugs.length + totalFichas);
     const publicadas = await dono.query<{ slug: string }>(
       "select slug from acervo.fonte where publicada order by slug",
     );

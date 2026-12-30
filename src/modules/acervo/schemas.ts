@@ -216,6 +216,10 @@ export const TETO_TRECHO_ORIGINAL = 300;
 export const TETO_TEXTO_PT = 2000;
 
 const PAGINA = /^[0-9A-Za-z]+(?:-[0-9A-Za-z]+)?$/;
+const LOCALIZADOR_COM_PONTOS = /^[0-9]+(\.[0-9]+){1,3}$/;
+export const LOCALIZADORES = ["pagina", "verbete", "testemunho", "versiculo", "secao"] as const;
+export type Localizador = (typeof LOCALIZADORES)[number];
+
 const PAGINA_NUMERICA = /^([0-9]+)(?:-([0-9]+))?$/;
 
 export type PaginaInterpretada = {
@@ -225,7 +229,11 @@ export type PaginaInterpretada = {
 };
 
 /** "39" e "39-53" viram inteiros; qualquer outra forma ("xi-xii", "12a") fica como texto. */
-export function interpretarPagina(pagina: string): PaginaInterpretada {
+export function interpretarPagina(
+  pagina: string,
+  localizador: Localizador = "pagina",
+): PaginaInterpretada {
+  if (localizador !== "pagina") return { inicio: null, fim: null, texto: pagina };
   const m = PAGINA_NUMERICA.exec(pagina);
   if (!m) return { inicio: null, fim: null, texto: pagina };
   const inicio = Number(m[1]);
@@ -240,7 +248,10 @@ const paginaDoItem = z.preprocess(
     .trim()
     .min(1, "toda página é obrigatória")
     .max(20, "página longa demais")
-    .regex(PAGINA, "página inválida (use 39, 39-53 ou xi-xii)"),
+    .refine(
+      (p) => PAGINA.test(p) || LOCALIZADOR_COM_PONTOS.test(p),
+      "página inválida (use 39, 39-53, xi-xii ou uma sequência numérica com 1 a 3 pontos)",
+    ),
 );
 
 const esquemaItemFicha = z
@@ -258,12 +269,7 @@ const esquemaItemFicha = z
       .nullish(),
     confianca: z.enum(["alta", "media", "baixa"]),
   })
-  .strict()
-  .superRefine((item, ctx) => {
-    const p = interpretarPagina(item.pagina);
-    if (p.inicio !== null && p.fim !== null && p.fim < p.inicio)
-      ctx.addIssue({ code: "custom", path: ["pagina"], message: "faixa de páginas invertida" });
-  });
+  .strict();
 
 export const esquemaFichaYaml = z
   .object({
@@ -276,12 +282,36 @@ export const esquemaFichaYaml = z
     estado: z.literal("rascunho", { error: "a ficha só entra como rascunho" }),
     origem_do_rascunho: z.enum(["memoria-do-modelo", "consulta-direta"]),
     idioma_trechos: z.enum(IDIOMAS),
+    nivel: z.enum(NIVEIS).default("academica"),
+    obra_protegida: z.boolean().default(true),
+    localizador: z.enum(LOCALIZADORES).default("pagina"),
     tese_pt: textoNaoVazio,
     limites_pt: z.string().min(1).nullish(),
     serve_a: z.array(slug).default([]),
     itens: z.array(esquemaItemFicha).min(1, "a ficha precisa de ao menos um item").max(200),
   })
-  .strict();
+  .strict()
+  .superRefine((ficha, ctx) => {
+    for (const [i, item] of ficha.itens.entries()) {
+      if (
+        LOCALIZADOR_COM_PONTOS.test(item.pagina) &&
+        ficha.localizador !== "verbete" &&
+        ficha.localizador !== "secao"
+      )
+        ctx.addIssue({
+          code: "custom",
+          path: ["itens", i, "pagina"],
+          message: "a forma numérica com pontos só é aceita com localizador verbete ou secao",
+        });
+      const p = interpretarPagina(item.pagina, ficha.localizador);
+      if (p.inicio !== null && p.fim !== null && p.fim < p.inicio)
+        ctx.addIssue({
+          code: "custom",
+          path: ["itens", i, "pagina"],
+          message: "faixa de páginas invertida",
+        });
+    }
+  });
 export type FichaYaml = z.infer<typeof esquemaFichaYaml>;
 
 // ───────────────────────── proposta de Grau e de Citação (plano 02-20) ─────────────────────────

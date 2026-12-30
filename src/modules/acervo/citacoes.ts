@@ -12,13 +12,7 @@ import { registrarErro } from "@/lib/registro";
 import { paraEndereco } from "@/modules/mapa/endereco-da-passagem";
 import { decompor, formatarReferencia, LIVROS } from "@/modules/referencias";
 import { lerPassagem } from "@/modules/texto/passagem";
-import type {
-  CitacaoDaAfirmacao,
-  CitacoesPorAfirmacao,
-  Grau,
-  ItemDeCitacao,
-  OrigemDaCitacao,
-} from "./citacoes-tipos";
+import type { CitacoesPorAfirmacao, Grau, ItemDeCitacao, OrigemDaCitacao } from "./citacoes-tipos";
 import type { Idioma, Nivel } from "./schemas";
 
 // As Citações aprovadas de um Estudo (ACER-06, ACER-10, D-10, D-11, D-12, D-16, D-25). Quem decide o que o Estudante vê é
@@ -160,6 +154,7 @@ export async function lerCitacoesAprovadas(
             paginaInicio: fichaItem.paginaInicio,
             paginaFim: fichaItem.paginaFim,
             paginaTexto: fichaItem.paginaTexto,
+            localizador: ficha.localizador,
             trechoOriginal: fichaItem.trechoOriginal,
             idiomaTrecho: fichaItem.idiomaTrecho,
             obraSlug: fonte.slug,
@@ -227,7 +222,12 @@ export async function lerCitacoesAprovadas(
           id: c.id,
           nivel: i.nivel as Nivel,
           obra: i.obra,
-          pagina: { inicio: i.paginaInicio, fim: i.paginaFim, texto: i.paginaTexto },
+          pagina: {
+            inicio: i.paginaInicio,
+            fim: i.paginaFim,
+            texto: i.paginaTexto,
+            localizador: i.localizador,
+          },
           // O original quando há; senão o texto em português da ficha (D-11).
           trecho: original ?? (i.textoPt.trim() || null),
           idioma: original

@@ -1,0 +1,111 @@
+slug: ntvmr-transcricoes
+titulo: "Transcrições de manuscritos do Novo Testamento (New Testament Virtual Manuscript Room)"
+autor: Institut für Neutestamentliche Textforschung, Universität Münster
+ano: 2026
+edicao_consultada: "Transcrições servidas pelo New Testament Virtual Manuscript Room (https://ntvmr.uni-muenster.de/), lidas em 30/12/2026. Licença declarada no cabeçalho de cada transcrição: Creative Commons Attribution 4.0. Datação pelo catálogo do mesmo instituto."
+estado: rascunho
+origem_do_rascunho: consulta-direta
+nivel: primaria
+obra_protegida: false
+localizador: testemunho
+idioma_trechos: pt
+tese_pt: "Transcrição letra por letra de manuscritos gregos do Novo Testamento, feita e publicada pelo instituto de Münster. Cada item desta ficha registra o que a transcrição de um manuscrito traz num ponto do Sermão do Monte: se a palavra ou frase está escrita ali, se foi acrescentada por um corretor ou se o texto não está preservado."
+limites_pt: "A ficha registra a transcrição, não a leitura direta da imagem do manuscrito. Foram lidos cinco testemunhos (01 Sinaítico, 03 Vaticano, 05 Beza, 032 Washingtoniano e o papiro P64), e só nos versículos das notas. A datação é a do catálogo do instituto, sem a justificativa. O grego do Sinaítico não é copiado aqui: o item descreve o fato em português."
+serve_a: []
+itens:
+  - tipo: trecho
+    texto_pt: "Mateus 5:22. Na transcrição do Sinaítico, a primeira mão não traz a palavra grega eike (\"sem razão\") depois de \"seu irmão\". Um corretor a acrescenta."
+    pagina: "01"
+    confianca: alta
+  - tipo: trecho
+    texto_pt: "Mateus 5:22. Na transcrição do Vaticano, a palavra eike (\"sem razão\") não aparece: depois de \"seu irmão\" o texto segue direto para \"será réu do julgamento\"."
+    pagina: "03"
+    confianca: alta
+  - tipo: trecho
+    texto_pt: "Mateus 5:22. Na transcrição de Beza, a palavra eike (\"sem razão\") está escrita depois de \"seu irmão\"."
+    pagina: "05"
+    confianca: alta
+  - tipo: trecho
+    texto_pt: "Mateus 5:22. Na transcrição do Washingtoniano, a palavra eike (\"sem razão\") está escrita depois de \"seu irmão\"."
+    pagina: "032"
+    confianca: alta
+  - tipo: trecho
+    texto_pt: "Mateus 5:22. Na transcrição do papiro P64, o versículo está preservado só em parte, com letras marcadas como incertas ou reconstruídas. No que resta, a palavra eike (\"sem razão\") não aparece."
+    pagina: "P64"
+    confianca: media
+  - tipo: trecho
+    texto_pt: "Mateus 5:44. Na transcrição do Sinaítico, o versículo traz a forma curta: o amor aos inimigos é seguido pela oração pelos que perseguem, sem as ordens de bendizer e de fazer o bem."
+    pagina: "01"
+    confianca: alta
+  - tipo: trecho
+    texto_pt: "Mateus 5:44. Na transcrição do Vaticano, o versículo traz a forma curta: o amor aos inimigos é seguido pela oração pelos que perseguem, sem as ordens de bendizer e de fazer o bem."
+    pagina: "03"
+    confianca: alta
+  - tipo: trecho
+    texto_pt: "Mateus 5:44. Na transcrição de Beza, o versículo traz a forma longa, com as ordens de bendizer os que maldizem e de fazer o bem aos que odeiam, e com \"maltratam\" ao lado de \"perseguem\". Um corretor troca uma palavra dentro da frase."
+    pagina: "05"
+    confianca: alta
+  - tipo: trecho
+    texto_pt: "Mateus 5:44. Na transcrição do Washingtoniano, o versículo traz a forma longa, com as ordens de bendizer os que maldizem e de fazer o bem aos que odeiam, e com \"maltratam\" ao lado de \"perseguem\"."
+    pagina: "032"
+    confianca: alta
+  - tipo: trecho
+    texto_pt: "Mateus 6:1. Na transcrição do Sinaítico, a primeira mão traz dikaiosyne (\"justiça\"). Um corretor troca a palavra por outra e um segundo corretor restaura dikaiosyne."
+    pagina: "01"
+    confianca: alta
+  - tipo: trecho
+    texto_pt: "Mateus 6:1. Na transcrição do Vaticano, a palavra é dikaiosyne (\"justiça\")."
+    pagina: "03"
+    confianca: alta
+  - tipo: trecho
+    texto_pt: "Mateus 6:1. Na transcrição de Beza, a palavra é dikaiosyne (\"justiça\")."
+    pagina: "05"
+    confianca: alta
+  - tipo: trecho
+    texto_pt: "Mateus 6:1. Na transcrição do Washingtoniano, a palavra é eleemosyne (\"esmola\")."
+    pagina: "032"
+    confianca: alta
+  - tipo: trecho
+    texto_pt: "Mateus 6:4, 6:6 e 6:18. Na transcrição do Sinaítico, os três versículos terminam em \"te recompensará\", sem \"em público\"."
+    pagina: "01"
+    confianca: alta
+  - tipo: trecho
+    texto_pt: "Mateus 6:4, 6:6 e 6:18. Na transcrição do Vaticano, os três versículos terminam em \"te recompensará\", sem \"em público\"."
+    pagina: "03"
+    confianca: alta
+  - tipo: trecho
+    texto_pt: "Mateus 6:4, 6:6 e 6:18. Na transcrição de Beza, os três versículos terminam em \"te recompensará\", sem \"em público\"."
+    pagina: "05"
+    confianca: alta
+  - tipo: trecho
+    texto_pt: "Mateus 6:4, 6:6 e 6:18. Na transcrição do Washingtoniano, 6:4 e 6:6 terminam com \"em público\" depois de \"te recompensará\". Em 6:18 a expressão não aparece."
+    pagina: "032"
+    confianca: alta
+  - tipo: trecho
+    texto_pt: "Mateus 6:13. Na transcrição do Sinaítico, a oração termina em \"livra-nos do mal\", sem a doxologia."
+    pagina: "01"
+    confianca: alta
+  - tipo: trecho
+    texto_pt: "Mateus 6:13. Na transcrição do Vaticano, a oração termina em \"livra-nos do mal\", sem a doxologia."
+    pagina: "03"
+    confianca: alta
+  - tipo: trecho
+    texto_pt: "Mateus 6:13. Na transcrição de Beza, a oração termina em \"livra-nos do mal\", sem a doxologia."
+    pagina: "05"
+    confianca: alta
+  - tipo: trecho
+    texto_pt: "Mateus 6:13. Na transcrição do Washingtoniano, depois de \"livra-nos do mal\" vem a doxologia, com o reino, o poder e a glória, e termina em \"amém\"."
+    pagina: "032"
+    confianca: alta
+  - tipo: trecho
+    texto_pt: "Mateus 6:33. Na transcrição do Sinaítico, o texto traz \"o reino e a justiça dele\", sem \"de Deus\"."
+    pagina: "01"
+    confianca: alta
+  - tipo: trecho
+    texto_pt: "Mateus 6:33. Na transcrição do Vaticano, o texto não traz \"de Deus\" e inverte a ordem: \"a justiça e o reino dele\"."
+    pagina: "03"
+    confianca: alta
+  - tipo: trecho
+    texto_pt: "Mateus 6:33. Na transcrição do Washingtoniano, o texto traz \"o reino de Deus e a justiça dele\", com \"Deus\" escrito em forma abreviada."
+    pagina: "032"
+    confianca: alta

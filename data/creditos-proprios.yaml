@@ -9,6 +9,7 @@
 # (src/app/tipografia/OFL.txt) cita. A MIT não tem endereço aqui: o texto dela está no arquivo LICENSE.
 licencas:
   "SIL Open Font License 1.1": https://openfontlicense.org
+  "CC BY 4.0": https://creativecommons.org/licenses/by/4.0/
   "CC BY-SA 4.0": https://creativecommons.org/licenses/by-sa/4.0/
 
 entradas:
@@ -38,3 +39,45 @@ entradas:
       seções de Robertson transcritas e o glossário do Mapa foram escritos por modelos de IA e não foram
       revisados por pessoa. Nada disso é marcado como revisado por pessoa enquanto uma pessoa não o revisar.
     usado_em: [mapa]
+  - nome: Transcrições do NTVMR
+    autores:
+      - Institut für Neutestamentliche Textforschung (INTF), Universität Münster
+    licenca: CC BY 4.0
+    versao: "Consulta de 30/12/2026"
+    repositorio: https://ntvmr.uni-muenster.de/
+    alteracoes: >-
+      Descrições em português das leituras das transcrições, sem reprodução das imagens dos manuscritos
+      nem transcrição do texto do Sinaítico. A licença desta entrada se refere às transcrições do INTF.
+  - nome: Dados do STEPBible (TAGNT)
+    autores:
+      - Tyndale House and STEPBible.org
+    licenca: CC BY 4.0
+    versao: "Consulta de 30/12/2026"
+    repositorio: https://www.STEPBible.org
+    alteracoes: >-
+      Descrições em português das leituras comparadas. Dados de Tyndale House and STEPBible.org,
+      disponíveis em https://github.com/STEPBible/STEPBible-Data. Nenhum conjunto integral é espelhado.
+  - nome: A Manual Greek Lexicon of the New Testament
+    autores:
+      - George Abbott-Smith; transcrição digital de Translatable Exegetical Tools
+    licenca: Domínio público
+    nota_licenca: A edição de 1922 e sua transcrição digital são declaradas de domínio público na origem.
+    versao: "Edição de 1922; consulta de 30/12/2026"
+    repositorio: https://github.com/translatable-exegetical-tools/Abbott-Smith
+    alteracoes: Seleção de definições breves, acompanhadas de descrições em português.
+  - nome: UBS Dictionary of the Greek New Testament
+    autores:
+      - United Bible Societies
+    licenca: CC BY-SA 4.0
+    versao: "Consulta de 30/12/2026"
+    repositorio: https://github.com/ubsicap/ubs-open-license/tree/main/dictionaries/greek
+    alteracoes: Seleção de definições breves e descrições em português dos sentidos por domínio semântico.
+  - nome: Discursos de Epicteto no Perseus
+    autores:
+      - Epicteto; edição digital da Perseus Digital Library, Tufts University
+    licenca: CC BY-SA 4.0
+    versao: "Consulta de 30/12/2026"
+    repositorio: https://github.com/PerseusDL/canonical-greekLit/tree/master/data/tlg0557/tlg001
+    alteracoes: >-
+      Seleção de citação curta e descrição em português de Discursos 4.1.79.
+      Edição digital da Perseus Digital Library, https://www.perseus.tufts.edu/.

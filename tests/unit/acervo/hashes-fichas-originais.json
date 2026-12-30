@@ -1,0 +1,150 @@
+{
+  "fichas/allison-constructing-jesus.yaml": {
+    "sha256": "1f9b245e9999c529f30faa9fa0eed1402bb735f5d39a6be4071b32fa7be36f42",
+    "ficha_hash": "d19a8ac5c0013da196c654042f41ecb601be45dcbfcf95629a401228887cc5da"
+  },
+  "fichas/bauckham-jesus-and-the-eyewitnesses.yaml": {
+    "sha256": "07e4b7ee32857390d79e61249204e7383cd1e2ff035e085b9d0b049feff439f5",
+    "ficha_hash": "73d1957fd9c4fd47a8b26c7f5375afa19a4ee0d4fda815076d439ec9eb797790"
+  },
+  "fichas/bird-the-gospel-of-the-lord.yaml": {
+    "sha256": "8e0d7df08c3447b70e6492c6d713fd3be6138385297ab7d11fd2158ee72e0579",
+    "ficha_hash": "00aa6ffe81dfc17c7e140444532583b680cdee9ee6a4cf3b5415c943edd87664"
+  },
+  "fichas/blomberg-historical-reliability-of-the-gospels.yaml": {
+    "sha256": "833acbe367a5e5369498d12854a30c284c3a2c30c37e9b205c5922250f217b82",
+    "ficha_hash": "14c6405570eeb45a6d9d2926bee86a0081874336ae336f7f6c777c8ccc47c562"
+  },
+  "fichas/bond-pontius-pilate.yaml": {
+    "sha256": "1c20f113672ca45a9fab3287cbd552fcb2d04b666b6d714b19898eac4d5ed5f0",
+    "ficha_hash": "2fe604adb3b0b68d506319d7045604e2417cf8b8fbf0a9ef2de89f6a757cc9a5"
+  },
+  "fichas/borg-jesus-a-new-vision.yaml": {
+    "sha256": "78cb8c71b2927327bad68d44d8c3ccac3e6ffd786fa07a9f7141335de969526a",
+    "ficha_hash": "2ff1c2e1238e9305b5046ae9b44af27400fe69b855ec2caefd0818ac9338d04f"
+  },
+  "fichas/brown-death-of-the-messiah.yaml": {
+    "sha256": "1d56d70b4b15d398279415892d33801f6e56c8a73d4e6ccea84c4b0c0ea0dadb",
+    "ficha_hash": "a58b6701884436ae148806b212a54e0885d1390e53c017f401df0cfbd837a494"
+  },
+  "fichas/brown-introduction-to-the-nt.yaml": {
+    "sha256": "01895f486985eb947d24e284fc79320f79b72cd0b5c315214bab65f340756c99",
+    "ficha_hash": "968d08546f7837c8b74679a4ff5eea627ac0b1ef315d8dab089111acd4138f15"
+  },
+  "fichas/burridge-what-are-the-gospels.yaml": {
+    "sha256": "f65e2b4165c32d3eb78118e1340ff239ac76a9b5cca97e67fe6ee0b91df0466b",
+    "ficha_hash": "b8d0c2ba6881ac3585ed160f7e58a16407a2079c1e9df0bdbbf3426546b781b8"
+  },
+  "fichas/carrier-on-the-historicity-of-jesus.yaml": {
+    "sha256": "e6baabfd9973a236e03e31443dbd92712304ef3bc52109187ddeb66dd4b5826b",
+    "ficha_hash": "396988d03e7784316ca4e6bb49e8bd63911c12213a67c034bfe487b353efe72a"
+  },
+  "fichas/casey-jesus-of-nazareth.yaml": {
+    "sha256": "a645fdd1fe6fbce3a5bc7ebe765733c2d35cd51fbe0fbbdd8dd3960ccac69c2d",
+    "ficha_hash": "0254c72b8257b7e9fe0be71f8b64f28490f66e375452b1191bda644de941b2cb"
+  },
+  "fichas/crossan-historical-jesus.yaml": {
+    "sha256": "cc8b003f476840628a4eefd831e22804cd056e4e187a7ea9e5dffd318bfe9ac6",
+    "ficha_hash": "80d60d1c887b85ea1c84a44345156382eccb58e5f08f38efd32c669dd9f5e086"
+  },
+  "fichas/dunn-jesus-remembered.yaml": {
+    "sha256": "c22f563c2d7b24e91cb34b4fc65a71a92c675c34b8e376fc91083b08cd4c13eb",
+    "ficha_hash": "b76cd721ea317956df72d4d2271a392cf2a2389349d16f13c733cb1fcdc25684"
+  },
+  "fichas/ehrman-did-jesus-exist.yaml": {
+    "sha256": "e3b30426ae191cd975e908f6de8293490ba78cffaf547c591974943051d95259",
+    "ficha_hash": "3a2d628e77e3d5a808349d4960ec089ce1459623ff1c342b8418c44770becbc3"
+  },
+  "fichas/ehrman-how-jesus-became-god.yaml": {
+    "sha256": "95d9d96f27a5bda32db74f63f6d7851df7c93fd2369c6392a3ba009d1e69d279",
+    "ficha_hash": "0a772dbf940bcdb3f005a35714379f24d0d22d92f536a76a98af387198c07fec"
+  },
+  "fichas/ehrman-jesus-apocalyptic-prophet.yaml": {
+    "sha256": "5a0b3a41b263e9e25c5b0c701186d1383f7eec8ee5c9314d25d7ac79e9ad1eda",
+    "ficha_hash": "550461d81cf1f37238bd14e3dd2a490fa55d8dadf1524c6ec8f8e7588d54d433"
+  },
+  "fichas/ehrman-misquoting-jesus.yaml": {
+    "sha256": "f1ce23a2f35c9a52e1275f4b96eeecc9e67ceebb6afce192ed28a09644abc150",
+    "ficha_hash": "f7b0f2246334d10ddd71c41362f67ddb4583d7ccc61b03c1cb5cf6c181ec08b5"
+  },
+  "fichas/evans-fabricating-jesus.yaml": {
+    "sha256": "37613eabaee2d7f0b1470a7a96e1b00d9545aaaf60c1bac3b7e2e0b358e79ad4",
+    "ficha_hash": "6ce012ff715865335538ccb0add370dc00fb3fb2f36e7e74c442e19e0b278b22"
+  },
+  "fichas/fredriksen-jesus-of-nazareth-king-of-the-jews.yaml": {
+    "sha256": "fb156e5d9482a8c30930c72a5a8acada96301ecc9b12ddc9500a95e9d58a2636",
+    "ficha_hash": "2ba7ff34dce783a480721a96907c49223becab7fd183bedb8cc7cdd0a341858d"
+  },
+  "fichas/funk-the-five-gospels.yaml": {
+    "sha256": "65a659c15fed4ada3d0209c17e8383a5c1c5900374feebbb332df2f30ada7afb",
+    "ficha_hash": "dcef1c89f97f4a9aa0dac9d8defe417f605849b9db352565e2b297fc9c0cddf2"
+  },
+  "fichas/goodacre-the-synoptic-problem.yaml": {
+    "sha256": "207c6c166bc272b8ce9a56ba25f7c50503fe936ec4ba118a8f6a955c1bbd245f",
+    "ficha_hash": "0e2a5880dff21582ca94969dbd438d9f6b504a2faa10b0053177408efbb452d2"
+  },
+  "fichas/hurtado-lord-jesus-christ.yaml": {
+    "sha256": "a5dc6c9c018057df9483665fa5d42396153fa439796776df9d9dd1dcc9bbe995",
+    "ficha_hash": "4c516f51ab473867bac92c2a98977a9b98c4c28e787e53dd7647b90e3bfbf67a"
+  },
+  "fichas/keener-historical-jesus-of-the-gospels.yaml": {
+    "sha256": "0a098ee733be115ede9f8c402d121dc97e871ee5337e5449955909e2f52a3f91",
+    "ficha_hash": "7a515c98658d7ac4c0f4e8192016219cdd46a772df24e3d2d1e7f5599ef0a49c"
+  },
+  "fichas/levine-the-misunderstood-jew.yaml": {
+    "sha256": "f143c6771fc2e3b8c9a08d59aed1cb093f69d6dab1f28569ef12816435f9ca0c",
+    "ficha_hash": "c67d50a0c444ddc38f30bacbde81dd67b1574b83ee74da91a5d7bfcef144e6be"
+  },
+  "fichas/licona-the-resurrection-of-jesus.yaml": {
+    "sha256": "48b17d10e6462e195119f7080c0f2b5b2354ecbd947f5b574e20d62619173374",
+    "ficha_hash": "ef31c26b24471720b92c92bd86380c50546b358afaf8b2a041e249993fbdb519"
+  },
+  "fichas/luedemann-the-resurrection-of-jesus.yaml": {
+    "sha256": "2a6734dcef4a082f859f4b4b359123950b2489579973919e125bb4120dd60b2d",
+    "ficha_hash": "fe9e23515ede2dbe7191e8c80340380e8632766b6da4c7650f56f14684e3d503"
+  },
+  "fichas/mason-josephus-and-the-nt.yaml": {
+    "sha256": "213d716115e2d44be96500c77539f41a3fa18112cff543325766ae3274d9aeaf",
+    "ficha_hash": "cb8018cbf2064f85cbe45cba6077b2db1a4db7adbfff2060f765f1ce85439d68"
+  },
+  "fichas/meier-a-marginal-jew-vol-1.yaml": {
+    "sha256": "260f11c0c08c70fca48e8a03debac3118e0fe90c53f69e727b90fc7465fbb0ce",
+    "ficha_hash": "d2a9d8851e753676ea8ea995cc4ae54f68e0548f36a4c0a3eb4f41799bccc148"
+  },
+  "fichas/metzger-ehrman-text-of-the-nt.yaml": {
+    "sha256": "983d1bf153098fefb00473b2736d0bcdfcc1f8bb0832e0a2b1ab1ec777351186",
+    "ficha_hash": "a428255fc23a32838ad73ce2007e894afd576d4689dc38ba794cc557f7ffa3bc"
+  },
+  "fichas/sanders-historical-figure-of-jesus.yaml": {
+    "sha256": "e87aa5cd99cad754ba12b62e2db39907b09d6f6e054bb835ce099e32949ffef5",
+    "ficha_hash": "5afd81bb575f5159d51f9b0499c0ce0f5574f9a272f4f979abe37123141a4afb"
+  },
+  "fichas/sanders-jesus-and-judaism.yaml": {
+    "sha256": "42da840e5a40f786398c9607c43eb913cb11e8f486fba961f4715be2b2bde990",
+    "ficha_hash": "c676d018e5aaa2c93e6aa2ebf8752631cd8eab6edeb843f5cca276ab4c95e3e8"
+  },
+  "fichas/schafer-jesus-in-the-talmud.yaml": {
+    "sha256": "c2c9901cbaeb75dad3e492d7fc10ec4c90da2b84d2b3250d0ccc60f420ee0e15",
+    "ficha_hash": "81efa91831d4126176065e9070840fba7367d792d26192738ba2f8ca7dd5dd8b"
+  },
+  "fichas/theissen-merz-historical-jesus.yaml": {
+    "sha256": "023c82154686fb989de241a7d9a13fdfc2a1d17f414a07b6a4832406c7f66116",
+    "ficha_hash": "1f25fba310ca24dac3333750f727fe158f00dc9abc2ef0e2518987ba90cceb0c"
+  },
+  "fichas/van-voorst-jesus-outside-the-nt.yaml": {
+    "sha256": "8200442583e72d36a55e9fd2855a0b55cebd425264dff0a465df4015392dfa4f",
+    "ficha_hash": "f331606961e89c9a47f9851ee7b330576539ca9bc664c8949748e0ac59b6e964"
+  },
+  "fichas/vermes-jesus-the-jew.yaml": {
+    "sha256": "d8a39e1d58bef92f03adca3695c70046ad78a1296e355c583d393cd594c1d468",
+    "ficha_hash": "cd8acb0d651bb52439f32a0f0c60a74bb58624db540c8170986db04ddfced31d"
+  },
+  "fichas/wright-jesus-and-the-victory-of-god.yaml": {
+    "sha256": "48923f2d63159b7aa9c51958fd0e6812d3cd7c8bab9d512c1e94f0f835265080",
+    "ficha_hash": "35d8336e8cc6e6d0f7c2f9028fbd78dfcb6d1d1f6b6816a7459ca6195f98b98b"
+  },
+  "fichas/wright-resurrection-of-the-son-of-god.yaml": {
+    "sha256": "13d001f67d61a7e826932f56423ffa16a79a56385f7904b459c7ca35ebc75ef7",
+    "ficha_hash": "b54bb42c4f55f18dd0d8bd7af8b14874cf6726249e35077f840ee5f54cd6c584"
+  }
+}

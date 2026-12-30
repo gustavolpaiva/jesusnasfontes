@@ -32,7 +32,11 @@ export function ConferenciaItem({
       data-estado={conferida ? "conferida" : "a-conferir"}
       className="m-0 flex min-w-0 flex-col gap-3 border-0 border-t border-rule p-0 pt-3"
     >
-      <legend className="sr-only">{`Conferência da ${falada}`}</legend>
+      <legend className="sr-only">
+        {(item.pagina.localizador ?? "pagina") === "pagina"
+          ? `Conferência da ${falada}`
+          : `Conferência: ${falada}`}
+      </legend>
       <p className="flex flex-col gap-1">
         <span className="text-label [font-variant-numeric:tabular-nums]">
           <span aria-hidden="true">

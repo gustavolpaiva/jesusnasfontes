@@ -35,7 +35,7 @@ export function itensDaFicha(ficha: FichaYaml): ItemDaFicha[] {
         tipo,
         ordem,
         texto_pt: item.texto_pt,
-        pagina: interpretarPagina(item.pagina),
+        pagina: interpretarPagina(item.pagina, ficha.localizador),
         trecho_original: trecho,
         // O idioma do trecho é o da ficha; sem trecho, não há idioma a guardar.
         idioma_trecho: trecho === null ? null : ficha.idioma_trechos,
@@ -77,6 +77,7 @@ export function hashDaFicha(ficha: FichaYaml, itens: readonly ItemDaFicha[]): st
       ficha.limites_pt ?? null,
       ficha.idioma_trechos,
       itens.map((i) => [i.id, hashDoItem(i)]),
+      ...(ficha.localizador === "pagina" ? [] : [ficha.localizador]),
     ]),
   );
 }

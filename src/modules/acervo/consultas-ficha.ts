@@ -4,7 +4,7 @@ import { ficha, fichaItem, publicacaoIaFicha, verificacaoFicha } from "@/db/sche
 import { fonte } from "@/db/schema/texto";
 import { registrarErro } from "@/lib/registro";
 import { type CreditoDaFicha, lerCreditoDaFicha } from "@/modules/credito-de-fonte/credito";
-import type { Idioma } from "./schemas";
+import type { Idioma, Localizador, Nivel } from "./schemas";
 
 // Leitura da ficha de uma obra da Pesquisa acadêmica pelo Estudante (ACER-03, ACER-07, D-02, D-05, D-25). Quem decide a
 // visibilidade é a POLÍTICA DE LINHA do banco: o papel do aplicativo só vê a ficha cuja verificação tem o hash do
@@ -13,7 +13,12 @@ import type { Idioma } from "./schemas";
 // `null` (a tela mostra "Página não encontrada", sem revelar que um rascunho existe). A consulta não tem coluna de
 // pessoa: o nome de quem verificou mora só em `admin.registro_verificacao`, que o Estudante nunca lê (D-05).
 
-export type PaginaDoItem = { inicio: number | null; fim: number | null; texto: string | null };
+export type PaginaDoItem = {
+  inicio: number | null;
+  fim: number | null;
+  texto: string | null;
+  localizador?: Localizador;
+};
 
 export type ItemLido = {
   id: string;
@@ -27,6 +32,7 @@ export type ItemLido = {
 export type SituacaoDaFicha = { tipo: "verificada"; verificadaEm: Date } | { tipo: "revisada-ia" };
 
 export type FichaLida = {
+  nivel?: Nivel;
   slug: string;
   titulo: string;
   autor: string | null;
@@ -74,6 +80,8 @@ export async function lerFicha(
             edicaoConsultada: ficha.edicaoConsultada,
             tesePt: ficha.tesePt,
             idiomaTrechos: ficha.idiomaTrechos,
+            localizador: ficha.localizador,
+            nivel: fonte.nivel,
             conteudoHash: ficha.conteudoHash,
           })
           .from(fonte)
@@ -132,7 +140,12 @@ export async function lerFicha(
           item: {
             id: i.id,
             textoPt: i.textoPt,
-            pagina: { inicio: i.paginaInicio, fim: i.paginaFim, texto: i.paginaTexto },
+            pagina: {
+              inicio: i.paginaInicio,
+              fim: i.paginaFim,
+              texto: i.paginaTexto,
+              localizador: achada.localizador,
+            },
             trechoOriginal: i.trechoOriginal,
             idiomaTrecho: (i.idiomaTrecho ?? null) as Idioma | null,
           } satisfies ItemLido,
@@ -147,6 +160,7 @@ export async function lerFicha(
       }
 
       return {
+        nivel: achada.nivel as Nivel,
         slug: achada.slug,
         titulo: achada.titulo,
         autor: achada.autor,

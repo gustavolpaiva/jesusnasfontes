@@ -4,6 +4,7 @@ import { comAdmin } from "@/db/com-admin";
 import { registrarErro } from "@/lib/registro";
 import { lerPassagem } from "@/modules/texto/passagem";
 import { referenciaDaPassagem } from "./citacoes";
+import type { PaginaDoItem } from "./consultas-ficha";
 import {
   type ContagemDosFiltros,
   contarFiltros,
@@ -13,7 +14,7 @@ import {
   type FiltroDeGraus,
   type GrauDeCerteza,
 } from "./estado-da-proposta";
-import type { Idioma, Nivel } from "./schemas";
+import type { Idioma, Localizador, Nivel } from "./schemas";
 
 // As leituras do painel de graus propostos (ACER-06, ACER-10, UI-SPEC tela 13). O Admin com segundo fator lê a proposta, as
 // Citações e a aprovação pela política de linha do banco (a transação carrega o id da sessão: `comAdmin`); sem essa
@@ -38,7 +39,7 @@ export type CitacaoProposta =
       id: string;
       nivel: Nivel;
       obra: string;
-      pagina: { inicio: number | null; fim: number | null; texto: string | null };
+      pagina: PaginaDoItem;
       trecho: string | null;
       idioma: Idioma;
       /** Ficha verificada para o hash ATUAL dela; sem isso a Citação não vale. */
@@ -127,6 +128,7 @@ type LinhaDaCitacao = {
   item_idioma_trecho: string | null;
   ficha_titulo: string | null;
   ficha_nivel: string | null;
+  ficha_localizador: Localizador | null;
   ficha_verificada: boolean | null;
 };
 
@@ -236,7 +238,7 @@ export async function lerPainelDeGraus(
             i.id as item_id, i.texto_pt as item_texto_pt, i.pagina_inicio as item_pagina_inicio,
             i.pagina_fim as item_pagina_fim, i.pagina_texto as item_pagina_texto,
             i.trecho_original as item_trecho_original, i.idioma_trecho as item_idioma_trecho,
-            fio.titulo as ficha_titulo, fio.nivel as ficha_nivel,
+            fio.titulo as ficha_titulo, fio.nivel as ficha_nivel, fi.localizador as ficha_localizador,
             (v.ficha_id is not null) as ficha_verificada
           from acervo.citacao c
           left join acervo.fonte_paragrafo pa on pa.id = c.fonte_paragrafo_id
@@ -329,6 +331,7 @@ function montarCitacao(c: LinhaDaCitacao): CitacaoProposta | null {
         inicio: c.item_pagina_inicio,
         fim: c.item_pagina_fim,
         texto: c.item_pagina_texto,
+        localizador: c.ficha_localizador ?? "pagina",
       },
       trecho: original ?? recortar(c.item_texto_pt),
       idioma: original

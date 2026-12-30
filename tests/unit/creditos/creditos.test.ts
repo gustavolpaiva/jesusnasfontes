@@ -127,6 +127,12 @@ describe("montarCreditos", () => {
       ...datasetsNaPagina.filter((d) => !d.usado_em?.includes("mapa")).map((d) => d.nome),
       "Conteúdo dos Estudos",
       "Código",
+      // Origens das fichas do Tema (Fase 7): transcrições, edições e léxicos lidos na origem.
+      "Transcrições do NTVMR",
+      "Dados do STEPBible (TAGNT)",
+      "A Manual Greek Lexicon of the New Testament",
+      "UBS Dictionary of the Greek New Testament",
+      "Discursos de Epicteto no Perseus",
       "EB Garamond",
       "Cormorant Garamond",
     ]);
@@ -140,7 +146,7 @@ describe("montarCreditos", () => {
   it("o número de entradas é a soma dos registros antigos com as origens do Acervo que o site usa", () => {
     expect(Object.keys(datasets)).toHaveLength(7); // Bíblia Livre + os cinco conjuntos do Mapa + o crédito de carga dos textos de IA
     expect(datasetsNaPagina).toHaveLength(6); // o crédito de carga dos textos de IA não entra na página
-    expect(ANTIGAS).toBe(11); // + a entrada dos textos escritos por IA no Mapa
+    expect(ANTIGAS).toBe(16); // + a entrada dos textos escritos por IA no Mapa + as cinco origens das fichas do Tema
     expect(origensUsadas.length).toBeGreaterThan(0);
     expect(entradas).toHaveLength(ANTIGAS + origensUsadas.length);
   });

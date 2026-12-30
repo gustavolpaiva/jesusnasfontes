@@ -1,0 +1,51 @@
+slug: abbott-smith
+titulo: "A Manual Greek Lexicon of the New Testament"
+autor: George Abbott-Smith
+ano: 1922
+editora: Scribner
+edicao_consultada: "Transcrição digital em domínio público, lida em 30/12/2026 no repositório https://github.com/translatable-exegetical-tools/Abbott-Smith (arquivo abbott-smith.tei.xml, revisão 8c00cb244761aa23659421a8cbbbf7a3b27b7d59). Obra impressa em 1922, em Nova York."
+estado: rascunho
+origem_do_rascunho: consulta-direta
+nivel: academica
+obra_protegida: false
+localizador: verbete
+idioma_trechos: en
+tese_pt: "Léxico do grego do Novo Testamento: para cada palavra, dá os sentidos em inglês, a origem e os lugares em que ela ocorre. Os itens desta ficha copiam a definição de sete palavras do Sermão do Monte."
+limites_pt: "Léxico de 1922: não reflete a pesquisa posterior. A transcrição digital tem erros de leitura conhecidos, e a página impressa de cada verbete não foi lida. O número do verbete é o que a transcrição traz ao lado da palavra. As definições estão em inglês, e a passagem ao português é de quem escreve a nota."
+serve_a: []
+itens:
+  - tipo: trecho
+    texto_pt: "Verbete de iota. Define a palavra como a letra iota, liga-a à letra hebraica correspondente, descreve-a como a menor letra e cita Mateus 5:18."
+    pagina: "G2503"
+    trecho_original: "iota (Heb. י, i.e. the smallest letter): Mt 5:18"
+    confianca: alta
+  - tipo: trecho
+    texto_pt: "Verbete de angareuo. Define o verbo como recrutar para o serviço público, empregar um mensageiro e, daí, obrigar alguém a prestar um serviço."
+    pagina: "G0029"
+    trecho_original: "to impress into public service, employ a courier; hence, to compel to perform a service"
+    confianca: alta
+  - tipo: trecho
+    texto_pt: "Verbete de makarios. Dá os sentidos de abençoado e feliz e registra o uso sobretudo em felicitações, em geral sem o verbo de ligação, com Mateus 5:3 e os versículos seguintes entre os exemplos."
+    pagina: "G3107"
+    trecho_original: "blessed, happy (DCG, i, 177, 213): θεός (δυνάστης), I Ti 1:11 6:15; ἐλπίς, Tit 2:13; esp. in congratulations, usually with the omission of the copula"
+    confianca: alta
+  - tipo: trecho
+    texto_pt: "Verbete de dikaiosyne. Define a palavra, em sentido amplo, como retidão, a conformidade com a vontade divina em propósito, pensamento e ação."
+    pagina: "G1343"
+    trecho_original: "righteousness, conformity to the Divine will in purpose, thought and action"
+    confianca: alta
+  - tipo: trecho
+    texto_pt: "Verbete de teleios. Para Mateus 5:48, dá o sentido de completo, perfeito, como ideia simples de bondade completa, sem referência à maturidade nem à ideia filosófica de fim."
+    pagina: "G5046"
+    trecho_original: "complete, perfect (expressing the simple idea of complete goodness, without reference either to maturity or to the philosophical idea of a τέλος; v. Hort on Ja 1:4): Mt 5:48 19:21, Ja 1:4 3:2; of God, Mt 5:48."
+    confianca: alta
+  - tipo: trecho
+    texto_pt: "Verbete de epiousios. Diz que a palavra só é encontrada na expressão do pão, em Mateus 6:11 e Lucas 11:3, e que várias derivações encontram apoio, cada uma apontando para um sentido: do dia seguinte, necessário para a subsistência, ou que pertence ao dia. Registra que a tradução por \"de cada dia\" se apoia na versão latina."
+    pagina: "G1967"
+    trecho_original: "found only in the phrase ἄρτος ἐ., EV, daily; R, mg., for the coming day: Mt 6:11, Lk 11:3. (Several derivations find support, each pointing to a different meaning."
+    confianca: alta
+  - tipo: trecho
+    texto_pt: "Verbete de mamonas. Registra a palavra como de origem aramaica, dá os sentidos de mammon e riquezas e cita Mateus 6:24 e três versículos de Lucas 16."
+    pagina: "G3126"
+    trecho_original: "(Aram. מָמוֺנָא), mammon, riches: Mt 6:24, Lk 16:9, 11, 13."
+    confianca: alta

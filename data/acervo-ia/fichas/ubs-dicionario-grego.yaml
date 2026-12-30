@@ -1,0 +1,60 @@
+slug: ubs-dicionario-grego
+titulo: "UBS Dictionary of the Greek New Testament"
+autor: United Bible Societies
+ano: 2023
+edicao_consultada: "Versão 1.1 em inglês, © United Bible Societies, licença Creative Commons Attribution-ShareAlike 4.0. Lida em 30/12/2026 no repositório https://github.com/ubsicap/ubs-open-license (pasta dictionaries/greek, revisão cead258c2b143966d9890bbe8e38d375b5fff6a7)."
+estado: rascunho
+origem_do_rascunho: consulta-direta
+nivel: academica
+obra_protegida: false
+localizador: verbete
+idioma_trechos: en
+tese_pt: "Dicionário do grego do Novo Testamento organizado por campos de sentido: a mesma palavra aparece em mais de um verbete quando tem mais de um sentido, e cada verbete lista os versículos em que aquele sentido se aplica. Os itens desta ficha copiam a definição curta ou o comentário de verbetes ligados ao Sermão do Monte."
+limites_pt: "As definições lidas são as da versão em inglês; a versão em português do dicionário não foi lida. O número de cada item é o código do verbete no próprio dicionário. O comentário sobre Orígenes é do dicionário: o texto de Orígenes não foi lido."
+serve_a: []
+itens:
+  - tipo: trecho
+    texto_pt: "Verbete de angareuo. Define o verbo como forçar civis a carregar uma carga por alguma distância e acrescenta que, nos tempos do Novo Testamento, soldados romanos tinham autoridade para exigir esse serviço. Cita Mateus 5:41."
+    pagina: "37.34"
+    trecho_original: "to force civilians to carry a load for some distance (in NT times Roman soldiers had the authority to enforce such service)"
+    confianca: alta
+  - tipo: trecho
+    texto_pt: "Verbete de makarios. Define a palavra como estar feliz, com a ideia de desfrutar de circunstâncias favoráveis. Cita Mateus 5:3."
+    pagina: "25.119"
+    trecho_original: "pertaining to being happy, with the implication of enjoying favorable circumstances"
+    confianca: alta
+  - tipo: trecho
+    texto_pt: "Verbete de dikaiosyne no sentido de fazer o que Deus requer. Cita Mateus 5:20 e 6:33."
+    pagina: "88.13"
+    trecho_original: "the act of doing what God requires"
+    confianca: alta
+  - tipo: trecho
+    texto_pt: "Verbete de dikaiosyne no sentido de práticas que a religião exige. Cita Mateus 6:1."
+    pagina: "53.4"
+    trecho_original: "observances or practices required by one’s religion"
+    confianca: alta
+  - tipo: trecho
+    texto_pt: "Verbete de dikaiosyne no sentido de doação a quem precisa, como ato de misericórdia. Cita Mateus 6:1."
+    pagina: "57.111"
+    trecho_original: "giving to those in need as an act of mercy"
+    confianca: alta
+  - tipo: trecho
+    texto_pt: "Verbete de teleios no sentido de perfeito, entendido como não faltar nenhuma qualidade moral. Cita Mateus 5:48."
+    pagina: "88.36"
+    trecho_original: "pertaining to being perfect in the sense of not lacking any moral quality"
+    confianca: alta
+  - tipo: trecho
+    texto_pt: "Comentário do verbete de teleios. Admite que em Mateus 5:48 a palavra possa indicar também maturidade de conduta, mas diz que ela costuma ser lida como perfeito, porque a comparação é com Deus."
+    pagina: "88.36"
+    trecho_original: "it is possible that τέλειος also means maturity of behavior, but it is usually interpreted as ‘being perfect,’ since the comparison is made with God"
+    confianca: alta
+  - tipo: trecho
+    texto_pt: "Comentário do verbete de epiousios, cujo sentido principal no dicionário é diário. Admite outros sentidos para Mateus 6:11 e aponta, como uma razão da dificuldade, que a palavra pode ter sido criada pelos autores dos evangelhos, observação que atribui a Orígenes."
+    pagina: "67.183"
+    trecho_original: "One reason for the difficulties involved in determining the meaning of ἐπιούσιος is the fact that, as Origen stated, it may very well have been coined by the Gospel writers."
+    confianca: alta
+  - tipo: trecho
+    texto_pt: "Verbete de mamonas. Define a palavra como riqueza e bens, com conotação fortemente negativa. Cita Mateus 6:24."
+    pagina: "57.34"
+    trecho_original: "wealth and riches, with a strongly negative connotation"
+    confianca: alta

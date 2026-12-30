@@ -63,6 +63,8 @@ type LinhaFonte = {
   limites_pt: string | null;
   tipo_texto: string;
   origem_registro: string;
+  nivel: string;
+  obra_protegida: boolean;
 };
 
 type LinhaFicha = {
@@ -72,6 +74,7 @@ type LinhaFicha = {
   tese_pt: string;
   origem_do_rascunho: string;
   idioma_trechos: string;
+  localizador: string;
   conteudo_hash: string;
 };
 
@@ -153,7 +156,7 @@ async function carregarUma(c: pg.Client, ficha: FichaYaml, total: Contagem): Pro
   // ───── a Fonte da ficha: só se cria ou se atualiza Fonte que JÁ é de ficha; nunca se toca outra.
   const existente = (
     await c.query<LinhaFonte>(
-      `select id, titulo, autor, idioma, limites_pt, tipo_texto, origem_registro
+      `select id, titulo, autor, idioma, limites_pt, tipo_texto, origem_registro, nivel, obra_protegida
          from acervo.fonte where slug = $1`,
       [ficha.slug],
     )
@@ -163,25 +166,39 @@ async function carregarUma(c: pg.Client, ficha: FichaYaml, total: Contagem): Pro
   if (existente?.origem_registro === "painel")
     throw new ErroCarga(`Fonte ${ficha.slug}: foi criada pelo painel e a carga nunca a toca`);
 
-  const valoresFonte = [ficha.titulo, ficha.autor, ficha.idioma_trechos, n(ficha.limites_pt)];
+  const valoresFonte = [
+    ficha.titulo,
+    ficha.autor,
+    ficha.idioma_trechos,
+    n(ficha.limites_pt),
+    ficha.nivel,
+    ficha.obra_protegida,
+  ];
   let fonteId: string;
   if (!existente) {
     // `publicada` fica falso e nunca é gravado de novo por aqui: publicar é decisão do Admin.
     const novo = await c.query<{ id: string }>(
       `insert into acervo.fonte (slug, titulo, autor, idioma, limites_pt, nivel, tipo_texto, obra_protegida, publicada)
-       values ($5, $1, $2, $3, $4, 'academica', 'ficha', true, false) returning id`,
+       values ($7, $1, $2, $3, $4, $5, 'ficha', $6, false) returning id`,
       [...valoresFonte, ficha.slug],
     );
     fonteId = (novo.rows[0] as { id: string }).id;
     total.inseridas++;
   } else {
     fonteId = existente.id;
-    const atuais = [existente.titulo, existente.autor, existente.idioma, existente.limites_pt];
+    const atuais = [
+      existente.titulo,
+      existente.autor,
+      existente.idioma,
+      existente.limites_pt,
+      existente.nivel,
+      existente.obra_protegida,
+    ];
     if (iguais(atuais, valoresFonte)) {
       total.inalteradas++;
     } else {
       await c.query(
-        "update acervo.fonte set titulo = $1, autor = $2, idioma = $3, limites_pt = $4 where id = $5",
+        "update acervo.fonte set titulo = $1, autor = $2, idioma = $3, limites_pt = $4, nivel = $5, obra_protegida = $6 where id = $7",
         [...valoresFonte, fonteId],
       );
       total.atualizadas++;
@@ -197,10 +214,11 @@ async function carregarUma(c: pg.Client, ficha: FichaYaml, total: Contagem): Pro
     ficha.origem_do_rascunho,
     ficha.idioma_trechos,
     hashFicha,
+    ficha.localizador,
   ];
   const fichaAtual = (
     await c.query<LinhaFicha>(
-      `select edicao_consultada, ano, editora, tese_pt, origem_do_rascunho, idioma_trechos, conteudo_hash
+      `select edicao_consultada, ano, editora, tese_pt, origem_do_rascunho, idioma_trechos, conteudo_hash, localizador
          from acervo.ficha where fonte_id = $1`,
       [fonteId],
     )
@@ -208,8 +226,8 @@ async function carregarUma(c: pg.Client, ficha: FichaYaml, total: Contagem): Pro
   if (!fichaAtual) {
     await c.query(
       `insert into acervo.ficha (fonte_id, edicao_consultada, ano, editora, tese_pt, origem_do_rascunho,
-         idioma_trechos, conteudo_hash)
-       values ($8, $1, $2, $3, $4, $5, $6, $7)`,
+         idioma_trechos, conteudo_hash, localizador)
+       values ($9, $1, $2, $3, $4, $5, $6, $7, $8)`,
       [...valoresFicha, fonteId],
     );
     total.inseridas++;
@@ -223,6 +241,7 @@ async function carregarUma(c: pg.Client, ficha: FichaYaml, total: Contagem): Pro
         fichaAtual.origem_do_rascunho,
         fichaAtual.idioma_trechos,
         fichaAtual.conteudo_hash,
+        fichaAtual.localizador,
       ],
       valoresFicha,
     )
@@ -231,8 +250,8 @@ async function carregarUma(c: pg.Client, ficha: FichaYaml, total: Contagem): Pro
   } else {
     await c.query(
       `update acervo.ficha set edicao_consultada = $1, ano = $2, editora = $3, tese_pt = $4,
-         origem_do_rascunho = $5, idioma_trechos = $6, conteudo_hash = $7, atualizado_em = now()
-       where fonte_id = $8`,
+         origem_do_rascunho = $5, idioma_trechos = $6, conteudo_hash = $7, localizador = $8, atualizado_em = now()
+       where fonte_id = $9`,
       [...valoresFicha, fonteId],
     );
     total.atualizadas++;
@@ -427,7 +446,10 @@ async function resolverCitacoes(c: pg.Client, p: PropostaYaml): Promise<AlvoDeCi
         )
       ).rows[0];
       if (!linha) throw new ErroCarga(`${onde}: o item de ficha ${id} não existe no banco`);
-      const pagina = interpretarPagina(ct.pagina);
+      const pagina =
+        linha.pagina_texto === null
+          ? interpretarPagina(ct.pagina)
+          : { inicio: null, fim: null, texto: ct.pagina };
       if (
         pagina.inicio !== linha.pagina_inicio ||
         pagina.fim !== linha.pagina_fim ||

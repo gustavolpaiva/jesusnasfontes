@@ -10,6 +10,7 @@ import {
 } from "@/db/schema/acervo-ficha";
 import { fonte, fonteParagrafo, fonteSecao } from "@/db/schema/texto";
 import { exigirAdmin } from "@/modules/identidade/sessao";
+import type { PaginaDoItem } from "./consultas-ficha";
 import { type EstadoDaFicha, estadoDaFicha, posicaoNaFila } from "./estado-da-ficha";
 import type { Idioma, Nivel } from "./schemas";
 
@@ -181,7 +182,7 @@ export type ItemParaConferir = {
   tipo: "argumento" | "trecho";
   ordem: number;
   textoPt: string;
-  pagina: { inicio: number | null; fim: number | null; texto: string | null };
+  pagina: PaginaDoItem;
   trechoOriginal: string | null;
   idiomaTrecho: Idioma | null;
   /** O hash do item que o Admin está vendo: a conferência só vale para ele. */
@@ -236,6 +237,7 @@ export async function lerFichaParaAdmin(
         edicaoConsultada: ficha.edicaoConsultada,
         tesePt: ficha.tesePt,
         idiomaTrechos: ficha.idiomaTrechos,
+        localizador: ficha.localizador,
         hash: ficha.conteudoHash,
         verificacaoHash: verificacaoFicha.fichaHash,
         verificadaEm: verificacaoFicha.verificadaEm,
@@ -275,7 +277,12 @@ export async function lerFichaParaAdmin(
       tipo: l.itemTipo === "trecho" ? "trecho" : "argumento",
       ordem: l.itemOrdem ?? 0,
       textoPt: l.itemTexto ?? "",
-      pagina: { inicio: l.itemInicio, fim: l.itemFim, texto: l.itemPaginaTexto },
+      pagina: {
+        inicio: l.itemInicio,
+        fim: l.itemFim,
+        texto: l.itemPaginaTexto,
+        localizador: l.localizador,
+      },
       trechoOriginal: l.itemTrecho,
       idiomaTrecho: (l.itemIdiomaTrecho ?? null) as Idioma | null,
       hash: l.itemHash,

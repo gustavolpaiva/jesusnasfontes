@@ -148,7 +148,7 @@ describe.skipIf(emNeon())("migrações 0066 e 0067: idempotência e autoverifica
     expect((await dono.query(FOTO)).rows).toEqual(antes);
   });
 
-  it("a coluna localizador nasce 'pagina' e só aceita os quatro valores", async () => {
+  it("a coluna localizador nasce 'pagina' e só aceita os cinco valores", async () => {
     const c = await admin.query(
       `select column_default, is_nullable from information_schema.columns
         where table_schema = 'acervo' and table_name = 'ficha' and column_name = 'localizador'`,
@@ -158,7 +158,7 @@ describe.skipIf(emNeon())("migrações 0066 e 0067: idempotência e autoverifica
     const k = await admin.query(
       "select pg_get_constraintdef(oid) as d from pg_constraint where conname = 'ficha_localizador_valido'",
     );
-    for (const v of ["pagina", "verbete", "testemunho", "versiculo"])
+    for (const v of ["pagina", "verbete", "testemunho", "versiculo", "secao"])
       expect(String(k.rows[0]?.d)).toContain(v);
   });
 

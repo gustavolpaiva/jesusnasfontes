@@ -9,6 +9,7 @@
 //                           60 caracteres ou mais dele que apareça na saída recusa a geração, sem escrever. A mensagem nomeia só o
 //                           número do arquivo reservado e a linha, nunca o texto.
 //   --verificar             não escreve; sai 1 se o que está no produto difere do que as pastas privadas gerariam
+//   --travar sem pastas     valida os arquivos publicados e grava só o lock, preservando os YAMLs
 //   --travar                grava o lock (`data/acervo-ia.lock.json`) subindo a `revisao` só do arquivo cujo conteúdo mudou
 //
 // A lista de termos internos é GENÉRICA e mora só aqui e no teste; a lista extra do portão de publicação cobre o resto no histórico.
@@ -24,6 +25,7 @@ import {
 } from "../../src/modules/acervo/schemas";
 import {
   ARQUIVO_DOS_GRAUS,
+  arquivosEmDisco,
   CAMINHO_LOCK_IA,
   ErroPublicacaoIa,
   type LockIa,
@@ -31,6 +33,7 @@ import {
   PASTA_DAS_FICHAS,
   PASTA_IA,
   sha256,
+  verificarPublicacaoIa,
 } from "./publicacao-ia";
 
 export class ErroDoPreparador extends Error {
@@ -83,7 +86,7 @@ function textosDoYaml(valor: unknown, saida: string[] = []): string[] {
 
 /**
  * Tudo o que não pode ir para o produto, por arquivo: comentário de rascunho (`#`), termo interno, edição que não começa por
- * "A confirmar" (só ficha) e linha de arquivo reservado. Devolve SÓ nome do arquivo, a regra e a linha: nunca o texto achado.
+ * "A confirmar" em ficha de memória e linha de arquivo reservado. Devolve SÓ nome do arquivo, a regra e a linha: nunca o texto achado.
  */
 export function acharVazamentos(
   saidas: readonly { nome: string; texto: string }[],
@@ -104,7 +107,8 @@ export function acharVazamentos(
     });
     if (s.nome.startsWith(`${PASTA_DAS_FICHAS}/`)) {
       const edicao = /^edicao_consultada:\s*(.*)$/m.exec(s.texto)?.[1] ?? "";
-      if (!/^["']?A confirmar/.test(edicao.trim()))
+      const consultaDireta = /^origem_do_rascunho:\s*["']?consulta-direta["']?\s*$/m.test(s.texto);
+      if (!consultaDireta && !/^["']?A confirmar/.test(edicao.trim()))
         achados.push({ arquivo: s.nome, regra: "edicao-nao-comeca-por-a-confirmar", linha: null });
     }
     // A serialização do YAML ESCAPA o que o texto reservado traz cru (barra invertida, aspas, caractere de controle, acentos em escape),
@@ -151,6 +155,9 @@ const CHAVES_DA_FICHA = [
   "estado",
   "origem_do_rascunho",
   "idioma_trechos",
+  "nivel",
+  "obra_protegida",
+  "localizador",
   "tese_pt",
   "limites_pt",
   "serve_a",
@@ -180,7 +187,11 @@ export function gerarSaidas(privadas: { fichas: string; propostas: string }): Ma
     const bruta = lerYaml(texto) as Record<string, unknown>;
     const saida: Record<string, unknown> = {};
     for (const chave of CHAVES_DA_FICHA) {
-      if (chave === "edicao_consultada") saida[chave] = edicaoDerivada(bruta.editora, bruta.ano);
+      if (chave === "edicao_consultada")
+        saida[chave] =
+          ficha.origem_do_rascunho === "consulta-direta"
+            ? ficha.edicao_consultada
+            : edicaoDerivada(bruta.editora, bruta.ano);
       else if (bruta[chave] !== undefined) saida[chave] = bruta[chave];
     }
     saidas.set(`${PASTA_DAS_FICHAS}/${ficha.slug}.yaml`, escreverYaml(saida, ESCREVER));
@@ -274,11 +285,31 @@ export type OpcoesDoPreparador = {
   lock: string;
   verificar: boolean;
   travar: boolean;
+  /** Valida os arquivos publicados e grava somente o lock, sem reescrever YAMLs. */
+  somenteLock?: boolean;
 };
 
 /** Roda o preparador. Devolve as linhas a imprimir; lança `ErroDoPreparador` (ou de contrato) quando recusa, sem escrever nada. */
 export function prepararPublicacaoIa(o: OpcoesDoPreparador): string[] {
-  const saidas = gerarSaidas({ fichas: o.fichas, propostas: o.propostas });
+  const saidas = o.somenteLock
+    ? new Map(
+        arquivosEmDisco(o.saida).map((nome) => [
+          nome,
+          readFileSync(path.join(o.saida, nome), "utf8"),
+        ]),
+      )
+    : gerarSaidas({ fichas: o.fichas, propostas: o.propostas });
+  if (o.somenteLock) {
+    const slugs = new Set<string>();
+    for (const [nome, texto] of saidas) {
+      if (nome.startsWith(`${PASTA_DAS_FICHAS}/`)) {
+        const ficha = interpretarFichaYaml(texto, nome);
+        if (nome !== `${PASTA_DAS_FICHAS}/${ficha.slug}.yaml` || slugs.has(ficha.slug))
+          throw new ErroDoPreparador(`arquivo ${nome}: slug divergente ou repetido`);
+        slugs.add(ficha.slug);
+      } else interpretarPropostasYaml(texto, nome);
+    }
+  }
   const reservados = o.reservados.map((caminho, i) => {
     if (!existsSync(caminho)) throw new ErroDoPreparador(`arquivo reservado ${i + 1} não existe`);
     return { numero: i + 1, texto: readFileSync(caminho, "utf8") };
@@ -294,6 +325,16 @@ export function prepararPublicacaoIa(o: OpcoesDoPreparador): string[] {
         .map((v) => `  ${descreverVazamento(v)}`)
         .join("\n")}`,
     );
+
+  if (o.somenteLock) {
+    const anterior = existsSync(o.lock) ? lerLockIa(o.lock) : null;
+    const lock = montarLock(saidas, anterior);
+    const resultado = verificarPublicacaoIa(o.saida, lock);
+    writeFileSync(o.lock, textoDoLock(lock), "utf8");
+    return [
+      `lock gravado: ${resultado.fichas} fichas, ${resultado.arquivos.length} arquivo(s), soma ${resultado.somaBytes} bytes de ${lock.orcamento_total_bytes} (orçamento)`,
+    ];
+  }
 
   if (o.verificar) {
     const diferentes: string[] = [];
@@ -359,13 +400,16 @@ export function lerOpcoes(argv: string[]): OpcoesDoPreparador {
   const um = (nome: string): string | undefined => valores(nome)[0];
   const fichas = um("--fichas");
   const propostas = um("--propostas");
-  if (!fichas || !propostas)
+  const somenteLock =
+    !fichas && !propostas && argv.includes("--travar") && !argv.includes("--verificar");
+  if ((!fichas || !propostas) && !somenteLock)
     throw new ErroDoPreparador(
       "Uso: acervo:ia:preparar --fichas <pasta> --propostas <pasta> [--reservado <arquivo>]... [--verificar | --travar]",
     );
   return {
-    fichas,
-    propostas,
+    fichas: fichas ?? path.join(PASTA_IA, PASTA_DAS_FICHAS),
+    propostas: propostas ?? PASTA_IA,
+    somenteLock,
     reservados: valores("--reservado"),
     saida: um("--saida") ?? PASTA_IA,
     lock: um("--lock") ?? CAMINHO_LOCK_IA,

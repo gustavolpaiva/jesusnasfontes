@@ -64,7 +64,7 @@ export function PaginaDaFicha({
         <p className="text-label text-rubric">Ficha</p>
         <h1 className="text-display text-balance [overflow-wrap:anywhere]">{ficha.titulo}</h1>
         {meta ? <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">{meta}</p> : null}
-        <SeloNivel nivel="academica" />
+        <SeloNivel nivel={ficha.nivel ?? "academica"} />
         {informarErro}
       </header>
 

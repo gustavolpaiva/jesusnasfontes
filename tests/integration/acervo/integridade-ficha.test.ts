@@ -142,6 +142,9 @@ describe.skipIf(emNeon())("o hash da ficha é calculado no banco", () => {
   it("o hash do banco é o do TypeScript, byte a byte, com acento, aspas, barra, controle e emoji", async () => {
     const ficha: FichaYaml = {
       slug: "obra-de-bytes",
+      nivel: "academica",
+      obra_protegida: true,
+      localizador: "pagina",
       titulo: 'Título com "aspas", barra \\ e acentuação: ç ã ü — 日本語 😀',
       autor: "Autora\tcom\ttabulação",
       ano: 1999,
