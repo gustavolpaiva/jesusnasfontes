@@ -10,6 +10,8 @@
       "!**/data/raw",
       "!**/data/acervo-ia",
       "!**/data/mapa-ia",
+      "!**/data/temas-ia",
+      "!**/.venv*",
       "!**/.review",
       "!**/.cursor",
       "!**/.gsd",
