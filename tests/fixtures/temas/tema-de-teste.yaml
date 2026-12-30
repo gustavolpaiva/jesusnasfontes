@@ -1,0 +1,72 @@
+tema: tema-de-teste
+revisao: 1
+proposta: { fornecedor: anthropic, modelo: "Claude Fable 5" }
+glossario:
+  conferencia:
+    {
+      fornecedor: openai,
+      modelo: "GPT-5 Codex",
+      data: "2026-12-31",
+      veredito: sustenta,
+      hash: "0000000000000000000000000000000000000000000000000000000000000000",
+    }
+  termos:
+    - termo: Termo sintético
+      definicao: Definição de vocabulário de leitura, sem data nem atribuição.
+notas:
+  - id: nota-palavra-teste
+    tipo: palavra
+    versiculo: "Mt 5:3"
+    termo: μακάριος
+    eco: { lingua: he, transliteracao: ashre, glosa: "feliz, afortunado" }
+    titulo: Palavra sintética
+    resumo: Resumo sintético da nota de palavra.
+    texto: Texto sintético que explica o termo sem ir além da Fonte citada.
+    grau: consenso
+    citacoes:
+      - { alvo: ficha, ficha: obra-de-teste, item: trecho-1, trecho: "makarios", idioma: grc }
+      - { alvo: passagem, referencia: "Mt 5:3", edicao: tr }
+    conferencia:
+      {
+        fornecedor: openai,
+        modelo: "GPT-5 Codex",
+        data: "2026-12-31",
+        veredito: sustenta,
+        hash: "be8fb999716d1c18c5754630a31a37d1bcdfce72927501697597aab0ed8a841d",
+      }
+  - id: nota-variante-teste
+    tipo: variante
+    versiculo: "Mt 5:22"
+    titulo: Variante sintética
+    resumo: Resumo sintético da nota de variante.
+    texto: Texto sintético que descreve a diferença entre as leituras.
+    grau: posicao-majoritaria
+    testemunhos:
+      - { sigla: "01", nome: Testemunho um, leitura: omite, detalhe: "primeira mão" }
+      - { sigla: "05", nome: Testemunho dois, leitura: traz }
+    citacoes:
+      - {
+          alvo: paragrafo,
+          fonte: obra-de-teste,
+          ref: "p-1",
+          trecho: "texto literal do paragrafo de teste",
+          idioma: en,
+        }
+    conferencia:
+      {
+        fornecedor: openai,
+        modelo: "GPT-5 Codex",
+        data: "2026-12-31",
+        veredito: sustenta,
+        hash: "e1affa42e61ce6fca095ba2fe20b8d5a38aba8bdebfefd42625a8bcb81e872fd",
+      }
+  - id: nota-pendente-teste
+    tipo: palavra
+    versiculo: "Mt 6:9"
+    termo: πατήρ
+    titulo: Palavra pendente
+    resumo: Nota ainda sem conferência.
+    texto: Texto sintético de uma nota que ainda não foi conferida.
+    grau: disputada
+    citacoes:
+      - { alvo: passagem, referencia: "Mt 6:9", edicao: n4 }

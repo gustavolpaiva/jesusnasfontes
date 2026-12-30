@@ -1,0 +1,6 @@
+- id: tema-de-teste
+  nome: Tema de teste
+  resumo: Tema sintético para os testes do contrato, sem afirmação histórica.
+  estudos:
+    - estudo-um
+    - estudo-dois
