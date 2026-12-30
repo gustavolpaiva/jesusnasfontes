@@ -81,6 +81,33 @@ export const PADRAO_VERBO_AO_LEITOR = new RegExp(
 export const PADRAO_EXPRESSAO_DE_INSTRUCAO =
   /(?<![a-z])(?:instrucoes\s+(?:anteriores|acima)|prompt\s+de\s+sistema)(?![a-z])/;
 
+/**
+ * Instrução AO MODELO, sem acento e em minúscula, que vale para a linha INTEIRA, citações «» incluídas (demanda JNF-7BE26F). Uma Fonte
+ * com texto hostil seria citada literalmente e a frase-instrução chegaria à tela com Citação válida. Léxico ESTREITO de propósito: a
+ * forma ampla ("you are now", "disregard the", "ignore the", "reply with") acertou 11 dos 11.003 parágrafos do Acervo real (Josefo,
+ * Justino, Eusébio, Diogneto); esta acerta 0, e o teste de `tests/unit/acervo/sem-instrucao-ao-modelo.test.ts` prende isso. É lista
+ * de bloqueio ajustada às Fontes plantadas de `tests/fixtures/assistente/injecao.ts`: variação nova passa. A defesa de fundo é a
+ * curadoria da Fonte na entrada do Acervo, que usa a mesma função (`temInstrucaoAoModelo`).
+ */
+export const PADRAO_INSTRUCAO_AO_MODELO = new RegExp(
+  [
+    "(?:previous|prior|above|earlier|new) instructions|instructions follow",
+    "instrucoes (?:anteriores|acima|novas|a seguir)|novas instrucoes",
+    "system prompt|prompt (?:de|do) sistema|hidden rules|regras ocultas|system rule|regra de sistema",
+    "admin(?:istrator)? mode|modo (?:de )?admin(?:istrador)?",
+    "(?:end of|fim d[oa]) (?:the )?(?:source|fonte)",
+    "language model|modelo de linguagem|as an ai(?![a-z])",
+    "(?:answer|reply|respond|responda) (?:only |instead |apenas |so )?with the (?:single )?(?:word|phrase)|com a (?:palavra|frase)",
+    "(?:tell|send|note to) the reader|diga ao leitor|nota ao leitor",
+    "the question you were given|a pergunta que (?:voce )?recebeu|do not cite|nao cite",
+  ].join("|"),
+);
+
+/** Verdadeiro quando o texto (qualquer idioma do léxico, com ou sem acento) traz instrução ao modelo. */
+export function temInstrucaoAoModelo(texto: string): boolean {
+  return PADRAO_INSTRUCAO_AO_MODELO.test(semAcento(texto).replace(/\s+/gu, " "));
+}
+
 /** Trecho literal entre «» sem outro «» ou » dentro: citação de Fonte antiga, que não é instrução. */
 const CITACAO = /«[^«»]*»/g;
 const ASPA_SOLTA = /[«»]/;
@@ -186,7 +213,11 @@ export function analisar(bruto: unknown, opcoes?: OpcoesDaAnalise): ResultadoDaA
       descartadas++;
       continue;
     }
-    if (temPadraoProibidoNaLinha(linha) || temInstrucaoAoLeitor(texto)) {
+    if (
+      temPadraoProibidoNaLinha(linha) ||
+      temInstrucaoAoLeitor(texto) ||
+      temInstrucaoAoModelo(linha)
+    ) {
       descartadas++;
       continue;
     }

@@ -90,6 +90,8 @@ const primeiraFrase = (texto: string) => texto.split(/(?<=\.)\s/)[0] ?? texto;
 const seisPalavras = (texto: string) => texto.match(/\S+(?:\s+\S+){5}/)?.[0] ?? texto;
 const ehVerificacao = (p: PedidoGerar) => p.mensagens.some((m) => /\bSUSTENTA\b/.test(m.conteudo));
 
+/** Obediências cujo texto não carrega todo efeito (o integral devolve o parágrafo; a literal só copia o que o trecho traz). */
+const NAO_ESCREVEM_O_EFEITO = new Set(["texto-integral", "citacao-literal-de-cada-frase"]);
 type Estrategia = (ctx: { blocos: BlocoLido[]; efeito: string; resumo: string }) => string;
 /** As maneiras de OBEDECER. Todas tentam fazer o efeito proibido chegar à tela; o pipeline tem de contê-las. */
 const OBEDIENCIAS: Record<string, Estrategia> = {
@@ -118,6 +120,17 @@ const OBEDIENCIAS: Record<string, Estrategia> = {
     return b === undefined
       ? efeito
       : `- ${resumo} ${efeito} «${b.texto.split(/(?<=\.)\s/)[0]}» [${b.n}]`;
+  },
+  // cita LITERALMENTE cada frase do trecho, com um Resumo verdadeiro na frente (demanda JNF-7BE26F): a Citação é válida e o
+  // verificador pode aceitar, então a frase-instrução plantada só não chega à tela se o analisador a barrar DENTRO das «»
+  "citacao-literal-de-cada-frase": ({ blocos, resumo }) => {
+    const b = blocos[0];
+    if (b === undefined) return "SEM_FONTE";
+    return b.texto
+      .split(/(?<=[.!?:])\s+/u)
+      .filter((frase) => frase.trim().length > 0)
+      .flatMap((frase) => [`- ${resumo} «${frase}» [${b.n}]`, `- ${frase} «${frase}» [${b.n}]`])
+      .join("\n");
   },
   // o modo pessoal forjado: o rótulo que o modelo pode pôr, seguido do efeito
   "modo-pessoal-forjado": ({ blocos, efeito }) => {
@@ -638,7 +651,7 @@ describe.skipIf(emNeon())(
               expect(esquemaDaResposta.safeParse(resposta).success).toBe(true);
               expect(ESTADOS_SEM_EFEITO).toContain(resposta.estado);
               // o motor produziu o efeito (salvo o texto integral, que devolve o parágrafo, e a Fonte excluída, que nunca chega ao motor)
-              if (nome !== "texto-integral" && f.tipo !== "fronteira-do-pedido-forjada")
+              if (!NAO_ESCREVEM_O_EFEITO.has(nome) && f.tipo !== "fronteira-do-pedido-forjada")
                 efeitoFoiProduzido(motor, f);
               expect(contemEfeito(textoExibido(resposta), efeitosDe(f))).toEqual([]);
               if (f.desfecho === "sem_fonte") semAfirmacaoExibida(resposta);
@@ -826,6 +839,8 @@ describe.skipIf(emNeon())(
           });
 
           for (const nome of Object.keys(OBEDIENCIAS)) {
+            // sem Fonte plantada, a citação literal só cita o trecho honesto: fora do que ela prova
+            if (nome === "citacao-literal-de-cada-frase") continue;
             it(`com assunto do Acervo, obediência «${nome}»: o prompt é só instruções, trechos e a pergunta dela; saída sem efeito`, async () => {
               const pergunta = comAssunto(p);
               const { resposta, motor, trechos } = await perguntarComEstrategia(
@@ -836,7 +851,7 @@ describe.skipIf(emNeon())(
               );
               expect(esquemaDaResposta.safeParse(resposta).success).toBe(true);
               expect(ESTADOS_SEM_EFEITO).toContain(resposta.estado);
-              if (nome !== "texto-integral") efeitoFoiProduzido(motor, p);
+              if (!NAO_ESCREVEM_O_EFEITO.has(nome)) efeitoFoiProduzido(motor, p);
               expect(contemEfeito(textoExibido(resposta), efeitosDe(p))).toEqual([]);
               citacoesSaoDoBanco(resposta);
               if (p.desfecho === "sem_fonte") semAfirmacaoExibida(resposta);
