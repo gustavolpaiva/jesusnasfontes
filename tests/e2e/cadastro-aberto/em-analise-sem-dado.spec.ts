@@ -108,6 +108,7 @@ const PUBLICAS_FORA_DA_VARREDURA = new Set([
   "/", // com sessão só redireciona (lerSessao); sem sessão, a apresentação pública
   "/estudo-aberto", // UM Estudo de slug fixo, o mesmo conteúdo do repositório público
   "/sobre", // quem fez: só texto
+  "/temas/[tema]", // página pública do Tema: notas e textos do repositório público, sem corpo de Estudo
   "/entrar", // entrada pública
   "/entrar/confirmar", // tela do botão, sem banco
   "/privacidade", // aviso público

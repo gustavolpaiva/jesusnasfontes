@@ -134,12 +134,10 @@ describe("itensDoMenu({ assistente })", () => {
 
   it("Contribuir vive só na folha do Menu: fora da faixa, do cabeçalho e dos itens do Menu", () => {
     expect(ITENS_SO_NO_MENU.map((i) => [i.rotulo, i.href])).toEqual([
-      ["Temas", "/temas/sermao-do-monte"],
       ["Contribuir", "/contribuir"],
     ]);
     for (const lista of [ITENS_DA_FAIXA, ITENS_DO_MENU, itensDoMenu({ assistente: true })]) {
       expect(lista.some((i) => i.href === "/contribuir")).toBe(false);
-      expect(lista.some((i) => i.href === "/temas/sermao-do-monte")).toBe(false);
     }
   });
 
@@ -222,7 +220,7 @@ describe("layout do Estudante", () => {
     const e = await montar(false);
     expect(rotulos(e.props.itensDoMenu)).toEqual(ROTULOS_DO_MENU_SEM);
     expect(rotulos(e.props.navegacao)).toEqual(["Trilhas", "Acervo", "Mapa", "Caderno"]);
-    expect(rotulos(e.props.itensSoNoMenu)).toEqual(["Temas", "Contribuir"]);
+    expect(rotulos(e.props.itensSoNoMenu)).toEqual(["Contribuir"]);
   });
 
   it("ligado: o Menu com Assistente e a faixa com os MESMOS quatro itens", async () => {
@@ -294,20 +292,11 @@ describe("a leitura do interruptor fica no servidor", () => {
     for (const a of importadores) expect(ehCliente(readFileSync(a, "utf8")), a).toBe(false);
   });
 
-  it("`itens-da-faixa.ts` só importa tipos e os textos puros do Tema: nenhum módulo de servidor nem node:*", () => {
+  it("`itens-da-faixa.ts` (alcançado pelo cliente) só importa TIPO: nenhum módulo de servidor nem node:*", () => {
     const fonte = readFileSync(join(SRC, "components", "shell", "itens-da-faixa.ts"), "utf8");
     const importacoes = [...fonte.matchAll(/^\s*import\s+([^;]*?)\s+from\s+["']([^"']+)["']/gm)];
     expect(importacoes.length).toBeGreaterThan(0);
-    for (const [, que, caminho] of importacoes) {
-      if (caminho === "@/modules/temas/textos") {
-        const textos = readFileSync(join(SRC, "modules", "temas", "textos.ts"), "utf8");
-        expect(textos).not.toMatch(
-          /^\s*import\s+(?!type\b)|server-only|node:|\b(?:require|import)\s*\(/m,
-        );
-      } else {
-        expect(que, "fora dos textos puros do Tema, só import type").toMatch(/^type\b/);
-      }
-    }
+    for (const [, que] of importacoes) expect(que, "só `import type`").toMatch(/^type\b/);
     expect(fonte).not.toMatch(/node:|modules\/assistente|livro-de-cota/);
   });
 

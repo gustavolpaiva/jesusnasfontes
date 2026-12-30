@@ -124,8 +124,14 @@ test("a lista mostra o rótulo no cabeçalho do grupo da Pesquisa acadêmica e a
   await expect(aviso.locator('[data-slot="rotulo-revisada-por-ia"]')).toHaveText(ROTULO);
   // A ficha de IA é uma linha do grupo, com link para a ficha.
   await expect(grupo.locator(`a[href="/acervo/${semeado.fichas.ia}"]`)).toBeVisible();
-  // Os grupos que não têm ficha de IA não levam o aviso (controle).
-  await expect(page.locator('[data-slot="aviso-ia-do-grupo"]')).toHaveCount(1);
+  // Os grupos que não têm ficha de IA não levam o aviso (controle): só a Pesquisa acadêmica e a Fonte primária,
+  // que recebe as fichas das transcrições citadas pelas notas do Tema.
+  await expect(grupo.locator('[data-slot="aviso-ia-do-grupo"]')).toHaveCount(1);
+  await expect(
+    page.locator(
+      '[data-slot="grupo-nivel"][data-nivel="confessional"] [data-slot="aviso-ia-do-grupo"]',
+    ),
+  ).toHaveCount(0);
   // O link da carta de neutralidade continua oculto (a carta não foi publicada).
   await expect(page.locator('[data-slot="link-da-carta"]')).toHaveCount(0);
 });

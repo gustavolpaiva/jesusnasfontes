@@ -10,7 +10,7 @@ import { EstudosDoTema } from "@/modules/temas/estudos-do-tema";
 import { FontesDoTema } from "@/modules/temas/fontes-do-tema";
 import { Glossario } from "@/modules/temas/glossario";
 import { Nota } from "@/modules/temas/nota";
-import { ehTemaPublico } from "@/modules/temas/publicos";
+import { ehTemaPublico, TEMAS_PUBLICOS } from "@/modules/temas/publicos";
 import {
   COMO_LER,
   metaDoTema,
@@ -20,6 +20,12 @@ import {
 } from "@/modules/temas/textos";
 
 export const dynamic = "force-dynamic";
+// Só os Temas da lista pública têm rota: qualquer outro endereço dá 404 antes de a página começar a ser enviada.
+export const dynamicParams = false;
+
+export function generateStaticParams(): { tema: string }[] {
+  return TEMAS_PUBLICOS.map((tema) => ({ tema }));
+}
 
 type Props = { params: Promise<{ tema: string }> };
 

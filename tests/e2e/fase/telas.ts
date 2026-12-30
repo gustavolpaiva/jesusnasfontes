@@ -865,7 +865,7 @@ export const TELAS: Tela[] = [
       await semearRevisadaIaDaVarredura();
       await page.goto("/acervo");
       await h1(page, "Acervo");
-      await expect(page.locator('[data-slot="aviso-ia-do-grupo"]')).toBeVisible();
+      await expect(page.locator('[data-slot="aviso-ia-do-grupo"]').first()).toBeVisible();
     },
   },
   {

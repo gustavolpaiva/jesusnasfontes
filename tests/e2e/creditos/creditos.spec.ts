@@ -54,6 +54,12 @@ const DA_FASE_1 = [
   "Bíblia Livre (BLIVRE)",
   "Conteúdo dos Estudos",
   "Código",
+  // Origens das fichas do Tema (Fase 7).
+  "Transcrições do NTVMR",
+  "Dados do STEPBible (TAGNT)",
+  "A Manual Greek Lexicon of the New Testament",
+  "UBS Dictionary of the Greek New Testament",
+  "Discursos de Epicteto no Perseus",
   "EB Garamond",
   "Cormorant Garamond",
 ];
