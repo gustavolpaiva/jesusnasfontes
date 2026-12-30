@@ -27,3 +27,15 @@ export const tipografiaExibicao = localFont({
   fallback: ["Georgia", "Times New Roman", "serif"],
   adjustFontFallback: "Times New Roman",
 });
+
+// Grego (politônico incluso), só peso 400 e nunca em versalete. Sem preload: só a página com nota de
+// palavra baixa o arquivo. Uso: <span lang="grc" className="grego">.
+export const tipografiaGrego = localFont({
+  src: "./tipografia/eb-garamond-grego-400.woff2",
+  weight: "400",
+  style: "normal",
+  variable: "--font-grego",
+  display: "swap",
+  preload: false,
+  fallback: ["Georgia", "Times New Roman", "serif"],
+});

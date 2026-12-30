@@ -19,7 +19,9 @@ fontes:
         sha256: 334e32d967ec6cb264bf0aebdb675aebd477f0f805e59b7f140a7a67232d23e6
       - gerado: eb-garamond-italic-400.woff2
         sha256: a357ad499f7ca7f5e0064c51afa1a235d8cc690270ebc9e8f1ddae36bff13fdc
-    alteracoes: "Eixo de peso limitado a 400 a 600 (romano) e fixado em 400 (itálico); subconjunto Latin-1 mais pontuação tipográfica; recursos OpenType mantidos: kern, liga, smcp, c2sc, lnum, onum, tnum, pnum, ccmp, locl, case, calt, frac; conversão para woff2."
+      - gerado: eb-garamond-grego-400.woff2
+        sha256: ce84eb5cf47c5de59035a1c43c74bda1d097c38812ee59414c7e65628f4519fc
+    alteracoes: "Eixo de peso limitado a 400 a 600 (romano) e fixado em 400 (itálico); subconjunto Latin-1 mais pontuação tipográfica; recursos OpenType mantidos: kern, liga, smcp, c2sc, lnum, onum, tnum, pnum, ccmp, locl, case, calt, frac; conversão para woff2. Arquivo extra de grego (peso 400, romano): subconjunto U+0300-0345, U+0370-03FF e U+1F00-1FFF (grego e grego politônico), mesmos recursos OpenType."
   - familia: "Cormorant Garamond"
     papel: "exibição"
     autores: "The Cormorant Project Authors (Christian Thalmann)"

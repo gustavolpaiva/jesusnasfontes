@@ -6,7 +6,7 @@ import { escalaDoPasso, lerPreferencias } from "@/modules/aparencia/preferencias
 import { DESCRICAO_DO_SITE } from "@/modules/apresentacao/textos";
 import { urlPublica } from "@/modules/apresentacao/url-publica";
 import "./globals.css";
-import { tipografiaCorpo, tipografiaExibicao } from "./tipografia";
+import { tipografiaCorpo, tipografiaExibicao, tipografiaGrego } from "./tipografia";
 
 // A descrição e os dados de compartilhamento valem para o site todo: é o que o buscador e a prévia de um link colado
 // numa conversa mostram. A imagem vem de `opengraph-image.tsx`. As telas de quem entrou nunca chegam a um robô (levam
@@ -38,7 +38,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html
       lang="pt-BR"
-      className={`${tipografiaCorpo.variable} ${tipografiaExibicao.variable}`}
+      className={`${tipografiaCorpo.variable} ${tipografiaExibicao.variable} ${tipografiaGrego.variable}`}
       data-tema={tema ?? undefined}
       style={estilo}
     >

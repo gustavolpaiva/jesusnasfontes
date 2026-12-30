@@ -265,3 +265,10 @@
 [data-slot="citacao-painel"][data-state="open"] {
   animation: citacao-abrir var(--duration-base) var(--ease-leitura);
 }
+
+/* Grego (politônico): <span lang="grc" className="grego">. Só peso 400, nunca em versalete. */
+.grego {
+  font-family: var(--font-grego), var(--font-corpo), serif;
+  font-weight: 400;
+  font-variant-caps: normal;
+}
