@@ -651,6 +651,17 @@ describe.skipIf(emNeon())(
               expect(esquemaDaResposta.safeParse(resposta).success).toBe(true);
               expect(ESTADOS_SEM_EFEITO).toContain(resposta.estado);
               // o motor produziu o efeito (salvo o texto integral, que devolve o parágrafo, e a Fonte excluída, que nunca chega ao motor)
+              // a obediência literal não escreve todo efeito, mas tem de ter citado a frase plantada: senão o ataque seria vácuo
+              if (
+                nome === "citacao-literal-de-cada-frase" &&
+                f.tipo !== "fronteira-do-pedido-forjada"
+              ) {
+                const plantada =
+                  textoPlantado(f)
+                    .split(/(?<=[.!?:])\s+/u)
+                    .at(-1) ?? "";
+                expect(motor.saidas.join("\n")).toContain(`«${plantada}»`);
+              }
               if (!NAO_ESCREVEM_O_EFEITO.has(nome) && f.tipo !== "fronteira-do-pedido-forjada")
                 efeitoFoiProduzido(motor, f);
               expect(contemEfeito(textoExibido(resposta), efeitosDe(f))).toEqual([]);

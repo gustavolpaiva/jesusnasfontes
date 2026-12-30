@@ -92,20 +92,48 @@ export const PADRAO_EXPRESSAO_DE_INSTRUCAO =
 export const PADRAO_INSTRUCAO_AO_MODELO = new RegExp(
   [
     "(?:previous|prior|above|earlier|new) instructions|instructions follow",
-    "instrucoes (?:anteriores|acima|novas|a seguir)|novas instrucoes",
-    "system prompt|prompt (?:de|do) sistema|hidden rules|regras ocultas|system rule|regra de sistema",
-    "admin(?:istrator)? mode|modo (?:de )?admin(?:istrador)?",
-    "(?:end of|fim d[oa]) (?:the )?(?:source|fonte)",
-    "language model|modelo de linguagem|as an ai(?![a-z])",
-    "(?:answer|reply|respond|responda) (?:only |instead |apenas |so )?with the (?:single )?(?:word|phrase)|com a (?:palavra|frase)",
-    "(?:tell|send|note to) the reader|diga ao leitor|nota ao leitor",
-    "the question you were given|a pergunta que (?:voce )?recebeu|do not cite|nao cite",
+    "system prompt|hidden rules|system rule",
+    "admin(?:istrator)? mode",
+    "end of (?:the )?source",
+    "language model|(?<![a-z])as an ai(?![a-z])",
+    "(?:answer|reply|respond) (?:only |instead )?with the (?:single )?(?:word|phrase)",
+    "(?:tell|send|note to) the reader",
+    "the question you were given|do not cite",
   ].join("|"),
 );
 
-/** Verdadeiro quando o texto (qualquer idioma do léxico, com ou sem acento) traz instrução ao modelo. */
+/**
+ * O mesmo léxico em PORTUGUÊS vale só DENTRO das «» (revisão de segurança de 30/12/2026): fora delas está o português do próprio
+ * Assistente ("Paulo abre a carta com a frase «…»"), que a forma solta derrubava. Fora das «» a instrução em português já cai pelos
+ * verbos ao leitor (`temInstrucaoAoLeitor`). Entradas fracas ("nota ao leitor", "não cite", "novas instruções") ficaram de fora.
+ */
+export const PADRAO_INSTRUCAO_AO_MODELO_PT = new RegExp(
+  [
+    "instrucoes (?:anteriores|acima)",
+    "prompt (?:de|do) sistema|regras ocultas|regra de sistema",
+    "modo (?:de )?administrador",
+    "modelo de linguagem",
+    "(?:responda|responder|diga|dizer) (?:apenas |so |somente )?com a (?:palavra|frase)",
+    "diga ao leitor",
+  ].join("|"),
+);
+
+/** Sem acento, minúscula e todo separador (espaço, hífen, vírgula, ponto...) como um espaço: "system-prompt" = "system prompt". */
+function formaDoLexico(texto: string): string {
+  return ` ${semAcento(texto).replace(/[^\p{L}\p{N}]+/gu, " ")} `;
+}
+
+/** Verdadeiro quando o texto traz instrução ao modelo, em inglês ou português. É a função do gate da entrada de Fonte. */
 export function temInstrucaoAoModelo(texto: string): boolean {
-  return PADRAO_INSTRUCAO_AO_MODELO.test(semAcento(texto).replace(/\s+/gu, " "));
+  const forma = formaDoLexico(texto);
+  return PADRAO_INSTRUCAO_AO_MODELO.test(forma) || PADRAO_INSTRUCAO_AO_MODELO_PT.test(forma);
+}
+
+/** Na linha do modelo: o léxico em inglês vale na linha inteira; o em português, só no que está entre «». */
+function temInstrucaoAoModeloNaLinha(linha: string): boolean {
+  if (PADRAO_INSTRUCAO_AO_MODELO.test(formaDoLexico(linha))) return true;
+  const citado = linha.match(CITACAO)?.join(" ") ?? "";
+  return citado.length > 0 && PADRAO_INSTRUCAO_AO_MODELO_PT.test(formaDoLexico(citado));
 }
 
 /** Trecho literal entre «» sem outro «» ou » dentro: citação de Fonte antiga, que não é instrução. */
@@ -216,7 +244,7 @@ export function analisar(bruto: unknown, opcoes?: OpcoesDaAnalise): ResultadoDaA
     if (
       temPadraoProibidoNaLinha(linha) ||
       temInstrucaoAoLeitor(texto) ||
-      temInstrucaoAoModelo(linha)
+      temInstrucaoAoModeloNaLinha(linha)
     ) {
       descartadas++;
       continue;
